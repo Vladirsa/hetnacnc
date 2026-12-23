@@ -43,6 +43,7 @@ import { PLAZOS, type Plazo } from "@/lib/cotizador/rapido"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
 import { contarPaso } from "@/lib/cotizador/contar-paso"
+import { alPrimerGesto } from "@/lib/hetna/primer-gesto"
 import { leerFotoSolicitud, type LecturaFoto } from "@/lib/cotizar/acciones"
 import { reducir } from "@/components/hetna/taller/LeerFotoIA"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
@@ -185,7 +186,6 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     if (previa && !conAvance) {
       setR((x) => (x.que ? x : { ...x, que: previa }))
       setPaso(1)
-      contarPaso("que", servicio)
     }
     setRestaurado(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,23 +201,51 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const lista = useMemo(() => preguntas(r), [r])
   const actual = lista[Math.min(paso, lista.length - 1)]
   const total = lista.length
-  // Embudo: a qué pregunta llega la gente (una vez por sesión y página de entrada)
+  // Embudo (una vez por sesión y página de entrada). El cotizador va dentro de guías y
+  // páginas de ciudad, así que se separa a quien lo tuvo en pantalla («visto») de quien
+  // lo tocó («empezo»). Las preguntas cuentan sólo si ya lo tocó: en impresión 3D y
+  // plasma se abre en la segunda y antes contaba con sólo cargar la página.
+  const tocado = useRef(false)
+  const alTocar = () => {
+    if (tocado.current) return
+    tocado.current = true
+    contarPaso("visto", servicio)
+    contarPaso("empezo", servicio)
+    if (actual !== "que") contarPaso(actual, servicio)
+  }
   useEffect(() => {
-    if (actual && actual !== "que") contarPaso(actual, servicio)
+    if (tocado.current && actual && actual !== "que") contarPaso(actual, servicio)
   }, [actual, servicio])
-  // «Abrieron el cotizador» sólo cuenta a quien toca, teclea o baja la página: antes
-  // contaba también robots y vistas previas, y por eso parecía que el 99% se iba aquí.
+  // «Visto»: estuvo un segundo en la parte media de la pantalla de una persona
   useEffect(() => {
-    if (actual !== "que") return
-    const eventos = ["pointerdown", "keydown", "scroll", "touchstart"] as const
-    const contar = () => {
-      contarPaso("que", servicio)
-      quitar()
+    const el = arriba.current
+    if (!el || typeof IntersectionObserver === "undefined") return
+    let hayPersona = false
+    let enPantalla = false
+    let reloj: ReturnType<typeof setTimeout> | undefined
+    const revisar = () => {
+      clearTimeout(reloj)
+      if (!hayPersona || !enPantalla) return
+      reloj = setTimeout(() => {
+        contarPaso("visto", servicio)
+        io.disconnect()
+      }, 1000)
     }
-    const quitar = () => eventos.forEach((e) => window.removeEventListener(e, contar))
-    eventos.forEach((e) => window.addEventListener(e, contar, { passive: true }))
-    return quitar
-  }, [actual, servicio])
+    const io = new IntersectionObserver((es) => {
+      enPantalla = es[es.length - 1].isIntersecting
+      revisar()
+    }, { rootMargin: "-25% 0px -25% 0px" })
+    io.observe(el)
+    const quitarGesto = alPrimerGesto(() => {
+      hayPersona = true
+      revisar()
+    })
+    return () => {
+      clearTimeout(reloj)
+      io.disconnect()
+      quitarGesto()
+    }
+  }, [servicio])
   const ir = (n: number) => {
     setPaso(Math.max(0, Math.min(n, total - 1)))
     // En el celular, la siguiente pregunta empieza arriba
@@ -231,7 +259,6 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const escribirYo = () => {
     const n = respuestasEscribirYo(r)
     setR(n)
-    contarPaso("que", servicio)
     setPaso(Math.max(0, preguntas(n).indexOf("idea")))
     requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
   }
@@ -358,7 +385,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const recomendado = m ? grosorRecomendado(m, r.que, r.lugar || "no_se") : null
 
   return (
-    <section ref={arriba} className="scroll-mt-[120px] rounded-[24px] border border-[#E7E4DC] bg-[#FBFAF7] p-4 sm:p-6" data-testid="asistente-cotizar">
+    <section ref={arriba} onClickCapture={alTocar} onChangeCapture={alTocar} className="scroll-mt-[120px] rounded-[24px] border border-[#E7E4DC] bg-[#FBFAF7] p-4 sm:p-6" data-testid="asistente-cotizar">
       {/* Avance */}
       <div className="flex items-center justify-between gap-3">
         <p className="text-[15px] font-semibold text-[#6B675C]">

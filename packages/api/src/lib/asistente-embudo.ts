@@ -2,19 +2,25 @@
 // cuánta gente llega a cada pregunta y cuántos mandan la solicitud. Lo cuenta
 // el navegador una vez por paso, página de entrada y sesión. No se guarda nada
 // personal: sólo el contador del día.
+//
+// «visto» y «empezo» (dic 2026) reemplazan a «que» («Abrieron el cotizador»), que
+// contaba a cualquiera que bajara una guía con el cotizador adentro. Las filas
+// viejas de «que» se quedan en la tabla pero ya no se suman.
 import type { Embudo, Paso } from "./embudo-compra"
 import { mayorPerdida } from "./embudo-compra"
+import { inicioConteo } from "./herramienta-uso"
 
 export const T_ASISTENTE = "hetna_asistente_paso"
 
-/** Preguntas del asistente (en orden) y lo que pasa dentro de ellas. */
-export const PREGUNTAS_ASISTENTE = ["que", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos"] as const
+/** Lo vieron, lo tocaron, las preguntas (en orden) y lo que pasa dentro de ellas. */
+export const PREGUNTAS_ASISTENTE = ["visto", "empezo", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos"] as const
 export const EXTRAS_ASISTENTE = ["enviada", "foto", "foto_ia", "foto_ia_usada", "archivo", "error_envio"] as const
 export const PASOS_ASISTENTE = [...PREGUNTAS_ASISTENTE, ...EXTRAS_ASISTENTE] as const
 export type PasoAsistente = (typeof PASOS_ASISTENTE)[number]
 
 export const NOMBRE_PASO: Record<PasoAsistente, string> = {
-  que: "Abrieron el cotizador (¿qué quieres hacer?)",
+  visto: "Vieron el cotizador",
+  empezo: "Empezaron (tocaron algo)",
   forma: "Forma",
   lugar: "Adentro o afuera",
   material: "Material",
@@ -73,19 +79,22 @@ export type FilaAsistente = { paso: string; origen: string; n: number }
 export type ResumenAsistente = {
   total: Embudo
   pasos: { paso: PasoAsistente; nombre: string; n: number }[]
-  por_origen: { origen: string; abrieron: number; datos: number; enviadas: number }[]
+  por_origen: { origen: string; vieron: number; empezaron: number; datos: number; enviadas: number }[]
+  /** Sólo si el conteo nuevo empezó a la mitad del periodo: primer día que se suma (AAAA-MM-DD). */
+  desde?: string
 }
 
 /** Arma el embudo con las filas (paso, origen, n) del periodo. */
 export function armarResumenAsistente(filas: FilaAsistente[]): ResumenAsistente {
   const suma = new Map<string, number>()
-  const origenes = new Map<string, { abrieron: number; datos: number; enviadas: number }>()
+  const origenes = new Map<string, { vieron: number; empezaron: number; datos: number; enviadas: number }>()
   for (const f of filas) {
     if (!pasoValido(f.paso)) continue
     const n = Number(f.n) || 0
     suma.set(f.paso, (suma.get(f.paso) || 0) + n)
-    const o = origenes.get(f.origen) || { abrieron: 0, datos: 0, enviadas: 0 }
-    if (f.paso === "que") o.abrieron += n
+    const o = origenes.get(f.origen) || { vieron: 0, empezaron: 0, datos: 0, enviadas: 0 }
+    if (f.paso === "visto") o.vieron += n
+    if (f.paso === "empezo") o.empezaron += n
     if (f.paso === "datos") o.datos += n
     if (f.paso === "enviada") o.enviadas += n
     origenes.set(f.origen, o)
@@ -93,7 +102,8 @@ export function armarResumenAsistente(filas: FilaAsistente[]): ResumenAsistente 
   const n = (p: PasoAsistente) => suma.get(p) || 0
   // Sólo los pasos por los que pasa todo el mundo; los demás van en la tabla.
   const pasos: Paso[] = [
-    { id: "que", nombre: "Abrieron el cotizador", n: n("que") },
+    { id: "visto", nombre: "Vieron el cotizador", n: n("visto") },
+    { id: "empezo", nombre: "Empezaron (tocaron algo)", n: n("empezo") },
     { id: "cantidad", nombre: "Llegaron a la cantidad", n: n("cantidad") },
     { id: "idea", nombre: "Llegaron a foto o descripción", n: n("idea") },
     { id: "datos", nombre: "Llegaron a sus datos", n: n("datos") },
@@ -104,17 +114,19 @@ export function armarResumenAsistente(filas: FilaAsistente[]): ResumenAsistente 
     pasos: PASOS_ASISTENTE.map((p) => ({ paso: p, nombre: NOMBRE_PASO[p], n: n(p) })),
     por_origen: [...origenes.entries()]
       .map(([origen, o]) => ({ origen, ...o }))
-      .filter((o) => o.abrieron || o.enviadas)
-      .sort((a, b) => b.abrieron - a.abrieron)
+      .filter((o) => o.vieron || o.enviadas)
+      .sort((a, b) => b.vieron - a.vieron)
       .slice(0, 20),
   }
 }
 
-export async function resumenAsistente(knex: any, desde: Date): Promise<ResumenAsistente> {
+export async function resumenAsistente(knex: any, periodo: Date): Promise<ResumenAsistente> {
   await asegurarTablaAsistente(knex)
+  const inicio = await inicioConteo(knex, T_ASISTENTE, "paso", "visto", periodo)
+  const desde = inicio.toISOString().slice(0, 10)
   const { rows } = await knex.raw(
     `SELECT paso, origen, sum(n)::int AS n FROM ${T_ASISTENTE} WHERE dia >= ?::date GROUP BY 1, 2`,
-    [desde.toISOString().slice(0, 10)]
+    [desde]
   )
-  return armarResumenAsistente(rows as FilaAsistente[])
+  return { ...armarResumenAsistente(rows as FilaAsistente[]), ...(inicio > periodo ? { desde } : {}) }
 }

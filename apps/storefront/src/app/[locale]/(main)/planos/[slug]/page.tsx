@@ -12,6 +12,7 @@ import { cajasRuedas, piezasPorPaso, svgArmado, svgExplotado, svgHoja, svgPaso }
 import { medidasDe, medidasDeConsulta, redimensionarQueQuepa } from "@/lib/planos/medidas"
 import { buscarPlano } from "@/lib/planos/fuente"
 import { MATERIALES_PLANO, type PiezaPlano } from "@/lib/planos/modelos"
+import { rutaCotizarPlano } from "@/lib/planos/cotizar"
 import { cotizarPlano } from "@/lib/planos/precio"
 import { pesos, type ConfigPrecios } from "@/lib/cotizador/estimador"
 import TalleresPlano from "@/components/hetna/planos/TalleresPlano"
@@ -160,6 +161,9 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
       return 1
     }
   })()
+  // «Pedir que me lo fabriquen» lleva el plano con sus medidas, uniones y lista de corte
+  const consultaPlano = ligaUniones(ranurado).slice(1)
+  const hrefCotizar = rutaCotizarPlano(pl, cot.ok ? cot : null, { ranurado, consulta: consultaPlano })
   const caja = "rounded-2xl border border-white/10 bg-[#1B2A42] p-4"
 
   return (
@@ -179,6 +183,29 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
             <TS>Vista previa de un borrador: todavía no está publicado. Apruébalo o recházalo en el panel (Planos IA).</TS>
           </p>
         ) : null}
+        {/* Lo primero que se ve: qué es, cuánto cuesta que lo fabriquen y cómo pedirlo (antes quedaba al final de la página) */}
+        <section className="mb-4 rounded-2xl border border-[#FFD3B0] bg-[#FFF8F1] p-4 print:hidden sm:p-5" data-testid="plano-precio">
+          <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[120px_minmax(0,1fr)_auto]">
+            <div className="rounded-xl bg-white p-1" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svgArmado(pl.piezas, pl.nombre, ruedas) }} />
+            <div className="min-w-0">
+              <p className="m-0 text-[18px] font-bold leading-tight text-[#142033]"><TS>{pl.nombre}</TS></p>
+              {cot.ok ? (
+                <>
+                  <p className="m-0 mt-1 text-[22px] font-extrabold leading-tight text-[#142033]">{pesos(cot.min)} – {pesos(cot.max)}</p>
+                  <p className="m-0 mt-0.5 text-[13px] text-[#40403A]"><TS>Kit cortado y lijado, listo para armar</TS> · <TS>aprox. con IVA, más envío</TS></p>
+                </>
+              ) : (
+                <p className="m-0 mt-1 text-[14px] text-[#40403A]"><TS>Los talleres te mandan su precio.</TS></p>
+              )}
+            </div>
+            <div className="col-span-2 flex flex-col gap-2 sm:col-span-1 sm:w-[240px]">
+              <LocalizedClientLink href={hrefCotizar} rel="nofollow" className="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#C2560A] px-5 text-center text-[16px] font-bold text-white" data-testid="plano-fabricar">
+                <TS>Pedir que me lo fabriquen</TS>
+              </LocalizedClientLink>
+              <a href="#descargar" className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] border border-[#142033] bg-white px-5 text-center text-[15px] font-bold text-[#142033]"><TS>Descargar el plano gratis</TS></a>
+            </div>
+          </div>
+        </section>
         <MedidasPlano key={`${m.ancho}-${m.fondo}-${m.alto}`} original={original} actual={m} ajustado={ajustado} />
         <div className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E4DC] bg-white p-3 text-[14px] print:hidden">
           <span className="font-bold text-[#142033]"><TS>Uniones:</TS></span>
@@ -321,11 +348,12 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
               locale={locale}
               factorMedida={factorMedida}
               medidaTexto={`${m.ancho} × ${m.fondo} × ${m.alto} mm`}
+              hrefCotizar={hrefCotizar}
             />
           </div>
         ) : null}
 
-        <section className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 print:hidden">
+        <section id="descargar" className="mt-6 grid scroll-mt-[120px] grid-cols-1 gap-4 lg:grid-cols-2 print:hidden">
           {/* Las descargas piden cuenta (gratis): sin sesión los DXF ni siquiera viajan al navegador */}
           <DescargaPlano slug={pl.slug} nombre={`${pl.nombre}${cambiado ? ` ${m.ancho}x${m.fondo}x${m.alto}` : ""}${ranurado ? " con ranuras" : ""}`} dxfs={cliente ? dxfs : []} conCuenta={!!cliente} correo={cliente?.email || ""} locale={locale} />
           <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-5">
@@ -341,7 +369,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
                 <p className="m-0 mt-1 text-[12px] text-[#6B6A63]"><TS>Precio de referencia de router CNC en México; el taller confirma el precio final. No incluye herrajes ni armado.</TS></p>
               </div>
             ) : null}
-            <LocalizedClientLink href="/cotizar" className="inline-flex w-fit items-center rounded-[12px] bg-[#142033] px-5 py-3 text-[15px] font-bold text-white">
+            <LocalizedClientLink href={hrefCotizar} rel="nofollow" className="inline-flex w-fit items-center rounded-[12px] bg-[#142033] px-5 py-3 text-[15px] font-bold text-white">
               <TS>Pedir que me lo fabriquen</TS>
             </LocalizedClientLink>
             <LocalizedClientLink href="/planos" className="text-[14px] font-semibold text-[#B34D07]"><TS>Ver más planos →</TS></LocalizedClientLink>

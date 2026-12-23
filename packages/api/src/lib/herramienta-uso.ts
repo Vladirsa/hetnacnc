@@ -4,6 +4,10 @@
 // Cada evento cuenta una vez por herramienta y sesión del navegador. No se
 // guarda nada personal: sólo el contador del día.
 //
+// «abrio» (dic 2026) cuenta con el primer gesto de una persona. Antes se guardaba
+// «vista» al cargar la página y contaba también a los robots; esas filas se quedan
+// en la tabla pero ya no se suman (ver inicioConteo).
+//
 // El tablero de la semana (lib/tablero-ventas.ts) lo cruza con los correos de
 // "Mándamelo por correo" y con las solicitudes de fabricación que hicieron esas
 // personas, para ver qué herramienta termina en trabajo.
@@ -12,8 +16,8 @@ import { HERRAMIENTAS } from "./herramienta-correo"
 import { T_SOLICITUD } from "./licitacion"
 
 export const T_USO = "hetna_herramienta_uso"
-// diseno: cambió algo del panel o subió un archivo; precio: vio el precio aproximado
-export const EVENTOS_USO = ["vista", "diseno", "precio", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
+// abrio: una persona la abrió; diseno: cambió algo del panel o subió un archivo; precio: vio el precio aproximado
+export const EVENTOS_USO = ["abrio", "diseno", "precio", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
 export type EventoUso = (typeof EVENTOS_USO)[number]
 
 let listo = false
@@ -42,21 +46,38 @@ export async function contarUso(knex: any, herramienta: string, evento: EventoUs
   )
 }
 
-export type FilaUso = { herramienta: string; solicitudes: number } & Record<EventoUso, number>
+/** `vista` = cuántas personas la abrieron (evento «abrio»). */
+export type FilaUso = { herramienta: string; solicitudes: number; vista: number } & Record<Exclude<EventoUso, "abrio">, number>
 
 /**
- * Uso por herramienta desde `desde`, con las solicitudes de fabricación que
+ * Desde cuándo sumar: si el conteo nuevo (sólo personas) empezó dentro del periodo,
+ * desde ese día. Así no se mezclan aperturas de antes y de ahora en un mismo embudo.
+ */
+export async function inicioConteo(knex: any, tabla: string, columna: string, valor: string, desde: Date): Promise<Date> {
+  const { rows } = await knex.raw(`SELECT min(dia)::text AS dia FROM ${tabla} WHERE ${columna} = ?`, [valor])
+  const inicio = rows?.[0]?.dia ? new Date(`${rows[0].dia}T00:00:00Z`) : null
+  return inicio && inicio > desde ? inicio : desde
+}
+
+/** Primer día que suma resumenUso para un periodo que empieza en `desde`. */
+export async function inicioUso(knex: any, desde: Date): Promise<Date> {
+  await asegurarTablaUso(knex)
+  return inicioConteo(knex, T_USO, "evento", "abrio", desde)
+}
+
+/**
+ * Uso por herramienta en el periodo, con las solicitudes de fabricación que
  * mandaron quienes se mandaron su diseño por correo (después de mandárselo).
  */
-export async function resumenUso(knex: any, desde: Date, logger?: any): Promise<FilaUso[]> {
-  await asegurarTablaUso(knex)
+export async function resumenUso(knex: any, periodo: Date, logger?: any): Promise<FilaUso[]> {
+  const desde = await inicioUso(knex, periodo)
   const filas = new Map<string, FilaUso>()
   const fila = (h: string) => {
-    if (!filas.has(h)) filas.set(h, { herramienta: h, solicitudes: 0, ...(Object.fromEntries(EVENTOS_USO.map((e) => [e, 0])) as Record<EventoUso, number>) })
+    if (!filas.has(h)) filas.set(h, { herramienta: h, solicitudes: 0, vista: 0, diseno: 0, precio: 0, descarga: 0, cotizar: 0, fabricar: 0, correo: 0, cam: 0 })
     return filas.get(h)!
   }
   const { rows } = await knex.raw(`SELECT herramienta, evento, sum(n)::int AS n FROM ${T_USO} WHERE dia >= ?::date GROUP BY 1, 2`, [desde.toISOString().slice(0, 10)])
-  for (const r of rows) if ((EVENTOS_USO as readonly string[]).includes(r.evento)) fila(r.herramienta)[r.evento as EventoUso] = Number(r.n) || 0
+  for (const r of rows) if ((EVENTOS_USO as readonly string[]).includes(r.evento)) fila(r.herramienta)[r.evento === "abrio" ? "vista" : (r.evento as Exclude<EventoUso, "abrio">)] = Number(r.n) || 0
   try {
     if ((await knex.schema.hasTable(T_SOLICITUD)) && (await knex.schema.hasTable(T_ESTIMADO))) {
       const s = await knex.raw(

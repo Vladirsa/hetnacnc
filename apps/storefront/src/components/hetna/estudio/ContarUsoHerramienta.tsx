@@ -1,13 +1,14 @@
 "use client"
 
-// Cuenta el uso de la herramienta abierta (lib/generador/uso.ts): la visita al
-// abrirla, el primer cambio que hace la persona (diseñó), las descargas (cualquier <a download> que la herramienta dispare) y
+// Cuenta el uso de la herramienta abierta (lib/generador/uso.ts): que una persona
+// la abrió (con su primer gesto, no al cargar: así no cuentan los robots), el primer cambio que hace la persona (diseñó), las descargas (cualquier <a download> que la herramienta dispare) y
 // lo que avisan Cotizar, Fabrícamelo, CAM y "Mándamelo por correo". Cada cosa
 // cuenta una vez por herramienta y por sesión del navegador: el número dice
 // cuánta gente lo hizo, no cuántos clics. No se manda nada personal.
 import { useEffect } from "react"
 
 import { EVENTOS_USO, EVENTO_USO, type EventoUso } from "@/lib/generador/uso"
+import { alPrimerGesto } from "@/lib/hetna/primer-gesto"
 
 function contar(herramienta: string, evento: EventoUso) {
   try {
@@ -27,10 +28,19 @@ function contar(herramienta: string, evento: EventoUso) {
 
 export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
   useEffect(() => {
-    contar(herramienta, "vista")
+    // Lo que pase antes del primer gesto (p. ej. el precio ya visible al abrir) espera
+    let hayPersona = false
+    const enEspera = new Set<EventoUso>()
+    const quitarGesto = alPrimerGesto(() => {
+      hayPersona = true
+      contar(herramienta, "abrio")
+      enEspera.forEach((ev) => contar(herramienta, ev))
+    })
     const alAvisar = (e: Event) => {
       const ev = (e as CustomEvent).detail
-      if ((EVENTOS_USO as readonly string[]).includes(ev)) contar(herramienta, ev as EventoUso)
+      if (!(EVENTOS_USO as readonly string[]).includes(ev)) return
+      if (hayPersona) contar(herramienta, ev as EventoUso)
+      else enEspera.add(ev as EventoUso)
     }
     // las herramientas descargan creando un <a download> y dándole clic
     const alClic = (e: MouseEvent) => {
@@ -54,6 +64,7 @@ export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
     document.addEventListener("input", alCambiar, true)
     document.addEventListener("click", alElegir, true)
     return () => {
+      quitarGesto()
       window.removeEventListener(EVENTO_USO, alAvisar)
       document.removeEventListener("click", alClic, true)
       document.removeEventListener("change", alCambiar, true)

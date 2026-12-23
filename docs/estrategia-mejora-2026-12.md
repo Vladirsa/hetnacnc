@@ -1,84 +1,57 @@
-# Estrategia de mejora: dónde se pierden las ventas (revisión del 22 dic 2026)
+# Informe y estrategia de mejora (23 dic 2026)
 
-Fuentes: resultados internos de HETNA (30 días a 22 dic), Informe panorámico de Analytics (23 nov a 20 dic) y Search Console (3 meses, 21 sep a 20 dic).
+Reemplaza la revisión del 22 dic. Fuentes: panel de resultados (30 días al 23 dic), Analytics (24 nov a 21 dic) y Search Console (3 meses al 21 dic). Son cifras chicas y los periodos no coinciden.
 
-Advertencia sobre los datos: son cifras chicas (263 usuarios, 349 clics), así que un solo cliente mueve los porcentajes. Los periodos de las tres fuentes no coinciden. Algunos conteos del cotizador no cuadran entre sí (más gente en «Tamaño» que en «Forma»), lo que sugiere que parte de los eventos no se registra. Lo que sigue son hipótesis hasta probarlas en pantalla.
+## Conclusión
 
-## Lo que va bien
+Ya llega gente y ya pide trabajos; falta quien les dé precio. De 11 solicitudes, 8 se quedaron sin propuesta, y sólo 3 de 17 talleres registrados pueden cotizar. Traer más visitas no trae más ventas mientras eso no cambie.
 
-- **Crece rápido en Google.** Clics por periodo de 30 días: 11, luego 57, luego 281. Impresiones: 119, 1,403 y 13,686. Es 5 veces más cada mes.
-- **La gente se queda.** Tiempo medio de interacción: 303 s (5 min).
-- **ChatGPT es la primera fuente de usuarios nuevos** (86 usuarios, 109 sesiones), por encima de Google orgánico (58). Casi nadie lo aprovecha a propósito.
-- **Los generadores gratis son el imán.** `/mx` (22% de CTR, 64 clics), letreros (20 clics, posición 4.9), esferas navideñas y letras 3D.
-- **Planos de muebles gratis** atraen más gente (25 usuarios en español y 21 en inglés) que el diseñador de muebles (16).
+## Correcciones a la revisión anterior
 
-## Dónde se pierde el dinero (de mayor a menor)
+- **«5 veces más cada mes» en Google ya no es cierto.** La semana del 14 dic tuvo 43% menos impresiones y 30% menos clics que la del 30 nov (4,362 a 2,501 y 92 a 64). La causa no está confirmada.
+- **«El cotizador pierde al 99%» es sobre todo un error de conteo.** `AsistenteCotizar.tsx` cuenta «abrió» con cualquier desplazamiento en la página, y el asistente va dentro de guías y páginas de ciudad. En la página del cotizador, 4 de 37 llegaron a sus datos.
+- **Las aperturas de herramientas están infladas.** `ContarUsoHerramienta.tsx` cuenta al cargar, sin interacción. «Caja con juntas» pasó de 56 a 236 en tres días y Analytics vio 8 usuarios en cuatro semanas. Las páginas `/disenar/modelos-3d/[modelo]` suman todas a «Modelos 3D».
+- **Los 82 carritos con datos siguen en el embudo ya corregido**, y 49 eligieron forma de pago; Analytics vio a 5 personas en «Finalizar compra». No se sabe si son pruebas, repetidos o compradores.
 
-| # | Fuga | Dato | Qué se hace |
-|---|---|---|---|
-| 1 | **Pago de la tienda** | 135 carritos, **1 pedido**. El «82 llegaron al pago» estaba inflado (ver nota) | Trabas del checkout corregidas (22 dic); falta la compra de prueba real con cada método |
-| 2 | **Cotizador, primer paso** | 315 lo abrieron, **3** llegaron a «Cantidad» (1%). Entradas: corte láser 140, plasma 64 | Revisar que los eventos se registren; entrar directo con el servicio ya elegido y subir archivo o foto |
-| 3 | **Herramientas a fabricación** | 857 aperturas, 72 diseñan, 39 descargan o mandan, **0 solicitudes de fabricación** | «Mandar a fabricar» visible tras descargar, con captura de correo |
-| 4 | **Talleres que no responden** | 11 solicitudes, 3 con propuesta, **2%** de talleres respondió, 5.2 avisados en promedio | Avisar solo a talleres que trabajan ese material; recordatorios; seguimiento a mano |
-| 5 | **Alta de talleres** | 17 registrados, 9 confirman correo, 5 aceptan términos, 3 verifican tarjeta, 1 envía propuesta | Recordatorios por correo en cada paso |
-| 6 | **Modelos 3D a la medida** | 191 aperturas, **0 diseñan** | Revisar si funciona y si se entiende lo primero que se ve |
+## Datos
 
-### Casos concretos para esta semana
-- **HET-00009:** eligió taller hace 19 días y no paga. Llamar o escribir hoy.
-- **HET-00011, 12 y 13:** abiertas de 2 a 4 días sin ninguna propuesta. Avisar a mano a talleres que sí trabajen ese material.
-- Motivos de los que no cotizan: «No trabajo ese material» (2) y «Necesito más información» (2). Lo segundo se evita pidiendo medidas y material en la solicitud.
+| Embudo | Pasos |
+|---|---|
+| Solicitudes (30 días) | 11 recibidas, 3 con propuesta, 1 eligió taller, 0 pagadas |
+| Talleres (hoy) | 17 registrados, 9 con correo, 5 con términos, 3 con tarjeta, 1 con propuesta enviada |
+| Tienda (30 días) | 134 carritos, 82 con datos, 71 con envío, 49 con forma de pago, 1 pedido pagado |
+| Herramientas (30 días) | 1,073 aperturas, 79 diseñaron, 54 vieron precio, 43 descargaron o mandaron, 0 solicitudes |
 
-## Tráfico y búsqueda
+- **Canales (primera fuente, 273 usuarios):** ChatGPT 95, directo 72, Google 58, Facebook 22, Bing 16.
+- **Google por tipo de página (3 meses):** herramientas de diseño 95 clics con 8.1% de CTR; fichas del directorio 87 clics con 0.9%.
 
-- **Mucha búsqueda de talleres por su nombre.** Las consultas con clics incluyen Maqma Celaya, Tetragon Industrial, Partes para Moldes y Troqueles DC, Actra, Mapremec, Dittec, Metalaser Anubis y Lasermex. Son talleres buscando **su propia ficha**. Oportunidad: botón «¿Es tu taller? Reclámalo» en cada ficha del directorio y aviso por correo a los que aparecen.
-- **Páginas con muchas impresiones y casi ningún clic** (títulos y descripciones por mejorar):
-  - torno G96 y G97: 460 impresiones, 0 clics, posición 8.6
-  - talleres de Jalisco: 356 impresiones, 3 clics
-  - ficha zarquicnc: 238 impresiones, 1 clic
-  - corte láser de MDF en Tlaxcala: 205 impresiones, 2 clics, posición 6.3
-  - «cuánto cobrar por corte CNC»: 202 impresiones, 3 clics, posición 4.9
-- **Contenido duplicado entre países.** «Cuánto cobrar» existe en `/do/` y en `/mx/`. Revisar `canonical` y `hreflang` para que no compitan entre sí.
-- **Celular y computadora.** En computadora la posición promedio es 18.4 (página 2); en celular 10.3. Mejorar el título gana más clics que subir de lugar.
-- **Ruido en Analytics:** 57 sesiones vienen de `accounts.google.com` (el regreso del inicio de sesión de Google) y hay usuarios de Prineville y Boardman (centros de datos, casi seguro bots). Excluir ese referente y filtrar esas ciudades para que las cifras sean limpias.
+## Plan
 
-## Plan por semanas
+1. **Que ninguna solicitud se quede sin precio (esta semana).** Llamar a HET-00009 (20 días sin pagar; los recordatorios se acaban a los 21). Conseguir precio para HET-00011, 12 y 13. Regla: a las 24 h sin propuesta cotiza HETNA. Llamar a los talleres atorados. Revisar por qué los avisos a la app del Cotizador salen en 0 (`te-traemos-clientes.ts`).
+2. **Saber qué pasa en el pago (esta semana).** Contar personas distintas detrás de los carritos y hacer una compra real con cada método.
+3. **Medir bien (semana del 28 dic).** Contar el cotizador al tocarlo y las herramientas al usarlas. Excluir `accounts.google.com` y las visitas propias en Analytics.
+4. **Vender en planos y herramientas (28 dic a 10 ene).** En los planos, subir el precio del kit y mandar el plano con sus medidas al cotizador (hoy el botón abre `/cotizar` vacío). En herramientas, ofrecer el corte después de descargar.
+5. **Temporada.** Reyes hasta el 5 ene; San Valentín del 7 ene al 13 feb.
+6. **Automatizar (semana del 11 ene).** Informe semanal por Telegram y alerta a las 12 h sin precio. Los correos de carrito, alta, solicitudes sin respuesta y pago pendiente ya existen.
 
-**Semana 1 (urgente, pocas horas cada uno)**
-1. Prueba de compra completa con cada método de pago y revisión del pago. El recordatorio por correo ya es automático (a las 3 h y al día siguiente).
-2. Seguimiento a HET-00009 y a las tres abiertas.
-3. Excluir `accounts.google.com` como referente y filtrar bots en Analytics.
+Todavía no: anuncios pagados, más herramientas gratis ni otra ronda de títulos.
 
-**Semana 2: conversión del sitio**
-4. Cotizador: confirmar el registro de eventos y entrar con el servicio elegido.
-5. Herramientas: botón «Mandar a fabricar» y arreglar «Modelos 3D a la medida».
-6. Alta de talleres: recordatorios en cada paso.
+## Metas al 22 de enero
 
-**Semana 3 y 4: SEO y ChatGPT**
-7. Títulos y descripciones de las cinco páginas de arriba.
-8. «Reclama tu taller» en el directorio.
-9. Revisar `canonical` y `hreflang` entre países.
-10. Para que ChatGPT y Gemini citen el sitio: respuestas directas en la parte alta de cada página, datos estructurados y un `llms.txt`.
-11. Calendario de temporada con páginas y publicaciones por adelantado: Reyes, San Valentín, Día de las Madres, Día del Maestro. Lo navideño ya mostró que convierte (adornos con apellido: 27 aperturas y 11 descargas).
+| Qué | Hoy | Meta |
+|---|---|---|
+| Solicitudes con propuesta | 3 de 11 | 9 de cada 10 |
+| Talleres que pueden cotizar | 3 | 8 |
+| Solicitudes pagadas al mes | 0 | 2 |
+| Solicitudes desde herramientas y planos | 0 en herramientas | 5 |
+| Clics de Google en 28 días | 278 (al ritmo actual, 246) | 350 |
 
-## Automatizar el marketing (n8n)
+## Decisiones pendientes
 
-1. Correos a talleres en cada paso del alta (1, 3 y 7 días).
-2. Correo de carrito abandonado.
-3. Aviso a talleres afines (material y máquina) cuando entra una solicitud; recordatorio a las 24 h.
-4. Informe semanal automático con estos mismos números, sin exportar archivos a mano.
-5. Calendario de contenido por temporada con la Fábrica de contenido.
-
-## Cómo saber si funciona (metas a 30 días)
-
-- Pago: fijar la meta cuando el embudo corregido junte 2 semanas de datos.
-- Cotizador: de 1% a 15% que pasan del primer paso.
-- Talleres que responden: de 2% a 20%.
-- Solicitudes de fabricación desde herramientas: de 0 a 10.
-- Clics de Google: de 281 a 500 al mes.
+1. ¿HETNA cotiza cuando nadie más lo hace? Recomendación: sí.
+2. ¿Permitir la primera propuesta de un taller sin tarjeta y pedirla cuando el cliente lo elija? Recomendación: sí.
 
 ## Nota: revisión del pago (22 dic 2026)
-
-**El 82 no eran 82 personas pagando.** Medusa le pone a cada carrito nuevo una dirección con sólo el país, y el correo de la cuenta si el cliente tiene sesión. El embudo contaba eso como «llegó al pago». Analytics vio 5 usuarios en «Finalizar compra» en un periodo parecido. Todo apunta a que el problema grande está antes: la gente agrega al carrito y no abre el checkout (Analytics sólo ve a quien acepta cookies, así que es una pista, no un conteo exacto). No hay 82 correos de compradores por recuperar.
 
 Trabas reales que se encontraron y corrigieron en el código:
 
