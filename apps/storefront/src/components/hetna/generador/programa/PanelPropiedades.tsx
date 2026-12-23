@@ -2,7 +2,7 @@
 
 // Panel derecho de Cuarto completo: el mueble elegido, el cuarto (forma, ventanas y puertas)
 // y todo el proyecto (tablero, grosor, herrajes). Se separó de ProgramaMuebles.tsx.
-import type { Dispatch, SetStateAction } from "react"
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
 
 import { COLORES_ACC, esAccesorio, hexValido } from "@/lib/generador/accesorios"
 import { type ModeloCocina, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -19,8 +19,10 @@ import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
 import { RecorteCostados } from "./RecorteCostados"
 import { ReglasCuarto } from "./ReglasCuarto"
+import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
 
+const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 export const CORTO_PARED: Record<Pared, string> = { A: "Fondo", izq: "Izquierda", der: "Derecha", isla: "Isla" }
 
 // tipos de tablero para todo el proyecto (la melamina escoge además su color)
@@ -33,6 +35,9 @@ const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string)
 ]
 
 type Props = {
+  precio: { total: number; tableros: number; herrajes: number; hojas: number; aparte: string[] }
+  nMuebles: number
+  alDescargar: () => void
   paneles: Paneles
   setPaneles: Dispatch<SetStateAction<Paneles>>
   estirar: Estirar
@@ -78,7 +83,13 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }: Props) {
+export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, nMuebles, alDescargar }: Props) {
+  const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
+  // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
+  const idSel = sel?.id
+  useEffect(() => {
+    if (idSel) setPestana("mueble")
+  }, [idSel])
   return (
     <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades">
       <div
@@ -96,6 +107,8 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
         title="Arrastra para ensanchar (doble clic: ancho normal)"
       />
       <div className="p-3 lg:h-full lg:overflow-y-auto">
+      <PestanasPanel etiqueta="Propiedades" activa={pestana} cambiar={setPestana} lista={[{ id: "mueble", nombre: "Mueble" }, { id: "cuarto", nombre: "Cuarto" }, { id: "material", nombre: "Material" }, { id: "costo", nombre: "Costo" }]} />
+      <HojaPestana id="mueble" activa={pestana}>
       {sel && selModelo && pzSel && (
         <section className="mb-4 space-y-3 rounded-[12px] border border-[#FF6A1A]/60 bg-[#1A1410] p-3" aria-label="Pieza elegida">
           <div>
@@ -294,8 +307,10 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
           Toca un mueble en el 3D o en los planos para cambiar sus medidas, su frente, sus repisas y su pared.
         </p>
       )}
+      </HojaPestana>
 
-      <section className="space-y-3 border-t border-[#1F2937] pt-4" aria-label="El cuarto">
+      <HojaPestana id="cuarto" activa={pestana}>
+      <section className="space-y-3" aria-label="El cuarto">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">El cuarto</h2>
         <div>
           <span className={SUBTITULO}>Forma del cuarto</span>
@@ -413,8 +428,10 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
           </div>
         </div>
       </section>
+      </HojaPestana>
 
-      <section className="mt-4 space-y-3 border-t border-[#1F2937] pt-4">
+      <HojaPestana id="material" activa={pestana}>
+      <section className="space-y-3" aria-label="Todo el proyecto">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
         <div>
           <span className={SUBTITULO}>Tablero</span>
@@ -485,6 +502,25 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
         </label>
         <Medida etiqueta="Altura de los altos (desde el piso)" valor={alturaAltos} min={900} max={2200} cambiar={(n) => cambiarDoc(() => ({ alturaAltos: n }))} />
       </section>
+      </HojaPestana>
+      <HojaPestana id="costo" activa={pestana}>
+        <section className="space-y-3" aria-label="Costo" data-testid="costo-cuarto">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Tableros y herrajes, aprox.</p>
+            <p className="text-[26px] font-black leading-tight text-white">{pesos(precio.total)}</p>
+          </div>
+          <dl className="space-y-1.5 text-[13px] text-[#C9D2E0]">
+            <div className="flex justify-between gap-2"><dt>Tableros ({precio.hojas} {precio.hojas === 1 ? "hoja" : "hojas"} aprox.)</dt><dd className="font-semibold text-white">{pesos(precio.tableros)}</dd></div>
+            <div className="flex justify-between gap-2"><dt>Herrajes y accesorios</dt><dd className="font-semibold text-white">{pesos(precio.herrajes)}</dd></div>
+            {m.cantoMetros > 0 && <div className="flex justify-between gap-2"><dt>Canto de PVC</dt><dd className="font-semibold text-white">{m.cantoMetros} m</dd></div>}
+            <div className="flex justify-between gap-2"><dt>Muebles</dt><dd className="font-semibold text-white">{nMuebles}</dd></div>
+            <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
+          </dl>
+          {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio, se cotiza aparte: {precio.aparte.join(", ")}.</p>}
+          <p className="text-[11px] leading-snug text-[#8A97AB]">Es sólo material: no lleva mano de obra, instalación ni ganancia. Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
+          <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
+        </section>
+      </HojaPestana>
       {(escena.avisos.length > 0 || m.errores.length > 0 || avisosGrosor.length > 0) && (
         <section className="mt-4 space-y-1.5 border-t border-[#1F2937] pt-3" aria-label="Avisos">
           {[...m.errores, ...avisosGrosor, ...escena.avisos].map((a, i) => (
