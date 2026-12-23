@@ -44,7 +44,7 @@ import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
 
 const Mueble3D = dynamic(() => import("../Mueble3D"), { ssr: false, loading: () => <div className="grid h-full place-items-center text-[13px] text-[#8A97AB]">Cargando el 3D…</div> })
 const PlanoEscena = dynamic(() => import("./PlanoEscena"), { ssr: false })
-const GeneradorTableros = dynamic(() => import("../GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
+const GeneradorTableros = dynamic(() => import("../GeneradorConPrecios").then((x) => x.GeneradorConPrecios), { ssr: false })
 
 // pestaña de la biblioteca que va con un diseño: la del primer mueble que no es hueco
 function tabDeItems(items: ItemEscena[]) {
