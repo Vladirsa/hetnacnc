@@ -1,12 +1,15 @@
 "use client"
 
 // «Precio al cliente»: el taller pone su mano de obra y su ganancia una vez y cada mueble le da
-// el precio de venta. Se guarda en este navegador, en el mismo lugar que el presupuesto del
+// el precio de venta. Se guarda en este navegador (y en la cuenta, si hay sesión), en el mismo lugar que el presupuesto del
 // editor pieza por pieza («hetna-presupuesto»), así los tres modos y el PDF dan el mismo número.
 import { useMemo, useState, useSyncExternalStore } from "react"
 
 import { PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
 import { type AjustesVenta, guardarVenta, numeroEscrito, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
+
+import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
+import type { EstadoCuenta } from "./useTallerCuenta"
 
 const oyentes = new Set<() => void>()
 const leer = () => {
@@ -22,8 +25,11 @@ function oir(f: () => void) {
     if (e.key === PRESUPUESTO_GUARDADO) f()
   }
   window.addEventListener("storage", otraPestana)
+  // lo que llegue de la cuenta
+  const soltar = alCambiarPrecios(f)
   return () => {
     oyentes.delete(f)
+    soltar()
     window.removeEventListener("storage", otraPestana)
   }
 }
@@ -44,6 +50,7 @@ export function useVenta(): { venta: AjustesVenta; enPdf: boolean; cambiar: (a: 
     try {
       window.localStorage.setItem(PRESUPUESTO_GUARDADO, JSON.stringify(f(deTexto(leer()))))
       oyentes.forEach((o) => o())
+      preciosCambiaron()
       return true
     } catch {
       return false
@@ -59,6 +66,14 @@ export const pesosVenta = (n: number) => `$${n.toLocaleString("es-MX", { maximum
 
 const CAMPO = "min-h-[44px] w-full rounded-[8px] border border-[#2A3546] bg-[#121923] px-2 text-right font-mono text-[16px] text-white outline-none focus:border-[#F07A1A] lg:min-h-[36px] lg:text-[13px]"
 
+const NOTA: Record<EstadoCuenta, string> = {
+  leyendo: "",
+  "sin-cuenta": "Se guardan en este navegador; con tu sesión abierta se guardan en tu cuenta.",
+  guardando: "Guardando en tu cuenta…",
+  guardado: "Se guardan en tu cuenta: valen en cualquier equipo.",
+  fallo: "Se guardaron en este navegador; no se pudo guardar en tu cuenta. Se intenta otra vez al volver a abrir.",
+}
+
 type Props = {
   /** Costo del material ya sumado (tableros, canto y herrajes). */
   material: number
@@ -70,6 +85,7 @@ type Props = {
 
 export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
   const { venta, enPdf, cambiar, ponerEnPdf } = useVenta()
+  const cuenta = useCuentaPrecios()
   // lo que se está tecleando, tal cual; null: se enseña lo guardado
   const [mo, setMo] = useState<string | null>(null)
   const [mg, setMg] = useState<string | null>(null)
@@ -137,7 +153,7 @@ export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
       )}
       {faltan > 0 && <p className="m-0 rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{faltan === 1 ? "Hay 1 cosa sin precio" : `Hay ${faltan} cosas sin precio`}: no está sumada y el precio al cliente sale más bajo de lo real.</p>}
       {fallo && <p role="alert" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">Este navegador no dejó guardar: el cambio se pierde al cerrar la página.</p>}
-      <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: se guardan en este navegador y valen para todos tus muebles y para el Presupuesto PDF de Un mueble y Diseño libre.</p>
+      <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: valen para todos tus muebles y para el Presupuesto PDF. <span role="status" data-testid="venta-cuenta">{NOTA[cuenta]}</span></p>
     </section>
   )
 }

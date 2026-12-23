@@ -9,9 +9,10 @@
 // abrirlo (generador/GeneradorConPrecios.tsx) o después de cerrarlo.
 import { useEffect, useSyncExternalStore } from "react"
 
-import { PRECIOS_GUARDADOS } from "@/lib/generador/presupuestoMueble"
+import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
 import { guardarTallerEnCuenta } from "@/lib/muebles/accionesTaller"
-import { LLAVE_NOTA_PRECIOS, type NotaPrecios, type Precios, aplicar, diferencia, juntarPrecios, notaPreciosValida, preciosValidos } from "@/lib/muebles/preciosCuenta"
+import { LLAVE_NOTA_PRECIOS, type NotaPrecios, type Precios, aplicar, diferencia, notaPreciosValida, preciosValidos } from "@/lib/muebles/preciosCuenta"
+import { juntarConVenta, separar, ventaACuenta, ventaDeCuenta } from "@/lib/muebles/ventaCuenta"
 
 import { type EstadoCuenta, leerCuenta } from "./useTallerCuenta"
 
@@ -30,7 +31,15 @@ function escribir(llave: string, x: unknown): boolean {
     return false
   }
 }
-const leer = () => preciosValidos(leerDe(PRECIOS_GUARDADOS))
+/** Los precios del material y, con claves «v:», la mano de obra y la ganancia (lib/muebles/ventaCuenta.ts). */
+const leer = (): Precios => ({ ...separar(preciosValidos(leerDe(PRECIOS_GUARDADOS))).precios, ...ventaACuenta(leerDe(PRESUPUESTO_GUARDADO)) })
+function escribirTodo(p: Precios): boolean {
+  const { precios, venta } = separar(p)
+  const presupuesto = leerDe(PRESUPUESTO_GUARDADO)
+  // sólo se toca el presupuesto si cambia algo de lo que viaja
+  if (Object.keys(diferencia(ventaACuenta(presupuesto), venta)).length && !escribir(PRESUPUESTO_GUARDADO, ventaDeCuenta(presupuesto, venta))) return false
+  return escribir(PRECIOS_GUARDADOS, precios)
+}
 const leerNota = () => notaPreciosValida(leerDe(LLAVE_NOTA_PRECIOS))
 const ponerNota = (n: NotaPrecios) => escribir(LLAVE_NOTA_PRECIOS, n)
 
@@ -49,9 +58,9 @@ let ultima = 0
 /** Pone aquí los precios de la cuenta. No hace nada si el editor está abierto (tiene su copia). */
 function recibir(cuenta: string, alla: Precios) {
   const aqui = leer()
-  const nuevos = juntarPrecios({ nota: leerNota(), cuenta, aqui, alla })
+  const nuevos = juntarConVenta({ nota: leerNota(), cuenta, aqui, alla })
   if (Object.keys(diferencia(aqui, nuevos)).length) {
-    if (!escribir(PRECIOS_GUARDADOS, nuevos)) return
+    if (!escribirTodo(nuevos)) return
     alPrecios.forEach((f) => f())
   }
   ponerNota({ cuenta, base: alla })
@@ -138,11 +147,13 @@ export function preciosCambiaron() {
 /** El editor pieza por pieza se abrió: mientras, no se le cambian los precios por debajo. */
 export function editorAbierto(): () => void {
   editores++
-  let visto = window.localStorage.getItem(PRECIOS_GUARDADOS)
+  // también la mano de obra y la ganancia, que el editor guarda en su presupuesto
+  const foto = () => JSON.stringify(leer())
+  let visto = foto()
   const revisar = () => {
     // el editor guarda después de su propio evento
     setTimeout(() => {
-      const ahora = window.localStorage.getItem(PRECIOS_GUARDADOS)
+      const ahora = foto()
       if (ahora === visto) return
       visto = ahora
       preciosCambiaron()
