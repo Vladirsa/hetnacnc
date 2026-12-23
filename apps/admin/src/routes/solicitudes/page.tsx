@@ -7,7 +7,7 @@
 // la revisa en LICITACION_REVISION_HORAS (24 h), se aprueba sola. "Pedir
 // información al cliente" detiene ese reloj: si nadie la aprueba o cancela, se
 // aprueba sola LICITACION_INFO_HORAS (72 h) después de la última petición.
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 
 import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
@@ -100,6 +100,22 @@ async function api<T>(ruta: string, cuerpo?: unknown): Promise<T> {
   return d
 }
 
+// Mismos topes que el servidor (packages/api/src/lib/licitacion.ts: EXT_ARCHIVO_SOLICITUD y MAX_*)
+const ACEPTA = ".dxf,.dwg,.svg,.ai,.eps,.pdf,.cdr,.stl,.step,.stp,.iges,.igs,.3mf,.obj,.f3d,.skp,.png,.jpg,.jpeg,.webp,.heic,.zip,.rar,.7z"
+const MAX_ARCHIVOS = 5
+const MAX_MB = 100
+
+/** Por la tienda (mismo dominio): revisa el contenido y el antivirus, y lo guarda en privado. */
+async function subirArchivo(f: File): Promise<{ clave: string; nombre: string; tamano: number }> {
+  if (f.size > MAX_MB * 1024 * 1024) throw new Error(`«${f.name}» pesa más de ${MAX_MB} MB.`)
+  const fd = new FormData()
+  fd.append("archivo", f)
+  const r = await fetch("/api/solicitud-archivo", { method: "POST", body: fd }).catch(() => null)
+  const d = (await r?.json().catch(() => ({}))) as { clave?: string; nombre?: string; tamano?: number; message?: string } | undefined
+  if (!r?.ok || !d?.clave) throw new Error(`«${f.name}»: ${d?.message || "no se pudo subir. Intenta de nuevo."}`)
+  return { clave: d.clave, nombre: d.nombre || f.name, tamano: d.tamano || f.size }
+}
+
 const fecha = (s: string | null) => (s ? new Date(s).toLocaleString("es-MX") : "—")
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2 })}`
 const C = {
@@ -142,7 +158,8 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
   const [interna, setInterna] = useState(false)
   const [decision, setDecision] = useState("")
   const [ocupado, setOcupado] = useState(false)
-  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  // arriba: junto al botón «Agregar archivo»; los demás avisos van al final de la tarjeta
+  const [msg, setMsg] = useState<{ ok: boolean; t: string; arriba?: boolean } | null>(null)
   const t = s.trabajo || {}
   const wa = soloDigitos(s.contacto?.whatsapp || s.contacto?.telefono)
   // Datos de la solicitud y lo que el asistente puso en la descripción, sin repetir
@@ -170,6 +187,32 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
       alCambiar()
     } catch (e) {
       setMsg({ ok: false, t: (e as Error).message })
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  const selArchivo = useRef<HTMLInputElement>(null)
+  const nArchivos = (t.archivos || []).length
+  const terminada = ["cerrada", "cancelada"].includes(s.etapa) || !!t.archivos_borrados_en
+  const agregarArchivos = async (elegidos: File[]) => {
+    if (!elegidos.length) return
+    const libres = MAX_ARCHIVOS - nArchivos
+    if (elegidos.length > libres) return setMsg({ arriba: true, ok: false, t: `Caben ${libres} más (máximo ${MAX_ARCHIVOS} por solicitud). Si son más, júntalos en un ZIP.` })
+    if (!window.confirm(`¿Agregar ${elegidos.map((f) => `«${f.name}»`).join(", ")} a ${s.folio}? Lo verán el cliente y los talleres que pueden cotizar.`)) return
+    setOcupado(true)
+    try {
+      const subidos: Awaited<ReturnType<typeof subirArchivo>>[] = []
+      for (const f of elegidos) {
+        setMsg({ arriba: true, ok: true, t: `Subiendo «${f.name}»…` })
+        subidos.push(await subirArchivo(f))
+      }
+      const r = await api<{ agregados: string[]; avisados: number }>(`/${s.id}/accion`, { accion: "agregar_archivos", archivos: subidos })
+      setMsg({ arriba: true, ok: true, t: `Listo, se agregó: ${r.agregados.join(", ")}. ${r.avisados ? `Se mandó aviso a ${r.avisados} ${r.avisados === 1 ? "taller" : "talleres"}.` : "Aún no hay talleres a quienes avisar."}` })
+      setDet(null)
+      alCambiar()
+    } catch (e) {
+      setMsg({ arriba: true, ok: false, t: (e as Error).message })
     } finally {
       setOcupado(false)
     }
@@ -350,7 +393,27 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
         <button type="button" style={boton("normal")} onClick={() => setAbierta(!abierta)}>
           {abierta ? "Ocultar detalle" : "Historial, propuestas y archivos"}
         </button>
+        {!terminada && nArchivos < MAX_ARCHIVOS && (
+          <>
+            <input
+              ref={selArchivo}
+              type="file"
+              multiple
+              accept={ACEPTA}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const xs = Array.from(e.target.files || [])
+                e.target.value = ""
+                void agregarArchivos(xs)
+              }}
+            />
+            <button type="button" disabled={ocupado} style={{ ...boton("normal"), opacity: ocupado ? 0.6 : 1 }} onClick={() => selArchivo.current?.click()}>
+              📎 Agregar archivo
+            </button>
+          </>
+        )}
       </div>
+      {msg?.arriba && <p role="status" style={{ margin: "10px 0 0", fontSize: 13, color: msg.ok ? C.verde : C.rojo }}>{msg.t}</p>}
 
       {abierta && (
         <div style={{ marginTop: 12, borderTop: `1px solid ${C.borde}`, paddingTop: 12 }}>
@@ -455,7 +518,7 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
           )}
         </div>
       )}
-      {msg && <p style={{ margin: "10px 0 0", fontSize: 13, color: msg.ok ? C.verde : C.rojo }}>{msg.t}</p>}
+      {msg && !msg.arriba && <p style={{ margin: "10px 0 0", fontSize: 13, color: msg.ok ? C.verde : C.rojo }}>{msg.t}</p>}
     </div>
   )
 }

@@ -14,6 +14,10 @@
 //                                                lib/solicitud-archivo-whatsapp). No borra el
 //                                                archivo del almacenamiento, sólo lo
 //                                                desvincula de esta solicitud.
+//   { accion: "agregar_archivos", archivos: [{ clave, nombre, tamano }] }
+//                                              → archivos que el cliente mandó por otro lado
+//                                                (correo…). Antes se suben con
+//                                                /store/solicitud-archivos, que los revisa.
 //   { accion: "difundir_redes" }               → anuncio en redes y Telegram (Social Hub) para
 //                                                que más talleres se registren y coticen. Para
 //                                                las que el cliente no marcó la casilla: HETNA
@@ -26,6 +30,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { ErrorArchivos, agregarArchivosHetna } from "../../../../../lib/archivos-cliente"
 import { aprobarSolicitud, publicarSolicitudEnRedes, sePuedeDifundir } from "../../../../../lib/difusion"
 import { T_SOLICITUD, boton, esc, folioTexto, ligaPropuestas, marco } from "../../../../../lib/licitacion"
 import { sendEmail } from "../../../../../lib/resend"
@@ -33,7 +38,7 @@ import { ETAPAS, type Etapa, anotar, asegurarSeguimiento, cambiarEtapa, etapaDe 
 import { propuestaElegida } from "../../../../../lib/licitacion-cobro"
 import { avisarLiquidacion } from "../../../../../lib/liquidacion-aviso"
 
-type Body = { accion?: string; etapa?: string; nota?: string; interna?: boolean; decision?: string; clave?: string }
+type Body = { accion?: string; etapa?: string; nota?: string; interna?: boolean; decision?: string; clave?: string; archivos?: unknown }
 
 const DECISION: Record<string, string> = {
   liberar: "HETNA resolvió el problema a favor del taller: se le libera el pago.",
@@ -121,6 +126,15 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
       if (!nota) return res.status(400).json({ message: "Escribe la nota." })
       await anotar(knex, s.id, "hetna", nota, !b.interna)
       return res.json({ ok: true })
+    }
+    case "agregar_archivos": {
+      try {
+        return res.json({ ok: true, ...(await agregarArchivosHetna(knex, s.id, b.archivos, logger)) })
+      } catch (e) {
+        if (e instanceof ErrorArchivos) return res.status(e.status).json({ message: e.message })
+        logger.error(`[hetna-solicitudes] agregar archivos a ${folio}: ${(e as Error).message}`)
+        return res.status(500).json({ message: "No se pudo agregar el archivo. Intenta de nuevo." })
+      }
     }
     case "quitar_archivo": {
       const clave = String(b.clave || "")

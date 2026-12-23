@@ -5,7 +5,7 @@ jest.mock("../push", () => ({ pushATalleres: async (_k: any, ids: string[]) => v
 const notas: string[] = []
 jest.mock("../seguimiento", () => ({ anotar: async (_k: any, _id: string, _q: string, nota: string) => void notas.push(nota) }))
 
-import { agregarArchivosCliente, leerArchivos } from "../archivos-cliente"
+import { agregarArchivosCliente, agregarArchivosHetna, leerArchivos } from "../archivos-cliente"
 
 const clave = (n: number, nombre = "a.dxf") => `solicitudes/2026-12/${String(n).padStart(24, "a")}/${nombre}`
 const TOKEN = "t".repeat(40)
@@ -40,7 +40,7 @@ describe("agregar archivos desde la liga del cliente", () => {
 
   it("suma el DXF sin tocar lo que ya había, lo anota y avisa a quien ya bajó o cotizó, una vez", async () => {
     const { knex, guardado } = base(abierta(), [clave(1)], { propuestas: [{ id: "p1", seller_id: "A" }], bajaron: [{ actor_id: "A" }, { actor_id: "B" }] })
-    expect(await agregarArchivosCliente(knex, TOKEN, [{ clave: clave(1), nombre: "divisor.dxf", tamano: 9 }])).toEqual({ agregados: ["divisor.dxf"], total: 2 })
+    expect(await agregarArchivosCliente(knex, TOKEN, [{ clave: clave(1), nombre: "divisor.dxf", tamano: 9 }])).toEqual({ agregados: ["divisor.dxf"], total: 2, avisados: 2 })
     expect(guardado.trabajo.archivos.map((a: any) => a.nombre)).toEqual(["foto.png", "divisor.dxf"])
     expect(guardado.trabajo).toMatchObject({ descripcion: "x", tiene_archivo: "Tengo archivo profesional" })
     expect(notas).toEqual(["Agregó el archivo «divisor.dxf»."])
@@ -52,6 +52,12 @@ describe("agregar archivos desde la liga del cliente", () => {
     const { knex, guardado } = base(sol, [clave(1)])
     await agregarArchivosCliente(knex, TOKEN, [{ clave: clave(1) }])
     expect(guardado.trabajo.archivos.map((a: any) => a.solo_elegido)).toEqual([true, true])
+  })
+  it("desde el panel queda como agregado por HETNA, con los mismos límites", async () => {
+    const { knex } = base(abierta(), [clave(1)])
+    expect(await agregarArchivosHetna(knex, "s1", [{ clave: clave(1), nombre: "repisa.dxf" }])).toEqual({ agregados: ["repisa.dxf"], total: 2, avisados: 0 })
+    expect(notas).toEqual(["HETNA agregó el archivo «repisa.dxf»."])
+    await expect(agregarArchivosHetna(base(abierta(5), [clave(1)]).knex, "s1", [{ clave: clave(1) }])).rejects.toMatchObject({ status: 409 })
   })
   it("con taller elegido sólo le avisa a él", async () => {
     const { knex } = base({ ...abierta(), propuesta_elegida: "p2" }, [clave(1)], { propuestas: [{ id: "p1", seller_id: "A" }, { id: "p2", seller_id: "B" }] })
