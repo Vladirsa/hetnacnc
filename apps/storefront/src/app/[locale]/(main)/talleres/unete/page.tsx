@@ -12,6 +12,7 @@ import {
 } from "@/components/hetna/taller/ParaTalleres"
 import { AvisoReclamarPerfil } from "@/components/hetna/taller/AvisoReclamarPerfil"
 import { GuardarInvitacion } from "@/components/hetna/taller/GuardarInvitacion"
+import { AvisoTrabajo } from "@/components/hetna/taller/AvisoTrabajo"
 import { ComparativaComisiones, comisiones, textoComision } from "@/components/hetna/taller/ComparativaComisiones"
 import { LoQueDebesSaber } from "@/components/hetna/taller/LoQueDebesSaber"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
@@ -79,6 +80,7 @@ export default async function UneteTallerPage() {
       <Suspense fallback={null}>
         <AvisoReclamarPerfil />
         <GuardarInvitacion />
+        <AvisoTrabajo />
       </Suspense>
       {/* Hero */}
       <section className="bg-[#142033] text-white">
