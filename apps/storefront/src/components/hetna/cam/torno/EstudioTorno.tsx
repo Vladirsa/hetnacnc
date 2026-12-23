@@ -22,7 +22,9 @@ import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
+import { aplanar, documentoValido } from "@/lib/disenador/geometria"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
+import { elegirSilueta, siluetaASegmentos, type PuntoSilueta } from "@/lib/torno/silueta"
 import type { VerificacionTorno } from "@/lib/torno/verificar"
 import { GrabadoTorno } from "./GrabadoTorno"
 import {
@@ -341,6 +343,9 @@ export function EstudioTorno() {
   const [relieve, setRelieve] = useState<Relieve>(RELIEVE_INICIAL)
   const [vista, setVista] = useState<"3d" | "perfil">("3d")
   const [encuadre, setEncuadre] = useState(0)
+  // resultado de «Usar la silueta dibujada en Diseñar» y la altura del eje de giro en ese dibujo (mm)
+  const [silueta, setSilueta] = useState<{ error: string } | { tramos: number; largo: number; diametro: number; avisos: string[] } | null>(null)
+  const [ejeSilueta, setEjeSilueta] = useState(0)
 
   const [disenos, setDisenos] = useState<Diseno[]>([])
   const [nombreDiseno, setNombreDiseno] = useState("")
@@ -522,6 +527,31 @@ export function EstudioTorno() {
     setNombreDiseno(e.nombre)
     setEncuadre((n) => n + 1)
     limpiarResultado()
+  }
+
+  // Silueta dibujada en Diseñar → tramos del torno. X del dibujo = largo; altura sobre el eje = radio.
+  function usarSilueta() {
+    let lineas: { pts: PuntoSilueta[]; cerrada: boolean }[] = []
+    try {
+      const d = documentoValido(JSON.parse(localStorage.getItem("hetna_disenador_v1") || "null"))
+      lineas = (d?.formas ?? []).map((f) => ({ pts: aplanar(f) as PuntoSilueta[], cerrada: !!f.cerrada }))
+    } catch {
+      lineas = []
+    }
+    const pts = elegirSilueta(lineas)
+    if (!pts) return setSilueta({ error: "No encontré una línea abierta en Diseñar. Dibuja ahí media silueta con la herramienta Línea o Curva (sin cerrarla), acostada: de izquierda a derecha es el largo de la pieza." })
+    const r = siluetaASegmentos(pts, Number(ejeSilueta) || 0)
+    if (!r.ok) return setSilueta({ error: r.error })
+    setSegmentos(r.segmentos)
+    if (stockWidthMm < r.radioMax * 2) setStockWidthMm(Math.ceil(r.radioMax * 2))
+    setEstrias(ESTRIAS_INICIALES)
+    setEspiral(ESPIRAL_INICIAL)
+    setGrabado(GRABADO_INICIAL)
+    setRelieve(RELIEVE_INICIAL)
+    setNombreDiseno("Silueta dibujada")
+    setEncuadre((n) => n + 1)
+    limpiarResultado()
+    setSilueta({ tramos: r.segmentos.length, largo: r.largo, diametro: r.radioMax * 2, avisos: r.avisos })
   }
 
   function agregarSegmento() {
@@ -784,6 +814,25 @@ export function EstudioTorno() {
           >
             <T>+ Agregar segmento</T>
           </button>
+          <div data-testid="silueta-torno" className="mt-3 flex flex-col gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FBFAF7] p-3">
+            <b className="text-[14px] text-[#1B1B18]"><T>O tornea una silueta dibujada</T></b>
+            <span className="text-[12.5px] leading-snug text-[#6B6A63]">
+              <T>Dibuja en Diseñar media silueta de la pieza con una línea abierta, acostada: de izquierda a derecha es el largo, y la altura sobre el eje es el radio. El eje de giro es la orilla de abajo de la hoja, o la altura que pongas aquí.</T>
+            </span>
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[180px_1fr]">
+              <Numero texto="Altura del eje en el dibujo (mm)" valor={ejeSilueta} min={0} onChange={setEjeSilueta} />
+              <button type="button" data-testid="usar-silueta" onClick={usarSilueta} className="h-[42px] rounded-[10px] bg-[#C2560A] px-4 text-[14px] font-semibold text-white hover:bg-[#A84A08]">
+                <T>Usar la silueta dibujada en Diseñar</T>
+              </button>
+            </div>
+            {silueta && "error" in silueta && <p data-testid="silueta-error" className="m-0 rounded-[8px] bg-[#FDECEC] px-3 py-2 text-[13px] leading-snug text-[#9B1C1C]"><T>{silueta.error}</T></p>}
+            {silueta && !("error" in silueta) && (
+              <div data-testid="silueta-lista" className="flex flex-col gap-1 rounded-[8px] bg-[#EEF7EE] px-3 py-2 text-[13px] leading-snug text-[#1F5C2E]">
+                <span><T>Silueta cargada</T>: {silueta.tramos} <T>tramos</T> · {silueta.largo.toFixed(0)} mm <T>de largo</T> · Ø {silueta.diametro.toFixed(1)} mm <T>en lo más grueso</T>. <T>Reemplazó los segmentos de arriba; revisa la vista 3D antes de generar.</T></span>
+                {silueta.avisos.map((a) => <span key={a} className="text-[#8A5A00]"><T>{a}</T></span>)}
+              </div>
+            )}
+          </div>
         </section>
 
         <section className={caja}>
