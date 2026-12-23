@@ -35,6 +35,8 @@ import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { atajoVectric, type AccionVectric } from "@/lib/disenador/atajos-vectric"
+import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
+import { leerProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { alternarCompleta, usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
@@ -235,6 +237,13 @@ export function DisenadorVectorial() {
   // «Nuevo trabajo»: tipo de trabajo y medidas del material. Se abre solo la primera vez que alguien
   // entra a Diseñar con el lienzo vacío, y después desde Archivo → Nuevo trabajo.
   const [nuevoTrabajo, setNuevoTrabajo] = useState(false)
+  // Resultado del «Calcular» del panel de Trayectorias (tiempo, operaciones y recorrido sobre el dibujo)
+  const [mecanizado, setMecanizado] = useState<
+    | { estado: "nada" | "calculando" }
+    | { estado: "error"; mensaje: string }
+    | { estado: "listo"; plan: { operaciones: { nombre: string; capa: string | null; figuras: number; minutos: number }[]; tiempo_estimado_min: number; largo_corte_mm: number; advertencias: string[] }; rutas: { corte: string; aire: string }; sinOperacion: string[]; huella: string }
+  >({ estado: "nada" })
+  const [verRecorrido, setVerRecorrido] = useState(true)
   const cerrarNuevoTrabajo = useCallback(() => {
     setNuevoTrabajo(false)
     try { localStorage.setItem("hetna_cam_nuevo_trabajo_visto", "1") } catch {}
@@ -2025,6 +2034,32 @@ export function DisenadorVectorial() {
     }
     return d
   }
+  // Mecanizado sin salir de Diseñar: tiempo y recorrido con los valores de fábrica de cada capa.
+  // El dibujo se manda con sus coordenadas tal cual, así la trayectoria cae encima del dibujo.
+  const calcularMecanizado = async () => {
+    const d = dibujoSalida()
+    if (!d) return
+    const capas = [...new Set(d.trazos.map((x) => x.capa))]
+    const cfg = configMecanizado(capas, doc.hoja.espesor, leerProyecto().ceroZ === "cama" ? "cama" : "superficie")
+    if (!cfg.operaciones.length) {
+      setMecanizado({ estado: "error", mensaje: "Ninguna capa tiene operación: asigna Corte, Cajeado, Grabado en V o Barrenos arriba." })
+      return
+    }
+    setMecanizado({ estado: "calculando" })
+    try {
+      const form = new FormData()
+      form.append("dxf", new Blob([dibujoDXF(d, undefined, [0, 0], [0, 0])], { type: "application/dxf" }), "pieza.dxf")
+      form.append("material", leerProyecto().material || "mdf")
+      form.append("espesor", String(doc.hoja.espesor))
+      form.append("config", JSON.stringify(cfg))
+      const res = await fetch("/api/cam/gcode", { method: "POST", body: form })
+      const r = await res.json()
+      if (!r.ok) setMecanizado({ estado: "error", mensaje: [r.mensaje, r.remedio].filter(Boolean).join(" ") || "No se pudo calcular." })
+      else setMecanizado({ estado: "listo", plan: r.plan, rutas: rutasDeTrayectoria(r.trayectoria || []), sinOperacion: capasSinOperacion(capas), huella: huellaDibujo })
+    } catch {
+      setMecanizado({ estado: "error", mensaje: "No se pudo calcular: revisa tu conexión e intenta de nuevo." })
+    }
+  }
   const mandarAlCam = async () => {
     const d = dibujoSalida()
     if (!d) return
@@ -2339,6 +2374,9 @@ export function DisenadorVectorial() {
   })
 
   // ---------------- dibujo de la pantalla ----------------
+  // si el dibujo cambió después de calcular, el resultado ya no corresponde
+  const huellaDibujo = useMemo(() => `${doc.formas.length}|${doc.hoja.espesor}|${JSON.stringify(doc.formas.map((f) => { const c = cajaDe([f]); return [f.id, f.capa, Math.round(largo(f) * 100), c ? Math.round(c.x0 * 100) : 0, c ? Math.round(c.y0 * 100) : 0] }))}`, [doc.formas, doc.hoja.espesor])
+  const mecanizadoViejo = mecanizado.estado === "listo" && mecanizado.huella !== huellaDibujo
   const matriz = `matrix(${vista.z},0,0,${-vista.z},${vista.tx},${vista.ty})`
   const lineasCuadricula = useMemo(() => {
     if (!cuadricula) return null
@@ -3044,6 +3082,12 @@ export function DisenadorVectorial() {
                 )
               })}
               {borrador && <path d={rutaSVG(borrador)} fill="none" stroke="#F7B27A" strokeWidth={1.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+              {mecanizado.estado === "listo" && verRecorrido && !mecanizadoViejo && (
+                <g data-testid="recorrido-mecanizado" pointerEvents="none">
+                  <path d={mecanizado.rutas.aire} fill="none" stroke="#FACC15" strokeWidth={1} strokeDasharray="4 4" strokeOpacity={0.8} vectorEffect="non-scaling-stroke" />
+                  <path d={mecanizado.rutas.corte} fill="none" stroke="#22C55E" strokeWidth={1.4} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" />
+                </g>
+              )}
             </g>
 
             {/* guías, cotas y calibración (se dibujan en pantalla; no se maquinan) */}
@@ -4086,6 +4130,44 @@ export function DisenadorVectorial() {
             })}
           </div>
           <Nota>{`${t("Largo total que se maquina")}: ${enU(doc.capas.filter((c) => c.maquinar && operacionDe(c) !== "guia").reduce((acc, c) => acc + doc.formas.filter((f) => f.capa === c.id).reduce((a2, f) => a2 + largo(f), 0), 0))} ${sufijo}`}</Nota>
+          <div data-testid="mecanizado" className="flex flex-col gap-1.5 rounded-[8px] border border-[#F28A3C]/40 bg-[#F28A3C]/[0.07] p-2">
+            <div className="flex items-center justify-between gap-2">
+              <b className="text-[12.5px] text-white"><T>Mecanizado</T></b>
+              <button type="button" data-testid="calcular-mecanizado" onClick={calcularMecanizado} disabled={mecanizado.estado === "calculando"} className="rounded-[7px] bg-[#F07A1A] px-2.5 py-1 text-[12px] font-bold text-white hover:bg-[#D96A10] disabled:opacity-60">
+                <T>{mecanizado.estado === "calculando" ? "Calculando…" : mecanizado.estado === "listo" ? "Volver a calcular" : "Calcular tiempo y recorrido"}</T>
+              </button>
+            </div>
+            {mecanizado.estado === "nada" && <Nota>Calcula aquí mismo cuánto tarda y por dónde pasa la fresa, con una fresa de 6 mm y los valores de fábrica de cada capa. No descarga nada.</Nota>}
+            {mecanizado.estado === "error" && <p className="m-0 text-[12px] leading-snug text-[#F6B8AE]"><T>{mecanizado.mensaje}</T></p>}
+            {mecanizado.estado === "listo" && (
+              <>
+                {mecanizadoViejo && <p className="m-0 rounded-[6px] bg-[#2a1a0c] px-2 py-1 text-[11.5px] text-[#F6C79B]"><T>El dibujo cambió: vuelve a calcular.</T></p>}
+                <div className="flex items-baseline justify-between text-[12.5px]">
+                  <span className="text-[#8A97AB]"><T>Tiempo estimado</T></span>
+                  <b data-testid="mecanizado-tiempo" className="font-mono text-[15px] text-white">{Math.floor(mecanizado.plan.tiempo_estimado_min)}:{String(Math.round((mecanizado.plan.tiempo_estimado_min % 1) * 60)).padStart(2, "0")} min</b>
+                </div>
+                <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                  {mecanizado.plan.operaciones.map((o, i) => (
+                    <li key={i} className="flex items-baseline justify-between gap-2 rounded-[6px] bg-[#151C27] px-2 py-1 text-[12px]">
+                      <span><b>{i + 1}.</b> <T>{o.nombre}</T> <span className="text-[#8A97AB]">· {o.figuras} <T>figura(s)</T></span></span>
+                      <span className="shrink-0 font-mono text-[#C9D2E0]">{o.minutos.toFixed(1)} min</span>
+                    </li>
+                  ))}
+                </ol>
+                {mecanizado.plan.advertencias.slice(0, 4).map((a) => <p key={a} className="m-0 text-[11.5px] leading-snug text-[#F6C79B]"><T>{a}</T></p>)}
+                {mecanizado.sinOperacion.length > 0 && <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]"><T>Capas sin operación (no se calcularon):</T> {mecanizado.sinOperacion.join(", ")}</p>}
+                <label className="flex items-center gap-1.5 text-[12px] text-[#C5CEDB]">
+                  <input type="checkbox" className="h-3.5 w-3.5 accent-[#22C55E]" checked={verRecorrido} onChange={(e) => setVerRecorrido(e.target.checked)} />
+                  <T>Ver el recorrido sobre el dibujo (verde = corte, amarillo = en el aire)</T>
+                </label>
+              </>
+            )}
+            <div className="grid grid-cols-2 gap-1.5">
+              <BotonPanel onClick={mandarAlCam}>Ajustar y guardar G-code →</BotonPanel>
+              <BotonPanel onClick={mandarAMaquilar}>Mandar a maquilar</BotonPanel>
+            </div>
+            <Nota>Para elegir fresas, pestañas, máquina y bajar el G-code se abre Maquinar con este mismo dibujo.</Nota>
+          </div>
         </Bloque>
 
         <Bloque titulo="Capas">
