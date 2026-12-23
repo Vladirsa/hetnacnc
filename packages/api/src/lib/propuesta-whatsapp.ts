@@ -18,7 +18,7 @@ import { cambiarEtapa, etapaDe } from "./seguimiento"
 import { T_WA, enviarTexto, normalizarNumero } from "./whatsapp"
 
 export const T_WA_PROPUESTA = "hetna_wa_propuesta"
-const MIN_CONFIRMAR = 30
+export const MIN_CONFIRMAR = 30
 const HORAS_AVISO = 72
 
 const numero = (s: string) => Number(s.replace(/[$,\s]/g, ""))
