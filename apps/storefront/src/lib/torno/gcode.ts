@@ -783,3 +783,22 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
     avisos,
   };
 }
+
+/**
+ * Invierte el sentido de giro del eje A de un programa ya generado (A30 pasa a ser A-30).
+ * Sirve cuando en la máquina +A gira al revés de la regla de la mano derecha y no se quiere tocar la
+ * configuración del control. Los comentarios entre paréntesis no se tocan; el resto del programa
+ * (avances, X, Y, Z) queda idéntico. Aplicarlo dos veces regresa el programa original.
+ */
+export function invertirGiroA(gcode: string): string {
+  const signo = (codigo: string) => codigo.replace(/\bA(-?)(\d*\.?\d+)/g, (_m, menos: string, num: string) => (Number(num) === 0 ? `A${num}` : `A${menos ? "" : "-"}${num}`))
+  return gcode
+    .split("\n")
+    .map((linea) =>
+      linea
+        .split(/(\([^)]*\))/)
+        .map((parte) => (parte.startsWith("(") ? parte : signo(parte)))
+        .join("")
+    )
+    .join("\n")
+}
