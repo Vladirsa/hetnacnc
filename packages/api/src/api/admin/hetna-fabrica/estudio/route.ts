@@ -3,6 +3,7 @@
 //                                   | { accion: "google" | "tendencias" | "retencion" } | { accion: "referencia", url, nota? }
 //                                   | { hacer: true, tipo?, especial? }  (hacer el de hoy ahora, en segundo plano; especial = con IA, con tope al mes)
 //                                   | { accion: "clip_agregar", url, tema, nombre? } | { accion: "clip_quitar", id } (banco de clips reales)
+//                                   | { accion: "corto_nuevo", url, nombre?, fotos?, permiso, transcribir? } | { accion: "corto_texto" | "corto_programar" | "corto_descartar" | "corto_rehacer", fuente, corto } | { accion: "corto_quitar", fuente } (cortos desde un video largo)
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
@@ -19,13 +20,16 @@ import { subir } from "../../../../lib/fabrica/index"
 import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
+import { descartarCorto, guardarTextoCorto, nuevaFuente, programarCorto, quitarFuente, rehacerCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
-  res.json({ ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
+  // ?cortos=1: sólo los cortos (el panel lo pide seguido mientras se arman)
+  if (req.query?.cortos) return res.json({ cortos: await resumenCortos(knex) })
+  res.json({ ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null), cortos: await resumenCortos(knex).catch(() => null) })
 }
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -46,6 +50,19 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "clip_quitar") {
       await quitarClip(knex, String(b.id || ""))
       return res.json({ ok: true, banco: await resumenBanco(knex) })
+    }
+    if (typeof b.accion === "string" && b.accion.startsWith("corto_")) {
+      const fuente = String(b.fuente || ""), corto = String(b.corto || "")
+      let extra: any = {}
+      // corto_nuevo y corto_rehacer tardan minutos: arrancan en segundo plano y el panel va preguntando
+      if (b.accion === "corto_nuevo") await nuevaFuente(req.scope, { url: b.url, nombre: b.nombre, fotos: b.fotos, permiso: b.permiso === true, transcribir: b.transcribir === true }, logger)
+      else if (b.accion === "corto_texto") await guardarTextoCorto(knex, fuente, corto, { titulo: b.titulo, descripcion: b.descripcion })
+      else if (b.accion === "corto_programar") extra = await programarCorto(knex, fuente, corto, logger)
+      else if (b.accion === "corto_descartar") await descartarCorto(knex, fuente, corto)
+      else if (b.accion === "corto_rehacer") await rehacerCorto(req.scope, fuente, corto, logger)
+      else if (b.accion === "corto_quitar") await quitarFuente(knex, fuente)
+      else return res.status(400).json({ message: "Acción no válida." })
+      return res.json({ ok: true, ...extra, cortos: await resumenCortos(knex) })
     }
     if (b.accion === "publicar") {
       const f = await knex(T_ESTUDIO).where({ id: String(b.id || "") }).first()

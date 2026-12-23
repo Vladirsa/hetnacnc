@@ -598,7 +598,7 @@ const ESQUEMA_CORTES = {
   },
 }
 
-async function elegirCortes(segmentos: any[], e: any) {
+export async function elegirCortes(segmentos: any[], e: any) {
   ia ??= new Anthropic()
   const m = MERCADOS[e.mercado || "mx"] || MERCADOS.mx
   const transcripcion = segmentos.map((s) => `[${s.inicio.toFixed(1)}-${s.fin.toFixed(1)}] ${s.texto}`).join("\n").slice(0, 60000)

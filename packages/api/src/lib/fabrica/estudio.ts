@@ -476,7 +476,7 @@ export async function mejorHora(knex: any) {
   return h.length ? Number(h[0].hora) : 19
 }
 
-async function cuandoPublicar(knex: any) {
+export async function cuandoPublicar(knex: any) {
   const cfg = await leerConfig(knex)
   const hora = await mejorHora(knex)
   const zona = zonaDe("mx")
