@@ -215,8 +215,10 @@
 .zona-estudio[data-tema="claro"] .text-white\/90 { color: rgb(27 27 24 / 0.90); }
 
 /* estados (al pasar el mouse, al enfocar): después de la base para que no se pierdan */
+.zona-estudio[data-tema="claro"] .active\:bg-\[\#243045\]:active { background-color: #F2F2F2; }
 .zona-estudio[data-tema="claro"] .active\:bg-\[\#F3F4F6\]:active { background-color: #F3F4F6; }
 .zona-estudio[data-tema="claro"] .disabled\:bg-white\/10:disabled { background-color: rgb(20 18 10 / 0.090); }
+.zona-estudio[data-tema="claro"] .disabled\:border-\[\#2B3648\]:disabled { border-color: #C9C4B8; }
 .zona-estudio[data-tema="claro"] .disabled\:hover\:border-\[\#1F2937\]:disabled:hover { border-color: #C9C4B8; }
 .zona-estudio[data-tema="claro"] .disabled\:hover\:border-\[\#2A3546\]:disabled:hover { border-color: #C9C4B8; }
 .zona-estudio[data-tema="claro"] .disabled\:text-white\/45:disabled { color: rgb(27 27 24 / 0.45); }

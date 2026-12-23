@@ -4,7 +4,7 @@
 // de trabajo se capturan aquí una vez y los usan Diseñar, Relieve y 2D. Sólo aparece en las herramientas
 // que los ocupan. El botón «Configuración del material» abre el panel completo (como el de Vectric).
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
+import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, lienzoDesplegado, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 import { useEffect, useState } from "react"
 
 import { alternarProyectoAsomado, usePantallaCompleta, useProyectoAsomado } from "./PantallaCompletaCam"
@@ -23,7 +23,7 @@ const MATERIALES = [
 const NOTA_TIPO: Record<TipoTrabajo, string> = {
   un_lado: "Se corta por una cara.",
   doble_cara: "En el CAM 2D eliges qué cara maquinar; la cara B sale reflejada según el volteo. Dibuja todo visto desde la cara A.",
-  giratorio: "Por ahora sólo se anota en la hoja de trabajo; el G-code sigue siendo de 3 ejes.",
+  giratorio: "Captura el largo y el diámetro del cilindro: el lienzo pasa a ser el cilindro desenrollado. El G-code de 4.º eje se genera en Maquinar → Torno o 3 y 4 ejes.",
 }
 
 const MM_POR_PULGADA = 25.4
@@ -162,6 +162,40 @@ export function BarraProyecto() {
             ))}
           </div>
           <p className="mb-3 text-[11.5px] text-white/50"><T>{NOTA_TIPO[tipo]}</T></p>
+          {tipo === "giratorio" && (() => {
+            const lienzo = lienzoDesplegado(p)
+            const yaPuesto = !!lienzo && p.ancho === lienzo.ancho && p.alto === lienzo.alto
+            return (
+              <div data-testid="config-giratorio" className="mb-3 rounded-[8px] border border-[#2B3648] bg-[#0D1015] p-2.5">
+                <div className="mb-1 text-[12px] text-white/60"><T>Cilindro</T></div>
+                <div className="mb-2 flex flex-wrap gap-3">
+                  <CampoMedida etiqueta="Largo (L)" mm={p.largoCilindro} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ largoCilindro: v })} />
+                  <CampoMedida etiqueta="Diámetro (D)" mm={p.diametro} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ diametro: v })} />
+                </div>
+                <div className="mb-1 text-[12px] text-white/60"><T>El eje rotativo va montado</T></div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {([["Y", "A lo largo de Y (a lo largo de la mesa)"], ["X", "A lo largo de X (paralelo al puente)"]] as const).map(([e, nombre]) => (
+                    <button key={e} type="button" onClick={() => publicarProyecto({ ejeGiro: e })} aria-pressed={(p.ejeGiro ?? "Y") === e} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.ejeGiro ?? "Y") === e ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                      <T>{nombre}</T>
+                    </button>
+                  ))}
+                </div>
+                {lienzo ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span data-testid="lienzo-desplegado" className="text-[12.5px] text-white">
+                      <T>Cilindro desenrollado:</T> <b className="font-mono">{lienzo.ancho} × {lienzo.alto} mm</b> <span className="text-white/50">(<T>una vuelta</T> = {lienzo.perimetro} mm)</span>
+                    </span>
+                    <button type="button" data-testid="usar-desplegado" disabled={yaPuesto} onClick={() => publicarProyecto({ ancho: lienzo.ancho, alto: lienzo.alto })} className="min-h-[30px] rounded-[6px] border border-[#F28A3C] bg-[#F28A3C]/15 px-2.5 text-[12px] font-semibold text-white disabled:border-[#2B3648] disabled:bg-transparent disabled:text-white/50">
+                      <T>{yaPuesto ? "El lienzo ya tiene estas medidas" : "Usar como tamaño del lienzo"}</T>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[11.5px] text-white/50"><T>Captura el largo y el diámetro para ver el tamaño del cilindro desenrollado.</T></p>
+                )}
+                <p className="mt-1.5 text-[11.5px] text-white/50"><T>En Giratorio el cero Z va en el eje del cilindro (la punta del contrapunto), no en la superficie: es lo seguro cuando partes de un polín cuadrado.</T></p>
+              </div>
+            )
+          })()}
           {tipo === "doble_cara" && (
             <div data-testid="config-doble-cara" className="mb-3 rounded-[8px] border border-[#2B3648] bg-[#0D1015] p-2.5">
               <div className="mb-1 text-[12px] text-white/60"><T>Cómo volteas el tablero</T></div>
