@@ -30,6 +30,14 @@ export type MaquinaCam = {
   rapido?: number // mm/min
   /** segundos que espera el husillo tras encender, antes de bajar a cortar (0 = sin espera; sin dato = 3) */
   esperaHusillo?: number
+  /** altura de seguridad en mm: arranque, cambio de herramienta y fin (sin dato = 5) */
+  zSeguro?: number
+  /** altura para pasar de una figura a otra, menor que la de seguridad (sin dato = la de seguridad) */
+  zTransicion?: number
+  /** qué hace la máquina al terminar el programa (sin dato = volver al origen) */
+  alTerminar?: "origen" | "quedarse" | "estacion"
+  estacionX?: number
+  estacionY?: number
   atc?: boolean // cambiador automático de herramientas
   posicionesAtc?: number
 }
@@ -129,6 +137,17 @@ function limpiarFicha(m: any): Partial<MaquinaCam> {
   }
   // la espera del husillo sí guarda el 0 (alguien que no quiere pausa); sin dato se queda con la de fábrica
   if (m?.esperaHusillo !== undefined && m?.esperaHusillo !== null && m?.esperaHusillo !== "" && Number.isFinite(Number(m.esperaHusillo))) f.esperaHusillo = num(m.esperaHusillo, 0, 30, 3)
+  const zs = Number(m?.zSeguro)
+  if (Number.isFinite(zs) && zs >= 1 && zs <= 100) f.zSeguro = zs
+  const zt = Number(m?.zTransicion)
+  if (Number.isFinite(zt) && zt >= 1 && zt <= 100) f.zTransicion = zt
+  if (m?.alTerminar === "quedarse" || m?.alTerminar === "estacion") {
+    f.alTerminar = m.alTerminar
+    if (m.alTerminar === "estacion") {
+      f.estacionX = num(m?.estacionX, -10000, 10000, 0)
+      f.estacionY = num(m?.estacionY, -10000, 10000, 0)
+    }
+  }
   if (m?.atc === true) f.atc = true
   const pos = Math.round(Number(m?.posicionesAtc))
   if (pos >= 1 && pos <= 99) f.posicionesAtc = pos

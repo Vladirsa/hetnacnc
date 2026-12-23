@@ -12,12 +12,12 @@ export const MAX_OPS = 12
 /** La fresa de corte que sale de la separación entre piezas (fresa + 2 mm, la regla del taller). */
 export const fresaDeSeparacion = (separacion: number) => Math.round(Math.max(3, Math.min(12, separacion - 2)) * 100) / 100
 
-export type TrabajoCam = { version: 1; archivo: string; dxf: string; material: string; espesor: string; maquinaId?: string; origen: false; ops: OpDeCapa[]; anidar: false; extras: [] }
+export type TrabajoCam = { version: 1; archivo: string; dxf: string; material: string; espesor: string; maquinaId?: string; origen: false; ops: OpDeCapa[]; anidar: false; extras: []; /** herrajes que no caben en el grosor */ avisos?: string[] }
 
 export function trabajoDeHoja(h: HojaCam, o: { nombre: string; fresa: number; parada: boolean; maquinaId?: string }): TrabajoCam {
   const h1 = { ...h, trazos: perforados(h.trazos) }
   const v = o.parada && h.largo > h.ancho ? hojaParada(h1) : h1
-  const { ops } = operacionesDeCapas(v.trazos.map((t) => t.capa || ""), h.grosor, { fresa: o.fresa, ranura: anchoDeRanura(v.trazos), deMueble: true })
+  const { ops, avisos } = operacionesDeCapas(v.trazos.map((t) => t.capa || ""), h.grosor, { fresa: o.fresa, ranura: anchoDeRanura(v.trazos), deMueble: true })
   return {
     version: 1,
     archivo: `${o.nombre}-${h.clave}`.slice(0, 74) + ".dxf",
@@ -30,5 +30,11 @@ export function trabajoDeHoja(h: HojaCam, o: { nombre: string; fresa: number; pa
     ops,
     anidar: false,
     extras: [],
+    ...(avisos.length ? { avisos } : {}),
   }
+}
+
+/** Revisión de herrajes de una hoja antes de mandarla: lo que no cabe en el grosor del tablero. */
+export function avisosDeHerrajes(h: HojaCam): string[] {
+  return operacionesDeCapas(h.trazos.map((t) => t.capa || ""), h.grosor, { deMueble: true }).avisos
 }

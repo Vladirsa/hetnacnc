@@ -16,7 +16,14 @@ export type OpDeCapa = {
   numPestanas?: string
   largoPestana?: string
   altoPestana?: string
+  /** piel de cebolla (mm) que se deja en las piezas chicas hasta la pasada final; sin dato = no se usa */
+  piel?: string
 }
+
+/** Lámina que se deja en las piezas chicas de un mueble para que no se muevan (regla del taller). */
+export const PIEL_DE_CEBOLLA_MM = 0.4
+/** Pared mínima que debe quedar bajo un barreno o ranura ciegos (mm). */
+export const PARED_MINIMA_MM = 2
 
 const BARRENO = /^BARRENO_D(\d+(?:_\d+)?)_P(\d+(?:_\d+)?)_(ARRIBA|ABAJO)$/
 const RANURA = /^RANURA_P(\d+(?:_\d+)?)_(ARRIBA|ABAJO)$/
@@ -31,7 +38,25 @@ const FRESAS_RANURA = [6, 3.175, 2, 1.5]
 
 export const esCapaDeMueble = (capa: string) => BARRENO.test(capa) || RANURA.test(capa)
 
-export type PlanDeCapas = { ops: OpDeCapa[]; /** capas de la cara de abajo: piden voltear la pieza */ abajo: string[]; /** capas de barrenos en el canto (taladro) */ canto: string[] }
+export type PlanDeCapas = { ops: OpDeCapa[]; /** capas de la cara de abajo: piden voltear la pieza */ abajo: string[]; /** capas de barrenos en el canto (taladro) */ canto: string[]; /** herrajes que no caben en el grosor del tablero */ avisos: string[] }
+
+/**
+ * Revisión de herrajes: un barreno o ranura CIEGOS (con profundidad) nunca debe traspasar el tablero.
+ * Devuelve la profundidad que sí se puede cortar y, si hubo que recortarla, el aviso.
+ * P0 = pasado a propósito: no se revisa.
+ */
+export function profundidadSegura(pedida: number, espesor: number, que: string): { profundidad: number; aviso?: string } {
+  if (!(pedida > 0)) return { profundidad: espesor }
+  const tope = Math.max(0.5, espesor - PARED_MINIMA_MM)
+  if (pedida <= tope + 1e-9) return { profundidad: pedida }
+  const r = (v: number) => String(Math.round(v * 100) / 100)
+  return {
+    profundidad: tope,
+    aviso: pedida >= espesor - 1e-9
+      ? `${que}: pide ${r(pedida)} mm de fondo y el tablero mide ${r(espesor)} mm: traspasaría. Se baja sólo ${r(tope)} mm para dejar ${PARED_MINIMA_MM} mm de pared. Revisa si el herraje asienta o usa un tablero más grueso.`
+      : `${que}: con ${r(pedida)} mm de fondo quedaría una pared de ${r(espesor - pedida)} mm en tablero de ${r(espesor)} mm. Se baja sólo ${r(tope)} mm para dejar ${PARED_MINIMA_MM} mm.`,
+  }
+}
 
 /**
  * Operaciones para las capas de un dibujo, o ninguna si no son las de un mueble.
@@ -42,27 +67,32 @@ export type PlanDeCapas = { ops: OpDeCapa[]; /** capas de la cara de abajo: pide
 export function operacionesDeCapas(capas: Iterable<string>, espesor: number, o: { fresa?: number; ranura?: number; deMueble?: boolean } = {}): PlanDeCapas {
   const fresa = o.fresa && o.fresa > 0 ? o.fresa : 6
   const lista = [...new Set(capas)]
-  const plan: PlanDeCapas = { ops: [], abajo: [], canto: lista.filter((c) => CANTO.test(c)) }
+  const plan: PlanDeCapas = { ops: [], abajo: [], canto: lista.filter((c) => CANTO.test(c)), avisos: [] }
   if (!(espesor > 0) || (!o.deMueble && !lista.some(esCapaDeMueble))) return plan
-  // P0 = pasado; nunca más hondo que el tablero
-  const hondo = (p: number) => t(p > 0 ? Math.min(p, espesor) : espesor)
+  // P0 = pasado; lo ciego nunca traspasa: deja pared y avisa
+  const hondo = (p: number, que = "") => {
+    const s = profundidadSegura(p, espesor, que)
+    if (s.aviso) plan.avisos.push(s.aviso)
+    return t(s.profundidad)
+  }
   const brocas: { d: number; op: OpDeCapa }[] = [], ranuras: OpDeCapa[] = [], vaciados: { d: number; op: OpDeCapa }[] = []
   for (const capa of lista) {
     const b = BARRENO.exec(capa), r = RANURA.exec(capa)
     if ((b?.[3] || r?.[2]) === "ABAJO") plan.abajo.push(capa)
     else if (b) {
       const d = n(b[1])
-      if (d >= BARRENO_CON_FRESA && d > fresa) vaciados.push({ d, op: { tipo: "cajeado", capa, diametro: t(fresa), profundidad: hondo(n(b[2])) } })
-      else brocas.push({ d, op: { tipo: "barrenado", capa, diametro: t(d), profundidad: hondo(n(b[2])) } })
+      const que = d >= 34 && d <= 36 ? `Cazoleta de bisagra Ø${t(d)}` : `Barreno Ø${t(d)}`
+      if (d >= BARRENO_CON_FRESA && d > fresa) vaciados.push({ d, op: { tipo: "cajeado", capa, diametro: t(fresa), profundidad: hondo(n(b[2]), que) } })
+      else brocas.push({ d, op: { tipo: "barrenado", capa, diametro: t(d), profundidad: hondo(n(b[2]), que) } })
     } else if (r) {
       const ancho = o.ranura && o.ranura > 0 ? o.ranura : 4
-      ranuras.push({ tipo: "cajeado", capa, diametro: t(FRESAS_RANURA.find((f) => f <= ancho + 1e-6) ?? FRESAS_RANURA[FRESAS_RANURA.length - 1]), profundidad: hondo(n(r[1])) })
+      ranuras.push({ tipo: "cajeado", capa, diametro: t(FRESAS_RANURA.find((f) => f <= ancho + 1e-6) ?? FRESAS_RANURA[FRESAS_RANURA.length - 1]), profundidad: hondo(n(r[1]), "Ranura") })
     }
   }
   const porBroca = (a: { d: number; op: OpDeCapa }, b: { d: number; op: OpDeCapa }) => a.d - b.d || Number(a.op.profundidad) - Number(b.op.profundidad)
   plan.ops.push(...brocas.sort(porBroca).map((x) => x.op), ...ranuras, ...vaciados.sort(porBroca).map((x) => x.op))
   // el perfil, al final y con pestañas: sin ellas una pieza suelta brinca al terminar el corte
-  if (lista.includes("corte")) plan.ops.push({ tipo: "corte", capa: "corte", diametro: t(fresa), profundidad: t(espesor), pestanas: true, numPestanas: "4", largoPestana: "12", altoPestana: t(Math.min(3, espesor / 3)) })
+  if (lista.includes("corte")) plan.ops.push({ tipo: "corte", capa: "corte", diametro: t(fresa), profundidad: t(espesor), pestanas: true, numPestanas: "4", largoPestana: "12", altoPestana: t(Math.min(3, espesor / 3)), ...(espesor > 1 ? { piel: t(PIEL_DE_CEBOLLA_MM) } : {}) })
   return plan
 }
 

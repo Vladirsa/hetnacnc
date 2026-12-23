@@ -25,7 +25,7 @@ export type TextoMeta = { contenido: string; alto: number; fuente: string; espac
 export type Grosor = { pts: { t: number; w: number }[]; remate: "redondo" | "plano" | "cuadrado"; esquina: "redonda" | "recta" | "bisel" }
 export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor; relleno?: string; degradado?: { c2: string; angulo: number } }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
-export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
+export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "semitono" | "foto" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
 export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
@@ -956,6 +956,29 @@ export function expandirGrosores(formas: Forma[]): Forma[] {
   return formas.flatMap((f) => (f.grosor ? contornoGrosor(f) : [f]))
 }
 
+/**
+ * Un punto de semitono viaja como polígono de 10 lados con la MISMA área que el círculo (el motor saca el
+ * diámetro del área): miles de puntos con su curva completa harían un archivo de varios MB.
+ */
+export function puntoLigero(pts: P[], lados = 10): P[] {
+  if (pts.length < 3) return pts
+  let a2 = 0, cx = 0, cy = 0
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length]
+    const k = x0 * y1 - x1 * y0
+    a2 += k
+    cx += (x0 + x1) * k
+    cy += (y0 + y1) * k
+  }
+  const area = Math.abs(a2) / 2
+  if (area < 1e-9) return pts
+  cx /= 3 * a2
+  cy /= 3 * a2
+  const radio = Math.sqrt((2 * area) / (lados * Math.sin((2 * Math.PI) / lados)))
+  const r3 = (v: number) => Math.round(v * 1000) / 1000
+  return Array.from({ length: lados }, (_, i) => [r3(cx + radio * Math.cos((2 * Math.PI * i) / lados)), r3(cy + radio * Math.sin((2 * Math.PI * i) / lados))] as P)
+}
+
 /** Lo que se maquina, como dibujo para el CAM 2D o el DXF (capas visibles y que se maquinan). */
 export function aDibujo(doc: Pick<Documento, "formas" | "capas">): Dibujo {
   const maquinar = new Set(doc.capas.filter((c) => c.maquinar && c.visible).map((c) => c.id))
@@ -963,7 +986,7 @@ export function aDibujo(doc: Pick<Documento, "formas" | "capas">): Dibujo {
   const operacion = new Map(doc.capas.map((c) => [c.id, operacionDe(c)]))
   const trazos: Trazo[] = expandirGrosores(doc.formas)
     .filter((f) => maquinar.has(f.capa) && f.nodos.length >= 2)
-    .map((f) => ({ pts: aplanar(f), cerrado: f.cerrada, capa: operacion.get(f.capa) || f.capa }))
+    .map((f) => ({ pts: operacion.get(f.capa) === "semitono" && f.cerrada ? puntoLigero(aplanar(f, 0.002)) : aplanar(f), cerrado: f.cerrada, capa: operacion.get(f.capa) || f.capa }))
   return { trazos, avisos: [], unidades: "mm" }
 }
 

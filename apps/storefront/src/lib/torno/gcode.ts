@@ -70,9 +70,8 @@ export interface ParametrosRpm {
 export type OrigenPunto = "mandril" | "contrapunto";
 /** Eje lineal que recorre el largo de la pieza (el eje A gira sobre él). */
 export type EjeLargo = "X" | "Y";
-/** G94 = avance normal en mm/min (Mach3/Mach4). G93 = tiempo inverso (LinuxCNC). */
-export type ModoAvance = "G94" | "G93";
-
+import { CONTROLES_TORNO, controlTornoDe, type ControlTorno, type ModoAvance } from "./controles";
+export { CONTROLES_TORNO, controlTornoDe, type ControlTorno, type ModoAvance };
 export interface EntradaGCode {
   segmentos: Segmento[];
   material: string;
@@ -82,6 +81,14 @@ export interface EntradaGCode {
   origenPunto: OrigenPunto;
   ejeLargo?: EjeLargo;
   avance?: ModoAvance;
+  /** Control de destino: decide el avance (G94/G93) y el formato del archivo que se entrega */
+  control?: ControlTorno;
+  /**
+   * Mach3 con «Use Radius for Feedrate» ENCENDIDO: el radio (mm) capturado en Mach3 como
+   * «Rotation Radius» del eje A. Con él, Mach3 mide el giro como arco (radio × ángulo) y la F se
+   * calcula igual. Sin dato o 0 = apagado: los grados se cuentan como milímetros.
+   */
+  radioMach3?: number;
   numPasadasDesbaste?: number;
   /** Estrías y espiral, que se cortan después del acabado */
   tallados?: Tallados;
@@ -197,7 +204,15 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
   const material = typeof b.material === "string" && b.material in MATERIAL_PRESETS ? b.material : "generico";
   const origenPunto: OrigenPunto = b.origenPunto === "contrapunto" ? "contrapunto" : "mandril";
   const ejeLargo: EjeLargo = b.ejeLargo === "Y" ? "Y" : "X";
-  const avance: ModoAvance = b.avance === "G93" ? "G93" : "G94";
+  // con un control elegido, el avance es el de ese control; sin él, el que venga (compatibilidad)
+  const control = controlTornoDe(b.control, b.avance);
+  let radioMach3: number | undefined;
+  if (control === "mach3" && b.radioMach3 !== undefined && b.radioMach3 !== null && b.radioMach3 !== 0 && b.radioMach3 !== "") {
+    const r = Number(b.radioMach3);
+    if (!Number.isFinite(r) || r < 0.001 || r > 500) return { ok: false, error: "El radio de giro de Mach3 (Rotation Radius) debe estar entre 0.001 y 500 mm." };
+    radioMach3 = r;
+  }
+  const avance: ModoAvance = CONTROLES_TORNO.find((c) => c.id === control)!.avance;
   const numPasadasDesbaste = finito(b.numPasadasDesbaste)
     ? Math.min(LIMITES.maxPasadasDesbaste, Math.max(1, Math.round(num(b.numPasadasDesbaste))))
     : undefined;
@@ -299,7 +314,7 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
 
   return {
     ok: true,
-    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, numPasadasDesbaste, tallados },
+    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, control, ...(radioMach3 ? { radioMach3 } : {}), numPasadasDesbaste, tallados },
   };
 }
 
@@ -327,8 +342,16 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   const g93 = entrada.avance === "G93";
   // F equivalente en G94: Mach3/Mach4 miden el bloque como hipot(mm, grados),
   // así que para que dure `tMin` minutos la F debe ser esa "distancia" / tMin.
-  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number) =>
-    Math.min(99999, Math.max(1, Math.round(Math.hypot(dLargo, dRadio, dAng) / Math.max(tMin, 1e-6))));
+  // Con «Use Radius for Feedrate» encendido, Mach3 mide el giro como arco sobre su «Rotation Radius»:
+  // la "distancia" del bloque es hipot(mm, radio × ángulo en radianes) y la F se calcula con esa misma.
+  const rMach3 = entrada.control !== "mach3" ? 0 : entrada.radioMach3 ?? 0;
+  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number) => {
+    if (rMach3 > 0) {
+      const f = Math.hypot(dLargo, dRadio, (rMach3 * dAng * Math.PI) / 180) / Math.max(tMin, 1e-6);
+      return Math.min(99999, Math.max(0.0001, f)).toFixed(f < 100 ? 4 : 1);
+    }
+    return Math.min(99999, Math.max(1, Math.round(Math.hypot(dLargo, dRadio, dAng) / Math.max(tMin, 1e-6))));
+  };
 
   const avisos: string[] = [];
   const preset = MATERIAL_PRESETS[material] ?? MATERIAL_PRESETS.generico;
@@ -509,8 +532,10 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   lines.push("(*** Z0 calibrado en el CENTRO del eje rotativo ***)");
   lines.push(
     g93
-      ? "(*** Avance G93 tiempo inverso: para LinuxCNC. En Mach3 usa G94 ***)"
-      : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 ***)"
+      ? "(*** Avance G93 tiempo inverso: LinuxCNC, grblHAL o Syntec. En Mach3 usa G94 ***)"
+      : rMach3 > 0
+        ? `(*** Avance G94 para Mach3 con Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = ${rMach3} mm ***)`
+        : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 con Use Radius for Feedrate APAGADO ***)"
   );
   lines.push("(*** PRUEBA PRIMERO EN AIRE o con material de descarte ***)");
   lines.push("");
@@ -785,6 +810,34 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
 }
 
 /**
+ * Adapta el programa (ya generado y verificado) al control de destino. No cambia ningún movimiento:
+ * sólo el envoltorio del archivo y las líneas que ese control no entiende igual.
+ * - mach3 / linuxcnc: tal cual.
+ * - grblhal: tal cual (acepta G92, G92.1, G93 y comentarios entre paréntesis); sólo se anota arriba.
+ * - syntec: estilo Fanuc → «%» y número de programa, fin de línea CR+LF, y sin «G92.1», que en los
+ *   controles tipo Fanuc NO significa «quitar el desfase G92» como en LinuxCNC/Mach.
+ * Devuelve el texto y los avisos que hay que enseñar al operador.
+ */
+export function paraControl(gcode: string, control: ControlTorno | undefined): { gcode: string; avisos: string[] } {
+  if (control === "grblhal")
+    return {
+      gcode: `(Control: grblHAL / FluidNC con eje A, avance en tiempo inverso G93)\n${gcode}`,
+      avisos: ["Formato grblHAL / FluidNC: necesita un control con eje A habilitado. El GRBL clásico de 3 ejes ignora el rotativo."],
+    };
+  if (control === "syntec") {
+    const lineas = gcode.split("\n").filter((l) => !/^G92\.1\b/.test(l.trim()));
+    return {
+      gcode: ["%", "O0001 (HETNA TORNO - SYNTEC)", ...lineas, "%"].join("\r\n") + "\r\n",
+      avisos: [
+        "Formato Syntec: sale con «%», número de programa O0001 y tiempo inverso (G93). No está probado en un control Syntec real: córrelo primero en el aire y confirma en tu manual que G93 está habilitado.",
+        "En Syntec el programa no borra desfases G92 de otros programas (se quitó G92.1): reinicia el control o revisa las coordenadas antes de correr.",
+      ],
+    };
+  }
+  return { gcode, avisos: [] };
+}
+
+/**
  * Invierte el sentido de giro del eje A de un programa ya generado (A30 pasa a ser A-30).
  * Sirve cuando en la máquina +A gira al revés de la regla de la mano derecha y no se quiere tocar la
  * configuración del control. Los comentarios entre paréntesis no se tocan; el resto del programa
@@ -795,6 +848,7 @@ export function invertirGiroA(gcode: string): string {
   return gcode
     .split("\n")
     .map((linea) =>
+      // el número de programa (O0001) y el «%» no llevan ejes; los comentarios tampoco se tocan
       linea
         .split(/(\([^)]*\))/)
         .map((parte) => (parte.startsWith("(") ? parte : signo(parte)))

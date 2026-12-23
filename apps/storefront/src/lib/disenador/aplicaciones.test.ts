@@ -82,6 +82,23 @@ describe("copiar en malla circular", () => {
     expect(c.y1 - c.y0).toBeCloseTo(2, 5)
     expect((c.y0 + c.y1) / 2).toBeCloseTo(15, 5)
   })
+  test("12 piezas cada 30° cierran el círculo: parejas y sin encimarse con la primera (fase 13)", () => {
+    const original = circulo(100, 0, 3)
+    const r = copiarMallaCircular([original], { ...base, total: 12, modo: "paso", grados: 30 })
+    expect(r.length).toBe(11)
+    const centros = [original, ...r].map((f) => { const c = cajaDe([f])!; return [(c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2] })
+    const angulos = centros.map(([x, y]) => (Math.atan2(y, x) * 180) / Math.PI).map((a) => (a + 360) % 360).sort((x, y) => x - y)
+    angulos.forEach((a, i) => expect(a).toBeCloseTo(i * 30, 3))
+    centros.forEach(([x, y]) => expect(Math.hypot(x, y)).toBeCloseTo(100, 4))
+    // la que seguiría (la 13) caería exactamente sobre la primera: el círculo cierra
+    const mismo = copiarMallaCircular([original], { ...base, total: 13, modo: "paso", grados: 30 })
+    const ultimo = cajaDe([mismo[mismo.length - 1]])!
+    expect((ultimo.x0 + ultimo.x1) / 2).toBeCloseTo(100, 4)
+    expect((ultimo.y0 + ultimo.y1) / 2).toBeCloseTo(0, 4)
+    // y «12 en total a 360°» da lo mismo que «12 cada 30°»
+    const total = copiarMallaCircular([original], { ...base, total: 12, modo: "total", grados: 360 })
+    expect(total.map((f) => cajaDe([f])!.x0.toFixed(3))).toEqual(r.map((f) => cajaDe([f])!.x0.toFixed(3)))
+  })
   test("modo paso: 3 piezas cada 30° (no cierra el círculo)", () => {
     const r = copiarMallaCircular([circulo(10, 0, 0.5)], { ...base, total: 3, modo: "paso", grados: 30 })
     expect(r.length).toBe(2)

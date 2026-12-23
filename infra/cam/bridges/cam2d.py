@@ -48,7 +48,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma", "puntos_v", "foto_v"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -69,6 +69,8 @@ NOMBRES = {
     "chaflan": "Chaflán",
     "v_fondo": "Grabado en V: vaciar el fondo",
     "prisma": "Prisma",
+    "puntos_v": "Semitono: puntos con V",
+    "foto_v": "Foto en V: líneas de ancho variable",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -785,6 +787,12 @@ class Gcode:
             self.emitir(f"G0 Z{self.seg:.3f}")
             self.z = self.seg
 
+    def subir_a(self, z: float):
+        """Sube hasta z (la altura de seguridad) aunque ya esté en la de transición."""
+        if not self.sinz and self.z < z:
+            self.emitir(f"G0 Z{z:.3f}")
+            self.z = z
+
     def ir(self, x: float, y: float):
         d = math.hypot(x - self.x, y - self.y)
         if d < 1e-4 and self.ubicado:
@@ -998,8 +1006,13 @@ def _profundidad_de_anidado(trazos):
     return prof
 
 
-def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0):
+def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0,
+                piel=0.0, piel_area_mm2=0.0):
+    """piel > 0 = «piel de cebolla»: las piezas de menos de `piel_area_mm2` no se cortan hasta el fondo
+    en su turno; se les deja una lámina de `piel` mm que las mantiene en su lugar mientras se corta lo
+    demás, y al final de la operación una pasada las suelta. Van sin pestañas: la piel hace ese trabajo."""
     figuras = 0
+    con_piel = []  # anillos de las piezas chicas, para la pasada final
     if modo == "corte":
         # barrenos por dentro primero, luego el borde por fuera
         exteriores, interiores = [], []
@@ -1025,6 +1038,24 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
             chicos += 1
             continue
         figuras += 1
+        # piel de cebolla: sólo en piezas que se sueltan (las que llevarían pestañas) y que son chicas
+        lleva_piel = bool(piel > 0 and con_pestanas and p.area < piel_area_mm2)
+        if lleva_piel:
+            hasta_piel = prof - piel
+            desb = anillos_a(desfase + math.copysign(sobre, desfase)) if sobre > 0 and abs(desfase) > 1e-6 else []
+            for anillo in (desb or anillos):
+                if len(anillo) < 3:
+                    continue
+                for z in _profundidades(hasta_piel, receta["profundidad_pasada"]):
+                    _recorrer(g, anillo, z, receta["avance"], receta["penetracion"])
+                g.subir()
+            if desb:  # acabado sobre la línea, también hasta la piel
+                for anillo in anillos:
+                    if len(anillo) >= 3:
+                        _recorrer(g, anillo, -hasta_piel, receta["avance"], receta["penetracion"])
+                g.subir()
+            con_piel.extend(a for a in anillos if len(a) >= 3)
+            continue
         lleva_pestanas = bool(con_pestanas and pestanas)
         z_pest = -(prof - altura_pestana)
         desbaste = anillos_a(desfase + math.copysign(sobre, desfase)) if sobre > 0 and abs(desfase) > 1e-6 else []
@@ -1057,6 +1088,13 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
                 tramos = _pestanas(anillo, pestanas, largo_pestana, 2 * r) if (lleva_pestanas and z < z_pest) else []
                 _recorrer(g, anillo, z, receta["avance"], receta["penetracion"], tramos, z_pest)
         g.subir()
+    if con_piel:
+        # Pasada final: ya está cortado todo lo demás; ahora sí se sueltan las piezas chicas
+        g.c(f"Piel de cebolla: pasada final que suelta {len(con_piel)} pieza(s) chica(s)")
+        for anillo in con_piel:
+            _recorrer(g, anillo, -prof, receta["avance"], receta["penetracion"])
+            g.subir()
+        avisos.append(f"{nombre}: {len(con_piel)} pieza(s) chica(s) van con piel de cebolla de {piel:g} mm y sin pestañas: se sueltan en la última pasada. Detén la máquina al terminar antes de retirarlas.")
     if chicos:
         avisos.append(f"{nombre}: {chicos} figura(s) más chicas que la fresa se saltaron. Usa una fresa más delgada.")
     return figuras
@@ -1475,6 +1513,160 @@ def op_grabado_v(g, polys, angulo, prof_max, receta, avisos, r_desbaste=0.0):
     return 1 if niveles else 0
 
 
+def _eje_de_cinta(pts):
+    """Eje de una «cinta» (figura larga y simétrica respecto a su línea central): la lista de
+    (x, y, ancho) a lo largo de su centro. Cada estación del eje tiene un punto de cada lado de la
+    cinta; el ancho es la distancia entre ellos. None si la figura no tiene esa forma."""
+    n = len(pts)
+    if n < 4:
+        return None
+    mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+    sxx = sum((p[0] - mx) ** 2 for p in pts)
+    syy = sum((p[1] - my) ** 2 for p in pts)
+    sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
+    a = 0.5 * math.atan2(2 * sxy, sxx - syy)  # dirección en la que la figura es más larga
+    dx, dy = math.cos(a), math.sin(a)
+    # Estaciones: los puntos que caen a la misma distancia a lo largo del eje (uno de cada orilla).
+    # Se agrupan por cercanía, no redondeando: redondear separa a dos puntos que caen justo en .xx5
+    proyectados = sorted(((x - mx) * dx + (y - my) * dy, -(x - mx) * dy + (y - my) * dx) for x, y in pts)
+    estaciones: dict[float, list[float]] = {}
+    inicio = None
+    for s_, t_ in proyectados:
+        if inicio is None or s_ - inicio > 0.02:
+            inicio = s_
+        estaciones.setdefault(inicio, []).append(t_)
+    if len(estaciones) < 2:
+        return None
+    # una cinta tiene uno o dos puntos por estación; si hay muchas con más, es otra figura
+    if sum(1 for v in estaciones.values() if len(v) > 2) > len(estaciones) / 4:
+        return None
+    largo = max(estaciones) - min(estaciones)
+    ancho = max(max(v) - min(v) for v in estaciones.values())
+    # una cinta es larga (al menos 3 veces su ancho), casi todas sus estaciones tienen sus dos orillas
+    # y su centro es una recta: un contorno cualquiera no pasa estas tres pruebas
+    if largo < 3 * ancho:
+        return None
+    if sum(1 for v in estaciones.values() if len(v) == 2) < 0.6 * len(estaciones):
+        return None
+    centros = [(max(v) + min(v)) / 2 for v in estaciones.values()]
+    if max(centros) - min(centros) > 0.05:
+        return None
+    eje = []
+    for s_ in sorted(estaciones):
+        v = estaciones[s_]
+        tc = (max(v) + min(v)) / 2
+        eje.append((mx + s_ * dx - tc * dy, my + s_ * dy + tc * dx, max(v) - min(v)))
+    return eje
+
+
+def op_foto_v(g, trazos, diam, angulo, prof_max, receta, avisos):
+    """Foto en V: cada «cinta» del dibujo (línea de ancho variable generada de una foto) se talla
+    siguiendo su centro con la fresa en V; la profundidad sube y baja para que el surco mida lo
+    que la cinta en cada punto (h = medio ancho / tan(ángulo/2)): zona oscura = surco ancho.
+    Devuelve (surcos hechos, profundidad del más hondo)."""
+    t = _tan_v(angulo)
+    h_tope = min(prof_max, (diam / 2) / t)
+    ejes, otros = [], 0
+    for tr in trazos:
+        eje = _eje_de_cinta(tr.pts) if tr.cerrado else None
+        if not eje:
+            otros += 1
+            continue
+        ejes.append(eje)
+    if otros:
+        avisos.append(f"Foto en V: {otros} figura(s) no son líneas de foto y se omitieron. Las líneas se generan en Diseñar → Foto tallada.")
+    if not ejes:
+        return 0, 0.0
+    recortado = False
+    # Zigzag por renglones (en la dirección de las líneas): se ordena con el marco de la primera cinta
+    x0, y0, _ = ejes[0][0]
+    x1, y1, _ = ejes[0][-1]
+    L = math.hypot(x1 - x0, y1 - y0) or 1.0
+    dx, dy = (x1 - x0) / L, (y1 - y0) / L
+    a_lo_largo = lambda p: p[0] * dx + p[1] * dy  # noqa: E731
+    de_lado = lambda p: -p[0] * dy + p[1] * dx  # noqa: E731
+    renglones: dict[float, list] = {}
+    for eje in ejes:
+        if a_lo_largo(eje[0]) > a_lo_largo(eje[-1]):
+            eje = eje[::-1]
+        renglones.setdefault(round(sum(de_lado(p) for p in eje) / len(eje), 1), []).append(eje)
+    hondo_max, hechos = 0.0, 0
+    for n, k in enumerate(sorted(renglones)):
+        fila = sorted(renglones[k], key=lambda e: a_lo_largo(e[0]))
+        if n % 2:
+            fila = [e[::-1] for e in fila[::-1]]
+        for eje in fila:
+            zs = []
+            for _, _, w in eje:
+                h = (w / 2) / t
+                if h > h_tope + 1e-6:
+                    recortado = True
+                    h = h_tope
+                zs.append(-h)
+            g.ir(eje[0][0], eje[0][1])
+            if not g.sinz and g.z > 0.5:
+                g.emitir("G0 Z0.500")
+                g.z = 0.5
+            g.bajar(min(0.0, zs[0]), receta["penetracion"])
+            for (x, y, _), z in zip(eje[1:], zs[1:]):
+                g.mover(x, y, receta["avance"], z)
+            g.subir()
+            hondo_max = max(hondo_max, -min(zs))
+            hechos += 1
+    if recortado:
+        avisos.append(f"Foto en V: hay surcos que piden más de lo que da la fresa o la profundidad máxima ({h_tope:.2f} mm): salen más angostos que en el dibujo. Usa una V más ancha, sube la profundidad o baja el ancho máximo de las líneas.")
+    return hechos, hondo_max
+
+
+def op_puntos_v(g, polys, diam, angulo, prof_max, receta, avisos):
+    """Semitono: cada círculo del dibujo se vuelve un piquete de la fresa en V. La V baja justo
+    lo necesario para que el punto mida lo que el círculo (h = radio / tan(ángulo/2)): círculos
+    grandes = puntos hondos y anchos, círculos chicos = puntos apenas marcados.
+    Devuelve (puntos hechos, profundidad del más hondo)."""
+    t = _tan_v(angulo)
+    # una V no puede hacer un punto más ancho que ella misma
+    h_tope = min(prof_max, (diam / 2) / t)
+    puntos, otros, recortados = [], 0, 0
+    for p in polys:
+        circ = 4 * math.pi * p.area / max(1e-9, p.length**2)
+        if circ < 0.85:
+            otros += 1
+            continue
+        r = math.sqrt(p.area / math.pi)
+        h = r / t
+        if h > h_tope + 1e-6:
+            recortados += 1
+            h = h_tope
+        if h < 0.02:
+            continue
+        c = p.centroid
+        puntos.append((c.x, c.y, h))
+    if otros:
+        avisos.append(f"Semitono: {otros} figura(s) no son círculos y se omitieron. Los puntos se generan en Diseñar → Foto tallada.")
+    if recortados:
+        avisos.append(f"Semitono: {recortados} punto(s) piden más de lo que da la fresa o la profundidad máxima ({h_tope:.2f} mm): salen más chicos que en el dibujo. Usa una V más ancha, sube la profundidad o baja el diámetro máximo de los puntos.")
+    if not puntos:
+        return 0, 0.0
+    # Recorrido en zigzag por renglones: con miles de puntos, ir al más cercano uno por uno tarda demasiado
+    alto_renglon = max(0.5, 2 * max(h for _, _, h in puntos) * t)
+    renglones: dict[int, list] = {}
+    for x, y, h in puntos:
+        renglones.setdefault(int(round(y / alto_renglon)), []).append((x, y, h))
+    orden = []
+    for n, k in enumerate(sorted(renglones)):
+        orden.extend(sorted(renglones[k], reverse=bool(n % 2)))
+    f = receta["penetracion"]
+    for x, y, h in orden:
+        g.ir(x, y)
+        if not g.sinz and g.z > 0.5:
+            g.emitir("G0 Z0.500")  # acercarse en rápido: son muchos piquetes
+            g.minutos += (g.z - 0.5) / 5000
+            g.z = 0.5
+        g.bajar(-h, f)
+        g.subir()  # entre punto y punto viaja a la altura de traslado: el tablero puede no estar plano
+    return len(orden), max(h for _, _, h in orden)
+
+
 def op_barrenado(g, polys, diam, prof, receta, avisos):
     hechos = 0
     grandes = []
@@ -1887,6 +2079,30 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         seguridad = float(maquina.get("seguridad", 5))
         if not (math.isfinite(seguridad) and 1 <= seguridad <= 100):
             return error("entrada_invalida", "La altura de seguridad no es válida.", "Captúrala en mm, entre 1 y 100.")
+        # Z de transición: altura para pasar de una figura a otra DENTRO del programa. La altura de
+        # seguridad se queda para el arranque, los cambios de herramienta y el final. Sirve cuando la
+        # seguridad es alta (prensas, tornillos): no se sube hasta arriba entre cada figura.
+        transicion = seguridad
+        if maquina.get("transicion") not in (None, "", 0) and tipo_maquina == "router":
+            try:
+                transicion = float(maquina["transicion"])
+            except (TypeError, ValueError):
+                transicion = float("nan")
+            if not (math.isfinite(transicion) and 1 <= transicion <= seguridad):
+                return error("entrada_invalida", "La altura de transición no es válida.",
+                             f"Captúrala en mm, entre 1 y la altura de seguridad ({seguridad:g} mm).")
+        # Qué hace la máquina al terminar: volver al origen (de fábrica), quedarse donde acabó o ir a un punto
+        al_terminar = str(maquina.get("al_terminar") or "origen")
+        if al_terminar not in ("origen", "quedarse", "estacion"):
+            return error("entrada_invalida", "La opción de fin de programa no es válida.", "Elige: volver al origen, quedarse donde terminó o ir a un punto.")
+        estacion = (0.0, 0.0)
+        if al_terminar == "estacion":
+            try:
+                estacion = (float(maquina.get("estacion_x", 0)), float(maquina.get("estacion_y", 0)))
+            except (TypeError, ValueError):
+                estacion = (float("nan"), 0.0)
+            if not all(math.isfinite(v) and -10000 <= v <= 10000 for v in estacion):
+                return error("entrada_invalida", "El punto donde se estaciona la máquina al terminar no es válido.", "Captura X y Y en mm.")
         smax = float(maquina.get("smax", 1000))
         # cambiador automático de herramientas: cada fresa va con su número T y M6 (sin pausa)
         atc = bool(maquina.get("atc")) and tipo_maquina == "router"
@@ -1909,7 +2125,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if corte in tipos and any(t not in ("corte", "fuera", "laser_corte") for t in tipos[tipos.index(corte) + 1:]):
                 avisos.append("Conviene dejar el corte de la pieza al final: si la pieza se suelta antes, las demás operaciones se mueven.")
                 break
-        g = Gcode(post, seguridad, tipo_maquina == "laser", smax)
+        g = Gcode(post, transicion, tipo_maquina == "laser", smax)
+        g.z = seguridad
         orden_cfg = str(config.get("orden_corte") or "optimo")
         if orden_cfg not in ("optimo", "archivo"):
             return error("entrada_invalida", "El orden de corte no es válido.", "Elige «más corto» o «como viene en el archivo».")
@@ -1980,7 +2197,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if tipo in TIPOS_ROUTER:
                 diam = float(op.get("diametro", 6))
                 # las fresas de planear y las V anchas pasan de los 30 mm de una fresa común
-                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma") else 30
+                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma", "puntos_v", "foto_v") else 30
                 if not (0.1 <= diam <= diam_max):
                     return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", f"Captúralo en mm, entre 0.1 y {diam_max}.")
                 # Para la simulación del material quitado (leer-gcode.ts)
@@ -2031,11 +2248,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):
                     largo_filo = 0
-                if tipo not in ("grabado_v", "chaflan", "prisma") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
+                if tipo not in ("grabado_v", "chaflan", "prisma", "puntos_v", "foto_v") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
                     avisos.append(f"{nombre}: la profundidad ({prof:g} mm) es mayor que el largo de corte de la fresa ({largo_filo:g} mm): el zanco rozaría el material. Usa una fresa de filo más largo.")
                 # La herramienta es el diámetro y si es recta o en V (no las
                 # rpm: una recta de 8 y una V de 12 giran igual en la tabla).
-                en_v = tipo in ("grabado_v", "chaflan", "prisma")
+                en_v = tipo in ("grabado_v", "chaflan", "prisma", "puntos_v", "foto_v")
                 herramienta = (round(diam, 3), "v", float(op.get("angulo", 90))) if en_v else (round(diam, 3), "recta")
                 try:
                     num_t = int(op.get("numero") or 0)
@@ -2046,7 +2263,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 if herramienta_actual != herramienta and atc:
                     # con cambiador: la máquina guarda la fresa y toma la que sigue
                     if herramienta_actual is not None:
-                        g.subir()
+                        g.subir_a(seguridad)
                         if refri_actual:
                             g.emitir("M9")
                             refri_actual = None
@@ -2071,7 +2288,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not perfil["pausa"]:
                             return error("entrada_invalida", "Tu controlador no puede pausar a mitad del programa para cambiar la herramienta.",
                                          "Haz un programa por herramienta: deja sólo las operaciones de una fresa, baja el archivo y repite con la siguiente.")
-                        g.subir()
+                        g.subir_a(seguridad)
                         if refri_actual:
                             g.emitir("M9")
                             refri_actual = None
@@ -2103,9 +2320,19 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_pest = float(op.get("largo_pestana", 6.0))
                     if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
                         return error("entrada_invalida", f"Operación {i}: el largo de la pestaña no es válido.", "Captúralo en mm, entre 1 y 50.")
+                    try:
+                        piel = float(op.get("piel") or 0)
+                        piel_area = float(op.get("piel_area_m2") or 0.12)
+                    except (TypeError, ValueError):
+                        piel, piel_area = float("nan"), 0.12
+                    if not (math.isfinite(piel) and 0 <= piel <= 2 and piel < prof):
+                        return error("entrada_invalida", f"Operación {i}: la piel de cebolla no es válida.", "Captúrala en mm, entre 0 y 2 (0.4 es lo usual) y menor que la profundidad.")
+                    if not (math.isfinite(piel_area) and 0.001 <= piel_area <= 3):
+                        return error("entrada_invalida", f"Operación {i}: el tamaño de pieza chica no es válido.", "Captúralo en m², entre 0.001 y 3 (0.12 es lo usual).")
                     figuras = op_contorno(g, polys, tipo, diam / 2, prof, receta,
                                           int(op.get("pestanas", 4 if tipo != "dentro" else 0)) if op.get("con_pestanas", True) else 0,
-                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio, largo_pest)
+                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio, largo_pest,
+                                          piel if tipo != "dentro" else 0.0, piel_area * 1e6)
                 elif tipo == "linea":
                     figuras = op_linea(g, sel, prof, receta)
                 elif tipo in ("cajeado", "incrustacion_hembra"):
@@ -2155,6 +2382,14 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if not (math.isfinite(r_des) and 0 <= r_des <= 15):
                         return error("entrada_invalida", f"Operación {i}: el diámetro de la fresa de desbaste no es válido.", "Captúralo en mm, entre 1 y 30, o deja apagado el vaciado del fondo.")
                     figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos, r_des)
+                elif tipo == "foto_v":
+                    figuras, nota_foto = op_foto_v(g, sel, diam, float(op.get("angulo", 90)), prof, receta, avisos)
+                    if figuras:
+                        g.c(f"Foto en V: {figuras} surcos; el mas hondo baja {nota_foto:.3f} mm")
+                elif tipo == "puntos_v":
+                    figuras, nota_puntos = op_puntos_v(g, polys, diam, float(op.get("angulo", 90)), prof, receta, avisos)
+                    if figuras:
+                        g.c(f"Semitono: {figuras} puntos; el mas hondo baja {nota_puntos:.3f} mm")
                 elif tipo == "prisma":
                     completo = bool(op.get("prisma_completo", True))
                     figuras, z_pr, ancho_pr = op_prisma(g, polys, diam, float(op.get("angulo", 90)), prof, completo, espesor, receta, avisos)
@@ -2187,12 +2422,18 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 "minutos": round(g.minutos - antes[1], 2),
                 **({"prisma": nota_prisma} if nota_prisma else {}),
             })
-        g.subir()
+        g.subir_a(seguridad)
         if refri_actual:
             g.emitir("M9")
         if not g.sinz or tipo_maquina == "laser":
             g.emitir("M5")
-        g.emitir("G0 X0 Y0")
+        if al_terminar == "origen":
+            g.emitir("G0 X0 Y0")
+        elif al_terminar == "estacion":
+            g.c("Fin: la maquina se estaciona fuera de la pieza")
+            g.emitir(f"G0 X{estacion[0]:.3f} Y{estacion[1]:.3f}")
+        else:
+            g.c("Fin: la maquina se queda donde termino, con la fresa arriba")
         g.emitir(perfil["fin"])
         # el archivo para la máquina; si el controlador no acepta comentarios,
         # aparte va la versión con comentarios para la simulación (trae el

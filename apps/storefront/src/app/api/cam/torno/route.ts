@@ -15,7 +15,7 @@ import { NextResponse } from "next/server"
 import { pistaSimulacion } from "@/lib/torno/pista"
 import { verificarPrograma } from "@/lib/torno/verificar"
 import { autorizarDescarga, huella } from "@/lib/cam/cupo-servidor"
-import { generarGCode, validarEntrada, invertirGiroA } from "@/lib/torno/gcode"
+import { generarGCode, validarEntrada, invertirGiroA, paraControl } from "@/lib/torno/gcode"
 
 export const dynamic = "force-dynamic"
 
@@ -50,11 +50,14 @@ export async function POST(req: Request) {
   // Giro del eje A invertido: se aplica al programa que se entrega. La verificación y la simulación se
   // hacen sobre el giro normal, que es el que la pieza debe ver.
   const invertir = (body as { invertirGiro?: unknown })?.invertirGiro === true
-  const entregar = (texto: string) => (invertir ? `(Giro del eje A INVERTIDO: +A y -A intercambiados)\n${invertirGiroA(texto)}` : texto)
+  // El formato del control (%, número de programa, fin de línea) se pone al final, sobre el programa ya revisado
+  const adaptado = (texto: string) => paraControl(texto, revisado.entrada.control)
+  const entregar = (texto: string) => adaptado(invertir ? `(Giro del eje A INVERTIDO: +A y -A intercambiados)\n${invertirGiroA(texto)}` : texto).gcode
   try {
-    const { gcode, ...datos } = generarGCode(revisado.entrada)
+    const { gcode, ...generado } = generarGCode(revisado.entrada)
+    const datos = { ...generado, avisos: [...generado.avisos, ...adaptado("").avisos] }
     if (!descargar) {
-      const lineas = entregar(gcode).split("\n")
+      const lineas = entregar(gcode).split(/\r?\n/)
       // Verificación: se corre el programa completo sobre el bloque (cortó de más, sobrante, rápidos).
       // Son sólo números; si la revisión falla por lo que sea, el programa se entrega igual.
       let verificacion = null

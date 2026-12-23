@@ -10,24 +10,32 @@
 // Etapa 2: vista 3D, estrías, espiral (salomónica) y "Mis diseños", que se
 // guardan en este navegador y se pueden bajar / subir como archivo .json.
 
+import { useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
+import { BarraEstadoCam, EsqueletoCam } from "@/components/hetna/cam/BarraEstadoCam"
 import { CandadoCam, type NegadoCam, textoCupo, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
+import { aplanar, documentoValido } from "@/lib/disenador/geometria"
+import { CONTROLES_TORNO, controlTornoDe, type ControlTorno } from "@/lib/torno/controles"
+import { abrirDocumento } from "@/lib/generador/planosTaller"
+import { htmlHojaTorno } from "@/lib/torno/hoja-taller"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
+import { elegirSilueta, siluetaASegmentos, type PuntoSilueta } from "@/lib/torno/silueta"
 import type { VerificacionTorno } from "@/lib/torno/verificar"
 import { GrabadoTorno } from "./GrabadoTorno"
 import {
   ESPIRAL_INICIAL,
   ESTRIAS_INICIALES,
   GRABADO_INICIAL,
+  MATERIAL_PRESETS,
   RELIEVE_INICIAL,
   longitudTotal,
   radioEn,
@@ -43,11 +51,7 @@ import {
 // three.js sólo en el navegador, y sólo cuando se abre la pestaña 3D
 const Visor3DTorno = dynamic(() => import("./Visor3DTorno"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-[260px] items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[13px] text-[#6B6A63] sm:h-[320px]">
-      <T>Cargando la vista 3D…</T>
-    </div>
-  ),
+  loading: () => <EsqueletoCam alto="h-[260px] sm:h-[320px]" texto="Cargando la vista 3D…" />,
 })
 
 const TIPOS: { valor: TipoSegmento; etiqueta: string }[] = [
@@ -272,8 +276,16 @@ export function EstudioTorno() {
   const [ejeLargo, setEjeLargo] = useState<"X" | "Y">("X")
   // +A gira al revés en esta máquina: el programa sale con el giro invertido
   const [invertirGiro, setInvertirGiro] = useState(false)
+  const proyectoCam = useProyectoCam() // «Mi proyecto» del CAM: en Giratorio trae eje, cero y material
   // G94 es lo que corre Mach3/Mach4 sin problema; G93 (tiempo inverso) es para LinuxCNC.
-  const [avance, setAvance] = useState<"G94" | "G93">("G94")
+  const t = useT()
+  // El control decide el avance: Mach3 → G94; LinuxCNC, grblHAL y Syntec → tiempo inverso (G93)
+  const [control, setControl] = useState<ControlTorno>("mach3")
+  const avance = CONTROLES_TORNO.find((c) => c.id === control)!.avance
+  // Mach3 con «Use Radius for Feedrate» encendido (así trabaja el taller): el programa se calcula con el
+  // «Rotation Radius» que esté puesto en Mach3. Campo vacío = el radio máximo de la pieza.
+  const [usarRadioMach3, setUsarRadioMach3] = useState(true)
+  const [radioMach3Txt, setRadioMach3Txt] = useState("")
 
   const [stockWidthMm, setStockWidthMm] = useState(EJEMPLOS[0].bloque)
   const [startOffsetMm, setStartOffsetMm] = useState(20)
@@ -307,6 +319,16 @@ export function EstudioTorno() {
   const [error, setError] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
+  // números del último programa generado (para la hoja de taller) y el nombre del taller que la imprime
+  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number } | null>(null)
+  const [taller, setTaller] = useState("")
+  const [avisoHoja, setAvisoHoja] = useState("")
+  const idioma = useIdioma()
+  useEffect(() => {
+    try {
+      setTaller(localStorage.getItem("hetna_cam_taller") || "")
+    } catch {}
+  }, [])
   // Verificación del programa: el servidor lo corre completo sobre el bloque y devuelve sólo los números
   const [verif, setVerif] = useState<VerificacionTorno | null>(null)
   // Simulación del corte: la pista llega con la vista previa; `avance` va de 0 a 1
@@ -339,6 +361,9 @@ export function EstudioTorno() {
   const [relieve, setRelieve] = useState<Relieve>(RELIEVE_INICIAL)
   const [vista, setVista] = useState<"3d" | "perfil">("3d")
   const [encuadre, setEncuadre] = useState(0)
+  // resultado de «Usar la silueta dibujada en Diseñar» y la altura del eje de giro en ese dibujo (mm)
+  const [silueta, setSilueta] = useState<{ error: string } | { tramos: number; largo: number; diametro: number; avisos: string[] } | null>(null)
+  const [ejeSilueta, setEjeSilueta] = useState(0)
 
   const [disenos, setDisenos] = useState<Diseno[]>([])
   const [nombreDiseno, setNombreDiseno] = useState("")
@@ -350,6 +375,13 @@ export function EstudioTorno() {
     const v = segmentos.filter((x) => Number.isFinite(x.finY))
     return v.length ? longitudTotal(v) : 0
   }, [segmentos])
+
+  const radioMaxPieza = useMemo(() => {
+    const v = segmentos.filter((x) => Number.isFinite(x.inicioY) && Number.isFinite(x.finY) && Number.isFinite(x.radioInicio) && Number.isFinite(x.radioFin) && x.finY > x.inicioY)
+    return v.length ? radioMaximo(v) : 0
+  }, [segmentos])
+
+  const radioMach3 = control === "mach3" && usarRadioMach3 ? (Number(radioMach3Txt) > 0 ? Number(radioMach3Txt) : Math.round(radioMaxPieza * 100) / 100) : 0
 
   // Al encender un tallado sin tramo, se propone del 15 % al 85 % de la pieza
   const tramoInicial = () => ({
@@ -394,6 +426,9 @@ export function EstudioTorno() {
     ejeLargo,
     invertirGiro,
     avance,
+    control,
+    usarRadioMach3,
+    radioMach3Txt,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -418,7 +453,9 @@ export function EstudioTorno() {
     setOrigenPunto(d.origenPunto === "contrapunto" ? "contrapunto" : "mandril")
     setEjeLargo(d.ejeLargo === "Y" ? "Y" : "X")
     setInvertirGiro(d.invertirGiro === true)
-    setAvance(d.avance === "G93" ? "G93" : "G94")
+    setControl(controlTornoDe(d.control, d.avance))
+    if (typeof d.usarRadioMach3 === "boolean") setUsarRadioMach3(d.usarRadioMach3)
+    if (typeof d.radioMach3Txt === "string") setRadioMach3Txt(d.radioMach3Txt.slice(0, 8))
     setStockWidthMm(n(d.maquina?.stockWidthMm, 60))
     setStartOffsetMm(n(d.maquina?.startOffsetMm, 20))
     setEndOffsetMm(n(d.maquina?.endOffsetMm, 20))
@@ -499,6 +536,7 @@ export function EstudioTorno() {
   }
 
   const limpiarResultado = () => {
+    setResumen(null)
     setGcode(null)
     setInfo(null)
     setAvisos([])
@@ -520,6 +558,31 @@ export function EstudioTorno() {
     setNombreDiseno(e.nombre)
     setEncuadre((n) => n + 1)
     limpiarResultado()
+  }
+
+  // Silueta dibujada en Diseñar → tramos del torno. X del dibujo = largo; altura sobre el eje = radio.
+  function usarSilueta() {
+    let lineas: { pts: PuntoSilueta[]; cerrada: boolean }[] = []
+    try {
+      const d = documentoValido(JSON.parse(localStorage.getItem("hetna_disenador_v1") || "null"))
+      lineas = (d?.formas ?? []).map((f) => ({ pts: aplanar(f) as PuntoSilueta[], cerrada: !!f.cerrada }))
+    } catch {
+      lineas = []
+    }
+    const pts = elegirSilueta(lineas)
+    if (!pts) return setSilueta({ error: "No encontré una línea abierta en Diseñar. Dibuja ahí media silueta con la herramienta Línea o Curva (sin cerrarla), acostada: de izquierda a derecha es el largo de la pieza." })
+    const r = siluetaASegmentos(pts, Number(ejeSilueta) || 0)
+    if (!r.ok) return setSilueta({ error: r.error })
+    setSegmentos(r.segmentos)
+    if (stockWidthMm < r.radioMax * 2) setStockWidthMm(Math.ceil(r.radioMax * 2))
+    setEstrias(ESTRIAS_INICIALES)
+    setEspiral(ESPIRAL_INICIAL)
+    setGrabado(GRABADO_INICIAL)
+    setRelieve(RELIEVE_INICIAL)
+    setNombreDiseno("Silueta dibujada")
+    setEncuadre((n) => n + 1)
+    limpiarResultado()
+    setSilueta({ tramos: r.segmentos.length, largo: r.largo, diametro: r.radioMax * 2, avisos: r.avisos })
   }
 
   function agregarSegmento() {
@@ -547,6 +610,8 @@ export function EstudioTorno() {
     ejeLargo,
     invertirGiro,
     avance,
+    control,
+    radioMach3: radioMach3 || undefined,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -574,6 +639,7 @@ export function EstudioTorno() {
       setAvisos(data.avisos ?? [])
       setVerif(data.verificacion?.revisado ? data.verificacion : null)
       setPista(data.simulacion?.etapas?.length ? data.simulacion : null)
+      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados })
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
           `${data.totalLineas.toLocaleString("es-MX")} líneas · unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`
@@ -586,6 +652,47 @@ export function EstudioTorno() {
       // no se veía; lo llevamos a la vista.
       window.setTimeout(() => document.getElementById("resultado-torno")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80)
     }
+  }
+
+  // Hoja de taller: una página para imprimir con el montaje, los ceros, el radio exacto y los grados por minuto del eje A
+  function hojaDeTaller() {
+    if (!resumen) return
+    try {
+      localStorage.setItem("hetna_cam_taller", taller.trim())
+    } catch {}
+    const largo = longitudTotal(segmentos)
+    const pasos = 240
+    const perfil = Array.from({ length: pasos + 1 }, (_, i) => [(largo * i) / pasos, radioEn((largo * i) / pasos, segmentos)] as [number, number])
+    const html = htmlHojaTorno(
+      {
+        nombre: nombreDiseno.trim() || "Pieza de torno",
+        taller: taller.trim() || undefined,
+        logo: `${window.location.origin}/Logo.png`,
+        fecha: new Date().toLocaleString(idioma === "en" ? "en-US" : "es-MX"),
+        largo: resumen.largo,
+        radioMax: resumen.radioMax,
+        radioMin: Math.min(...perfil.map((q) => q[1])),
+        lineas: resumen.lineas,
+        minutos: resumen.minutos,
+        bloque: stockWidthMm,
+        margenInicio: startOffsetMm,
+        margenFin: endOffsetMm,
+        retiroZ: safeZClearanceMm,
+        material: MATERIAL_PRESETS[material]?.nombre ?? material,
+        fresa: `${tipoFresa === "bola" ? "Fresa de bola" : "Fresa plana"} Ø${toolDiameterMm} mm`,
+        rpm: { cilindrado: rpmCilindrado, desbaste: rpmDesbaste, acabado: rpmAcabado },
+        ejeLargo,
+        origen: origenPunto,
+        invertirGiro,
+        control,
+        radioMach3: radioMach3 || undefined,
+        avisos,
+        perfil,
+      },
+      t,
+      idioma === "en"
+    )
+    setAvisoHoja(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver la hoja de taller.")
   }
 
   async function descargar() {
@@ -782,6 +889,25 @@ export function EstudioTorno() {
           >
             <T>+ Agregar segmento</T>
           </button>
+          <div data-testid="silueta-torno" className="mt-3 flex flex-col gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FBFAF7] p-3">
+            <b className="text-[14px] text-[#1B1B18]"><T>O tornea una silueta dibujada</T></b>
+            <span className="text-[12.5px] leading-snug text-[#6B6A63]">
+              <T>Dibuja en Diseñar media silueta de la pieza con una línea abierta, acostada: de izquierda a derecha es el largo, y la altura sobre el eje es el radio. El eje de giro es la orilla de abajo de la hoja, o la altura que pongas aquí.</T>
+            </span>
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[180px_1fr]">
+              <Numero texto="Altura del eje en el dibujo (mm)" valor={ejeSilueta} min={0} onChange={setEjeSilueta} />
+              <button type="button" data-testid="usar-silueta" onClick={usarSilueta} className="h-[42px] rounded-[10px] bg-[#C2560A] px-4 text-[14px] font-semibold text-white hover:bg-[#A84A08]">
+                <T>Usar la silueta dibujada en Diseñar</T>
+              </button>
+            </div>
+            {silueta && "error" in silueta && <p data-testid="silueta-error" className="m-0 rounded-[8px] bg-[#FDECEC] px-3 py-2 text-[13px] leading-snug text-[#9B1C1C]"><T>{silueta.error}</T></p>}
+            {silueta && !("error" in silueta) && (
+              <div data-testid="silueta-lista" className="flex flex-col gap-1 rounded-[8px] bg-[#EEF7EE] px-3 py-2 text-[13px] leading-snug text-[#1F5C2E]">
+                <span><T>Silueta cargada</T>: {silueta.tramos} <T>tramos</T> · {silueta.largo.toFixed(0)} mm <T>de largo</T> · Ø {silueta.diametro.toFixed(1)} mm <T>en lo más grueso</T>. <T>Reemplazó los segmentos de arriba; revisa la vista 3D antes de generar.</T></span>
+                {silueta.avisos.map((a) => <span key={a} className="text-[#8A5A00]"><T>{a}</T></span>)}
+              </div>
+            )}
+          </div>
         </section>
 
         <section className={caja}>
@@ -920,6 +1046,18 @@ export function EstudioTorno() {
                 >
                   <Tr>{bajando ? "Preparando…" : "⬇ Descargar archivo .nc"}</Tr>
                 </button>
+                {resumen && (
+                  <div data-testid="hoja-taller-torno" className="mt-3 flex flex-col gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FBFAF7] p-3 sm:flex-row sm:items-end">
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#3D3C37]">
+                      <T>Nombre de tu taller (sale en la hoja)</T>
+                      <input value={taller} onChange={(e) => setTaller(e.target.value)} maxLength={60} placeholder="HetNa CnC" className="h-[40px] rounded-[8px] border border-[#D9D5CB] bg-white px-3 text-[14px] text-[#1B1B18]" />
+                    </label>
+                    <button type="button" data-testid="imprimir-hoja-torno" onClick={hojaDeTaller} className="h-[40px] rounded-[10px] border border-[#C2560A] px-4 text-[14px] font-semibold text-[#B34D07] hover:bg-[#FDEEE1]">
+                      <T>🖨 Hoja de taller</T>
+                    </button>
+                  </div>
+                )}
+                {avisoHoja && <p className="mt-1 text-[12.5px] text-[#9B1C1C]"><T>{avisoHoja}</T></p>}
                 <div className="mt-2">
                   {negado ? (
                     <CandadoCam negado={negado} regreso="/mx/cam/torno" />
@@ -928,7 +1066,7 @@ export function EstudioTorno() {
                   )}
                 </div>
                 <div className="mt-3">
-                  <ProbadoCam herramienta="torno" controlador={avance === "G93" ? "linuxcnc" : "mach3"} nombreControl={avance === "G93" ? "LinuxCNC (G93)" : "Mach3 / Mach4 (G94)"} maquina="Torno CNC con eje A" bajado={bajado} />
+                  <ProbadoCam herramienta="torno" controlador={control} nombreControl={control === "linuxcnc" ? "LinuxCNC (G93)" : control === "grblhal" ? "grblHAL / FluidNC (G93)" : control === "syntec" ? "Syntec (G93)" : "Mach3 / Mach4 (G94)"} maquina="Torno CNC con eje A" bajado={bajado} />
                 </div>
                 <pre className="mt-3 max-h-[320px] overflow-auto rounded-[10px] bg-[#1B1B18] p-3 text-[12px] leading-relaxed text-[#E7E4DC]">
                   {vistaPrevia}
@@ -1023,6 +1161,24 @@ export function EstudioTorno() {
               <Numero texto="Margen fin (mm)" valor={endOffsetMm} min={0} onChange={setEndOffsetMm} />
             </div>
             <Numero texto="Retiro seguro en Z (mm)" valor={safeZClearanceMm} min={1} onChange={setSafeZClearanceMm} />
+            {proyectoCam.tipoTrabajo === "giratorio" && (
+              <button
+                type="button"
+                data-testid="usar-proyecto-torno"
+                onClick={() => {
+                  const q = proyectoCam
+                  setEjeLargo(q.ejeGiro === "X" ? "X" : "Y")
+                  if (q.ceroLargo === "mandril" || q.ceroLargo === "contrapunto") setOrigenPunto(q.ceroLargo)
+                  const bloque = (q.tocho ?? "redondo") === "redondo" ? Number(q.diametro) : Math.max(Number(q.tochoLado) || 0, Number(q.tochoLado2) || 0)
+                  if (bloque > 0) setStockWidthMm(bloque)
+                  limpiarResultado()
+                }}
+                className="rounded-[10px] border border-[#C2560A] px-3 py-2 text-left text-[13px] font-semibold text-[#B34D07] hover:bg-[#FDEEE1]"
+              >
+                <T>Usar las medidas de Mi proyecto</T>
+                <span className="block text-[11.5px] font-normal text-[#6B6A63]"><T>Toma el eje, el cero y el ancho del material que capturaste en «Configuración del material» (Giratorio).</T></span>
+              </button>
+            )}
             <label className={etiqueta}>
               <T>Origen del recorrido</T>
               <select
@@ -1052,22 +1208,45 @@ export function EstudioTorno() {
               <input type="checkbox" data-testid="invertir-giro" className="mt-0.5 h-4 w-4 accent-[#C2560A]" checked={invertirGiro} onChange={(e) => { setInvertirGiro(e.target.checked); limpiarResultado() }} />
               <span>
                 <b><T>Invertir el giro del eje A</T></b>
-                <span className="block text-[12px] leading-snug text-[#6B6A63]"><T>Enciéndelo sólo si en tu máquina la espiral o el texto salen en espejo. Prueba antes con G0 A90: visto desde el contrapunto hacia el mandril, la pieza debe girar contra el reloj. No lo inviertas aquí y en Mach3 a la vez.</T></span>
+                <span className="block text-[12px] leading-snug text-[#6B6A63]"><T>Enciéndelo sólo si en tu máquina la espiral sale hacia el otro lado o el grabado sale en espejo. Compruébalo con una prueba corta en un retazo. No lo inviertas aquí y en Mach3 a la vez.</T></span>
               </span>
             </label>
             <label className={etiqueta}>
-              <T>Avance</T>
+              <T>Control y avance</T>
               <select
                 className={campo}
-                value={avance}
+                data-testid="control-torno"
+                value={control}
                 onChange={(e) => {
-                  setAvance(e.target.value as "G94" | "G93")
+                  setControl(e.target.value as ControlTorno)
                   limpiarResultado()
                 }}
               >
-                <option value="G94">Normal, G94 (Mach3, Mach4, GRBL)</option>
-                <option value="G93">Tiempo inverso, G93 (LinuxCNC)</option>
+                {CONTROLES_TORNO.map((c) => (
+                  <option key={c.id} value={c.id}>{t(c.nombre)}</option>
+                ))}
               </select>
+              <span data-testid="nota-control" className="mt-1 block text-[12px] font-normal leading-snug text-[#6B6A63]"><T>{control === "mach3" && usarRadioMach3 ? "El avance se calcula para Mach3 con «Use Radius for Feedrate» encendido." : CONTROLES_TORNO.find((c) => c.id === control)!.nota}</T></span>
+              {control === "mach3" && (
+                <span data-testid="radio-mach3" className="mt-2 flex flex-col gap-1.5 rounded-[8px] bg-[#FBFAF7] p-2.5 font-normal">
+                  <span className="flex items-center gap-2 text-[13px] text-[#1B1B18]">
+                    <input type="checkbox" className="h-4 w-4 accent-[#C2560A]" checked={usarRadioMach3} onChange={(e) => { setUsarRadioMach3(e.target.checked); limpiarResultado() }} />
+                    <T>Mi Mach3 tiene encendido «Use Radius for Feedrate»</T>
+                  </span>
+                  {usarRadioMach3 && (
+                    <>
+                      <span className="flex items-center gap-2 text-[13px]">
+                        <T>Rotation Radius del eje A en Mach3</T>
+                        <input inputMode="decimal" value={radioMach3Txt} placeholder={String(Math.round(radioMaxPieza * 100) / 100)} onChange={(e) => { setRadioMach3Txt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 8)); limpiarResultado() }} className="h-[34px] w-[90px] rounded-[8px] border border-[#D9D5CB] bg-white px-2 text-[14px]" />
+                        mm
+                      </span>
+                      <span className="text-[12px] leading-snug text-[#6B6A63]">
+                        <T>Escribe aquí el mismo número que tienes en Mach3 (Config → Toolpath → Rotation Radius). Vacío = el radio máximo de esta pieza:</T> <b data-testid="radio-mach3-valor">{radioMach3} mm</b>. <T>El programa se calcula con ese radio; si en Mach3 hay otro, el avance sale distinto.</T>
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
             </label>
           </div>
         </section>
@@ -1141,6 +1320,22 @@ export function EstudioTorno() {
           &quot;Rot 360 rollover&quot; apagado. Prueba el programa primero en aire o con material de descarte.</T>
         </p>
       </aside>
+      </div>
+      {/* barra de estado: los números de la pieza siempre a la vista, abajo, como en las demás herramientas */}
+      <div className="sticky bottom-0 z-20 lg:col-span-2">
+        <BarraEstadoCam
+          testid="estado-torno"
+          datos={[
+            { rotulo: "Largo", valor: `${largoPieza.toFixed(0)} mm` },
+            { rotulo: "Ø máximo", valor: `${(radioMaxPieza * 2).toFixed(1)} mm`, alerta: radioMaxPieza * 2 > stockWidthMm + 0.01 },
+            { rotulo: "Bloque", valor: `${stockWidthMm} mm`, alerta: radioMaxPieza * 2 > stockWidthMm + 0.01 },
+            { rotulo: "Eje del largo", valor: ejeLargo },
+            { rotulo: "Control", valor: control === "mach3" ? "Mach3 · G94" : control === "linuxcnc" ? "LinuxCNC · G93" : control === "grblhal" ? "grblHAL · G93" : "Syntec · G93" },
+            { rotulo: "Tiempo", valor: resumen ? `${Math.max(1, Math.round(resumen.minutos))} min` : "" },
+            { rotulo: "Líneas", valor: resumen ? resumen.lineas.toLocaleString("es-MX") : "" },
+          ]}
+          nota={generando ? "Generando…" : resumen ? "" : radioMaxPieza * 2 > stockWidthMm + 0.01 ? "La pieza no cabe en el bloque" : "Sin programa: toca «Generar G-code»"}
+        />
       </div>
     </div>
   )
