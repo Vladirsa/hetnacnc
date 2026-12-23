@@ -46,6 +46,9 @@ import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCot
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
+import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
+import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
+import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { avisosDobleCara, cajaDe, ceroZDeCara, opsDeCara, proyectoDeCaraB, reflejarDibujo, NOMBRE_VOLTEO, avisosRegistro, barrenosDeRegistro, conRegistro, CAPA_REGISTRO, type Cara } from "@/lib/cam/doble-cara"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
@@ -367,6 +370,24 @@ export function EstudioCam2D() {
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
   useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
   // Origen X/Y (9 puntos) y cero Z del proyecto («Configuración del material»)
+  // Pantalla completa del CAM: sin barra arriba; «Sólo la vista» (F9) esconde además los dos paneles
+  const completa = usePantallaCompleta()
+  const activaCam = useHerramientaActiva()
+  const [soloVista, setSoloVista] = useState(false)
+  useEffect(() => {
+    if (!completa) setSoloVista(false)
+  }, [completa])
+  useEffect(() => {
+    if (!completa || !activaCam) return
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== "F9" || e.ctrlKey || e.metaKey || e.altKey) return
+      e.preventDefault()
+      setSoloVista((v) => !v)
+    }
+    window.addEventListener("keydown", alTeclear)
+    return () => window.removeEventListener("keydown", alTeclear)
+  }, [completa, activaCam])
+  const sinPaneles = completa && soloVista
   const proyectoBase = useProyectoCam()
   // Doble cara: se elige qué cara se va a maquinar. En la B el dibujo sale reflejado según el volteo, la
   // pieza cambia de orilla sobre el tablero y sólo entran las operaciones anotadas para esa cara.
@@ -1096,9 +1117,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
   const catalogo = laser ? OPS_LASER : plasma ? OPS_PLASMA : OPS_ROUTER
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
+    <div className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "min-h-[100dvh]" : "min-h-[calc(100dvh-3.5rem)]"}`}>
       {/* Ajustes */}
-      <aside className="flex w-full flex-col gap-4 border-b border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:w-[330px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+      <aside className={`${sinPaneles ? "lg:hidden" : ""} ${completa ? "lg:top-0 lg:max-h-[100dvh]" : "lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]"} flex w-full flex-col gap-4 border-b border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:w-[330px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r`}>
         <div>
           <h1 className="m-0 text-[16px] font-bold">
             <T>CAM</T> <span className="text-[#F28A3C]">2D</span>
@@ -1711,6 +1732,11 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
               ))}
             </span>
           )}
+          {completa && (
+            <button type="button" data-testid="solo-vista" aria-pressed={soloVista} onClick={() => setSoloVista((v) => !v)} title={tr(soloVista ? "Mostrar los ajustes y el resultado (F9)" : "Sólo la vista: esconde los ajustes y el resultado para ver la pieza en grande (F9)")} className={`ml-2 hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold lg:block ${soloVista ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+              <T>{soloVista ? "Mostrar paneles" : "Sólo la vista"}</T>
+            </button>
+          )}
           {plan && (
             <span className="ml-auto flex flex-wrap gap-1.5 whitespace-nowrap">
               <span className="rounded-full border border-[#1F5A3A] px-2 py-0.5 text-[11px] text-[#9BE3B8]">
@@ -1779,7 +1805,8 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
               </span>
             </div>
           )}
-        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
+          <ResumenProyecto />
           {lienzo && (
             <span>
               <T>Pieza:</T> <b className="text-white">{Math.round(lienzo.pieza?.[0] ?? lienzo.ancho)} × {Math.round(lienzo.pieza?.[1] ?? lienzo.alto)} <T>mm</T></b>
@@ -1799,7 +1826,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
       </section>
 
       {/* Resultado */}
-      <aside className="flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+      <aside className={`${sinPaneles ? "lg:hidden" : ""} ${completa ? "lg:top-0 lg:max-h-[100dvh]" : "lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]"} flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0`}>
         <Seccion titulo="Resultado">
           {plan ? (
             <>
