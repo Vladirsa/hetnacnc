@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 // Marco común de las vistas 3D (Caja3D y Malla3D): botón de pantalla completa
 // y pie con la ayuda de uso. La vista de adentro se redibuja sola al cambiar
 // de tamaño (ResizeObserver), así que aquí sólo se cambia el contenedor.
-export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = false }: { children: React.ReactNode; alto?: string; oscuro?: boolean }) {
+export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = false, fijo = false }: { children: React.ReactNode; alto?: string; oscuro?: boolean; /** el 3D está fijo arriba y no estorba para bajar: el dedo lo gira sin tocar antes un botón */ fijo?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [completa, setCompleta] = useState(false)
   // En el celular, el visor ocupa casi toda la pantalla y atrapaba el dedo: la página no bajaba
@@ -27,9 +27,9 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
   }, [])
 
   return (
-    <div ref={ref} className={`relative w-full ${oscuro ? "bg-[#0F151E]" : "bg-white"} ${completa ? "h-screen" : alto} [&>div:first-child]:h-full`}>
+    <div ref={ref} className={`relative w-full ${fijo ? "[--min-visor:0px] lg:[--min-visor:260px]" : ""} ${oscuro ? "bg-[#0F151E]" : "bg-white"} ${completa ? "h-screen" : alto} [&>div:first-child]:h-full`}>
       {children}
-      {!completa && !girando && (
+      {!fijo && !completa && !girando && (
         <div className="absolute inset-0 z-[5] touch-pan-y [@media(pointer:fine)]:hidden">
           <button
             type="button"
@@ -40,7 +40,7 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
           </button>
         </div>
       )}
-      {!completa && girando && (
+      {!fijo && !completa && girando && (
         <button
           type="button"
           onClick={() => setGirando(false)}
@@ -61,7 +61,7 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
         </svg>
         <T>{completa ? "Salir" : "Pantalla completa"}</T>
       </button>
-      <span className={`pointer-events-none absolute bottom-2 left-2 rounded-[6px] px-2 py-1 text-[11.5px] ${oscuro ? "bg-black/50 text-[#C9D2E0]" : "bg-white/80 text-[#4A4943]"}`}><span className="[@media(pointer:coarse)]:hidden"><T>Arrastra para girar · rueda para acercar</T></span><span className="hidden [@media(pointer:coarse)]:inline"><T>Arrastra para girar · pellizca para acercar</T></span></span>
+      <span className={`${fijo ? "max-lg:hidden" : ""} pointer-events-none absolute bottom-2 left-2 rounded-[6px] px-2 py-1 text-[11.5px] ${oscuro ? "bg-black/50 text-[#C9D2E0]" : "bg-white/80 text-[#4A4943]"}`}><span className="[@media(pointer:coarse)]:hidden"><T>Arrastra para girar · rueda para acercar</T></span><span className="hidden [@media(pointer:coarse)]:inline"><T>Arrastra para girar · pellizca para acercar</T></span></span>
     </div>
   )
 }
