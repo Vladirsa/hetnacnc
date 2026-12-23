@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Esconder «Mi proyecto»": "Hide “My project”",
+  "Cambiar material, espesor o medidas sin salir de la pantalla completa": "Change material, thickness or size without leaving full screen",
   "Mostrar las herramientas y el panel (F9)": "Show the tools and the panel (F9)",
   "Sólo el lienzo: esconde las herramientas y el panel; las herramientas se eligen con su letra (F9)": "Canvas only: hides the tools and the panel; pick tools with their letter (F9)",
   "Mostrar las herramientas y el panel": "Show the tools and the panel",

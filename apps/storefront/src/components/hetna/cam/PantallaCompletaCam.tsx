@@ -8,7 +8,7 @@
 import { useEffect, useSyncExternalStore } from "react"
 
 import { useT } from "@/components/hetna/i18n/Idioma"
-import { esAtajoCompleta, estaCompleta, ponerCompleta, suscribirCompleta } from "@/lib/cam/pantalla-completa"
+import { asomarProyecto, esAtajoCompleta, estaCompleta, ponerCompleta, proyectoVisible, suscribirCompleta } from "@/lib/cam/pantalla-completa"
 
 type DocFS = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void }
 type ElemFS = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
@@ -20,6 +20,13 @@ const teclado = () => (typeof navigator === "undefined" ? undefined : (navigator
 export function usePantallaCompleta() {
   return useSyncExternalStore(suscribirCompleta, estaCompleta, () => false)
 }
+
+/** Dentro de la pantalla completa: si la franja «Mi proyecto» está asomada (para cambiar material o espesor). */
+export function useProyectoAsomado() {
+  return useSyncExternalStore(suscribirCompleta, proyectoVisible, () => false)
+}
+
+export const alternarProyectoAsomado = () => asomarProyecto(!proyectoVisible())
 
 export function alternarCompleta() {
   if (estaCompleta()) {

@@ -3,11 +3,11 @@
 // Franja del proyecto compartido (debajo de la barra del CAM): material, espesor y las medidas del área
 // de trabajo se capturan aquí una vez y los usan Diseñar, Relieve y 2D. Sólo aparece en las herramientas
 // que los ocupan. El botón «Configuración del material» abre el panel completo (como el de Vectric).
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 import { useEffect, useState } from "react"
 
-import { usePantallaCompleta } from "./PantallaCompletaCam"
+import { alternarProyectoAsomado, usePantallaCompleta, useProyectoAsomado } from "./PantallaCompletaCam"
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
 
 const MATERIALES = [
@@ -52,8 +52,40 @@ function CampoMedida({ etiqueta, mm, pulgadas, cambiar, permitirCero }: { etique
   )
 }
 
+/** Resumen del proyecto para la barra de abajo de una herramienta en pantalla completa: «Pino · 18 mm · 600 × 400 mm».
+ *  Al tocarlo asoma (o esconde) la franja «Mi proyecto» sin salir de la pantalla completa. */
+export function ResumenProyecto() {
+  const t = useT()
+  const p = useProyectoCam()
+  const completa = usePantallaCompleta()
+  const asomada = useProyectoAsomado()
+  if (!completa) return null
+  const pulgadas = p.unidades === "in"
+  const u = pulgadas ? "in" : "mm"
+  const n = (mm: number) => String(pulgadas ? Math.round((mm / MM_POR_PULGADA) * 1000) / 1000 : Math.round(mm * 100) / 100)
+  const material = MATERIALES.find(([id]) => id === p.material)?.[1]
+  const partes = [
+    material ? t(material) : "",
+    Number(p.espesor) > 0 ? `${n(Number(p.espesor))} ${u}` : "",
+    Number(p.ancho) > 0 && Number(p.alto) > 0 ? `${n(Number(p.ancho))} × ${n(Number(p.alto))} ${u}` : "",
+  ].filter(Boolean)
+  return (
+    <button
+      type="button"
+      data-testid="resumen-proyecto"
+      aria-expanded={asomada}
+      onClick={alternarProyectoAsomado}
+      title={t(asomada ? "Esconder «Mi proyecto»" : "Cambiar material, espesor o medidas sin salir de la pantalla completa")}
+      className={`h-7 max-w-[260px] shrink-0 truncate rounded-[7px] border px-2 text-[11.5px] font-semibold ${asomada ? "border-[#F07A1A] bg-[#F07A1A]/15 text-[#F28A3C]" : "border-[#2B3648] bg-[#0D1015] text-[#C5CEDB] hover:text-white"}`}
+    >
+      {partes.length ? partes.join(" · ") : t("Mi proyecto")} {asomada ? "▴" : "▾"}
+    </button>
+  )
+}
+
 export function BarraProyecto() {
   const completa = usePantallaCompleta()
+  const asomada = useProyectoAsomado()
   const p = useProyectoCam()
   const [texto, setTexto] = useState("")
   const [abierto, setAbierto] = useState(false)
@@ -62,7 +94,7 @@ export function BarraProyecto() {
   const tipo: TipoTrabajo = p.tipoTrabajo ?? "un_lado"
   const sobreTablero = (p.origenSobre ?? "pieza") === "tablero"
   return (
-    <div data-barra-proyecto className={`relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80 ${completa ? "hidden" : ""}`}>
+    <div data-barra-proyecto className={`relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80 ${completa && !asomada ? "hidden" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 lg:px-4">
         <b className="text-[#F28A3C]"><T>Mi proyecto</T></b>
         <label className="flex items-center gap-1.5">

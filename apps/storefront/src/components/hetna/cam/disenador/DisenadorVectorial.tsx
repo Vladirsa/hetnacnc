@@ -15,6 +15,7 @@
 // Se guarda solo en este navegador mientras se dibuja.
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
+import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
 import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
@@ -3241,6 +3242,7 @@ export function DisenadorVectorial() {
             )}
           </span>
           {hayRelieve && <Casilla activo={verAlturas} cambiar={setVerAlturas}><T>Alturas en grises</T></Casilla>}
+          <ResumenProyecto />
           <form
             onSubmit={(e) => {
               e.preventDefault()
