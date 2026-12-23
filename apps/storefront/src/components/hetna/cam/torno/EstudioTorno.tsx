@@ -12,7 +12,7 @@
 
 import { useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
@@ -23,6 +23,7 @@ import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
 import { aplanar, documentoValido } from "@/lib/disenador/geometria"
+import { CONTROLES_TORNO, controlTornoDe, type ControlTorno } from "@/lib/torno/controles"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
 import { elegirSilueta, siluetaASegmentos, type PuntoSilueta } from "@/lib/torno/silueta"
 import type { VerificacionTorno } from "@/lib/torno/verificar"
@@ -277,7 +278,10 @@ export function EstudioTorno() {
   const [invertirGiro, setInvertirGiro] = useState(false)
   const proyectoCam = useProyectoCam() // «Mi proyecto» del CAM: en Giratorio trae eje, cero y material
   // G94 es lo que corre Mach3/Mach4 sin problema; G93 (tiempo inverso) es para LinuxCNC.
-  const [avance, setAvance] = useState<"G94" | "G93">("G94")
+  const t = useT()
+  // El control decide el avance: Mach3 → G94; LinuxCNC, grblHAL y Syntec → tiempo inverso (G93)
+  const [control, setControl] = useState<ControlTorno>("mach3")
+  const avance = CONTROLES_TORNO.find((c) => c.id === control)!.avance
 
   const [stockWidthMm, setStockWidthMm] = useState(EJEMPLOS[0].bloque)
   const [startOffsetMm, setStartOffsetMm] = useState(20)
@@ -401,6 +405,7 @@ export function EstudioTorno() {
     ejeLargo,
     invertirGiro,
     avance,
+    control,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -425,7 +430,7 @@ export function EstudioTorno() {
     setOrigenPunto(d.origenPunto === "contrapunto" ? "contrapunto" : "mandril")
     setEjeLargo(d.ejeLargo === "Y" ? "Y" : "X")
     setInvertirGiro(d.invertirGiro === true)
-    setAvance(d.avance === "G93" ? "G93" : "G94")
+    setControl(controlTornoDe(d.control, d.avance))
     setStockWidthMm(n(d.maquina?.stockWidthMm, 60))
     setStartOffsetMm(n(d.maquina?.startOffsetMm, 20))
     setEndOffsetMm(n(d.maquina?.endOffsetMm, 20))
@@ -579,6 +584,7 @@ export function EstudioTorno() {
     ejeLargo,
     invertirGiro,
     avance,
+    control,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -979,7 +985,7 @@ export function EstudioTorno() {
                   )}
                 </div>
                 <div className="mt-3">
-                  <ProbadoCam herramienta="torno" controlador={avance === "G93" ? "linuxcnc" : "mach3"} nombreControl={avance === "G93" ? "LinuxCNC (G93)" : "Mach3 / Mach4 (G94)"} maquina="Torno CNC con eje A" bajado={bajado} />
+                  <ProbadoCam herramienta="torno" controlador={control} nombreControl={control === "linuxcnc" ? "LinuxCNC (G93)" : control === "grblhal" ? "grblHAL / FluidNC (G93)" : control === "syntec" ? "Syntec (G93)" : "Mach3 / Mach4 (G94)"} maquina="Torno CNC con eje A" bajado={bajado} />
                 </div>
                 <pre className="mt-3 max-h-[320px] overflow-auto rounded-[10px] bg-[#1B1B18] p-3 text-[12px] leading-relaxed text-[#E7E4DC]">
                   {vistaPrevia}
@@ -1125,18 +1131,21 @@ export function EstudioTorno() {
               </span>
             </label>
             <label className={etiqueta}>
-              <T>Avance</T>
+              <T>Control y avance</T>
               <select
                 className={campo}
-                value={avance}
+                data-testid="control-torno"
+                value={control}
                 onChange={(e) => {
-                  setAvance(e.target.value as "G94" | "G93")
+                  setControl(e.target.value as ControlTorno)
                   limpiarResultado()
                 }}
               >
-                <option value="G94">Normal, G94 (Mach3, Mach4, GRBL)</option>
-                <option value="G93">Tiempo inverso, G93 (LinuxCNC)</option>
+                {CONTROLES_TORNO.map((c) => (
+                  <option key={c.id} value={c.id}>{t(c.nombre)}</option>
+                ))}
               </select>
+              <span data-testid="nota-control" className="mt-1 block text-[12px] font-normal leading-snug text-[#6B6A63]"><T>{CONTROLES_TORNO.find((c) => c.id === control)!.nota}</T></span>
             </label>
           </div>
         </section>
