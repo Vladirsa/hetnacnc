@@ -5,8 +5,8 @@
 // cuenta pertenece y si quedó algo sin subir.
 
 export type RetazoCuenta = { id: string; material: string; largo: number; ancho: number; origen: string; fecha: string; vetaLargo?: boolean }
-export type CambiosTaller = { reglas?: Record<string, number>; agregar?: RetazoCuenta[]; quitar?: string[] }
-export type RespuestaTaller = { ok: true; cuenta: string; reglas: Record<string, number> | null; retazos: unknown[] } | { ok: false; sinCuenta?: boolean }
+export type CambiosTaller = { reglas?: Record<string, number>; agregar?: RetazoCuenta[]; quitar?: string[]; precios?: Record<string, string | null>; /** seña de la cuenta que se espera: si ya entró otra, no se guarda */ cuenta?: string }
+export type RespuestaTaller = { ok: true; cuenta: string; reglas: Record<string, number> | null; retazos: unknown[]; /** falta si el servidor todavía es de una versión anterior */ precios?: unknown } | { ok: false; sinCuenta?: boolean }
 
 export const LLAVE_NOTA = "hetna_taller_cuenta_v1"
 /** De quién es lo guardado en este navegador (null: de nadie todavía) y si las reglas cambiaron sin poder subirse. */
