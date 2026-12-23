@@ -155,9 +155,33 @@ export function renglones(texto: string, max: number) {
 
 /** Rótulo de una escena («El problema», «Paso 1»): corto y sin cifras de precio ni promesas. */
 export function rotuloLimpio(x: unknown, max = 22) {
-  const t = String(x || "").replace(/[{}\\\n«»"]/g, " ").replace(/\s+/g, " ").trim().replace(/[.:]$/, "")
-  if (!t || t.length > max || /[$%]|\d{2,}|gratis|garant|descuento|oferta/i.test(t)) return ""
+  const t = String(x || "")
+    .replace(/[{}\\\n«»"]/g, " ")
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, " ")
+    .replace(/\s+/g, " ").trim()
+    .replace(/[\s.,:;!?¡¿…\-–—]+$/, "")
+  if (!t || t.length > max || t.split(" ").length > 3) return ""
+  // Cifras: sólo el número de un paso («Paso 1» a «Paso 9»)
+  if (/\d/.test(t) && !/^paso [1-9]$/i.test(t)) return ""
+  if (/[$%]|gratis|garant|descuento|oferta/i.test(t)) return ""
   return t
+}
+
+/**
+ * Rótulos de un guion ya revisados, uno por escena ("" = sin rótulo): nunca en la
+ * primera (gancho) ni en la última (llamada a la acción), sin repetir el mismo
+ * seguido y máximo `tope` por video (se quedan los primeros).
+ */
+export function limpiarRotulos(escenas: { rotulo?: unknown }[] | null | undefined, tope = 3): string[] {
+  const es = Array.isArray(escenas) ? escenas : []
+  let n = 0, previo = ""
+  return es.map((e, i) => {
+    if (i === 0 || i === es.length - 1 || n >= tope) return ""
+    const r = rotuloLimpio(e?.rotulo)
+    if (!r || r.toLowerCase() === previo) return ""
+    previo = r.toLowerCase(); n++
+    return r
+  })
 }
 
 /** Momento del acercamiento de una escena (segundos desde su inicio); null = sin acercamiento. */
