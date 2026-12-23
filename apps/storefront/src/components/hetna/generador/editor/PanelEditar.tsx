@@ -18,7 +18,7 @@ import { medidaTablero } from "./base"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
-  const { abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, revisandoPresu, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, verPresupuesto, whatsCliente } = g
+  const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, revisandoPresu, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, verPresupuesto, whatsCliente } = g
   return (
     <>
       <div className="rounded-[10px] border border-[#2A3546] bg-[#141B26] p-3 text-[12.5px] text-[#C9D2E0]">
@@ -34,6 +34,13 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
           <button type="button" disabled={!pasado.length} onClick={deshacer} className="flex-1 rounded-[8px] bg-[#1C2431] px-2 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40">↶ Deshacer</button>
           <button type="button" disabled={!futuro.length} onClick={rehacer} className="flex-1 rounded-[8px] bg-[#1C2431] px-2 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40">↷ Rehacer</button>
         </div>
+        <label className="flex min-h-[40px] items-center justify-between gap-2 rounded-[8px] bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-[#C9D2E0]">
+          <span>
+            <b className="text-white">Las piezas vecinas siguen</b>
+            <span className="block text-[11.5px] text-[#8A97AB]">Al mover un costado, techo, piso, división o repisa, lo que llega a él se estira.</span>
+          </span>
+          <input type="checkbox" checked={siguen} onChange={(e) => setSiguen(e.target.checked)} className="h-5 w-5 shrink-0 accent-[#C2560A]" />
+        </label>
         <span className="text-[12px] font-semibold text-[#C9D2E0]">Agregar {punto ? "en el punto azul" : "al centro del mueble"}</span>
         <div className="grid grid-cols-2 gap-2">
           {([["repisa", "Repisa"], ["division", "División"], ["respaldo", "Respaldo"], ["travesano", "Travesaño"]] as const).map(([t, n]) => (
@@ -108,7 +115,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
             )}
             <div className="grid grid-cols-3 gap-1.5 text-[12px]">
               {([[0, "←", -10], [0, "→", 10], [2, "↑", 10], [2, "↓", -10], [1, "Al frente", -10], [1, "Atrás", 10]] as const).map(([eje, t, d]) => (
-                <button key={t} type="button" onClick={() => aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]))} className="rounded-[7px] bg-[#1C2431] px-1.5 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045]" title={`Mover 10 mm`}>
+                <button key={t} type="button" onClick={() => moverSel(eje, d)} className="rounded-[7px] bg-[#1C2431] px-1.5 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045]" title={`Mover 10 mm`}>
                   {t}
                 </button>
               ))}
