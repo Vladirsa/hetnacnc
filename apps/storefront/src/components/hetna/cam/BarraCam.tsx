@@ -26,7 +26,8 @@ export function BarraCam() {
   }, [ruta])
   return (
     <>
-    <GuardiaPantallaCompleta />
+    {/* Diseñar ya trae su propio botón para salir en su barra: ahí la pestañita sobra y tapaba «Mi proyecto» */}
+    <GuardiaPantallaCompleta sinPestanita={/\/cam\/disenar\/?$/.test(ruta)} />
     <header data-barra-cam className={`sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur ${completa ? "hidden" : ""}`}>
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:py-0 lg:px-4">
         {/* Logo oficial de HetNa CNC, igual que en el Estudio (nada de punto y letras sueltas) */}
