@@ -6,6 +6,7 @@ import { useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
+import { avisosDeHerrajes } from "@/lib/muebles/trabajoCam"
 import type { HojaCam } from "@/lib/muebles/hojasCam"
 
 type Props = {
@@ -35,6 +36,8 @@ export function HojasAlCam({ hojas, nombre, fresa, antes, espera }: Props) {
   if (!hojas.length) return null
   const capas = new Set(hojas.flatMap((h) => h.trazos.map((x) => x.capa || "")))
   const abajo = [...capas].some((c) => /_ABAJO$/.test(c)), canto = [...capas].some((c) => /^CANTO_D/.test(c))
+  // revisión de herrajes: barrenos, cazoletas o ranuras que no caben en el grosor de su hoja
+  const herrajes = [...new Set(hojas.flatMap((h) => avisosDeHerrajes(h)))]
   const girar = (v: boolean) => {
     setAcostada(v)
     try {
@@ -80,6 +83,14 @@ export function HojasAlCam({ hojas, nombre, fresa, antes, espera }: Props) {
         <T>El cero va en la esquina de la hoja.</T> <T>Revisa la fresa y simula antes de cortar.</T>
         {abajo && <> <T>Los barrenos de la cara de abajo no van en el programa: voltea esas piezas y hazlos aparte.</T></>}
         {canto && <> <T>Los barrenos del canto se hacen con taladro y guía.</T></>}
+      </p>
+      {herrajes.length > 0 && (
+        <ul data-testid="avisos-herrajes" className="m-0 flex list-none flex-col gap-1 rounded-[8px] bg-[#2a1a0c] p-2 text-[11.5px] leading-snug text-[#F6C79B]">
+          {herrajes.map((a) => <li key={a}>⚠ <T>{a}</T></li>)}
+        </ul>
+      )}
+      <p className="m-0 text-[11px] leading-snug text-white/55" data-testid="nota-piel">
+        <T>Las piezas chicas (menos de 0.12 m²) van con piel de cebolla: se les dejan 0.4 mm y se sueltan en la última pasada. Se puede cambiar en la operación de corte.</T>
       </p>
       {fallo && <p role="alert" className="m-0 text-[12px] text-[#F6B8AE]"><T>No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.</T></p>}
     </div>

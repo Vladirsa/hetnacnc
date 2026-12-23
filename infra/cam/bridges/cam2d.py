@@ -1005,8 +1005,13 @@ def _profundidad_de_anidado(trazos):
     return prof
 
 
-def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0):
+def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0,
+                piel=0.0, piel_area_mm2=0.0):
+    """piel > 0 = «piel de cebolla»: las piezas de menos de `piel_area_mm2` no se cortan hasta el fondo
+    en su turno; se les deja una lámina de `piel` mm que las mantiene en su lugar mientras se corta lo
+    demás, y al final de la operación una pasada las suelta. Van sin pestañas: la piel hace ese trabajo."""
     figuras = 0
+    con_piel = []  # anillos de las piezas chicas, para la pasada final
     if modo == "corte":
         # barrenos por dentro primero, luego el borde por fuera
         exteriores, interiores = [], []
@@ -1032,6 +1037,24 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
             chicos += 1
             continue
         figuras += 1
+        # piel de cebolla: sólo en piezas que se sueltan (las que llevarían pestañas) y que son chicas
+        lleva_piel = bool(piel > 0 and con_pestanas and p.area < piel_area_mm2)
+        if lleva_piel:
+            hasta_piel = prof - piel
+            desb = anillos_a(desfase + math.copysign(sobre, desfase)) if sobre > 0 and abs(desfase) > 1e-6 else []
+            for anillo in (desb or anillos):
+                if len(anillo) < 3:
+                    continue
+                for z in _profundidades(hasta_piel, receta["profundidad_pasada"]):
+                    _recorrer(g, anillo, z, receta["avance"], receta["penetracion"])
+                g.subir()
+            if desb:  # acabado sobre la línea, también hasta la piel
+                for anillo in anillos:
+                    if len(anillo) >= 3:
+                        _recorrer(g, anillo, -hasta_piel, receta["avance"], receta["penetracion"])
+                g.subir()
+            con_piel.extend(a for a in anillos if len(a) >= 3)
+            continue
         lleva_pestanas = bool(con_pestanas and pestanas)
         z_pest = -(prof - altura_pestana)
         desbaste = anillos_a(desfase + math.copysign(sobre, desfase)) if sobre > 0 and abs(desfase) > 1e-6 else []
@@ -1064,6 +1087,13 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
                 tramos = _pestanas(anillo, pestanas, largo_pestana, 2 * r) if (lleva_pestanas and z < z_pest) else []
                 _recorrer(g, anillo, z, receta["avance"], receta["penetracion"], tramos, z_pest)
         g.subir()
+    if con_piel:
+        # Pasada final: ya está cortado todo lo demás; ahora sí se sueltan las piezas chicas
+        g.c(f"Piel de cebolla: pasada final que suelta {len(con_piel)} pieza(s) chica(s)")
+        for anillo in con_piel:
+            _recorrer(g, anillo, -prof, receta["avance"], receta["penetracion"])
+            g.subir()
+        avisos.append(f"{nombre}: {len(con_piel)} pieza(s) chica(s) van con piel de cebolla de {piel:g} mm y sin pestañas: se sueltan en la última pasada. Detén la máquina al terminar antes de retirarlas.")
     if chicos:
         avisos.append(f"{nombre}: {chicos} figura(s) más chicas que la fresa se saltaron. Usa una fresa más delgada.")
     return figuras
@@ -2184,9 +2214,19 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_pest = float(op.get("largo_pestana", 6.0))
                     if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
                         return error("entrada_invalida", f"Operación {i}: el largo de la pestaña no es válido.", "Captúralo en mm, entre 1 y 50.")
+                    try:
+                        piel = float(op.get("piel") or 0)
+                        piel_area = float(op.get("piel_area_m2") or 0.12)
+                    except (TypeError, ValueError):
+                        piel, piel_area = float("nan"), 0.12
+                    if not (math.isfinite(piel) and 0 <= piel <= 2 and piel < prof):
+                        return error("entrada_invalida", f"Operación {i}: la piel de cebolla no es válida.", "Captúrala en mm, entre 0 y 2 (0.4 es lo usual) y menor que la profundidad.")
+                    if not (math.isfinite(piel_area) and 0.001 <= piel_area <= 3):
+                        return error("entrada_invalida", f"Operación {i}: el tamaño de pieza chica no es válido.", "Captúralo en m², entre 0.001 y 3 (0.12 es lo usual).")
                     figuras = op_contorno(g, polys, tipo, diam / 2, prof, receta,
                                           int(op.get("pestanas", 4 if tipo != "dentro" else 0)) if op.get("con_pestanas", True) else 0,
-                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio, largo_pest)
+                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio, largo_pest,
+                                          piel if tipo != "dentro" else 0.0, piel_area * 1e6)
                 elif tipo == "linea":
                     figuras = op_linea(g, sel, prof, receta)
                 elif tipo in ("cajeado", "incrustacion_hembra"):

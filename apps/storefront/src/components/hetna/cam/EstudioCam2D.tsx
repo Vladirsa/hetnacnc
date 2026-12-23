@@ -152,6 +152,8 @@ type Op = {
   pestanas: boolean
   // pestañas (puentes): cuántas, cuánto material queda en cada una (mm) y qué alto (mm)
   numPestanas: string
+  /** piel de cebolla en piezas chicas (mm; vacío o 0 = apagada) */
+  piel?: string
   largoPestana: string
   altoPestana: string
   potencia: string
@@ -239,6 +241,7 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" || tipo === "prisma" || tipo === "puntos_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
   numPestanas: "4",
+  piel: "",
   largoPestana: "6",
   altoPestana: "1.5",
   potencia: tipo === "laser_corte" ? "90" : tipo === "laser_linea" ? "25" : "40",
@@ -756,6 +759,7 @@ export function EstudioCam2D() {
         largo_pestana: Math.min(50, Math.max(1, numero(o.largoPestana) || 6)),
         alto_pestana: Math.max(0.2, numero(o.altoPestana) || 1.5),
         con_pestanas: o.pestanas,
+        ...(CON_PESTANAS.includes(o.tipo) && numero(o.piel ?? "") > 0 ? { piel: Math.min(2, numero(o.piel ?? "")) } : {}),
         potencia: numero(o.potencia) || 50,
         velocidad: numero(o.velocidad) || 1000,
         pasadas: Math.max(1, Math.round(numero(o.pasadas) || 1)),
@@ -1616,6 +1620,12 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                         <CampoNum etiqueta="Largo de cada pestaña" valor={o.largoPestana} cambiar={(v) => cambiarOp(i, { largoPestana: v })} />
                         <CampoNum etiqueta="Alto de cada pestaña" valor={o.altoPestana} cambiar={(v) => cambiarOp(i, { altoPestana: v })} />
                       </>
+                    )}
+                    {CON_PESTANAS.includes(o.tipo) && o.tipo !== "incrustacion_macho" && (
+                      <div data-testid="piel-cebolla" className="flex flex-col gap-1">
+                        <CampoNum etiqueta="Piel de cebolla en piezas chicas" valor={o.piel ?? ""} cambiar={(v) => cambiarOp(i, { piel: v })} />
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>A las piezas de menos de 0.12 m² se les deja esta lámina (0.4 mm es lo usual) y se sueltan en la última pasada, sin pestañas. Vacío o 0 = apagada.</T></span>
+                      </div>
                     )}
                     {CON_ALIVIO.includes(o.tipo) && maquina.tipo !== "laser" && (
                       <div className="flex flex-col gap-1">
