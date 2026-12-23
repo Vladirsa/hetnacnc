@@ -9,7 +9,7 @@ import { Mueble3D, cajaVista, VISTAS, BTN_ATAJO } from "./base"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function VisorEditor({ g }: { g: EditorMueble }) {
-  const { agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
+  const { alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
   return (
     <Visor3D oscuro alto="h-full min-h-[260px]">
       {m.piezas.length ? (
@@ -31,7 +31,8 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
             setSel(i)
             setPunto(p)
           }}
-          alEmpujar={(i, eje, lado, delta) => aplicar((ts) => empujar(ts, i, eje, lado, delta))}
+          alEmpujar={jalar}
+          alJalar={alJalar}
           cajaDe={(i) => (m.tablerosFinales[i] ? cajaVista(m.tablerosFinales[i]) : null)}
         />
       ) : (
@@ -87,6 +88,9 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
             </div>
             <button type="button" aria-expanded={menuAgregar} onClick={() => setMenuAgregar((x) => !x)} title="Agregar repisa, puerta, cajón…" className={`rounded-[8px] px-1 py-1.5 font-semibold ${menuAgregar ? "bg-[#C2560A] text-white" : "bg-[#243045] text-white hover:bg-[#2C3A52]"}`}>
               ＋ Agregar
+            </button>
+            <button type="button" role="switch" aria-checked={siguen} data-testid="vecinas-siguen" onClick={() => setSiguen(!siguen)} title={siguen ? "Al mover un tablero, las piezas que llegan a él lo siguen. Toca para mover sólo la pieza." : "Se mueve sólo la pieza. Toca para que las vecinas la sigan."} className={`rounded-[8px] px-1 py-1.5 text-[11px] font-semibold leading-tight ${siguen ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}>
+              {siguen ? "🔗 Vecinas siguen" : "Sólo la pieza"}
             </button>
             <span className="mt-1 px-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A97AB]">Mover</span>
             {sel === null ? (
