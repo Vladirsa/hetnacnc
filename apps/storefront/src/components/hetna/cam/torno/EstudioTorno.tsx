@@ -12,7 +12,7 @@
 
 import { useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T, useT } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
@@ -24,6 +24,8 @@ import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
 import { aplanar, documentoValido } from "@/lib/disenador/geometria"
 import { CONTROLES_TORNO, controlTornoDe, type ControlTorno } from "@/lib/torno/controles"
+import { abrirDocumento } from "@/lib/generador/planosTaller"
+import { htmlHojaTorno } from "@/lib/torno/hoja-taller"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
 import { elegirSilueta, siluetaASegmentos, type PuntoSilueta } from "@/lib/torno/silueta"
 import type { VerificacionTorno } from "@/lib/torno/verificar"
@@ -32,6 +34,7 @@ import {
   ESPIRAL_INICIAL,
   ESTRIAS_INICIALES,
   GRABADO_INICIAL,
+  MATERIAL_PRESETS,
   RELIEVE_INICIAL,
   longitudTotal,
   radioEn,
@@ -315,6 +318,16 @@ export function EstudioTorno() {
   const [error, setError] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
+  // números del último programa generado (para la hoja de taller) y el nombre del taller que la imprime
+  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number } | null>(null)
+  const [taller, setTaller] = useState("")
+  const [avisoHoja, setAvisoHoja] = useState("")
+  const idioma = useIdioma()
+  useEffect(() => {
+    try {
+      setTaller(localStorage.getItem("hetna_cam_taller") || "")
+    } catch {}
+  }, [])
   // Verificación del programa: el servidor lo corre completo sobre el bloque y devuelve sólo los números
   const [verif, setVerif] = useState<VerificacionTorno | null>(null)
   // Simulación del corte: la pista llega con la vista previa; `avance` va de 0 a 1
@@ -511,6 +524,7 @@ export function EstudioTorno() {
   }
 
   const limpiarResultado = () => {
+    setResumen(null)
     setGcode(null)
     setInfo(null)
     setAvisos([])
@@ -612,6 +626,7 @@ export function EstudioTorno() {
       setAvisos(data.avisos ?? [])
       setVerif(data.verificacion?.revisado ? data.verificacion : null)
       setPista(data.simulacion?.etapas?.length ? data.simulacion : null)
+      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados })
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
           `${data.totalLineas.toLocaleString("es-MX")} líneas · unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`
@@ -624,6 +639,46 @@ export function EstudioTorno() {
       // no se veía; lo llevamos a la vista.
       window.setTimeout(() => document.getElementById("resultado-torno")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80)
     }
+  }
+
+  // Hoja de taller: una página para imprimir con el montaje, los ceros, el radio exacto y los grados por minuto del eje A
+  function hojaDeTaller() {
+    if (!resumen) return
+    try {
+      localStorage.setItem("hetna_cam_taller", taller.trim())
+    } catch {}
+    const largo = longitudTotal(segmentos)
+    const pasos = 240
+    const perfil = Array.from({ length: pasos + 1 }, (_, i) => [(largo * i) / pasos, radioEn((largo * i) / pasos, segmentos)] as [number, number])
+    const html = htmlHojaTorno(
+      {
+        nombre: nombreDiseno.trim() || "Pieza de torno",
+        taller: taller.trim() || undefined,
+        logo: `${window.location.origin}/Logo.png`,
+        fecha: new Date().toLocaleString(idioma === "en" ? "en-US" : "es-MX"),
+        largo: resumen.largo,
+        radioMax: resumen.radioMax,
+        radioMin: Math.min(...perfil.map((q) => q[1])),
+        lineas: resumen.lineas,
+        minutos: resumen.minutos,
+        bloque: stockWidthMm,
+        margenInicio: startOffsetMm,
+        margenFin: endOffsetMm,
+        retiroZ: safeZClearanceMm,
+        material: MATERIAL_PRESETS[material]?.nombre ?? material,
+        fresa: `${tipoFresa === "bola" ? "Fresa de bola" : "Fresa plana"} Ø${toolDiameterMm} mm`,
+        rpm: { cilindrado: rpmCilindrado, desbaste: rpmDesbaste, acabado: rpmAcabado },
+        ejeLargo,
+        origen: origenPunto,
+        invertirGiro,
+        control,
+        avisos,
+        perfil,
+      },
+      t,
+      idioma === "en"
+    )
+    setAvisoHoja(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver la hoja de taller.")
   }
 
   async function descargar() {
@@ -977,6 +1032,18 @@ export function EstudioTorno() {
                 >
                   <Tr>{bajando ? "Preparando…" : "⬇ Descargar archivo .nc"}</Tr>
                 </button>
+                {resumen && (
+                  <div data-testid="hoja-taller-torno" className="mt-3 flex flex-col gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FBFAF7] p-3 sm:flex-row sm:items-end">
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#3D3C37]">
+                      <T>Nombre de tu taller (sale en la hoja)</T>
+                      <input value={taller} onChange={(e) => setTaller(e.target.value)} maxLength={60} placeholder="HetNa CnC" className="h-[40px] rounded-[8px] border border-[#D9D5CB] bg-white px-3 text-[14px] text-[#1B1B18]" />
+                    </label>
+                    <button type="button" data-testid="imprimir-hoja-torno" onClick={hojaDeTaller} className="h-[40px] rounded-[10px] border border-[#C2560A] px-4 text-[14px] font-semibold text-[#B34D07] hover:bg-[#FDEEE1]">
+                      <T>🖨 Hoja de taller</T>
+                    </button>
+                  </div>
+                )}
+                {avisoHoja && <p className="mt-1 text-[12.5px] text-[#9B1C1C]"><T>{avisoHoja}</T></p>}
                 <div className="mt-2">
                   {negado ? (
                     <CandadoCam negado={negado} regreso="/mx/cam/torno" />
