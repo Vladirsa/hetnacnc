@@ -26,7 +26,7 @@ import { MIN_CONFIRMAR, T_WA_PROPUESTA, parsearCotizacion } from "./propuesta-wh
 import { ErrorPublicar, categoriasParaPublicar, publicarRapido, validar } from "./publicar-rapido"
 import { motivoRequisitos } from "./requisitos-vendedor"
 import { solicitudAbierta } from "./solicitud-archivo-whatsapp"
-import { T_WA, bajarMediaWhatsapp, enviarTexto, enviosQueQuedanHoy, normalizarNumero } from "./whatsapp"
+import { TOPE_DIA, T_WA, bajarMediaWhatsapp, enviarTexto, enviosQueQuedanHoy, normalizarNumero } from "./whatsapp"
 import { T_CHAT, asegurar as asegurarChat, botActivo, guardarMsg } from "./whatsapp-bot"
 import { PREFIJO_AUDIO } from "./whatsapp-voz"
 
@@ -38,7 +38,7 @@ const FOTOS_IA = 4
 const VIGENCIA_MIN = 120
 const VIGENCIA_SIN_FOTOS_MIN = 30
 // Con menos envíos que éstos en el día no se empiezan productos: se guardan para pedidos y solicitudes
-const RESERVA_ENVIOS = 80
+const RESERVA_ENVIOS = () => Math.min(80, Math.floor(TOPE_DIA() * 0.3)) // parte del tope: con un tope bajo, 80 fijos frenaban siempre
 const ESPERA_FOTOS_MS = () => Number(process.env.PRODUCTO_WHATSAPP_ESPERA_MS || 6000)
 const TOPE = () => Number(process.env.PRODUCTO_WHATSAPP_TOPE || 10)
 const TOPE_IA = () => Number(process.env.PRODUCTO_WHATSAPP_IA || 60)
@@ -274,7 +274,8 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
       await decir(knex, numero, no)
       return true
     }
-    if (enviosQueQuedanHoy() < RESERVA_ENVIOS) {
+    if (enviosQueQuedanHoy() < RESERVA_ENVIOS()) {
+      logger?.warn?.(`[producto-whatsapp] frenado: quedan ${enviosQueQuedanHoy()} mensajes de ${TOPE_DIA()} hoy y se reservan ${RESERVA_ENVIOS()}`)
       if (!pide) return false
       await decir(knex, numero, `Hoy ya no puedo ayudarte a publicar por aquí. Hazlo en tu panel, o escríbeme VENDER mañana: ${PANEL}`)
       return true

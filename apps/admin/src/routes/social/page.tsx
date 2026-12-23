@@ -467,7 +467,7 @@ function WhatsappConexion() {
         </div>
       )}
       <div style={{ color: C.tenue, fontSize: 12, marginTop: 4 }}>
-        Sólo reciben avisos por WhatsApp los talleres y clientes que verificaron su número (ellos escriben primero). Se mandan uno a la vez, con pausa y tope de {e?.tope_dia || 250} al día para cuidar el número. BAJA = dejar de recibir.
+        Sólo reciben avisos por WhatsApp los talleres y clientes que verificaron su número (ellos escriben primero). Se mandan uno a la vez, con pausa y tope de {e?.tope_dia || 250} al día para cuidar el número{e?.enviados_hoy != null ? ` (van ${e.enviados_hoy} desde el último reinicio de hoy)` : ""}. BAJA = dejar de recibir.
       </div>
       {nota && <div style={{ fontSize: 12, fontWeight: 600, color: nota.ok ? C.verde : C.rojo, marginTop: 4 }}>{nota.t}</div>}
     </div>

@@ -2,6 +2,7 @@
 process.env.PRODUCTO_WHATSAPP_ESPERA_MS = "60"
 const enviados: string[] = []
 let quedan = 200
+let tope = 250
 let sinEnvio: RegExp | null = null
 let bot = true
 jest.mock("../whatsapp", () => ({
@@ -11,6 +12,7 @@ jest.mock("../whatsapp", () => ({
     enviados.push(t)
   }),
   enviosQueQuedanHoy: () => quedan,
+  TOPE_DIA: () => tope,
   normalizarNumero: (n: string) => n,
   bajarMediaWhatsapp: async () => fotoB64,
 }))
@@ -102,6 +104,7 @@ beforeEach(() => {
   taller = { status: "open" }
   solicitud = falla = null
   quedan = 200
+  tope = 250
   sinEnvio = null
   bot = true
   lectura = () => lee()
@@ -306,6 +309,19 @@ describe("la plática", () => {
     await espera(50)
     expect(enviados[2]).toContain("Hoy ya no puedo")
     expect(tablas[T_WA_PRODUCTO] || []).toHaveLength(0)
+  })
+
+  it("con un tope diario bajo la reserva se achica: no frena desde el primer mensaje", async () => {
+    tope = quedan = 50
+    await manda({ texto: "Vender" })
+    await espera(50)
+    expect(enviados[0]).toContain("Vamos a publicar tu producto")
+    await manda({ texto: "cancelar" })
+    await espera(50)
+    quedan = 14
+    await manda({ texto: "Vender" })
+    await espera(50)
+    expect(enviados.at(-1)).toContain("Hoy ya no puedo")
   })
 
   it("si publicar falla conserva todo, no reintenta solo y no borra sus fotos", async () => {
