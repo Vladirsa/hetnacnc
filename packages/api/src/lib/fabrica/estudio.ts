@@ -473,10 +473,13 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   const c = await cuandoPublicar(knex)
   const etiqueta = f.tipo === "novela" ? "\n\n(Historia ficticia: personajes y situaciones inventados para enseñar.)" : ""
   const tags = (g.hashtags || []).slice(0, 5).map((h: string) => `#${String(h).replace(/^#/, "").replace(/\s+/g, "")}`).join(" ")
+  // «Comenta GUIA y te la mando»: sólo en Instagram y Facebook, donde el lector de comentarios puede cumplirlo
+  const pide = await require("../social-palabras").ctaDeHoy(knex).catch(() => null)
+  const comenta = pide ? `\n\n💬 ${pide}` : ""
   const textos = {
     youtube: `${g.titulo_seo}\n${g.descripcion}${etiqueta}\n\n${tags}`,
-    facebook: `${g.titulo_seo}\n\n${g.descripcion}${etiqueta}`,
-    instagram: `${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}\n\n${tags}`,
+    facebook: `${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
+    instagram: `${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
     tiktok: `${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
