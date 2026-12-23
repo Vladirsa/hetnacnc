@@ -12,7 +12,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { type ResumenAsistente, resumenAsistente } from "./asistente-embudo"
 import { type ResumenTalleres, resumenTalleres } from "./embudo-talleres"
-import { type FilaUso, resumenUso } from "./herramienta-uso"
+import { type FilaUso, inicioUso, resumenUso } from "./herramienta-uso"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
 
 export type Paso = { id: string; nombre: string; n: number }
@@ -83,10 +83,11 @@ export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
   const desde = new Date(Date.now() - dias * 864e5)
 
-  let herramientas: { total: Embudo; por_herramienta: (FilaUso & { nombre?: string })[] } | null = null
+  let herramientas: { total: Embudo; por_herramienta: (FilaUso & { nombre?: string })[]; desde?: string } | null = null
   try {
     const filas = await resumenUso(knex, desde, logger)
-    herramientas = { total: embudoHerramientas(filas), por_herramienta: filas.slice(0, 25) }
+    const inicio = await inicioUso(knex, desde)
+    herramientas = { total: embudoHerramientas(filas), por_herramienta: filas.slice(0, 25), ...(inicio > desde ? { desde: inicio.toISOString().slice(0, 10) } : {}) }
   } catch (e) {
     logger?.warn?.(`[embudo] herramientas: ${(e as Error).message}`)
   }
