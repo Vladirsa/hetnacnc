@@ -616,6 +616,9 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
   const esAuto = (r: string) => (r === "youtube" ? cfgPub.youtube_auto : r === "threads" ? threadsListo() : r === "tiktok" ? tiktok : r === "pinterest" ? pinterest : !!REDES[r]?.auto)
   for (const red of (p.redes as Red[]).filter((r) => !soloRedes || soloRedes.includes(r))) {
     if (resultado[red]?.ok) continue
+    // Videos con variantes (Estudio, tres ganchos): un medio puede traer las redes donde sale
+    const medioRed = esVideo ? (p.medios || []).find((m: any) => Array.isArray(m?.redes) && m.redes.includes(red) && m.url) || medio : medio
+    const videoRed = medioRed && esVideo ? medioRed.url : ""
     const codigo = await ligaPara(knex, p.id, red, p.url_destino)
     const liga = urlCorta(codigo)
     const crudo = String(p.textos?.[red] || adaptarSinIa(p.texto_base, red))
@@ -631,7 +634,7 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       resultado[red] = { ok: true, manual: true, en: new Date().toISOString() }
       continue
     }
-    if (REDES[red].imagen === "requerida" && !imagen && !video) {
+    if (REDES[red].imagen === "requerida" && !imagen && !videoRed) {
       resultado[red] = { ok: false, error: "Esta red necesita una imagen.", en: new Date().toISOString() }
       continue
     }
@@ -643,23 +646,23 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
     }
     let r: any =
       red === "threads"
-        ? await publicarThreads(knex, { texto, imagen, video, imagenes })
+        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes })
         : red === "tiktok"
-        ? await borradorTikTok(knex, video)
+        ? await borradorTikTok(knex, videoRed)
         : red === "pinterest"
         ? await publicarPinterest(knex, { texto, titulo: p.titulo, imagen: imagen || imagenes[0], liga })
         : red === "youtube"
-        ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, video, { largo: medio?.formato === "horizontal" }), mercado: p.mercado || "mx" })
+        ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, videoRed, { largo: medioRed?.formato === "horizontal" }), mercado: p.mercado || "mx" })
         : red === "instagram_historia"
-        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: video ? "" : imagen || imagenes[0] || "", video, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
-        : await enviarAN8n({ red, texto, imagen, video, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
+        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: videoRed ? "" : imagen || imagenes[0] || "", video: videoRed, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
+        : await enviarAN8n({ red, texto, imagen, video: videoRed, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
     if (esIg && r.pendiente && r.contenedor) {
       // Instagram procesa el archivo: fotos en segundos, reels hasta unos minutos.
       // Se espera un poco aquí; si no termina, el job lo publica después.
       const creado = new Date().toISOString()
       r = { ...r, creado }
-      for (let i = 0; i < (video ? 4 : 3); i++) {
-        await new Promise((ok) => setTimeout(ok, video ? 15_000 : 5_000))
+      for (let i = 0; i < (videoRed ? 4 : 3); i++) {
+        await new Promise((ok) => setTimeout(ok, videoRed ? 15_000 : 5_000))
         const t = await terminarContenedorIg(r.contenedor, creado)
         r = t
         if (!t.pendiente) break

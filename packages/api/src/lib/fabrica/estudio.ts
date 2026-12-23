@@ -192,11 +192,29 @@ const ESQUEMA = {
 }
 
 let ia: Anthropic | null = null
-export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean } = {}) {
+export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean; variantes?: number } = {}) {
   ia ??= new Anthropic()
   // Tema y tipo de gancho del día según lo que ha funcionado (estudio-aprendizaje.ts); la novela sigue su historia
   const A = require("./estudio-aprendizaje")
-  const hoy = tipo === "novela" ? null : await A.temaDelDia(knex).catch(() => null)
+  const nVar = Math.max(1, Math.min(A.MAX_VARIANTES, Number(o.variantes) || 1))
+  const hoy = tipo === "novela" ? null : await A.temaDelDia(knex, undefined, nVar).catch(() => null)
+  // Tres ganchos por video: las aperturas alternativas salen en la MISMA llamada que el guion
+  const extra: string[] = (hoy?.ganchos || []).slice(1, nVar)
+  const esquema = extra.length
+    ? {
+        ...ESQUEMA, required: [...ESQUEMA.required, "aperturas"],
+        properties: {
+          ...ESQUEMA.properties,
+          aperturas: {
+            type: "array",
+            items: {
+              type: "object", additionalProperties: false, required: ["estilo", "narracion", "pantalla"],
+              properties: { estilo: { type: "string", enum: extra }, narracion: S("lo que dice la voz en vez de la escena 1: 5 a 12 palabras, máximo 3 segundos"), pantalla: S("texto grande del primer segundo para esta apertura, máximo 6 palabras") },
+            },
+          },
+        },
+      }
+    : ESQUEMA
   const recientes = await knex(T_ESTUDIO).whereIn("estado", ["listo", "haciendo"]).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(30).select("tipo", "guion")
   const temas = recientes.map((r: any) => r.guion?.tema).filter(Boolean)
   const tomas = recientes.flatMap((r: any) => (r.guion?.escenas || []).map((e: any) => e.toma)).slice(0, 60)
@@ -232,6 +250,10 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     ideas.referencias.length ? `Videos que le gustan al dueño (inspírate en su estilo y ritmo): ${ideas.referencias.join("; ")}` : "",
     hoy?.tema ? `El video de hoy trata de: ${A.TEMA_GUION[hoy.tema]}.` : "",
     hoy?.gancho ? `Tipo de gancho de hoy: ${FORMULAS.ganchos[A.GANCHOS.indexOf(hoy.gancho)]}` : "",
+    extra.length
+      ? `Además, en «aperturas», escribe ${extra.length} ${extra.length > 1 ? "aperturas alternativas" : "apertura alternativa"} para la escena 1 del MISMO video, una por cada tipo de gancho: ${extra.map((e) => `${e} (${FORMULAS.ganchos[A.GANCHOS.indexOf(e)]})`).join("; ")}. ` +
+        "Cada apertura sustituye sólo a la escena 1: debe anunciar lo mismo que enseña el video y encadenar con la escena 2 tal como está escrita. No agregues cifras, precios, ofertas ni promesas que no estén en el resto del guion."
+      : "",
     "Escribe el guion de hoy.",
   ].filter(Boolean).join("\n")
   let g: any = null
@@ -239,7 +261,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     const resp = await ia.beta.messages.create({
       ...modeloIA(process.env.IA_MODELO_ESTUDIO || undefined),
       max_tokens: 10000,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: esquema } },
       system: sistema,
       messages: [{ role: "user", content: usuario }],
     } as any)
@@ -254,6 +276,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
   g.escenas = (g.escenas || []).filter((e: any) => e.narracion && e.toma).slice(0, 7)
   if (g.escenas.length < 3) throw new Error("El guion salió con muy pocas escenas.")
   if (hoy?.tema) Object.assign(g, { tema_clip: hoy.tema, gancho_estilo: hoy.gancho, eleccion: hoy.modo })
+  g.aperturas = extra.length ? A.limpiarAperturas(g.aperturas, extra, g) : undefined
   return g
 }
 
@@ -476,17 +499,30 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   // «Comenta GUIA y te la mando»: sólo en Instagram y Facebook, donde el lector de comentarios puede cumplirlo
   const pide = await require("../social-palabras").ctaDeHoy(knex).catch(() => null)
   const comenta = pide ? `\n\n💬 ${pide}` : ""
+  // Tres ganchos: cada red sale con el video de su variante y su gancho como primera línea.
+  // YouTube conserva el título SEO al inicio (esa primera línea es el título del video).
+  const A = require("./estudio-aprendizaje")
+  const variantes: any[] = (Array.isArray(g.variantes) ? g.variantes : []).filter((v: any) => v?.video_url && v.redes?.length)
+  const conVariantes = variantes.length > 1
+  const abre = (red: string) => {
+    const l = conVariantes ? String(A.varianteDeRed(variantes, red)?.linea || "").trim() : ""
+    return l ? `${l}\n\n` : ""
+  }
   const textos = {
     youtube: `${g.titulo_seo}\n${g.descripcion}${etiqueta}\n\n${tags}`,
-    facebook: `${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
-    instagram: `${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
+    facebook: `${abre("facebook")}${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
+    instagram: `${abre("instagram")}${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
-    tiktok: `${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
+    tiktok: `${abre("tiktok").trim() ? `${abre("tiktok").trim()} ` : ""}${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
+  // El primer medio es el video principal; los demás llevan las redes donde salen (social-hub.ts → publicar)
+  const medios = conVariantes
+    ? [{ url: f.video_url, tipo: "video" }, ...variantes.filter((v) => v.video_url !== f.video_url).map((v) => ({ url: v.video_url, tipo: "video", redes: v.redes }))]
+    : [{ url: f.video_url, tipo: "video" }]
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
     // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
-    textos, url: require("./estudio-aprendizaje").ligaVideo(f.id), redes: ["youtube", "instagram", "tiktok", "facebook"], medios: [{ url: f.video_url, tipo: "video" }],
+    textos, url: A.ligaVideo(f.id), redes: [...A.REDES_VIDEO], medios,
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })
@@ -697,9 +733,12 @@ export async function resumenEstudio(knex: any) {
   const mes = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).sum({ s: "costo_usd" }).first().catch(() => null)
   // Medición por video y lo aprendido (estudio-aprendizaje.ts); si falla la lectura, el panel dice "sin datos"
   const A = require("./estudio-aprendizaje")
-  const medidos = await A.medicionEstudio(knex).catch(() => [])
+  const { videos: medidos, pubs } = await A.medicionCompleta(knex).catch(() => ({ videos: [], pubs: [] }))
   return {
     aprendizaje: A.resumenAprendizaje(medidos),
+    aprendizaje_ganchos: A.resumenGanchos(pubs),
+    // Tres ganchos por video (clips reales): prendido salvo que se apague
+    tres_ganchos: (await leerEstudioCfg(knex)).tres_ganchos !== false,
     listo: estudioRealListo(),
     especial_listo: estudioListo(),
     tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
@@ -726,6 +765,7 @@ export async function resumenEstudio(knex: any) {
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,
+      variantes: A.variantesConMedicion(v.guion, pubs, v.id),
     })),
   }
 }

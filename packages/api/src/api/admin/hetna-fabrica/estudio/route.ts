@@ -80,6 +80,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       await guardarEstudioCfg(knex, { largo: b.largo })
       return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
     }
+    if (typeof b.tres_ganchos === "boolean") {
+      await guardarEstudioCfg(knex, { tres_ganchos: b.tres_ganchos })
+      return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
+    }
     if (typeof b.explicativo === "boolean") {
       await guardarEstudioCfg(knex, { explicativo: b.explicativo })
       return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })

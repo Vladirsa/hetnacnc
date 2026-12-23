@@ -598,6 +598,7 @@ export function EstudioDiario() {
     } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
   }
   const banco = d.banco || { total: 0, minimo: 3, listo: false, aviso: null, por_tema: {}, clips: [] }
+  const GANCHOS: Record<string, string> = { error: "Error que cuesta dinero", pregunta: "Pregunta directa", resultado: "Resultado primero", contradiccion: "Contradicción", numero: "Número concreto", suspenso: "Suspenso" }
   const TEMAS: [string, string][] = [["falla", "Falla"], ["principiante", "Principiante"], ["negocio", "Negocio"], ["consejo", "Consejo"], ["antes-despues", "Antes y después"], ["taller", "Taller"]]
   const subirClip = async (a: File) => {
     if (a.size > 95 * 1024 * 1024) return setNota({ ok: false, t: "✗ El clip pesa más de 95 MB: recórtalo o bájale la calidad." })
@@ -646,6 +647,9 @@ export function EstudioDiario() {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
           <input type="checkbox" checked={!!d.activo} disabled={ocupado || !d.listo} onChange={async (e) => { try { setD(await api({ activo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Hacer uno cada día (de madrugada)
+        </label>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El mismo video sale con tres aperturas distintas (una por red) y el sistema aprende cuál retiene y trae más. Sólo graba de más dos frases cortas de voz.">
+          <input type="checkbox" checked={d.tres_ganchos !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ tres_ganchos: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Tres ganchos por video
         </label>
         <button type="button" style={boton("primario")} disabled={ocupado || !d.listo || !banco.listo} title={banco.aviso || ""} onClick={() => void hacer()}>🎬 Hacer el de hoy</button>
         <button type="button" style={boton("normal")} disabled={ocupado || !d.especial_listo} title={d.especial_listo ? `Con IA de video; tope del mes ${d.tope_fal_mes} USD (ESTUDIO_TOPE_FAL_MES)` : "Falta FAL_KEY en el servidor"} onClick={() => { if (confirm(`El especial con IA gasta en fal (tope del mes: ${d.tope_fal_mes} USD; van ${d.gasto_fal_mes} USD). ¿Hacerlo?`)) void hacer(undefined, true) }}>✨ Especial con IA</button>
@@ -726,6 +730,20 @@ export function EstudioDiario() {
                   </details>
                 </span>
               )}
+              {v.variantes && (
+                <span style={{ color: C.tenue, width: "100%", display: "grid", gap: 2 }}>
+                  {v.variantes.map((va: any) => (
+                    <span key={va.id}>
+                      🪝 <b>{GANCHOS[va.estilo] || va.estilo}</b>{va.redes.length ? ` · ${va.redes.join(", ")}` : ""} · «{va.gancho}»
+                      {va.motivo
+                        ? <span style={{ color: C.rojo }}> · No salió: {va.motivo} Sus redes llevan otro gancho.</span>
+                        : va.publicado
+                        ? <> · {([["vistas", "Vistas"], ["retencion", "Llegó al final"], ["visitas", "Visitas"], ["cotizaciones", "Cotizaciones"], ["registros", "Registros"]] as const).map(([k, n]) => `${n}: ${va[k] == null ? "sin datos" : k === "retencion" ? `${va[k]}%` : va[k]}`).join(" · ")}</>
+                        : " · sin datos todavía"}
+                    </span>
+                  ))}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -742,6 +760,20 @@ export function EstudioDiario() {
             )
           })}
           <div style={{ color: C.tenue, marginTop: 4 }}>El video diario elige más seguido los temas que traen cotizaciones y registros, y 1 de cada 4 veces prueba otro tema.</div>
+        </div>
+      )}
+      {d.aprendizaje_ganchos && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: C.suave, fontSize: 12 }}>
+          <b>🪝 Qué gancho está funcionando</b> <span style={{ color: C.tenue }}>({d.aprendizaje_ganchos.muestra} publicaciones en {d.aprendizaje_ganchos.dias} días)</span>
+          {([["mejor", "Mejor gancho", C.verde], ["peor", "El que menos trae", C.rojo]] as const).map(([k, n, color]) => {
+            const t = d.aprendizaje_ganchos[k]
+            return (
+              <div key={k} style={{ marginTop: 4 }}>
+                <span style={{ color, fontWeight: 600 }}>{n}:</span> {GANCHOS[t.clave] || t.clave} · {t.videos} {t.videos === 1 ? "publicación" : "publicaciones"} · {t.cotizaciones} cotizaciones · {t.registros} registros · {t.visitas} visitas
+              </div>
+            )
+          })}
+          <div style={{ color: C.tenue, marginTop: 4 }}>Cada gancho se compara contra lo normal de su red, y cambia de red cada día. Los videos siguientes usan los mejores y siempre prueban al menos uno distinto.</div>
         </div>
       )}
       {d.datos && <EstudioDatos datos={d.datos} api={api} alCambiar={cargar} avisar={setNota} />}
