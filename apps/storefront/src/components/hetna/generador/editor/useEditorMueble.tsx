@@ -26,6 +26,7 @@ import { type DisenoFrente, type Tirador, type TableroC, type TipoComponente, ag
 import { disenarTablerosDesdeImagen, mandarAlCotizador, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { type Eje, type TipoNuevo, agregar, duplicar, ejeDelgado, mover, quitar } from "@/lib/generador/editorTableros"
 import { type Jalon, deltaDeMedida, despuesDeJalar, medidaJalada } from "@/lib/generador/jalon"
+import { lugarDeGrupo, tiposDePiezas } from "@/lib/generador/tiposModelo"
 import { pegar, textoPegado } from "@/lib/generador/imanes"
 import { empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
 import { claveDiseno, piezasTendidas, reducirImagen } from "../GeneradorEnsamble"
@@ -124,13 +125,13 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const [modeloSel, setModeloSel] = useState<string | null>(null)
   // Filtros de la biblioteca (dic 2026, Vlado: "ese costado está muy extenso"):
   // un grupo a la vez (o todos) y búsqueda por nombre
-  const [grupoBib, setGrupoBib] = useState<string>("Bajos")
+  const [grupoBib, setGrupoBib] = useState<string>("cocina")
   const [buscarBib, setBuscarBib] = useState("")
   const [medModelo, setMedModelo] = useState({ ancho: "", alto: "", fondo: "" })
   const modelos = useMemo(() => (enfoque === "cocina" ? MODELOS_COCINA.map((x) => ({ ...x, svg: miniaturaSVG(gabinete(opcionesModelo(x, x.medidas, 18)).tableros, 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })) : []), [enfoque])
   const modeloActual = MODELOS_COCINA.find((x) => x.id === modeloSel) || null
   // miniaturas del catálogo (una vez)
-  const catalogo = useMemo(() => CATALOGO.filter((c) => c.categoria !== "Cocina").map((c) => ({ ...c, svg: miniaturaSVG(c.generar(18), 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })), [])
+  const catalogo = useMemo(() => CATALOGO.filter((c) => c.categoria !== "Cocina").map((c) => ({ ...c, tipos: tiposDePiezas(c.generar(18)), svg: miniaturaSVG(c.generar(18), 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })), [])
   const [gab, setGab] = useState<Omit<OpcionesGabinete, "grosor" | "gFrente">>(GABINETE_INICIO.bajo)
   const [gabTxt, setGabTxt] = useState<Record<string, string>>({})
   const campoGab = (k: "ancho" | "alto" | "fondo" | "zoclo" | "zocloRemetido" | "repisas" | "cajones") => ({
@@ -833,7 +834,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     const m = MODELOS_COCINA.find((x) => x.id === id)
     if (!m) return
     setModeloSel(m.id)
-    setGrupoBib(m.grupo)
+    setGrupoBib(lugarDeGrupo(m.grupo))
     setMedModelo({ ancho: String(m.medidas.ancho), alto: String(m.medidas.alto), fondo: String(m.medidas.fondo) })
     abrirModelo(m, m.medidas)
     // eslint-disable-next-line react-hooks/exhaustive-deps
