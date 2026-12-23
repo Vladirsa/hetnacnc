@@ -28,7 +28,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
 
       <Seccion titulo="Editar en 3D">
         <span className="text-[12px] text-[#8A97AB]">
-          Toca una pieza para seleccionarla. Arrastra una de sus caras para estirarla; la cara grande la mueve completa (Shift = de 1 en 1 mm). El punto azul marca dónde se agrega o se abre un hueco.
+          Toca una pieza para seleccionarla. Arrastra una de sus caras para estirarla; la cara grande la mueve completa. Se pega sola al acercarla a otra (con Shift no se pega y avanza de 1 en 1 mm). El punto azul marca dónde se agrega o se abre un hueco.
         </span>
         <div className="flex gap-2">
           <button type="button" disabled={!pasado.length} onClick={deshacer} className="flex-1 rounded-[8px] bg-[#1C2431] px-2 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40">↶ Deshacer</button>

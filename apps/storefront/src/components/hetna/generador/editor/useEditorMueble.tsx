@@ -25,6 +25,7 @@ import { GABINETE_INICIO, type OpcionesGabinete, gabinete } from "@/lib/generado
 import { type DisenoFrente, type Tirador, type TableroC, type TipoComponente, agregarComponente, esEstructura, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import { disenarTablerosDesdeImagen, mandarAlCotizador, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { type Eje, type TipoNuevo, agregar, duplicar, ejeDelgado, empujar, mover, quitar } from "@/lib/generador/editorTableros"
+import { pegar, textoPegado } from "@/lib/generador/imanes"
 import { empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
 import { claveDiseno, piezasTendidas, reducirImagen } from "../GeneradorEnsamble"
 import { useHerrajes } from "../BibliotecaHerrajes"
@@ -317,12 +318,16 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     const t = m.tablerosFinales[i]
     aplicar((ts) => (siguen && t && ejeDelgado(t) === eje ? empujarConVecinas(ts, i, delta) : empujar(ts, i, eje, lado, delta)))
   }
-  // mientras se jala: cuánto se puede de verdad y cuántas piezas van con ella
-  const alJalar = (i: number, eje: Eje, delta: number) => {
+  // mientras se jala: si queda casi pegada, al ras o al centro se acomoda sola (iman = mm de alcance,
+  // 0 sin imán); luego, cuánto se puede de verdad y cuántas piezas van con ella
+  const alJalar = (i: number, eje: Eje, lado: 0 | 1, delta: number, iman: number) => {
     const ts = m.tablerosFinales, t = ts[i]
-    if (!siguen || !t || ejeDelgado(t) !== eje) return { delta, siguen: 0 }
-    const v = vecinas(ts, i)
-    return { delta: limitar(ts, i, delta, v), siguen: v.length }
+    const lleva = siguen && !!t && ejeDelgado(t) === eje
+    const v = lleva ? vecinas(ts, i) : []
+    const p = pegar(ts, i, eje, lado, delta, iman, v.map((x) => x.i))
+    const d = p ? p.delta : delta
+    const real = lleva ? limitar(ts, i, d, v) : d
+    return { delta: real, siguen: v.length, pegada: p && real === d ? textoPegado(p) : undefined }
   }
   useEffect(() => {
     const n = nombreMovido.current
