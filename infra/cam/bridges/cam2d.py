@@ -48,7 +48,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma", "puntos_v"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -69,6 +69,7 @@ NOMBRES = {
     "chaflan": "Chaflán",
     "v_fondo": "Grabado en V: vaciar el fondo",
     "prisma": "Prisma",
+    "puntos_v": "Semitono: puntos con V",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -1481,6 +1482,55 @@ def op_grabado_v(g, polys, angulo, prof_max, receta, avisos, r_desbaste=0.0):
     return 1 if niveles else 0
 
 
+def op_puntos_v(g, polys, diam, angulo, prof_max, receta, avisos):
+    """Semitono: cada círculo del dibujo se vuelve un piquete de la fresa en V. La V baja justo
+    lo necesario para que el punto mida lo que el círculo (h = radio / tan(ángulo/2)): círculos
+    grandes = puntos hondos y anchos, círculos chicos = puntos apenas marcados.
+    Devuelve (puntos hechos, profundidad del más hondo)."""
+    t = _tan_v(angulo)
+    # una V no puede hacer un punto más ancho que ella misma
+    h_tope = min(prof_max, (diam / 2) / t)
+    puntos, otros, recortados = [], 0, 0
+    for p in polys:
+        circ = 4 * math.pi * p.area / max(1e-9, p.length**2)
+        if circ < 0.85:
+            otros += 1
+            continue
+        r = math.sqrt(p.area / math.pi)
+        h = r / t
+        if h > h_tope + 1e-6:
+            recortados += 1
+            h = h_tope
+        if h < 0.02:
+            continue
+        c = p.centroid
+        puntos.append((c.x, c.y, h))
+    if otros:
+        avisos.append(f"Semitono: {otros} figura(s) no son círculos y se omitieron. Los puntos se generan en Diseñar → Semitono.")
+    if recortados:
+        avisos.append(f"Semitono: {recortados} punto(s) piden más de lo que da la fresa o la profundidad máxima ({h_tope:.2f} mm): salen más chicos que en el dibujo. Usa una V más ancha, sube la profundidad o baja el diámetro máximo de los puntos.")
+    if not puntos:
+        return 0, 0.0
+    # Recorrido en zigzag por renglones: con miles de puntos, ir al más cercano uno por uno tarda demasiado
+    alto_renglon = max(0.5, 2 * max(h for _, _, h in puntos) * t)
+    renglones: dict[int, list] = {}
+    for x, y, h in puntos:
+        renglones.setdefault(int(round(y / alto_renglon)), []).append((x, y, h))
+    orden = []
+    for n, k in enumerate(sorted(renglones)):
+        orden.extend(sorted(renglones[k], reverse=bool(n % 2)))
+    f = receta["penetracion"]
+    for x, y, h in orden:
+        g.ir(x, y)
+        if not g.sinz and g.z > 0.5:
+            g.emitir("G0 Z0.500")  # acercarse en rápido: son muchos piquetes
+            g.minutos += (g.z - 0.5) / 5000
+            g.z = 0.5
+        g.bajar(-h, f)
+        g.subir()  # entre punto y punto viaja a la altura de traslado: el tablero puede no estar plano
+    return len(orden), max(h for _, _, h in orden)
+
+
 def op_barrenado(g, polys, diam, prof, receta, avisos):
     hechos = 0
     grandes = []
@@ -2011,7 +2061,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if tipo in TIPOS_ROUTER:
                 diam = float(op.get("diametro", 6))
                 # las fresas de planear y las V anchas pasan de los 30 mm de una fresa común
-                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma") else 30
+                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma", "puntos_v") else 30
                 if not (0.1 <= diam <= diam_max):
                     return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", f"Captúralo en mm, entre 0.1 y {diam_max}.")
                 # Para la simulación del material quitado (leer-gcode.ts)
@@ -2062,11 +2112,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):
                     largo_filo = 0
-                if tipo not in ("grabado_v", "chaflan", "prisma") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
+                if tipo not in ("grabado_v", "chaflan", "prisma", "puntos_v") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
                     avisos.append(f"{nombre}: la profundidad ({prof:g} mm) es mayor que el largo de corte de la fresa ({largo_filo:g} mm): el zanco rozaría el material. Usa una fresa de filo más largo.")
                 # La herramienta es el diámetro y si es recta o en V (no las
                 # rpm: una recta de 8 y una V de 12 giran igual en la tabla).
-                en_v = tipo in ("grabado_v", "chaflan", "prisma")
+                en_v = tipo in ("grabado_v", "chaflan", "prisma", "puntos_v")
                 herramienta = (round(diam, 3), "v", float(op.get("angulo", 90))) if en_v else (round(diam, 3), "recta")
                 try:
                     num_t = int(op.get("numero") or 0)
@@ -2186,6 +2236,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if not (math.isfinite(r_des) and 0 <= r_des <= 15):
                         return error("entrada_invalida", f"Operación {i}: el diámetro de la fresa de desbaste no es válido.", "Captúralo en mm, entre 1 y 30, o deja apagado el vaciado del fondo.")
                     figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos, r_des)
+                elif tipo == "puntos_v":
+                    figuras, nota_puntos = op_puntos_v(g, polys, diam, float(op.get("angulo", 90)), prof, receta, avisos)
+                    if figuras:
+                        g.c(f"Semitono: {figuras} puntos; el mas hondo baja {nota_puntos:.3f} mm")
                 elif tipo == "prisma":
                     completo = bool(op.get("prisma_completo", True))
                     figuras, z_pr, ancho_pr = op_prisma(g, polys, diam, float(op.get("angulo", 90)), prof, completo, espesor, receta, avisos)
