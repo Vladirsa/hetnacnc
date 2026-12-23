@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
-import { join } from "node:path"
 
 // El planeador vive en el laboratorio (script de navegador): aquí se carga su texto y se prueba contra la física.
-const src = readFileSync(join(import.meta.dir, "../../../public/cam-lab/lab-02-estrategias.js"), "utf8")
+const src = readFileSync(new URL("../../../public/cam-lab/lab-02-estrategias.js", import.meta.url), "utf8")
 const ini = src.indexOf("function tiempoTramo("), fin = src.indexOf("function annotateMoves(")
 const { tiempoTramo, planearTiempos } = new Function(`${src.slice(ini, fin)}; return { tiempoTramo, planearTiempos }`)() as {
   tiempoTramo: (s: number, ve: number, vx: number, v: number, a: number) => number
