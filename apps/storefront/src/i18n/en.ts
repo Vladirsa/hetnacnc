@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Cilindro de": "Cylinder of",
+  "el dibujo va enrollado en la pieza": "the drawing is wrapped around the part",
   "Importar modelo 3D (STL, OBJ, STEP)…": "Import 3D model (STL, OBJ, STEP)…",
   "¿Ya tienes un modelo 3D?": "Already have a 3D model?",
   "Importar modelo 3D (STL, OBJ, STEP)": "Import 3D model (STL, OBJ, STEP)",

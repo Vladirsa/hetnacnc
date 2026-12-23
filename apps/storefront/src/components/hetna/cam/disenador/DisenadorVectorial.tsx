@@ -38,7 +38,7 @@ import { LETRAS_VECTRIC, atajoVectric, letraCedida, letraVectric, type AccionVec
 import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
 import { formasDeFotoLineas, fotoLineas, type OpcionesFotoLineas } from "@/lib/disenador/fotoLineas"
 import { MAX_PUNTOS_SEMITONO, formasDeSemitono, profundidadDePunto, rejillaSemitono, semitono, type OpcionesSemitono } from "@/lib/disenador/semitono"
-import { leerProyecto } from "@/components/hetna/cam/proyecto-cam"
+import { leerProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { alternarCompleta, usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
@@ -2810,6 +2810,14 @@ export function DisenadorVectorial() {
   const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
   // sin relieve, la vista 3D enseña lo que saldrá de la máquina: las piezas con cuerpo (cortes, cajeados, barrenos)
   // y, como líneas sobre la cara, lo que no quita material a fondo (grabados, guías, vectores abiertos)
+  // trabajo giratorio: la hoja es el cilindro desenrollado, así que la vista 3D lo enseña enrollado
+  const proyecto = useProyectoCam()
+  const cilindro3D = useMemo(() => {
+    if (proyecto.tipoTrabajo !== "giratorio" || hayRelieve) return null
+    const eje: "X" | "Y" = proyecto.ejeGiro === "X" ? "X" : "Y"
+    const perimetro = eje === "Y" ? doc.hoja.ancho : doc.hoja.alto
+    return perimetro > 0 ? { radio: perimetro / (2 * Math.PI), eje } : null
+  }, [proyecto.tipoTrabajo, proyecto.ejeGiro, doc.hoja.ancho, doc.hoja.alto, hayRelieve])
   const vista3D = useMemo(() => {
     if (verModo === "2d" || hayRelieve) return null
     const capas = new Map(doc.capas.map((c) => [c.id, c]))
@@ -2818,12 +2826,14 @@ export function DisenadorVectorial() {
       const c = capas.get(f.capa)
       return { pts: aplanar(f), cerrada: !!f.cerrada, op: c && c.maquinar !== false ? operacionDe(c) : "guia", color: c?.color ?? "#1B1B18" }
     })
+    if (cilindro3D) return { solidos: [], usadas: [], piezas: 0, cajeados: 0, barrenos: 0, trazos: planas.map((p) => ({ pts: p.pts, cerrada: p.cerrada, color: p.color })) } as unknown as ReturnType<typeof solidosDeDibujo> & { trazos: { pts: [number, number][]; cerrada: boolean; color: string }[] }
     const r = solidosDeDibujo(planas, doc.hoja)
     const usadas = new Set(r.usadas)
     return { ...r, trazos: planas.filter((_, i) => !usadas.has(i)).map((p) => ({ pts: p.pts, cerrada: p.cerrada, color: p.color })) }
-  }, [doc.formas, doc.capas, doc.hoja, verModo, hayRelieve])
+  }, [doc.formas, doc.capas, doc.hoja, verModo, hayRelieve, cilindro3D])
   const nota3D = useMemo(() => {
     if (!vista3D) return undefined
+    if (cilindro3D) return `${t("Cilindro de")} Ø${(cilindro3D.radio * 2).toFixed(1)} × ${(cilindro3D.eje === "Y" ? doc.hoja.alto : doc.hoja.ancho).toFixed(0)} mm · ${t("el dibujo va enrollado en la pieza")}`
     const partes = [
       vista3D.piezas ? `${vista3D.piezas} ${t(vista3D.piezas === 1 ? "pieza" : "piezas")}` : t("La hoja completa (sin cortes cerrados)"),
       vista3D.cajeados ? `${vista3D.cajeados} ${t(vista3D.cajeados === 1 ? "cajeado" : "cajeados")} (${(doc.hoja.espesor / 3).toFixed(1)} mm; ${t("la profundidad real se fija en Maquinar")})` : "",
@@ -2831,7 +2841,7 @@ export function DisenadorVectorial() {
     ]
     return partes.filter(Boolean).join(" · ")
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vista3D, doc.hoja.espesor])
+  }, [vista3D, doc.hoja.espesor, cilindro3D, doc.hoja.alto, doc.hoja.ancho])
   // al partir o juntar la pantalla el lienzo cambia de ancho: se vuelve a encuadrar el dibujo para no dejarlo fuera
   const modoVisto = useRef(verModo)
   useEffect(() => {
@@ -3383,7 +3393,7 @@ export function DisenadorVectorial() {
         </div>
         {verModo !== "2d" && (
           <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
-            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={vista3D?.trazos} solidos={vista3D?.solidos} nota={nota3D} /></div>
+            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={vista3D?.trazos} solidos={vista3D?.solidos} nota={nota3D} cilindro={cilindro3D} /></div>
           </div>
         )}
         </div>
