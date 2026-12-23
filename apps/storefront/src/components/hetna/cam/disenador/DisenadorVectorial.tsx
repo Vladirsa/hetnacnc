@@ -33,6 +33,7 @@ import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } fro
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
+import { atajoVectric, type AccionVectric } from "@/lib/disenador/atajos-vectric"
 import { alternarCompleta, usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
@@ -230,6 +231,8 @@ export function DisenadorVectorial() {
     if (!completa) setSoloLienzo(false)
   }, [completa])
   const sinPaneles = completa && soloLienzo
+  // Lo que hace cada atajo «como Vectric»; se llena más abajo, cuando ya existen las funciones
+  const atajosRef = useRef<Partial<Record<AccionVectric, () => void>>>({})
   const [pasoSel, setPasoSel] = useState<string | null>(null)
   const [verAlturas, setVerAlturas] = useState(true)
   const [herr, setHerr] = useState<Herramienta>("seleccionar")
@@ -2183,9 +2186,11 @@ export function DisenadorVectorial() {
         setOrto((v) => !v)
         return
       }
-      if (e.key === "F9" && completaRef.current) {
+      // Atajos como los de Vectric (F2, F3, F4, F6, F9, F10, Ctrl+S, Ctrl+O) y «Sólo lienzo» (Ctrl+Mayús+L)
+      const comoVectric = atajoVectric(e)
+      if (comoVectric) {
         e.preventDefault()
-        setSoloLienzo((v) => !v)
+        atajosRef.current[comoVectric]?.()
         return
       }
       if (ctrl && k === "y") {
@@ -2502,12 +2507,23 @@ export function DisenadorVectorial() {
       items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1 + (k < 0 ? 1 : 0))) % items.length]?.focus()
     }
   }
+  atajosRef.current = {
+    ver2d: () => setVerModo("2d"),
+    ver3d: () => setVerModo("3d"),
+    imanes: () => setVerImanes((v) => !v),
+    ajustarMaterial: () => ajustarVista({ x0: 0, y0: 0, x1: doc.hoja.ancho, y1: doc.hoja.alto }),
+    centrar: () => { if (sel.length) centrarEnHoja() },
+    alinear: () => setCinta("alinear"),
+    guardar: guardarEnNavegador,
+    abrir: () => irAPanel("archivo"),
+    soloLienzo: () => { if (completaRef.current) setSoloLienzo((v) => !v) },
+  }
   const MENUS: { nombre: string; items: ({ n: string; f: () => void; atajo?: string; off?: boolean } | "-")[] }[] = [
     {
       nombre: "Archivo",
       items: [
-        { n: "Guardar en este navegador", f: guardarEnNavegador },
-        { n: "Abrir o importar…", f: () => irAPanel("archivo") },
+        { n: "Guardar en este navegador", f: guardarEnNavegador, atajo: "Ctrl+S" },
+        { n: "Abrir o importar…", f: () => irAPanel("archivo"), atajo: "Ctrl+O" },
         "-",
         { n: "Mandar al CAM", f: mandarAlCam },
         { n: "Mandar a maquilar", f: mandarAMaquilar },
@@ -2532,6 +2548,9 @@ export function DisenadorVectorial() {
       nombre: "Ver",
       items: [
         { n: "Ver todo", f: () => ajustarVista(), atajo: "F" },
+        { n: "Encuadrar el material", f: () => atajosRef.current.ajustarMaterial?.(), atajo: "F6" },
+        { n: "Vista 2D", f: () => setVerModo("2d"), atajo: "F2" },
+        { n: "Vista 3D", f: () => setVerModo("3d"), atajo: "F3" },
         { n: "Acercar", f: () => setVista((v) => zoomCentro(v, 1.25, tam.current)) },
         { n: "Alejar", f: () => setVista((v) => zoomCentro(v, 0.8, tam.current)) },
         "-",
@@ -2578,7 +2597,7 @@ export function DisenadorVectorial() {
         { n: "Alinear arriba", f: () => hacerAlinear("arriba"), off: !sel.length },
         { n: "Centrar a lo alto", f: () => hacerAlinear("centroV"), off: !sel.length },
         { n: "Alinear abajo", f: () => hacerAlinear("abajo"), off: !sel.length },
-        { n: "Centrar en la hoja", f: centrarEnHoja, off: !sel.length },
+        { n: "Centrar en la hoja", f: centrarEnHoja, atajo: "F9", off: !sel.length },
         { n: "Distribuir horizontal", f: () => hacerDistribuir("x"), off: sel.length < 3 },
         { n: "Distribuir vertical", f: () => hacerDistribuir("y"), off: sel.length < 3 },
       ],
@@ -2842,7 +2861,7 @@ export function DisenadorVectorial() {
     {completa ? "⤡" : "⛶"}
   </button>
   {completa && (
-    <button type="button" data-testid="solo-lienzo" aria-pressed={soloLienzo} onClick={() => setSoloLienzo((v) => !v)} title={t(soloLienzo ? "Mostrar las herramientas y el panel (F9)" : "Sólo el lienzo: esconde las herramientas y el panel; las herramientas se eligen con su letra (F9)")} aria-label={t(soloLienzo ? "Mostrar las herramientas y el panel" : "Sólo el lienzo")} className={`mr-1 hidden h-7 shrink-0 whitespace-nowrap rounded-[7px] px-2 text-[12px] font-bold lg:block ${soloLienzo ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+    <button type="button" data-testid="solo-lienzo" aria-pressed={soloLienzo} onClick={() => setSoloLienzo((v) => !v)} title={t(soloLienzo ? "Mostrar las herramientas y el panel (Ctrl+Mayús+L)" : "Sólo el lienzo: esconde las herramientas y el panel; las herramientas se eligen con su letra (Ctrl+Mayús+L)")} aria-label={t(soloLienzo ? "Mostrar las herramientas y el panel" : "Sólo el lienzo")} className={`mr-1 hidden h-7 shrink-0 whitespace-nowrap rounded-[7px] px-2 text-[12px] font-bold lg:block ${soloLienzo ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
       {t(soloLienzo ? "Mostrar paneles" : "Sólo lienzo")}
     </button>
   )}
