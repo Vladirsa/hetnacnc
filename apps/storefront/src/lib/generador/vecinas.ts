@@ -107,6 +107,54 @@ export function vecinas(ts: TableroC[], i: number): Sigue[] {
   return [...sigue].map(([j, que]) => ({ i: j, que }))
 }
 
+/** Cajones uno sobre otro, de abajo hacia arriba; de cada uno, su frente y las piezas de su caja. */
+type Columna = { frente: number; piezas: number[] }[]
+
+/** Los cajones encimados que comparten un mismo hueco: lo que éste crece o se encoge es de todos. */
+function columnas(ts: TableroC[]): Columna[] {
+  const frentes = ts.map((t, i) => ({ t, i })).filter(({ t }) => t.rol === "frente" && t.nombre.startsWith("Cajón") && ejeDelgado(t) === 1).sort((a, b) => a.t.z0 - b.t.z0)
+  const usados = new Set<number>()
+  const sale: Columna[] = []
+  for (const p of frentes) {
+    if (usados.has(p.i)) continue
+    const fila = [p]
+    for (const q of frentes) {
+      const u = fila[fila.length - 1].t, luz = q.t.z0 - u.z1
+      if (usados.has(q.i) || q.i === p.i || luz < 0 || luz > 8) continue
+      if (Math.abs(q.t.x0 - u.x0) > 1 || Math.abs(q.t.x1 - u.x1) > 1 || Math.abs(q.t.y0 - u.y0) > 1) continue
+      // con un tablero de la estructura entre los dos, cada cajón es de su hueco
+      if (ts.some((d) => esEstructura(d) && ejeDelgado(d) === 2 && cerca(d, u, 2) && d.z1 > u.z1 - 1 && d.z0 < q.t.z0 + 1)) continue
+      fila.push(q)
+    }
+    fila.forEach((x) => usados.add(x.i))
+    if (fila.length < 2) continue
+    sale.push(fila.map(({ t, i }) => {
+      const caja = t.nombre.split(":")[0], medio = (a: number, b: number) => (a + b) / 2
+      // por nombre y por lugar: con dos muebles juntos puede haber dos «Cajón 1»
+      const suyas = ts.flatMap((x, j) => (cajonDe(x) === caja && medio(x.x0, x.x1) > t.x0 && medio(x.x0, x.x1) < t.x1 && medio(x.z0, x.z1) > t.z0 - ALCANCE_CAJON && medio(x.z0, x.z1) < t.z1 + ALCANCE_CAJON ? [j] : []))
+      return { frente: i, piezas: [i, ...suyas] }
+    }))
+  }
+  return sale
+}
+
+/** Las columnas que se reparten el cambio: sólo se estira su primer o su último cajón. */
+function repartidas(ts: TableroC[], k: Eje, siguen: Sigue[]): Columna[] {
+  if (k !== 2) return []
+  const que = new Map(siguen.map((s) => [s.i, s.que]))
+  return columnas(ts).filter((col) => {
+    const abajo = que.get(col[0].frente) === 0, arriba = que.get(col[col.length - 1].frente) === 1
+    return abajo !== arriba && col.every((c, n) => (abajo && n === 0) || (arriba && n === col.length - 1) || c.piezas.every((j) => !que.has(j)))
+  })
+}
+
+/** Cuántas piezas cambian al mover el tablero, contando los cajones que se reparten el alto. */
+export function cuantasSiguen(ts: TableroC[], i: number, siguen: Sigue[]): number {
+  const t = ts[i]
+  if (!t) return 0
+  return new Set([...siguen.map((s) => s.i), ...repartidas(ts, ejeDelgado(t), siguen).flatMap((col) => col.flatMap((c) => c.piezas))]).size
+}
+
 /** Cuánto se puede mover de verdad: nada se encoge de más ni atraviesa a otro tablero paralelo. */
 export function limitar(ts: TableroC[], i: number, delta: number, siguen: Sigue[]): number {
   const t = ts[i]
@@ -115,7 +163,15 @@ export function limitar(ts: TableroC[], i: number, delta: number, siguen: Sigue[
   let max = Math.abs(delta)
   const tope = (n: number) => (max = Math.min(max, Math.max(0, n)))
   const mueven = new Set([i])
+  // los cajones de una columna se encogen entre todos: el tope es del más bajo, por cuantos son
+  const enColumna = new Set<number>()
+  for (const col of repartidas(ts, k, siguen)) {
+    const piezas = col.flatMap((c) => c.piezas)
+    piezas.forEach((j) => enColumna.add(j))
+    if (siguen.some((s) => s.i === col[0].frente) ? delta > 0 : delta < 0) for (const j of piezas) if (ejeDelgado(ts[j]) !== k) tope((hi(ts[j], k) - lo(ts[j], k) - MINIMO) * col.length)
+  }
   for (const s of siguen) {
+    if (enColumna.has(s.i)) continue
     if (s.que === "completa") mueven.add(s.i)
     // la orilla mayor hacia atrás, o la menor hacia adelante, encogen la pieza
     else if (s.que === 1 ? delta < 0 : delta > 0) tope(hi(ts[s.i], k) - lo(ts[s.i], k) - MINIMO)
@@ -153,6 +209,19 @@ export function empujarConVecinas(ts: TableroC[], i: number, delta: number): Tab
     if (q === 0 && x.aberturas?.length) y.aberturas = x.aberturas.map((a) => (ejeU(x) === k ? { ...a, u0: a.u0 - d, u1: a.u1 - d } : { ...a, v0: a.v0 - d, v1: a.v1 - d }))
     return y
   })
+  // cajones: el alto que gana o pierde el hueco se reparte por igual, y las cajas conservan su holgura
+  for (const col of repartidas(ts, k, siguen)) {
+    const u = col[col.length - 1].frente
+    const corre = n[col[0].frente].z0 - ts[col[0].frente].z0
+    const parte = (n[u].z1 - ts[u].z1 - corre) / col.length
+    col.forEach((c, m) => {
+      for (const j of c.piezas) {
+        const x = ts[j]
+        const abajo = corre + m * parte
+        n[j] = { ...x, z0: r1(x.z0 + abajo), z1: r1(x.z1 + abajo + (ejeDelgado(x) === k ? 0 : parte)) }
+      }
+    })
+  }
   return k === 0 ? emparejarPuertas(ts, n) : n
 }
 
