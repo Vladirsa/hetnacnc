@@ -199,7 +199,7 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
     if (!elegidos.length) return
     const libres = MAX_ARCHIVOS - nArchivos
     if (elegidos.length > libres) return setMsg({ arriba: true, ok: false, t: `Caben ${libres} más (máximo ${MAX_ARCHIVOS} por solicitud). Si son más, júntalos en un ZIP.` })
-    if (!window.confirm(`¿Agregar ${elegidos.map((f) => `«${f.name}»`).join(", ")} a ${s.folio}? Lo verán el cliente y los talleres que pueden cotizar.`)) return
+    if (!window.confirm(`¿Agregar ${elegidos.map((f) => `«${f.name}»`).join(", ")} a ${s.folio}? Lo verán el cliente y los talleres que pueden cotizar, y se les avisa por notificación, WhatsApp y correo a los talleres que recibieron la solicitud (si ya hay taller elegido, sólo a él).`)) return
     setOcupado(true)
     try {
       const subidos: Awaited<ReturnType<typeof subirArchivo>>[] = []
