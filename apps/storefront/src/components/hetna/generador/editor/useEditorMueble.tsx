@@ -45,9 +45,9 @@ import { type DisenoInicial, EJEMPLO, type Pt, TABLERO, bajarArchivo, nombreArch
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
 // claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
-export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }
+export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }
 
-export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar, claveAlias, alClave }: PropsEditor) {
+export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave }: PropsEditor) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -304,6 +304,11 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const nombreMovido = useRef<string | null>(null)
   // celular: qué pestaña se ve debajo del 3D (Celular.tsx)
   const [pestanaCel, setPestanaCel] = useState<PestanaCel>(sinBiblioteca ? "fabricar" : enfoque === "imagen" && !inicial ? "muebles" : "editar")
+  // computadora: se empieza por escoger el mueble (en el celular, por editar el que ya está a la vista)
+  useEffect(() => {
+    if (!sinBiblioteca && (bibliotecaPrimero || !inicial) && window.matchMedia("(min-width: 1024px)").matches) setPestanaCel("muebles")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [siguenG, setSiguenG] = useGuardado<{ on: boolean }>("hetna-muebles-vecinas", { on: true })
   const siguen = siguenG.on !== false
   const setSiguen = (v: boolean) => setSiguenG(() => ({ on: v }))

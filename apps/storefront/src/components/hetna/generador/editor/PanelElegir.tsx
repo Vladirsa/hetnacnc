@@ -14,7 +14,7 @@ import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelElegir({ g }: { g: EditorMueble }) {
-  const { abrirModelo, alturaAltos, aplicar, buscarBib, campoGab, catalogo, conAltos, conColumna, conCubierta, costo, enfoque, foto, gab, grupoBib, hab, habTxt, interruptorMovibles, lectura, leyendo, locale, m, medModelo, modeloActual, modeloSel, modelos, modulos, movibles, numHab, opciones, panelCuenta, pared, pesos, setAb, setAjustar, setAlturaAltos, setBuscarBib, setConAltos, setConColumna, setConCubierta, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setLectura, setMaterial, setMedModelo, setModeloSel, setModulos, setNombre, setPared, setPunto, setUnion, setVarios, setVerHab, setVista, sinBiblioteca, subirImagen, sumaModulos, union } = g
+  const { abrirModelo, alturaAltos, aplicar, buscarBib, campoGab, catalogo, conAltos, conColumna, conCubierta, enfoque, foto, gab, grupoBib, hab, habTxt, interruptorMovibles, lectura, leyendo, locale, m, medModelo, modeloActual, modeloSel, modelos, modulos, movibles, numHab, opciones, panelCuenta, pared, setAb, setAjustar, setAlturaAltos, setBuscarBib, setConAltos, setConColumna, setConCubierta, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setLectura, setMaterial, setMedModelo, setModeloSel, setModulos, setNombre, setPared, setPunto, setUnion, setVarios, setVerHab, setVista, sinBiblioteca, subirImagen, sumaModulos, union } = g
   // los mismos dos filtros de Cuarto completo: el cuarto y cómo es el mueble
   const [tipoBib, setTipoBib] = useState<TipoModelo | null>(null)
   const qBib = paraBuscar(buscarBib)
@@ -24,27 +24,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
   const modelosBib = qBib ? modelos.filter((x) => paraBuscar(x.nombre).includes(qBib)) : delLugar.filter((x) => !tipoBib || tiposDeModelo(x).includes(tipoBib))
   return (
     <EnCelular g={g} en="muebles">
-      {/* Ronda 8 (Héctor): la página mide ~8,500 px y Descargar quedaba al fondo */}
-      {/* Ronda 9 (Héctor): el costo quedaba a ~6,000 px de arriba */}
-      <div className="hidden grid-cols-2 gap-2 lg:grid">
-        <button
-          type="button"
-          onClick={() => document.getElementById("costo-mueble")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#2A3546] hover:bg-[#243045]"
-          data-testid="ver-costo-mueble"
-        >
-          Ver costo{m.piezas.length ? `: ${pesos(costo.total)}` : ""} ↓
-        </button>
-        <button
-          type="button"
-          onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]"
-        >
-          Ir a descargar ↓
-        </button>
-      </div>
-      {/* celular: los créditos van al final; primero lo que se vino a escoger */}
-      <div className="order-last flex flex-col gap-4 lg:contents">{panelCuenta}</div>
+      {/* los créditos van al final; primero lo que se vino a escoger */}
+      <div className="order-last flex flex-col gap-4">{panelCuenta}</div>
       {enfoque === "imagen" && (
         <>
       <Seccion titulo="Sube la imagen de tu mueble">
