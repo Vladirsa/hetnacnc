@@ -8,6 +8,8 @@ import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPO
 import { useEffect, useState } from "react"
 
 import { alternarProyectoAsomado, usePantallaCompleta, useProyectoAsomado } from "./PantallaCompletaCam"
+import { NOMBRE_VOLTEO, VOLTEOS } from "@/lib/cam/doble-cara"
+
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
 
 const MATERIALES = [
@@ -20,7 +22,7 @@ const MATERIALES = [
 
 const NOTA_TIPO: Record<TipoTrabajo, string> = {
   un_lado: "Se corta por una cara.",
-  doble_cara: "Por ahora sólo se anota en la hoja de trabajo; el G-code sigue siendo de una cara.",
+  doble_cara: "En el CAM 2D eliges qué cara maquinar; la cara B sale reflejada según el volteo. Dibuja todo visto desde la cara A.",
   giratorio: "Por ahora sólo se anota en la hoja de trabajo; el G-code sigue siendo de 3 ejes.",
 }
 
@@ -160,6 +162,27 @@ export function BarraProyecto() {
             ))}
           </div>
           <p className="mb-3 text-[11.5px] text-white/50"><T>{NOTA_TIPO[tipo]}</T></p>
+          {tipo === "doble_cara" && (
+            <div data-testid="config-doble-cara" className="mb-3 rounded-[8px] border border-[#2B3648] bg-[#0D1015] p-2.5">
+              <div className="mb-1 text-[12px] text-white/60"><T>Cómo volteas el tablero</T></div>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {VOLTEOS.map((v) => (
+                  <button key={v} type="button" onClick={() => publicarProyecto({ volteo: v })} aria-pressed={(p.volteo ?? "horizontal") === v} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.volteo ?? "horizontal") === v ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                    <T>{NOMBRE_VOLTEO[v]}</T>
+                  </button>
+                ))}
+              </div>
+              <div className="mb-1 text-[12px] text-white/60"><T>Cero Z al maquinar la cara B</T></div>
+              <div className="mb-1 flex flex-wrap gap-1.5">
+                {([["superficie", "Superficie del material"], ["cama", "Cama de la máquina"]] as [CeroZ, string][]).map(([z, nombre]) => (
+                  <button key={z} type="button" onClick={() => publicarProyecto({ ceroZB: z })} aria-pressed={(p.ceroZB ?? p.ceroZ ?? "superficie") === z} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.ceroZB ?? p.ceroZ ?? "superficie") === z ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                    <T>{nombre}</T>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11.5px] text-white/50"><T>Con el cero en la cama en las dos caras, una diferencia de espesor del tablero no deja escalón donde se encuentran los cortes. Mide el espesor real con vernier.</T></p>
+            </div>
+          )}
 
           <div className="mb-1 text-[12px] text-white/60"><T>Tamaño del material</T></div>
           <div className="mb-2 flex flex-wrap gap-3">
