@@ -716,6 +716,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
 export function EstudioDiario() {
   const [d, setD] = useState<any>(null)
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
+  const [vista, setVista] = useState<{ url: string; nombre: string; segundos: number } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [temaExp, setTemaExp] = useState("")
   const [temaClip, setTemaClip] = useState("consejo")
@@ -735,6 +736,15 @@ export function EstudioDiario() {
     try {
       await api({ hacer: true, tipo, especial })
       setNota({ ok: true, t: especial ? "✓ Haciendo el especial con IA (si se pasa del tope del mes, se hace con tus clips). Tarda de 5 a 15 minutos y aparece en Pendientes." : "✓ Haciendo el video con tus clips reales: guion, voz y subtítulos. Tarda de 2 a 5 minutos y aparece en Pendientes. Recarga esta tarjeta para ver el avance." })
+    } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
+  }
+  const verPlantilla = async () => {
+    setOcupado(true)
+    setNota({ ok: true, t: "Armando la vista previa de la plantilla (tarda menos de un minuto)…" })
+    try {
+      const r = await api({ accion: "vista_plantilla" })
+      setVista(r.vista || null)
+      setNota({ ok: true, t: "✓ Vista previa lista (abajo). Es una muestra: no se publica." })
     } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
   }
   const banco = d.banco || { total: 0, minimo: 3, listo: false, aviso: null, por_tema: {}, clips: [] }
@@ -791,6 +801,10 @@ export function EstudioDiario() {
         <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El mismo video sale con tres aperturas distintas (una por red) y el sistema aprende cuál retiene y trae más. Sólo graba de más dos frases cortas de voz.">
           <input type="checkbox" checked={d.tres_ganchos !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ tres_ganchos: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Tres ganchos por video
         </label>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El video del día sale con la plantilla de la marca: gancho animado, transiciones entre clips, la palabra que se dice en amarillo, barra de avance y cierre con el logo. Si el diseño falla, el video se arma con el formato de antes y aquí se avisa por qué.">
+          <input type="checkbox" checked={d.motor_diseno !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ motor_diseno: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Motor de diseño{d.plantillas?.[0] ? ` («${d.plantillas[0].nombre}»)` : ""}
+        </label>
+        <button type="button" style={boton("normal")} disabled={ocupado || !banco.listo} title="Muestra de unos 8 segundos con clips de tu banco y textos de ejemplo. Sin voz ni IA: no cuesta. No se publica." onClick={() => void verPlantilla()}>Vista previa de plantilla</button>
         <button type="button" style={boton("primario")} disabled={ocupado || !d.listo || !banco.listo} title={banco.aviso || ""} onClick={() => void hacer()}>🎬 Hacer el de hoy</button>
         <button type="button" style={boton("normal")} disabled={ocupado || !d.especial_listo} title={d.especial_listo ? `Con IA de video; tope del mes ${d.tope_fal_mes} USD (ESTUDIO_TOPE_FAL_MES)` : "Falta FAL_KEY en el servidor"} onClick={() => { if (confirm(`El especial con IA gasta en fal (tope del mes: ${d.tope_fal_mes} USD; van ${d.gasto_fal_mes} USD). ¿Hacerlo?`)) void hacer(undefined, true) }}>✨ Especial con IA</button>
         <button type="button" style={boton("normal")} onClick={() => void cargar()}>Actualizar</button>
@@ -854,6 +868,8 @@ export function EstudioDiario() {
               {v.video && <a href={v.video} target="_blank" rel="noreferrer">Ver video</a>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
+              {v.plantilla && <span style={{ color: C.tenue }}>🎨 Plantilla: {v.plantilla}</span>}
+              {v.plantilla_motivo && <span style={{ color: C.rojo, width: "100%" }}>🎨 {v.plantilla_motivo}</span>}
               {v.ligas && (
                 <span style={{ color: C.tenue, width: "100%" }}>
                   {v.medicion?.publicado
@@ -919,6 +935,12 @@ export function EstudioDiario() {
       )}
       {d.datos && <EstudioDatos datos={d.datos} api={api} alCambiar={cargar} avisar={setNota} />}
       {nota && <div style={{ fontSize: 12, fontWeight: 600, color: nota.ok ? C.verde : C.rojo, marginTop: 6 }}>{nota.t}</div>}
+      {vista && (
+        <div style={{ marginTop: 8, fontSize: 12, color: C.tenue }}>
+          <div>Vista previa de «{vista.nombre}» ({Math.round(vista.segundos)} s, sin voz). <button type="button" style={{ ...boton("normal"), padding: "2px 8px", fontSize: 12 }} onClick={() => setVista(null)}>Cerrar</button></div>
+          <video src={vista.url} controls playsInline style={{ width: 200, borderRadius: 8, marginTop: 4, background: "#000" }} />
+        </div>
+      )}
     </section>
   )
 }

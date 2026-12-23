@@ -4,6 +4,7 @@
 //                                   | { hacer: true, tipo?, especial? }  (hacer el de hoy ahora, en segundo plano; especial = con IA, con tope al mes)
 //                                   | { accion: "clip_agregar", url, tema, nombre? } | { accion: "clip_quitar", id } (banco de clips reales)
 //                                   | { accion: "corto_nuevo", url, nombre?, fotos?, permiso, transcribir? } | { accion: "corto_texto" | "corto_programar" | "corto_descartar" | "corto_rehacer", fuente, corto } | { accion: "corto_quitar", fuente } (cortos desde un video largo)
+//                                   | { motor_diseno: boolean } (plantilla con animaciones en el video del día) | { accion: "vista_plantilla", plantilla? } (muestra de ~8 s, sin voz)
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
@@ -21,6 +22,7 @@ import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../li
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
 import { descartarCorto, guardarTextoCorto, nuevaFuente, programarCorto, quitarFuente, rehacerCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
+import { vistaPlantilla } from "../../../../lib/fabrica/motor-diseno"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
@@ -100,6 +102,14 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (typeof b.tres_ganchos === "boolean") {
       await guardarEstudioCfg(knex, { tres_ganchos: b.tres_ganchos })
       return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
+    }
+    if (typeof b.motor_diseno === "boolean") {
+      await guardarEstudioCfg(knex, { motor_diseno: b.motor_diseno })
+      return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
+    }
+    if (b.accion === "vista_plantilla") {
+      // Muestra corta con clips del banco y textos de ejemplo: sin voz ni IA, no cuesta
+      return res.json({ ok: true, vista: await vistaPlantilla(req.scope, typeof b.plantilla === "string" ? b.plantilla : undefined) })
     }
     if (typeof b.explicativo === "boolean") {
       await guardarEstudioCfg(knex, { explicativo: b.explicativo })
