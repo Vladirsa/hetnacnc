@@ -11,10 +11,12 @@ export type Pantalla = {
   imanes: TipoIman[]
   orto: boolean
   panelOculto: boolean
+  /** letras sueltas como en Vectric (N, J, G, U, R, T) en vez de las del Diseñador */
+  teclasVectric: boolean
 }
 export const LLAVE_PANTALLA = "hetna_disenador_pantalla_v1"
 const IMANES_VALIDOS: TipoIman[] = ["fin", "medio", "centro", "cuadrante", "interseccion", "perpendicular", "tangente", "cerca"]
-export const PANTALLA_DE_FABRICA: Pantalla = { verModo: "2d", verAlturas: true, cuadricula: true, paso: "10", iman: true, imanes: ["fin", "medio", "centro", "interseccion"], orto: false, panelOculto: false }
+export const PANTALLA_DE_FABRICA: Pantalla = { verModo: "2d", verAlturas: true, cuadricula: true, paso: "10", iman: true, imanes: ["fin", "medio", "centro", "interseccion"], orto: false, panelOculto: false, teclasVectric: false }
 
 /** Lo guardado, ya revisado campo por campo (lo que falte o esté mal queda como de fábrica). */
 export function pantallaValida(x: unknown): Pantalla {
@@ -33,6 +35,7 @@ export function pantallaValida(x: unknown): Pantalla {
     imanes,
     orto: si("orto"),
     panelOculto: si("panelOculto"),
+    teclasVectric: si("teclasVectric"),
   }
 }
 
