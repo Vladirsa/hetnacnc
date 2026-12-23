@@ -70,6 +70,13 @@ export const EN_R5_C: Record<string, string> = {
   // SEO y conversión (17 dic 2026)
   "¿Es tu empresa? Reclámala gratis": "Is this your business? Claim it for free",
   "Estás reclamando el perfil de": "You're claiming the profile of",
+  // Registro desde un trabajo abierto (?trabajo=HET-000NN)
+  "Este trabajo está esperando tu precio:": "This job is waiting for your price:",
+  "cierra pronto": "closing soon",
+  "Registra tu taller gratis y al terminar te llevamos a cotizarlo. Antes de tu primera propuesta aceptas los términos y verificas una tarjeta.":
+    "Register your shop for free and we'll take you to quote it when you're done. Before your first proposal, you accept the terms and verify a card.",
+  "Ir al registro": "Go to registration",
+  "El trabajo que viste te espera en «Solicitudes» de tu panel:": "The job you saw is waiting for you under “Requests” in your dashboard:",
   ". Ya llenamos lo que sabemos; revisa, elige qué fabricas y crea tu contraseña. Cuando se aprueba tu cuenta tienes 14 días del plan Pro gratis.":
     ". We've filled in what we know; check it, choose what you make and create your password. Once your account is approved you get 14 days of the Pro plan for free.",
   "¿No tienes router CNC? Te lo cortamos": "No CNC router? We'll cut it for you",
@@ -124,6 +131,7 @@ export const EN_R5_C: Record<string, string> = {
 const PCT = String.raw`([\d.]+)% tus primeros (\d+) meses, después ([\d.]+)% por venta`
 
 export const REGLAS_R5_C: [RegExp, string][] = [
+  [/^cierra en (\d+) días$/, "closes in $1 days"],
   [/^1 crédito = \$([\d,.]+) MXN$/, "1 credit = $$$1 MXN"],
   [/^\$([\d,.]+) MXN · 1 crédito = \$([\d,.]+) MXN$/, "$$$1 MXN · 1 credit = $$$2 MXN"],
   [/^1 crédito = \$([\d,.]+) MXN · bajar este diseño: \$([\d,.]+) MXN$/, "1 credit = $$$1 MXN · downloading this design: $$$2 MXN"],

@@ -220,6 +220,28 @@ liga, la tienda (`apps/storefront/src/components/hetna/RastreoCorreo.tsx` →
 Si regeneras el flujo de la campaña con `generar_flujo.py`, vuelve a agregar en
 «Enviar correo» el `split('utm_source=correo&').join('utm_source=correo&e=' + encodeURIComponent($json.id) + '&')`.
 
+## Invitar talleres con un trabajo real (flujo «HETNA - Invitar talleres con un trabajo real»)
+
+L-V 11:10 (hora de México). En la semana del 16 dic 2026 salieron 142 correos que hablaban de la
+plataforma y llegó 1 registro, mientras 3 solicitudes de clientes seguían sin propuestas. Este flujo
+manda el trabajo: toma los abiertos de `hetnacnc.com/api/taller/trabajos-abiertos` con menos de 3
+propuestas y más de 36 h por delante, y busca en la hoja talleres de ese servicio en el mismo estado,
+luego en los vecinos, y en el resto del país **sólo si el cliente contestó que acepta envío**.
+
+- **Correo**: máx. 10 al día, 5 por trabajo al día y 20 por trabajo en total. Lleva servicio, material,
+  lugar, propuestas y fecha de cierre (lo que ya se ve sin cuenta), nunca datos del cliente. Dice que
+  antes de la primera propuesta se aceptan los términos y se verifica una tarjeta. Trae la liga de baja.
+- **Telegram**: máx. 5 talleres cercanos con sólo teléfono, con el WhatsApp escrito y su ficha.
+- **Descansos**: 14 días entre invitaciones, 4 tras otro correo, 7 tras un WhatsApp o llamada; el mismo
+  trabajo nunca dos veces. No escribe a BAJA, REGISTRADO, RESPONDIO, REBOTE ni a quien dijo que no.
+- **En la hoja** anota `Invitado con trabajo real el AAAA-MM-DD (HET-000NN, correo)` o `En lista con
+  trabajo real el …`. A los NUEVO los pasa a CONTACTADO paso 1: la campaña no les repite el primer correo.
+- **Ejecutarlo a mano sólo simula**: no manda ni anota nada y deja los conteos en «Resultado de la simulación».
+
+Código en `n8n/invitaciones/`: `invitar.js` (a quién y qué), `flujo.template.js` (los nodos) y
+`generar_flujo.py`, que arma `flujo.sdk.js` y `nodo.js` (lo que se pega en n8n). Prueba:
+`packages/api/src/lib/__tests__/invitar-talleres-n8n.unit.spec.ts`.
+
 ## Pruebas A/B/C, novedades mensuales y encuesta (19 nov 2026)
 
 - **Versiones de correo:** en español, el correo 1 de talleres tiene 3 versiones (A: comisión 1% los primeros meses, luego 5%, contra

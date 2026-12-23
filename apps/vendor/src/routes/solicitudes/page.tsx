@@ -1495,7 +1495,9 @@ export default function SolicitudesPage() {
       const u = new URL(window.location.href)
       const id = u.searchParams.get("cotizar")
       if (!id) return
-      if (lista.some((s) => s.id === id && s.estado === "abierta")) setAbierta(id)
+      // También por folio (HET-000NN): así llega quien se registró desde la ficha pública del trabajo
+      const sol = lista.find((s) => (s.id === id || s.folio === id) && s.estado === "abierta")
+      if (sol) setAbierta(sol.id)
       u.searchParams.delete("cotizar")
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash)
     } catch {

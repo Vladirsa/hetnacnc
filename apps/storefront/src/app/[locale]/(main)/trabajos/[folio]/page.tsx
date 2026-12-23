@@ -282,7 +282,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
                 <li><TS>✓ Registro gratis</TS></li>
               </ul>
               <LocalizedClientLink
-                href="/talleres/unete"
+                href={abierta ? `/talleres/unete?trabajo=${encodeURIComponent(t.folio)}` : "/talleres/unete"}
                 className="mt-5 block rounded-xl bg-[#C2560A] px-5 py-3 text-center font-semibold text-white hover:brightness-110"
                 data-evento="clic_cotizar_trabajo"
               >
