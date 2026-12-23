@@ -29,6 +29,12 @@ export type ProyectoCam = {
   volteo?: "horizontal" | "vertical"
   /** Doble cara: dónde está el Z0 al maquinar la cara B. Por omisión, igual que en la cara A. */
   ceroZB?: CeroZ
+  /** Giratorio (4.º eje): largo útil del cilindro entre mandril y contrapunto, en mm */
+  largoCilindro?: number
+  /** Giratorio: diámetro terminado del cilindro, en mm */
+  diametro?: number
+  /** Giratorio: a lo largo de qué eje de la mesa va montado el rotativo. Por omisión, Y. */
+  ejeGiro?: "X" | "Y"
 }
 
 export const TIPOS_TRABAJO: readonly TipoTrabajo[] = ["un_lado", "doble_cara", "giratorio"]
@@ -99,6 +105,15 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
     case "ceroZB":
       if (valor === "superficie" || valor === "cama") r = valor
       break
+    case "largoCilindro":
+    case "diametro": {
+      const n = Number(valor)
+      if (Number.isFinite(n) && n > 0 && n <= (campo === "diametro" ? 2000 : MEDIDA_MAX_MM)) r = redondear(n)
+      break
+    }
+    case "ejeGiro":
+      if (valor === "X" || valor === "Y") r = valor
+      break
     case "volteo":
       if (valor === "horizontal" || valor === "vertical") r = valor
       break
@@ -109,10 +124,22 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
   return r as ProyectoCam[K] | undefined
 }
 
-export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "origenSobre", "piezaX", "piezaY", "ceroZ", "volteo", "ceroZB"]
+export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "origenSobre", "piezaX", "piezaY", "ceroZ", "volteo", "ceroZB", "largoCilindro", "diametro", "ejeGiro"]
 
 /** Texto corto con las medidas del material, p. ej. "1220 × 2440 × 18 mm" (siempre en mm). */
 export function resumenMedidas(p: ProyectoCam): string {
   const f = (v?: number) => (v === undefined ? "—" : String(v))
   return `${f(p.ancho)} × ${f(p.alto)} × ${f(p.espesor)} mm`
+}
+
+/**
+ * Giratorio: el cilindro «desenrollado» es un rectángulo de (π × diámetro) por (largo). Es el lienzo donde
+ * se dibuja lo que va a envolver la pieza. Con el rotativo a lo largo de Y, el largo va en Y y la vuelta
+ * completa en X; con el rotativo a lo largo de X, al revés. Regresa null si faltan el largo o el diámetro.
+ */
+export function lienzoDesplegado(p: ProyectoCam): { ancho: number; alto: number; perimetro: number } | null {
+  const L = Number(p.largoCilindro), D = Number(p.diametro)
+  if (!(L > 0 && D > 0)) return null
+  const perimetro = redondear(Math.PI * D)
+  return (p.ejeGiro ?? "Y") === "Y" ? { ancho: perimetro, alto: redondear(L), perimetro } : { ancho: redondear(L), alto: perimetro, perimetro }
 }
