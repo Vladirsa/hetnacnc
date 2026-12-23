@@ -7,7 +7,31 @@ const esCincoEjes=k=>k==='top5'||k==='rot5'||k==='pos5';
 /* Dos caras (frente y reverso) en 3 ejes: la pieza queda centrada en el espesor, colgada de un marco con puentes.
    Cada cara baja hasta el plano de unión (más un traslape) y la otra cara termina lo que falta al voltear el material. */
 function dosOf(st){const d=st&&st.dos;if(!d||!d.on||st.kind!=='top3')return null;const n=(v,def,lo,hi)=>{v=Number(v);return Number.isFinite(v)?clamp(v,lo,hi):def;};
-  return{lado:d.lado==='B'?'B':'A',eje:d.eje==='y'?'y':'x',plano:n(d.plano,50,0,100),pasa:n(d.pasa,1,0,20),n:[0,2,4].includes(+d.n)?+d.n:4,pa:n(d.pa,6,1,60),pg:n(d.pg,3,0.5,30),calle:n(d.calle,10,1,100),marco:n(d.marco,12,2,200)};}
+  return{lado:d.lado==='B'?'B':'A',eje:d.eje==='y'?'y':'x',plano:n(d.plano,50,0,100),pasa:n(d.pasa,1,0,20),n:[0,2,4].includes(+d.n)?+d.n:4,pa:n(d.pa,6,1,60),pg:n(d.pg,3,0.5,30),calle:n(d.calle,10,1,100),marco:n(d.marco,12,2,200),reg:d.reg!==false,rd:n(d.rd,6,2,25),rt:+d.rt||0,rp:n(d.rp,3,0,30)};}
+/* Barrenos de registro (pernos guía) para dos caras: dos barrenos SOBRE el eje de volteo, en el marco, que atraviesan el
+   material y entran a la cama. Al voltear, los mismos pernos entran en los mismos barrenos y la cara B cae en su lugar. */
+function fresaDeRegistro(dos){const ok=t=>(t.type==='flat'||t.type==='drill')&&t.D<=dos.rd+0.05&&(t.type==='flat'||Math.abs(t.D-dos.rd)<=0.05);
+  const el=dos.rt?S.tools.find(t=>t.id===dos.rt):null;if(el&&ok(el))return el;
+  const c=S.tools.filter(ok);if(!c.length)return null;
+  return c.find(t=>Math.abs(t.D-dos.rd)<=0.05)||c.sort((a,b)=>b.D-a.D)[0];}
+function puntosDeRegistro(dos){const di=S.dosInfo,k=S.stock;if(!di||!k||k.type!=='box')return null;const e=dos.eje==='x'?0:1,o=1-e; // e: eje a lo largo del cual van los dos barrenos
+  const centro=(k.min[o]+k.max[o])/2,ins=Math.max(dos.rd/2+6,dos.marco/2),a=k.min[e]+ins,b=k.max[e]-ins,lib=dos.rd/2+2;
+  if(a+lib>di.box[e*2]||b-lib<di.box[e*2+1])return null; // no caben en el marco sin tocar la calle
+  const p=v=>e===0?[v,centro]:[centro,v];return[p(a),p(b)];}
+function pasadasDeRegistro(dos){
+  const tl=fresaDeRegistro(dos);if(!tl)throw new Error(`Barrenos de registro: hace falta una fresa plana de ${nf(dos.rd,2)} mm o menos (o una broca de ${nf(dos.rd,2)} mm) en la lista de fresas. Agrégala, cambia el diámetro del perno o apaga los barrenos de registro.`);
+  const pts=puntosDeRegistro(dos);if(!pts)throw new Error(`Barrenos de registro: no caben en el marco. Sube «Marco mínimo» a ${nf(dos.rd+8,0)} mm o más, o usa un material más grande.`);
+  const k=S.stock,z0=k.max[2]+0.5,zb=k.min[2]-dos.rp,hondo=k.max[2]-zb;
+  if(hondo>tl.stickout-1)throw new Error(`Barrenos de registro: la fresa «${tl.name}» sólo sale ${nf(tl.stickout,0)} mm del portaherramienta y el barreno mide ${nf(hondo,1)} mm de hondo. Usa una fresa más larga o baja «Entra a la cama».`);
+  const P=(x,y,z)=>({p:[x,y,z],a:[0,0,1],st:0}),out=[];
+  for(const [x,y] of pts){const q=[];const r=(dos.rd-tl.D)/2;
+    if(r<=0.025){const pk=Math.max(1,tl.D*0.75);q.push(P(x,y,z0));for(let z=k.max[2]-pk;;z-=pk){const zz=Math.max(z,zb);q.push(P(x,y,zz),P(x,y,z0));if(zz<=zb)break;}} // del mismo diámetro: picoteo
+    else{const paso=Math.min(1.5,tl.D*0.25),N=24,vueltas=Math.ceil((z0-zb)/paso);q.push(P(x+r,y,z0)); // más ancho que la fresa: baja en hélice
+      for(let i=1;i<=vueltas*N;i++){const t=i/N*2*Math.PI;q.push(P(x+r*Math.cos(t),y+r*Math.sin(t),Math.max(zb,z0-paso*i/N)));}
+      for(let i=1;i<=N;i++){const t=i/N*2*Math.PI;q.push(P(x+r*Math.cos(t),y+r*Math.sin(t),zb));}
+      q.push(P(x,y,zb),P(x,y,z0));}
+    out.push({pts:q,tid:tl.id,plunge:true,reg:true,lk:()=>false});}
+  return{passes:out,tool:tl,pts,hondo};}
 function orientedPositions(){
   const src=S.rawPos;const out=new Float32Array(src.length);const sc=S.units*S.scale;
   for(let i=0;i<src.length;i+=3){let x=src[i]*sc,y=src[i+1]*sc,z=src[i+2]*sc;
@@ -28,7 +52,7 @@ async function preparePart(){
   const k=S.stk,man=k.mode==='manual',sup=S.sup;S.stockWarn=null;
   let off;
   const dos=frame==='top'?dosOf(S.strat):null,hP=bmax[2]-bmin[2],tDos=dos?(man&&k.sz>0?k.sz:hP+2*tm):0;S.dosInfo=null;
-  if(frame==='top'){const vx=dos&&dos.lado==='B'&&dos.eje==='y'?-1:1,vy=dos&&dos.lado==='B'&&dos.eje==='x'?-1:1; // al voltear, el descentrado también se voltea
+  if(frame==='top'){const vx=man&&dos&&dos.lado==='B'&&dos.eje==='y'?-1:1,vy=man&&dos&&dos.lado==='B'&&dos.eje==='x'?-1:1; // al voltear un bloque capturado, el descentrado también se voltea (el bloque automático va centrado en la pieza)
     off=[-(bmin[0]+bmax[0])/2+k.ox*vx,-(bmin[1]+bmax[1])/2+k.oy*vy,-bmax[2]-(dos?Math.max(0,(tDos-hP)/2):tm)];}
   else{ // eje de giro por el centroide de superficie (queda dentro de la pieza en piezas torcidas)
     let cy=0,cz=0,aw=0;for(let i=0;i<pos.length;i+=9){const ux=pos[i+3]-pos[i],uy=pos[i+4]-pos[i+1],uz=pos[i+5]-pos[i+2],wx=pos[i+6]-pos[i],wy=pos[i+7]-pos[i+1],wz=pos[i+8]-pos[i+2];
@@ -783,7 +807,7 @@ function buildMoves(res,st){
       else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a,m2);}
       push(first.p,first.a,'P',first.st,rough);
     }
-    for(let i=1;i<pts.length;i++)push(pts[i].p,pts[i].a,'F',pts[i].st,rough);
+    {const tp=passes[pi].plunge?'P':'F';for(let i=1;i<pts.length;i++)push(pts[i].p,pts[i].a,tp,pts[i].st,rough);} // los barrenos van completos a velocidad de bajada
     last=pts[pts.length-1];
   }
   const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P');if(m1)push(m1,last.a,'R');push(l2,last.a,'R');
