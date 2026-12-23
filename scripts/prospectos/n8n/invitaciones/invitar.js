@@ -179,7 +179,7 @@ function correoDe({ t, x, c }) {
       : 'Les escribimos porque hacen este tipo de trabajo y el cliente acepta que se lo envíen por paquetería.';
   const datos = [['Trabajo', que.charAt(0).toUpperCase() + que.slice(1)], ['Dónde', donde], ['Propuestas recibidas', propuestasDe(t)], ['Recibe propuestas hasta el', cierre], ['Folio', t.folio]].filter((d) => d[1]);
   const pie = 'Te escribimos porque tu empresa publica este correo como contacto comercial. Si no quieres recibir más mensajes, ';
-  const comision = 'Registrarse es gratis y no se paga por ver el trabajo: sólo hay comisión si lo ganan. Antes de la primera propuesta se aceptan los términos y se verifica una tarjeta.';
+  const comision = 'Registrarse es gratis y no se paga por ver el trabajo: sólo hay comisión si lo ganan. La primera propuesta no pide tarjeta.';
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111827;max-width:600px">' +
     '<p>Hola' + (nombre ? ', equipo de ' + esc(nombre) : '') + ':</p>' +
     '<p>Un cliente de HETNA CNC está esperando precio para este trabajo:</p>' +

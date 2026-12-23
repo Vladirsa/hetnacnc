@@ -13,7 +13,8 @@
 //      /talleres/unete con la contraseña de esa cuenta.
 //   2. HETNA le manda "confirma tu correo" (el suscriptor de seller.created).
 //      Al confirmarlo se aprueba solo, como cualquier taller (lib/aprobar-taller.ts).
-//   3. Verifica una tarjeta (lo que pide el panel para cotizar) desde la app.
+//   3. Manda su primera propuesta. Desde la segunda verifica una tarjeta (lo
+//      mismo que pide el panel: lib/primera-propuesta.ts), también desde la app.
 //
 // Por qué se confirma el correo con HETNA y no con la app: la cuenta de la app
 // se puede abrir con cualquier correo, y si la app no pide confirmarlo, ese
@@ -32,6 +33,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 
 import { correoConfirmado } from "./alta-taller"
 import { STORE_URL, VENDOR_URL, boton, esc, marco } from "./licitacion"
+import { primeraPropuestaLibre } from "./primera-propuesta"
 import { TERMINOS_VERSION, esExento, estadoRequisitos } from "./requisitos-vendedor"
 import { secretoLigas } from "./secreto-ligas"
 import type { SellerApp } from "./cotizador-solicitudes"
@@ -83,7 +85,7 @@ const MENSAJES: Record<EstadoCuenta, (correo: string) => string> = {
     `Te mandamos un correo a ${c} para confirmarlo. Abre la liga y presiona "Confirmar mi correo" (búscalo también en spam).`,
   en_revision: () => "Tu taller está en revisión. Te avisamos por correo en cuanto quede aprobado.",
   falta_terminos: () => "Falta aceptar los Términos para vendedores de HETNA.",
-  falta_tarjeta: () => "Último paso: verifica una tarjeta de débito o crédito. Es lo mismo que piden a todos los talleres para cotizar.",
+  falta_tarjeta: () => "Para mandar otra propuesta verifica una tarjeta de débito o crédito. Es lo mismo que se pide a todos los talleres desde su segunda propuesta.",
   suspendido: () => "Tu taller en HETNA está suspendido. Escríbenos por WhatsApp para revisarlo.",
   listo: () => "Tu taller de HETNA está activo: ya puedes mandar tu precio a los clientes.",
 }
@@ -91,9 +93,10 @@ const MENSAJES: Record<EstadoCuenta, (correo: string) => string> = {
 /**
  * En qué paso va el taller de la app. Con "listo" puede mandar propuestas:
  * es lo mismo que exige el panel (api/vendor/hetna-alta/middlewares.ts,
- * `cotizar`: tienda aprobada, términos vigentes y tarjeta verificada).
+ * `cotizar`: tienda aprobada, términos vigentes y, desde la segunda propuesta,
+ * tarjeta verificada). `primeraLibre`: todavía no manda su primera propuesta.
  */
-export function estadoDeCuenta(s: SellerApp | null | undefined, usuarioId: string): EstadoCuenta {
+export function estadoDeCuenta(s: SellerApp | null | undefined, usuarioId: string, primeraLibre = false): EstadoCuenta {
   if (!s) return "sin_taller"
   if (s.status === "suspended" || s.status === "terminated") return "suspendido"
   if (!usuarioLigado(s, usuarioId)) return "por_vincular"
@@ -102,15 +105,15 @@ export function estadoDeCuenta(s: SellerApp | null | undefined, usuarioId: strin
   if (esExento(s)) return "listo"
   const r = estadoRequisitos(s)
   if (!r.terminos.ok) return "falta_terminos"
-  if (!r.tarjeta.ok) return "falta_tarjeta"
+  if (!r.tarjeta.ok && !primeraLibre) return "falta_tarjeta"
   return "listo"
 }
 
 /** La app ve las solicitudes del panel (no sólo la vista pública) desde que el correo está confirmado. */
 export const veSolicitudesDelPanel = (e: EstadoCuenta) => ["en_revision", "falta_terminos", "falta_tarjeta", "listo"].includes(e)
 
-export function cuentaDe(s: SellerApp | null | undefined, usuarioId: string, correo: string): Cuenta {
-  const estado = estadoDeCuenta(s, usuarioId)
+export function cuentaDe(s: SellerApp | null | undefined, usuarioId: string, correo: string, primeraLibre = false): Cuenta {
+  const estado = estadoDeCuenta(s, usuarioId, primeraLibre)
   const c: Cuenta = {
     estado,
     mensaje: MENSAJES[estado](correo),
@@ -124,6 +127,13 @@ export function cuentaDe(s: SellerApp | null | undefined, usuarioId: string, cor
     c.tarjeta = { stripe: m.stripe, mercadopago: m.mercadopago }
   }
   return c
+}
+
+/** cuentaDe revisando en la base si le queda libre su primera propuesta (o corrige la que mandó a `solicitudId`). */
+export async function cuentaParaCotizar(knex: any, s: SellerApp | null | undefined, usuarioId: string, correo: string, solicitudId?: string): Promise<Cuenta> {
+  const c = cuentaDe(s, usuarioId, correo)
+  if (!s || c.estado !== "falta_tarjeta") return c
+  return (await primeraPropuestaLibre(knex, s.id, solicitudId)) ? cuentaDe(s, usuarioId, correo, true) : c
 }
 
 /** Datos del Cotizador con los que se crea la tienda (lo que se le muestra antes de confirmar). */

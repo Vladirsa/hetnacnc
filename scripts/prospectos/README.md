@@ -230,7 +230,7 @@ luego en los vecinos, y en el resto del país **sólo si el cliente contestó qu
 
 - **Correo**: máx. 10 al día, 5 por trabajo al día y 20 por trabajo en total. Lleva servicio, material,
   lugar, propuestas y fecha de cierre (lo que ya se ve sin cuenta), nunca datos del cliente. Dice que
-  antes de la primera propuesta se aceptan los términos y se verifica una tarjeta. Trae la liga de baja.
+  la primera propuesta no pide tarjeta (sí aceptar los términos). Trae la liga de baja.
 - **Telegram**: máx. 5 talleres cercanos con sólo teléfono, con el WhatsApp escrito y su ficha.
 - **Descansos**: 14 días entre invitaciones, 4 tras otro correo, 7 tras un WhatsApp o llamada; el mismo
   trabajo nunca dos veces. No escribe a BAJA, REGISTRADO, RESPONDIO, REBOTE ni a quien dijo que no.
