@@ -95,6 +95,7 @@ type Talleres = {
   perdida: { de: string; a: string; pct: number } | null
   periodo: { solicitudes: number; sin_propuesta: number; propuestas: number; talleres_app_avisados: number; avisos: number }
   suspendidos: number
+  app?: { talleres: number; con_estado: number; problema: string | null }
 }
 type DatosCompra = {
   dias: number
@@ -132,6 +133,13 @@ export function EmbudoTalleres({ t }: { t: Talleres }) {
           <strong>{p.solicitudes}</strong> solicitudes llegaron; <strong style={{ color: p.sin_propuesta ? C.rojo : C.verde }}>{p.sin_propuesta}</strong> siguen sin ninguna propuesta.
           Se mandaron <strong>{p.propuestas}</strong> propuestas. A <strong>{p.talleres_app_avisados}</strong> talleres de la app se les avisó ({p.avisos} avisos).
         </p>
+        {t.app && (
+          <p style={{ margin: "8px 0 0", fontSize: 13, color: t.app.problema ? C.rojo : C.texto }}>
+            {t.app.problema
+              ? `No se puede avisar a los talleres de la app: ${t.app.problema}`
+              : `En la app hay ${t.app.talleres} talleres a los que se les puede avisar; de ${t.app.con_estado} se sabe el estado (a los demás se les avisa sólo si faltan talleres cerca).`}
+          </p>
+        )}
       </div>
     </div>
   )

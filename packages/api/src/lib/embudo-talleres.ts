@@ -11,7 +11,7 @@
 // No se guarda nada nuevo ni se muestran nombres ni correos: son conteos.
 import { correoConfirmado } from "./alta-taller"
 import { type SellerApp } from "./cotizador-solicitudes"
-import { T_AVISO_APP } from "./te-traemos-clientes"
+import { T_AVISO_APP, alcanceApp } from "./te-traemos-clientes"
 import { T_PROPUESTA, T_SOLICITUD } from "./licitacion"
 import { esExento, estadoRequisitos } from "./requisitos-vendedor"
 
@@ -23,6 +23,8 @@ export type ResumenTalleres = {
   perdida: { de: string; a: string; pct: number } | null
   periodo: { solicitudes: number; sin_propuesta: number; propuestas: number; talleres_app_avisados: number; avisos: number }
   suspendidos: number
+  /** Talleres de la app del Cotizador a los que se les puede avisar, y si algo lo impide. */
+  app?: { talleres: number; con_estado: number; problema: string | null }
 }
 
 const SIN_CUENTA = new Set(["suspended", "terminated"])
@@ -91,11 +93,14 @@ export async function resumenTalleres(knex: any, query: any, desde: Date): Promi
     (await knex(T_AVISO_APP).where("created_at", ">=", desde).countDistinct({ n: "negocio_id" }).first().catch(() => ({ n: 0 })))?.n || 0
   )
 
-  return armarEmbudoTalleres(tiendas, conPropuesta, {
-    solicitudes,
-    sin_propuesta: sinPropuesta,
-    propuestas,
-    talleres_app_avisados: avisados,
-    avisos,
-  })
+  return {
+    ...armarEmbudoTalleres(tiendas, conPropuesta, {
+      solicitudes,
+      sin_propuesta: sinPropuesta,
+      propuestas,
+      talleres_app_avisados: avisados,
+      avisos,
+    }),
+    app: await alcanceApp(),
+  }
 }

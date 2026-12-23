@@ -1,5 +1,5 @@
 import { cpEnTexto, estadoDeTaller, estadoEnTexto, estadoPorCp, estadoPorLada, normalizarEstado } from "../estado-mx"
-import { elegirTalleres, textoAviso, type TallerApp } from "../te-traemos-clientes"
+import { claveRecordatorio, elegirTalleres, lugarDelCliente, ordenarTalleres, textoAviso, type TallerApp } from "../te-traemos-clientes"
 
 describe("estado del taller (estado-mx)", () => {
   it("por código postal", () => {
@@ -36,27 +36,71 @@ describe("estado del taller (estado-mx)", () => {
   })
 })
 
+describe("dónde está el cliente", () => {
+  it("lo que escribió, su C.P. o su ciudad", () => {
+    expect(lugarDelCliente({ estado_mx: "yucatan" })).toEqual({ estado: "Yucatán", fuera: false })
+    expect(lugarDelCliente({ cp: "90300" })).toEqual({ estado: "Tlaxcala", fuera: false })
+    expect(lugarDelCliente({ ciudad: "Apizaco, Tlaxcala" })).toEqual({ estado: "Tlaxcala", fuera: false })
+    expect(lugarDelCliente({ ciudad: "Apizaco" })).toEqual({ estado: null, fuera: false })
+    expect(lugarDelCliente({})).toEqual({ estado: null, fuera: false })
+  })
+  it("un estado que no es de México es fuera (no se avisa)", () => {
+    expect(lugarDelCliente({ estado_mx: "Texas", ciudad: "Laredo" }).fuera).toBe(true)
+    expect(lugarDelCliente({ estado_mx: "Fuera de México" }).fuera).toBe(true)
+  })
+})
+
 describe("te traemos clientes", () => {
   const t = (id: string, estado: string | null, plan = "gratis", correo = ""): TallerApp => ({ id, nombre: id, correo, plan, estado })
-  it("sólo del mismo estado, primero quien paga, sin repetir correos ya avisados", () => {
-    const lista = [t("a", "Puebla"), t("b", "Puebla", "pro"), t("c", "Tlaxcala", "pro"), t("d", "Puebla", "prueba", "ya@taller.mx"), t("e", null), t("f", "Puebla", "taller")]
-    const r = elegirTalleres(lista, "Puebla", new Set(["ya@taller.mx"]))
-    expect(r.map((x) => x.id)).toEqual(["b", "f", "a"])
-    expect(elegirTalleres(lista, "Puebla", new Set(), 2)).toHaveLength(2)
+  const ids = (l: { id: string }[]) => l.map((x) => x.id)
+  const lista = [t("lejos", "Sonora", "pro"), t("vecino", "Puebla", "pro"), t("a", "Tlaxcala"), t("nose", null), t("b", "Tlaxcala", "pro"), t("ya", "Tlaxcala", "pro", "ya@taller.mx")]
+  const orden = ordenarTalleres(lista, "Tlaxcala", new Set(["ya@taller.mx"]))
+
+  it("del más cercano al más lejano, primero quien paga, sin repetir correos ya avisados", () => {
+    expect(ids(orden)).toEqual(["b", "a", "vecino", "lejos", "nose"])
+    expect(orden.map((x) => x.nivel)).toEqual([0, 0, 1, 2, 2])
   })
+  it("si en el estado hay suficientes no se aleja; si no, completa con los siguientes", () => {
+    expect(ids(elegirTalleres(orden, 2))).toEqual(["b", "a"])
+    expect(ids(elegirTalleres(orden, 1))).toEqual(["b", "a"])
+    expect(ids(elegirTalleres(orden, 3))).toEqual(["b", "a", "vecino"])
+    expect(elegirTalleres(orden, 15)).toHaveLength(5)
+    expect(elegirTalleres(orden, 15, 1)).toHaveLength(1)
+  })
+  it("sin talleres en el estado ni cerca, llega al resto del país (antes: a nadie)", () => {
+    expect(elegirTalleres(ordenarTalleres(lista, "Yucatán", new Set()), 15)).toHaveLength(6)
+  })
+  it("si el cliente no acepta envío, sólo su estado y los vecinos", () => {
+    expect(ids(ordenarTalleres(lista, "Tlaxcala", new Set(["ya@taller.mx"]), false))).toEqual(["b", "a", "vecino"])
+    expect(ordenarTalleres(lista, "Yucatán", new Set(), false)).toHaveLength(0)
+  })
+  it("sin estado del cliente, todos cuentan como resto del país", () => {
+    expect(ordenarTalleres(lista, null, new Set()).every((x) => x.nivel === 2)).toBe(true)
+  })
+
   it("el aviso dice el estado y el folio, sin datos del cliente", () => {
     const a = textoAviso("HET-00012", "Puebla", { servicio: "Corte láser", material: "MDF 6 mm", ciudad: "Cholula" })
     expect(a.titulo).toBe("Cliente nuevo en Puebla: HET-00012")
     expect(a.cuerpo).toContain("Corte láser · MDF 6 mm · Cholula")
     expect(a.cuerpo).toContain("cotizar es gratis")
   })
+  it("a los lejanos no les dice «cerca de ti» ni «de tu estado»", () => {
+    for (const sin of [false, true]) {
+      const lejos = textoAviso("H", "Yucatán", {}, 2, sin)
+      expect(lejos.titulo).toContain("Yucatán")
+      expect(`${lejos.titulo} ${lejos.cuerpo}`).not.toMatch(/cerca de ti|tu estado/)
+      expect(textoAviso("H", "Yucatán", {}, 1, sin).titulo).toContain("Cliente cerca de ti")
+    }
+    expect(textoAviso("H", "Yucatán", {}, 0, true).titulo).toBe("Nadie ha cotizado: H")
+  })
+  it("sin estado visible no lo dice", () => {
+    for (const n of [0, 1, 2] as const) for (const sin of [false, true]) expect(JSON.stringify(textoAviso("H", null, {}, n, sin))).not.toMatch(/null|cerca de ti|tu estado/)
+  })
+  it("el recordatorio se registra aparte", () => expect(claveRecordatorio("sol_1")).not.toBe("sol_1"))
 })
 
-describe("nadie ha cotizado: estados vecinos", () => {
+describe("estados vecinos", () => {
   const { ESTADOS_MX, VECINOS_MX } = require("../estado-mx")
-  const { claveRecordatorio, textoSinPropuestas } = require("../te-traemos-clientes")
-  const t = (id: string, estado: string | null, plan = "gratis", correo = ""): TallerApp => ({ id, nombre: id, correo, plan, estado })
-
   it("todos los estados tienen vecinos válidos y la frontera va en los dos sentidos", () => {
     for (const e of ESTADOS_MX) {
       const v = VECINOS_MX[e]
@@ -66,19 +110,5 @@ describe("nadie ha cotizado: estados vecinos", () => {
         expect(VECINOS_MX[x]).toContain(e)
       }
     }
-  })
-
-  it("primero los del estado del cliente, luego los vecinos; nunca los lejanos", () => {
-    const lista = [t("v1", "Puebla", "pro"), t("m1", "Tlaxcala"), t("lejos", "Sonora", "pro"), t("m2", "Tlaxcala", "pro")]
-    expect(elegirTalleres(lista, "Tlaxcala", new Set(), 40, true).map((x) => x.id)).toEqual(["m2", "m1", "v1"])
-    expect(elegirTalleres(lista, "Tlaxcala", new Set()).map((x) => x.id)).toEqual(["m2", "m1"])
-  })
-
-  it("textos: recordatorio a los suyos y aviso a los vecinos", () => {
-    expect(textoSinPropuestas("SOL-1", "Tlaxcala", { servicio: "Corte láser" }, false).titulo).toBe("Nadie ha cotizado: SOL-1")
-    const cerca = textoSinPropuestas("SOL-1", "Tlaxcala", {}, true)
-    expect(cerca.titulo).toContain("Tlaxcala")
-    expect(cerca.cuerpo).toContain("la tuya sería la primera")
-    expect(claveRecordatorio("sol_1")).not.toBe("sol_1")
   })
 })

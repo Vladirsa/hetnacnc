@@ -252,14 +252,10 @@ export async function difundirSolicitud(
   // una privada, y con el resumen sin datos sensibles (Licitaciones 3.0 §1.3):
   // sin planos, sin presupuesto confidencial, sin contacto.
   if (!extra && abierta && s.difundir_redes) await publicarSolicitudEnRedes(knex, s, logger, trabajoTaller)
-  // Te traemos clientes: también a los talleres de la app del Cotizador en el
-  // estado del cliente (lib/te-traemos-clientes). Nunca lanza.
-  if (!extra && abierta && !suministro) await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email))
-  // Nadie ha cotizado a 24 h del cierre (ronda 3): recordatorio a los de su
-  // estado y aviso a los de estados vecinos
-  if (extra && extra.ronda >= 3 && abierta && !suministro) {
-    await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email), { sinPropuestas: true })
-  }
+  // Te traemos clientes: también a los talleres de la app del Cotizador, del más
+  // cercano al más lejano (lib/te-traemos-clientes); en las rondas 2 y 3 (nadie
+  // ha cotizado), a más talleres. Nunca lanza.
+  if (abierta && !suministro) await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email), { ronda: extra?.ronda || 1 })
   logger.info(`[licitacion] ${folio} difundida a ${destinos.length} talleres${extra ? ` (ronda ${extra.ronda})` : ""}`)
   return destinos.length
 }
