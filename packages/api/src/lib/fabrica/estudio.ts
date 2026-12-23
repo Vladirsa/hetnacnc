@@ -178,17 +178,30 @@ const ESQUEMA = {
     escenas: {
       type: "array",
       items: {
-        type: "object", additionalProperties: false, required: ["narracion", "toma", "personajes"],
+        type: "object", additionalProperties: false, required: ["narracion", "toma", "personajes", "rotulo"],
         properties: {
           narracion: S("lo que dice la voz en esta escena: 5 a 12 palabras, una sola idea, frase corta y hablada"),
           toma: S("descripción VISUAL de la toma en inglés para la IA de video: qué se ve, acción, encuadre. Sin texto ni letreros en pantalla."),
           personajes: { type: "array", items: S("nombre exacto del personaje que aparece") },
+          rotulo: S("Casi siempre cadena vacía \"\": etiqueta de 1 a 3 palabras si esta escena abre una parte de la historia (El problema, La causa, La solución, Paso 1, El resultado, Consejo)"),
         },
       },
     },
     cta: S("llamada a la acción final, una frase"),
     resumen_capitulo: S("si es novela: resumen de 1 a 2 líneas de lo que pasó, para el siguiente capítulo; si no, vacío"),
   },
+}
+
+// Rótulos del motor de diseño: los escribe el guionista en la misma llamada y se revisan al recibirlos
+export const REGLAS_ROTULO =
+  "Rótulos (campo «rotulo» de cada escena, opcional): una etiqueta de 1 a 3 palabras que se ve en pantalla cuando la escena ABRE una parte de la historia, por ejemplo «El problema», «La causa», «La solución», «Paso 1», «El resultado» o «Consejo». " +
+  "La mayoría de las escenas NO llevan rótulo: déjalo vacío. Máximo 3 rótulos por video. Nunca en la escena 1 (el gancho) ni en la última (la llamada a la acción). " +
+  "El rótulo debe corresponder a lo que dice esa escena. Sin precios, cifras, porcentajes, promesas, ofertas ni nombres de marca; el único número permitido es el del paso («Paso 1», «Paso 2»)."
+
+/** Deja en cada escena sólo el rótulo que pasa la revisión (motor-diseno.ts); sin rótulo, quita el campo. */
+export function conRotulos<T extends { rotulo?: unknown }>(escenas: T[]): T[] {
+  const r: string[] = require("./motor-diseno").limpiarRotulos(escenas)
+  return escenas.map((e, i) => { const { rotulo, ...x } = e as any; return (r[i] ? { ...x, rotulo: r[i] } : x) as T })
 }
 
 let ia: Anthropic | null = null
@@ -250,6 +263,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     ideas.referencias.length ? `Videos que le gustan al dueño (inspírate en su estilo y ritmo): ${ideas.referencias.join("; ")}` : "",
     hoy?.tema ? `El video de hoy trata de: ${A.TEMA_GUION[hoy.tema]}.` : "",
     hoy?.gancho ? `Tipo de gancho de hoy: ${FORMULAS.ganchos[A.GANCHOS.indexOf(hoy.gancho)]}` : "",
+    o.real ? REGLAS_ROTULO : "",
     extra.length
       ? `Además, en «aperturas», escribe ${extra.length} ${extra.length > 1 ? "aperturas alternativas" : "apertura alternativa"} para la escena 1 del MISMO video, una por cada tipo de gancho: ${extra.map((e) => `${e} (${FORMULAS.ganchos[A.GANCHOS.indexOf(e)]})`).join("; ")}. ` +
         "Cada apertura sustituye sólo a la escena 1: debe anunciar lo mismo que enseña el video y encadenar con la escena 2 tal como está escrita. No agregues cifras, precios, ofertas ni promesas que no estén en el resto del guion."
@@ -275,6 +289,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
   if (!g) throw new Error("La IA entregó el guion incompleto dos veces.")
   g.escenas = (g.escenas || []).filter((e: any) => e.narracion && e.toma).slice(0, 7)
   if (g.escenas.length < 3) throw new Error("El guion salió con muy pocas escenas.")
+  g.escenas = conRotulos(g.escenas)
   if (hoy?.tema) Object.assign(g, { tema_clip: hoy.tema, gancho_estilo: hoy.gancho, eleccion: hoy.modo })
   g.aperturas = extra.length ? A.limpiarAperturas(g.aperturas, extra, g) : undefined
   return g

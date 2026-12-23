@@ -320,7 +320,9 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
           let r: any = null
           try {
             let t0 = 0
-            const escenas = frases.map((n, i) => { const e = { texto: n, inicio: t0, fin: t0 + ds[i], palabras: i === 0 && vozGancho[va.id] ? vozGancho[va.id].palabras : tiempos[i], rotulo: g.escenas[i]?.rotulo }; t0 += ds[i]; return e })
+            // Las escenas usadas pueden ser menos que las del guion: se revisa sobre las que salen
+            const rotulos: string[] = M.limpiarRotulos(frases.map((_, k) => ({ rotulo: g.escenas[k]?.rotulo })))
+            const escenas = frases.map((n, i) => { const e = { texto: n, inicio: t0, fin: t0 + ds[i], palabras: i === 0 && vozGancho[va.id] ? vozGancho[va.id].palabras : tiempos[i], rotulo: rotulos[i] }; t0 += ds[i]; return e })
             r = await M.renderDiseno({ clips, ds, textos: { gancho: va.pantalla, escenas, cta: g.cta, comoVoz: paraVoz }, dir, nombre: `diseno-${va.id}`, plantilla, audio: (idx: number) => E.audioArmado(voz, musica, ds, idx) })
             malas = revisar(r.mp4, r.subtitulos)
           } catch (e) {

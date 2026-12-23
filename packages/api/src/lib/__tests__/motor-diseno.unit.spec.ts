@@ -6,7 +6,7 @@ import { spawnSync } from "child_process"
 import { MARCA, anchoSeguro, colorAss, fuentesFaltantes, logoMarca } from "../fabrica/marca-video"
 import {
   PLANTILLAS, PLANTILLA_BASE, argsDiseno, assDiseno, bloquesDePalabras, decidirArmado, enfasisDe, inicioCierre, listaPlantillas, nombrePlantilla,
-  palabrasEscena, plantillaPara, renderDiseno, renglones, rotuloLimpio, transiciones,
+  limpiarRotulos, palabrasEscena, plantillaPara, renderDiseno, renglones, rotuloLimpio, transiciones,
 } from "../fabrica/motor-diseno"
 import { PLANTILLA as PLANTILLA_CORTO, colorAss as colorAssCorto } from "../fabrica/cortos-video"
 import { armar, assEstudio, audioArmado } from "../fabrica/estudio"
@@ -149,6 +149,22 @@ describe("rótulos, énfasis y cierre", () => {
     expect(rotuloLimpio("Desde $1500")).toBe("")
     expect(rotuloLimpio("Un rótulo demasiado largo para caber")).toBe("")
     expect(rotuloLimpio(null)).toBe("")
+    // Emojis, puntuación final, más de 3 palabras y cifras que no sean el número del paso
+    expect(rotuloLimpio("  La solución 🔧!! ")).toBe("La solución")
+    expect(rotuloLimpio("Esto son cuatro palabras")).toBe("")
+    expect(rotuloLimpio("Paso 12")).toBe("")
+    expect(rotuloLimpio("3 errores")).toBe("")
+    expect(rotuloLimpio("Oferta")).toBe("")
+  })
+  it("limpiarRotulos: ni gancho ni cierre, sin repetidos seguidos y máximo 3", () => {
+    const r = limpiarRotulos([
+      { rotulo: "Gancho" }, { rotulo: "El problema" }, { rotulo: "el problema" }, { rotulo: "Ahorra 50%" },
+      { rotulo: "La causa" }, { rotulo: "La solución" }, { rotulo: "El resultado" }, { rotulo: "Cierre" },
+    ])
+    expect(r).toEqual(["", "El problema", "", "", "La causa", "La solución", "", ""])
+    expect(limpiarRotulos([{}, {}, {}])).toEqual(["", "", ""])
+    expect(limpiarRotulos(null)).toEqual([])
+    expect(limpiarRotulos([{ rotulo: "A" }, { rotulo: "Consejo" }])).toEqual(["", ""])
   })
   it("el gancho se parte en renglones que caben, sin cortar palabras", () => {
     expect(renglones("¿TU LÁSER QUEMA LA PIEZA?", 18)).toEqual(["¿TU LÁSER QUEMA LA", "PIEZA?"])
@@ -324,7 +340,9 @@ conFfmpeg("render real del motor (necesita FFmpeg)", () => {
     const musica = path.join(dir, "m.mp3")
     ff(["-f", "lavfi", "-i", "sine=frequency=110:duration=8", "-c:a", "libmp3lame", musica])
     let t = 0
-    const rotulos = ["", "El problema", "La solución", "Paso 1", ""]
+    // Como llegan del guionista (con basura) y revisados igual que en producción
+    const rotulos = limpiarRotulos(["Gancho", "El problema.", "La solución 🔧", "Paso 1", "Cierre"].map((rotulo) => ({ rotulo })))
+    expect(rotulos).toEqual(["", "El problema", "La solución", "Paso 1", ""])
     const escenas = guion.map((pal, i) => { const e = { texto: pal.join(" "), inicio: t, fin: t + ds[i], palabras: tiempos[i], rotulo: rotulos[i] }; t += ds[i]; return e })
     const t0 = Date.now()
     const r = await renderDiseno({ clips, ds, textos: { gancho: "¿Tu láser quema la pieza?", escenas, cta: "Cotiza tu pieza" }, dir, audio: (idx) => audioArmado(voces, musica, ds, idx) })
