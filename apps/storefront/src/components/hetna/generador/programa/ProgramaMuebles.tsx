@@ -18,7 +18,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
+import { PRESUPUESTO_GUARDADO, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { permisoPresupuesto } from "@/lib/muebles/acciones"
+import { ventaPdf } from "@/lib/muebles/precioCliente"
 
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -678,6 +680,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
           ["Cubierta", escena.cubiertas.length ? "Madera de encino 28 mm" : "Sin cubierta"],
           ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
         ],
+        venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), precio.total),
         resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: [...avisosGrosor, ...escena.avisos],
