@@ -6,7 +6,7 @@ export type ModoAvance = "G94" | "G93";
 /** Control al que va el programa. Mach3 usa G94; los demás, tiempo inverso (G93). */
 export type ControlTorno = "mach3" | "linuxcnc" | "grblhal" | "syntec";
 export const CONTROLES_TORNO: { id: ControlTorno; nombre: string; avance: ModoAvance; nota: string }[] = [
-  { id: "mach3", nombre: "Mach3 / Mach4 / GRBL — avance normal (G94)", avance: "G94", nota: "Los grados del eje A se cuentan como milímetros. En Mach3 activa «Use Radius for Feedrate» si el avance sale lento." },
+  { id: "mach3", nombre: "Mach3 / Mach4 / GRBL — avance normal (G94)", avance: "G94", nota: "El avance ya viene calculado contando los grados del eje A como milímetros: en Mach3 deja apagado «Use Radius for Feedrate». Si una pasada tarda muy distinto a lo estimado, revisa ese ajuste." },
   { id: "linuxcnc", nombre: "LinuxCNC — tiempo inverso (G93)", avance: "G93", nota: "Cada línea dice en cuánto tiempo debe terminar: el avance sale igual sin importar el radio." },
   { id: "grblhal", nombre: "grblHAL / FluidNC — tiempo inverso (G93)", avance: "G93", nota: "Necesita grblHAL o FluidNC con eje A. El GRBL clásico de 3 ejes no mueve el rotativo." },
   { id: "syntec", nombre: "Syntec — tiempo inverso (G93)", avance: "G93", nota: "Sale con % y número de programa. No está probado en un control Syntec real: corre primero en el aire." },

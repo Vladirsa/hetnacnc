@@ -112,7 +112,7 @@ export const EN: Record<string, string> = {
   "LinuxCNC — tiempo inverso (G93)": "LinuxCNC — inverse time (G93)",
   "grblHAL / FluidNC — tiempo inverso (G93)": "grblHAL / FluidNC — inverse time (G93)",
   "Syntec — tiempo inverso (G93)": "Syntec — inverse time (G93)",
-  "Los grados del eje A se cuentan como milímetros. En Mach3 activa «Use Radius for Feedrate» si el avance sale lento.": "Degrees of the A axis are counted as millimeters. In Mach3 turn on “Use Radius for Feedrate” if the feed comes out slow.",
+  "El avance ya viene calculado contando los grados del eje A como milímetros: en Mach3 deja apagado «Use Radius for Feedrate». Si una pasada tarda muy distinto a lo estimado, revisa ese ajuste.": "The feed is already calculated counting A-axis degrees as millimeters: in Mach3 leave “Use Radius for Feedrate” off. If a pass takes very different from the estimate, check that setting.",
   "Cada línea dice en cuánto tiempo debe terminar: el avance sale igual sin importar el radio.": "Each line says how long it must take: the feed is the same regardless of the radius.",
   "Necesita grblHAL o FluidNC con eje A. El GRBL clásico de 3 ejes no mueve el rotativo.": "It needs grblHAL or FluidNC with an A axis. Classic 3-axis GRBL does not move the rotary.",
   "Sale con % y número de programa. No está probado en un control Syntec real: corre primero en el aire.": "It comes with % and a program number. It has not been tested on a real Syntec control: run it in the air first.",
