@@ -19,6 +19,8 @@ import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
 import { RecorteCostados } from "./RecorteCostados"
 import { ReglasCuarto } from "./ReglasCuarto"
+import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
+
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
 
@@ -506,7 +508,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
       <HojaPestana id="costo" activa={pestana}>
         <section className="space-y-3" aria-label="Costo" data-testid="costo-cuarto">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Tableros y herrajes, aprox.</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Material: tableros y herrajes, aprox.</p>
             <p className="text-[26px] font-black leading-tight text-white">{pesos(precio.total)}</p>
           </div>
           <dl className="space-y-1.5 text-[13px] text-[#C9D2E0]">
@@ -517,7 +519,8 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
             <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
           </dl>
           {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio, se cotiza aparte: {precio.aparte.join(", ")}.</p>}
-          <p className="text-[11px] leading-snug text-[#8A97AB]">Es sólo material: no lleva mano de obra, instalación ni ganancia. Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
+          <PrecioCliente material={precio.total} />
+          <p className="text-[11px] leading-snug text-[#8A97AB]">Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>
