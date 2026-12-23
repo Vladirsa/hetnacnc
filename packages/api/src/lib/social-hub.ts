@@ -557,7 +557,8 @@ export function urlN8nSocial() {
   return u ? u.replace(/redes-contenido-nuevo\/?$/, "social-hub-publicar") : null
 }
 
-export async function enviarAN8n(cuerpo: any) {
+/** `topeMs`: espera máxima (subir un video largo a YouTube tarda minutos). Si n8n no alcanza a contestar, `sin_respuesta` avisa que la publicación pudo haber salido. */
+export async function enviarAN8n(cuerpo: any, o: { topeMs?: number } = {}) {
   const url = urlN8nSocial()
   if (!url) return { ok: false, error: "Falta N8N_REDES_URL o N8N_SOCIAL_URL en el servidor." }
   try {
@@ -565,16 +566,17 @@ export async function enviarAN8n(cuerpo: any) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-hetna-token": process.env.N8N_REDES_TOKEN || "" },
       body: JSON.stringify(cuerpo),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(o.topeMs || 45_000),
     })
     const d = await r.json().catch(() => ({}))
-    if (!r.ok) return { ok: false, error: d?.error || d?.message || `n8n respondió ${r.status}` }
+    // 502/504/524: el proxy se cansó de esperar, pero n8n pudo seguir trabajando
+    if (!r.ok) return { ok: false, error: d?.error || d?.message || `n8n respondió ${r.status}`, ...([502, 504, 524].includes(r.status) ? { sin_respuesta: true } : {}) }
     if (d?.pendiente) return { ok: false, pendiente: true, contenedor: String(d.contenedor || ""), error: null }
     // "Bad request" de Meta casi siempre es el token vencido o sin permiso
     if (d?.ok === false && /bad request/i.test(String(d?.error || ""))) d.error = `${d.error}. Suele ser el token de Facebook vencido: pon uno nuevo en n8n (credencial "Facebook Graph account 2").`
     return { ok: d?.ok !== false, url: d?.url || null, id: d?.id ? String(d.id) : null, datos: d?.datos || null, usuario: d?.usuario || null, canal: d?.canal || null, suscriptores: d?.suscriptores ?? null, error: d?.ok === false ? d?.error || "La red rechazó la publicación" : null }
   } catch (e) {
-    return { ok: false, error: (e as Error).message }
+    return { ok: false, error: (e as Error).message, sin_respuesta: true }
   }
 }
 
@@ -623,6 +625,8 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
     const liga = urlCorta(codigo)
     const crudo = String(p.textos?.[red] || adaptarSinIa(p.texto_base, red))
     let texto = limpiarTextoRed(crudo).split(LIGA_MARCA).join(liga)
+    // Cortos sacados de un video largo: si el largo ya está en YouTube, la descripción lo enlaza
+    if (red === "youtube" && p.fuente === "estudio") texto = await require("./fabrica/cortos-video").textoConLargo(knex, p.id, texto).catch(() => texto)
     // Instagram y TikTok: las ligas no se pueden tocar en el texto
     if (["instagram", "instagram_historia", "tiktok"].includes(red)) texto = sinLigasCrudas(texto)
     // Si todavía trae instrucciones internas, no sale (mejor no publicar que publicar mal)

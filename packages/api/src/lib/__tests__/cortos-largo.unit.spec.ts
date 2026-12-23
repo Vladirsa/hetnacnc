@@ -1,0 +1,240 @@
+// «Subes una vez»: el video completo a YouTube y los cortos que lo enlazan.
+import fs from "fs"
+import os from "os"
+import path from "path"
+
+import {
+  LARGOS, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, resultadoLargo, resumenCortos, siguienteLargo, textoConLargo, urlYoutube,
+} from "../fabrica/cortos-video"
+
+const YT = "dQw4w9WgXcQ"
+const leer = async (k: any) => (await leerFuentes(k)) as any[]
+
+/** Lo justo de knex para la config del Social Hub (una fila por clave). */
+function knexFalso(inicial: any[] = []) {
+  const filas: Record<string, any> = { estudio_cortos: inicial }
+  const k: any = () => { const q: any = { where: (w: any) => ({ first: async () => (w?.clave in filas ? { valor: JSON.parse(JSON.stringify(filas[w.clave])) } : null) }), whereIn: () => q, select: async () => [], pluck: async () => [] }; return q }
+  k.raw = async (_sql: string, v: any[]) => { if (v?.length === 3) filas[v[1]] = JSON.parse(v[2]); return { rows: [] } }
+  k.fn = { now: () => new Date() }
+  return { knex: k, filas, scope: { resolve: () => k } }
+}
+const fuente = (extra: any = {}) => ({ id: "fuente_1", url: "https://hetnacnc.com/static/1-videolargo-a.mp4", nombre: "a.mp4", fotos: [], transcribir: false, estado: "listo", avance: 1, cortos: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString(), largo: datosLargo({ titulo: "Cómo cortar acero" }), ...extra })
+
+describe("video completo: datos y cuerpo para n8n", () => {
+  it("el título es obligatorio y de 100 como máximo; sin visibilidad queda «no listado»", () => {
+    expect(() => datosLargo({ titulo: "  " })).toThrow(/título/i)
+    expect(() => datosLargo({ titulo: "x".repeat(101) })).toThrow(/100/)
+    expect(datosLargo({ titulo: "x".repeat(100) }).titulo.length).toBe(100)
+    const l = datosLargo({ titulo: " Corte <láser>  en  acero " })
+    expect(l).toMatchObject({ estado: "pendiente", titulo: "Corte láser en acero", visibilidad: "unlisted", descripcion: "", etiquetas: "" })
+    expect(datosLargo({ titulo: "a", visibilidad: "public" }).visibilidad).toBe("public")
+    expect(datosLargo({ titulo: "a", visibilidad: "private" }).visibilidad).toBe("private")
+    expect(datosLargo({ titulo: "a", visibilidad: "todos" }).visibilidad).toBe("unlisted")
+  })
+  it("limpia las etiquetas: sin repetir, sin # y dentro del tope de YouTube", () => {
+    expect(datosLargo({ titulo: "a", etiquetas: " CNC, #láser ,cnc,, corte  de  acero\nfresado" }).etiquetas).toBe("CNC,láser,corte de acero,fresado")
+    expect(datosLargo({ titulo: "a", etiquetas: Array.from({ length: 80 }, (_, i) => `etiqueta-numero-${i}`).join(",") }).etiquetas.length).toBeLessThanOrEqual(450)
+  })
+  it("arma el cuerpo exacto que recibe n8n", () => {
+    const l = datosLargo({ titulo: "Cómo cortar acero", descripcion: "Paso a paso.", etiquetas: "CNC, láser", visibilidad: "public" })
+    expect(cuerpoLargo(l, "https://hetnacnc.com/static/1-videolargo-a.mp4")).toEqual({ red: "youtube", video: "https://hetnacnc.com/static/1-videolargo-a.mp4", titulo: "Cómo cortar acero", texto: "Paso a paso.", largo: true, visibilidad: "public", etiquetas: "CNC,láser" })
+    // Sin etiquetas no viaja el campo; sin descripción va el título (YouTube no acepta descripción vacía en el flujo)
+    const c = cuerpoLargo(datosLargo({ titulo: "Sólo título" }), "https://x/v.mp4")
+    expect(c).toEqual({ red: "youtube", video: "https://x/v.mp4", titulo: "Sólo título", texto: "Sólo título", largo: true, visibilidad: "unlisted" })
+    expect("etiquetas" in c).toBe(false)
+  })
+  it("saca el id de YouTube de cualquier liga y arma la liga del video normal", () => {
+    for (const u of [YT, `https://youtube.com/shorts/${YT}`, `https://www.youtube.com/watch?v=${YT}`, `https://www.youtube.com/watch?feature=x&v=${YT}&t=3`, `https://youtu.be/${YT}?si=abc`, `https://m.youtube.com/watch?v=${YT}`]) expect(idYoutube(u)).toBe(YT)
+    for (const u of ["", "hola", "https://hetnacnc.com/watch?v=" + YT, "https://youtube.com/", `https://evil.com/?u=https://youtu.be/${YT}`]) expect(idYoutube(u)).toBeNull()
+    expect(urlYoutube(YT)).toBe(`https://www.youtube.com/watch?v=${YT}`)
+  })
+})
+
+describe("video completo: estados", () => {
+  it("pendiente → subiendo → publicado | error, y sólo de error se reintenta", () => {
+    expect(siguienteLargo("pendiente", "publicar")).toBe("subiendo")
+    expect(siguienteLargo("error", "publicar")).toBe("subiendo")
+    expect(siguienteLargo("subiendo", "publicar")).toBeNull()
+    expect(siguienteLargo("publicado", "publicar")).toBeNull()
+    expect(siguienteLargo("subiendo", "hecho")).toBe("publicado")
+    expect(siguienteLargo("subiendo", "fallo")).toBe("error")
+    expect(siguienteLargo("publicado", "fallo")).toBeNull()
+    expect(siguienteLargo("pendiente", "hecho")).toBeNull()
+    expect(siguienteLargo("error", "liga")).toBe("publicado")
+    expect(siguienteLargo("publicado", "liga")).toBeNull()
+    expect(siguienteLargo("subiendo", "liga")).toBeNull()
+  })
+  it("lee la respuesta de n8n: la liga es la del video normal aunque n8n mande la de Shorts", () => {
+    expect(resultadoLargo({ ok: true, id: YT, url: `https://youtube.com/shorts/${YT}` })).toMatchObject({ estado: "publicado", id: YT, url: `https://www.youtube.com/watch?v=${YT}`, dudoso: false })
+    expect(resultadoLargo({ ok: true, url: `https://youtube.com/shorts/${YT}` })).toMatchObject({ estado: "publicado", id: YT })
+    expect(resultadoLargo({ ok: false, error: "YouTube: quotaExceeded" })).toMatchObject({ estado: "error", dudoso: false, error: "YouTube: quotaExceeded" })
+    // Sin respuesta (se acabó el tiempo, 504): pudo haberse subido
+    expect(resultadoLargo({ ok: false, sin_respuesta: true, error: "The operation was aborted due to timeout" })).toMatchObject({ estado: "error", dudoso: true })
+    // «ok» sin id: tampoco se reintenta a ciegas
+    expect(resultadoLargo({ ok: true })).toMatchObject({ estado: "error", dudoso: true })
+  })
+})
+
+describe("video completo: nunca se sube dos veces", () => {
+  afterEach(() => LARGOS.clear())
+  it("una sola subida aunque se apriete dos veces; al terminar queda publicado con su liga", async () => {
+    const { knex, scope } = knexFalso([fuente()])
+    const envios: any[] = []
+    let soltar: (r: any) => void = () => {}
+    const enviar = (cuerpo: any, o: any) => { envios.push({ cuerpo, o }); return new Promise<any>((ok) => { soltar = ok }) }
+    const uno = await publicarLargo(scope, "fuente_1", null, { enviar })
+    expect(uno.estado).toBe("subiendo")
+    expect((await leer(knex))[0].largo.estado).toBe("subiendo")
+    await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/ya se está subiendo/)
+    // Otro proceso (o tras un reinicio) tampoco: el estado guardado manda
+    LARGOS.clear()
+    await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/ya se está subiendo/)
+    LARGOS.add("fuente_1")
+    soltar({ ok: true, id: YT, url: `https://youtube.com/shorts/${YT}` })
+    expect((await uno.fin).estado).toBe("publicado")
+    expect(envios.length).toBe(1)
+    expect(envios[0].cuerpo).toEqual({ red: "youtube", video: "https://hetnacnc.com/static/1-videolargo-a.mp4", titulo: "Cómo cortar acero", texto: "Cómo cortar acero", largo: true, visibilidad: "unlisted" })
+    expect(envios[0].o.topeMs).toBe(30 * 60_000)
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "publicado", id: YT, url: `https://www.youtube.com/watch?v=${YT}` })
+    await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/ya está en YouTube/)
+    expect(envios.length).toBe(1)
+    expect(LARGOS.size).toBe(0)
+  })
+  it("si YouTube lo rechaza queda con el motivo y se puede reintentar", async () => {
+    const { knex, scope } = knexFalso([fuente()])
+    let n = 0
+    const enviar = async () => (++n === 1 ? { ok: false, error: "YouTube: quotaExceeded" } : { ok: true, id: YT })
+    await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "error", error: "YouTube: quotaExceeded", dudoso: false })
+    await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "publicado", id: YT, error: null })
+    expect(n).toBe(2)
+  })
+  it("si n8n no contesta a tiempo no se reintenta sin confirmar (pudo haberse subido)", async () => {
+    const { knex, scope } = knexFalso([fuente()])
+    let n = 0
+    const enviar = async () => { n++; throw new Error("The operation was aborted due to timeout") }
+    await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "error", dudoso: true })
+    await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/YouTube Studio/)
+    expect(n).toBe(1)
+    // El dueño revisa y pega la liga: queda publicado sin volver a subir
+    await ligaLargo(knex, "fuente_1", `https://youtu.be/${YT}`)
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "publicado", url: `https://www.youtube.com/watch?v=${YT}`, dudoso: false })
+    await expect(ligaLargo(knex, "fuente_1", `https://youtu.be/${YT}`)).rejects.toThrow(/ya tiene/)
+    // …o confirma el reintento
+    const otro = knexFalso([fuente({ largo: { ...datosLargo({ titulo: "a" }), estado: "error", dudoso: true } })])
+    await (await publicarLargo(otro.scope, "fuente_1", null, { enviar: async () => ({ ok: true, id: YT }), confirmado: true })).fin
+    expect((await leer(otro.knex))[0].largo.estado).toBe("publicado")
+  })
+  it("no manda nada si el video no es https, no existe o no tiene datos; y la liga pegada debe ser de YouTube", async () => {
+    const enviar = jest.fn(async () => ({ ok: true, id: YT }))
+    const a = knexFalso([fuente({ url: "http://localhost:9000/static/1-videolargo-a.mp4" })])
+    await expect(publicarLargo(a.scope, "fuente_1", null, { enviar })).rejects.toThrow(/https/)
+    expect((await leer(a.knex))[0].largo.estado).toBe("pendiente")
+    await expect(publicarLargo(a.scope, "no_existe", null, { enviar })).rejects.toThrow(/No encontré/)
+    const b = knexFalso([fuente({ largo: null })])
+    await expect(publicarLargo(b.scope, "fuente_1", null, { enviar })).rejects.toThrow(/no tiene datos/)
+    await expect(ligaLargo(b.knex, "fuente_1", "https://hetnacnc.com/x")).rejects.toThrow(/YouTube/)
+    expect(enviar).not.toHaveBeenCalled()
+    expect(LARGOS.size).toBe(0)
+  })
+  it("los cortos y el video completo no se pisan al guardar (escrituras en fila)", async () => {
+    const { knex, scope } = knexFalso([fuente(), fuente({ id: "fuente_2", url: "https://hetnacnc.com/static/2-videolargo-b.mp4" })])
+    const r = await Promise.all(["fuente_1", "fuente_2"].map((id) => publicarLargo(scope, id, null, { enviar: async () => ({ ok: true, id: YT }) })))
+    await Promise.all(r.map((x) => x.fin))
+    expect((await leer(knex)).map((f) => f.largo.estado)).toEqual(["publicado", "publicado"])
+  })
+  it("una subida que se quedó a medias por un reinicio queda en duda, no «subiendo» para siempre", async () => {
+    const hace = new Date(Date.now() - 10 * 60_000).toISOString()
+    const { knex } = knexFalso([fuente({ largo: { ...datosLargo({ titulo: "a" }), estado: "subiendo", desde: hace } })])
+    const r = await resumenCortos(knex)
+    expect(r.fuentes[0].largo).toMatchObject({ estado: "error", dudoso: true })
+    expect(r.subiendo_largo).toBe(false)
+  })
+})
+
+describe("video completo: alta desde el panel", () => {
+  const antes = { ...process.env }
+  let dir = ""
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "largo-"))
+    process.env.FILE_UPLOAD_DIR = dir
+    process.env.FILE_BACKEND_URL = "https://hetnacnc.com/static"
+    delete process.env.N8N_SOCIAL_URL
+    delete process.env.N8N_REDES_URL
+    fs.writeFileSync(path.join(dir, "1798000000000-videolargo-a.mp4"), "x")
+  })
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); process.env = { ...antes }; LARGOS.clear() })
+  const url = "https://hetnacnc.com/static/1798000000000-videolargo-a.mp4"
+
+  it("pide permiso, título y al menos una de las dos cosas; sólo archivos del sitio", async () => {
+    const { scope } = knexFalso()
+    await expect(nuevaFuente(scope, { url, permiso: false, cortos: false, largo: { titulo: "a" } })).rejects.toThrow(/permiso/)
+    await expect(nuevaFuente(scope, { url, permiso: true, cortos: false, largo: null })).rejects.toThrow(/al menos una/)
+    await expect(nuevaFuente(scope, { url, permiso: true, cortos: false, largo: { titulo: "" } })).rejects.toThrow(/título/)
+    await expect(nuevaFuente(scope, { url: "https://otro.com/v.mp4", permiso: true, cortos: false, largo: { titulo: "a" } })).rejects.toThrow(/almacenamiento/)
+    await expect(nuevaFuente(scope, { url: "https://hetnacnc.com/static/no-existe.mp4", permiso: true, cortos: false, largo: { titulo: "a" } })).rejects.toThrow(/No encontré/)
+  })
+  it("sólo publicar (sin cortos): registra el video y manda la subida; el mismo archivo no entra dos veces", async () => {
+    const { knex, scope } = knexFalso()
+    // Sin n8n configurado en la prueba: la subida falla limpio y queda el motivo (no se llama a nadie)
+    const f = await nuevaFuente(scope, { url, nombre: "a.mp4", permiso: true, cortos: false, largo: { titulo: "Mi video", visibilidad: "private" } })
+    expect(f).toMatchObject({ estado: "listo", sin_cortos: true })
+    for (let i = 0; i < 20 && LARGOS.size; i++) await new Promise((ok) => setTimeout(ok, 10))
+    const g = (await leer(knex))[0]
+    expect(g.largo).toMatchObject({ estado: "error", titulo: "Mi video", visibilidad: "private", dudoso: false })
+    expect(g.largo.error).toMatch(/N8N/)
+    await expect(nuevaFuente(scope, { url, permiso: true, cortos: false, largo: { titulo: "Otra vez" } })).resolves.toBeTruthy()
+    // Ya publicado: no se vuelve a registrar el mismo archivo para YouTube
+    const p = knexFalso([fuente({ url, largo: { ...datosLargo({ titulo: "a" }), estado: "publicado", url: urlYoutube(YT) } })])
+    await expect(nuevaFuente(p.scope, { url, permiso: true, cortos: false, largo: { titulo: "Otra vez" } })).rejects.toThrow(/ya está en la lista/)
+  })
+  it("quitar el video borra del disco el archivo grande, pero no mientras se sube", async () => {
+    const { knex } = knexFalso([fuente({ url, largo: { ...datosLargo({ titulo: "a" }), estado: "subiendo" } })])
+    LARGOS.add("fuente_1")
+    await expect(quitarFuente(knex, "fuente_1")).rejects.toThrow(/subiendo a YouTube/)
+    LARGOS.clear()
+    await quitarFuente(knex, "fuente_1")
+    expect(await leer(knex)).toEqual([])
+    expect(fs.existsSync(path.join(dir, "1798000000000-videolargo-a.mp4"))).toBe(false)
+  })
+})
+
+describe("cortos: línea «Video completo»", () => {
+  const u = urlYoutube(YT)
+  it("va después del texto del dueño y antes de los hashtags; la liga medida no se toca", () => {
+    expect(conVideoCompleto("Así se corta acero.\n\n#cnc #laser\n\n{{liga}}", u)).toBe(`Así se corta acero.\n\nVideo completo: ${u}\n\n#cnc #laser\n\n{{liga}}`)
+    expect(conVideoCompleto("Así se corta acero.\n#cnc\n#laser", u)).toBe(`Así se corta acero.\n\nVideo completo: ${u}\n\n#cnc\n#laser`)
+    const medida = "https://hetnacnc.com/r/ab12"
+    const r = conVideoCompleto(`Título del corto\nAsí se corta acero.\n\n${medida}\n\n#cnc`, u)
+    expect(r).toBe(`Título del corto\nAsí se corta acero.\n\n${medida}\n\nVideo completo: ${u}\n\n#cnc`)
+    expect(r.split(medida).length).toBe(2)
+  })
+  it("sin hashtags va al final; un # dentro del texto no cuenta como bloque de hashtags", () => {
+    expect(conVideoCompleto("Así se corta acero.\n\n{{liga}}", u)).toBe(`Así se corta acero.\n\n{{liga}}\n\nVideo completo: ${u}`)
+    expect(conVideoCompleto("Pieza #3 del pedido, lista.", u)).toBe(`Pieza #3 del pedido, lista.\n\nVideo completo: ${u}`)
+    expect(conVideoCompleto("", u)).toBe(`Video completo: ${u}`)
+    expect(conVideoCompleto("#cnc #laser", u)).toBe(`Video completo: ${u}\n\n#cnc #laser`)
+  })
+  it("no la repite y sin liga no pone nada (nunca un texto de relleno)", () => {
+    const una = conVideoCompleto("Texto.\n\n#cnc", u)
+    expect(conVideoCompleto(una, u)).toBe(una)
+    expect(conVideoCompleto(una, urlYoutube("aaaaaaaaaaa"))).toBe(una)
+    for (const nada of [null, undefined, ""]) expect(conVideoCompleto("Texto.\n\n#cnc", nada)).toBe("Texto.\n\n#cnc")
+  })
+  it("al publicar un corto programado antes: la línea entra sólo si el largo ya tiene liga", async () => {
+    const corto = { id: "corto_1", post_id: "post_1", estado: "programado" }
+    const texto = "Así se corta acero.\n\nhttps://hetnacnc.com/r/ab12\n\n#cnc"
+    for (const estado of ["pendiente", "subiendo", "error"]) {
+      const { knex } = knexFalso([fuente({ cortos: [corto], largo: { ...datosLargo({ titulo: "a" }), estado } })])
+      expect(await textoConLargo(knex, "post_1", texto)).toBe(texto)
+    }
+    const { knex } = knexFalso([fuente({ cortos: [corto], largo: { ...datosLargo({ titulo: "a" }), estado: "publicado", url: u } })])
+    expect(await textoConLargo(knex, "post_1", texto)).toBe(`Así se corta acero.\n\nhttps://hetnacnc.com/r/ab12\n\nVideo completo: ${u}\n\n#cnc`)
+    // Publicaciones que no son de estos cortos, o cortos sin video completo: igual
+    expect(await textoConLargo(knex, "post_otro", texto)).toBe(texto)
+    const sin = knexFalso([fuente({ cortos: [corto], largo: null })])
+    expect(await textoConLargo(sin.knex, "post_1", texto)).toBe(texto)
+  })
+})

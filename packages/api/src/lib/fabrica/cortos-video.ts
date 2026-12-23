@@ -519,29 +519,135 @@ export async function renderCorto(o: Omit<PlanCorto, "ass" | "fuentes" | "tramos
 }
 
 // ---------------------------------------------------------------------
+// El video completo en YouTube («subes una vez»)
+// ---------------------------------------------------------------------
+
+export const VISIBILIDADES = ["unlisted", "public", "private"] as const
+export type Visibilidad = (typeof VISIBILIDADES)[number]
+export const NOMBRE_VISIBILIDAD: Record<Visibilidad, string> = { unlisted: "No listado", public: "Público", private: "Privado" }
+export const ESTADOS_LARGO = ["pendiente", "subiendo", "publicado", "error"] as const
+export type EstadoLargo = (typeof ESTADOS_LARGO)[number]
+/** Datos del video completo para YouTube. `dudoso`: n8n no alcanzó a contestar y el video pudo haberse subido. */
+export type Largo = { estado: EstadoLargo; titulo: string; descripcion: string; etiquetas: string; visibilidad: Visibilidad; id?: string | null; url?: string | null; error?: string | null; dudoso?: boolean; desde?: string | null; publicado_en?: string | null }
+
+/** Minutos que se espera a que n8n termine de subir el video completo. */
+export const topeLargoMin = () => {
+  const n = Number(process.env.ESTUDIO_LARGO_TOPE_MIN)
+  return Number.isFinite(n) && n > 0 ? Math.min(180, n) : 30
+}
+
+/** Valida lo que escribió el dueño. El título es obligatorio (YouTube: hasta 100 caracteres, sin < >). */
+export function datosLargo(d: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string }): Largo {
+  const titulo = String(d?.titulo || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim()
+  if (!titulo) throw new Error("Escribe el título del video para YouTube.")
+  if (titulo.length > 100) throw new Error("El título no puede pasar de 100 caracteres.")
+  // Etiquetas: separadas por coma, sin repetir; YouTube acepta 500 caracteres en total
+  const vistas = new Set<string>()
+  const etiquetas: string[] = []
+  for (const e of String(d?.etiquetas || "").split(/[,\n]/).map((x) => x.replace(/[<>#"]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    if (vistas.has(e.toLowerCase()) || [...etiquetas, e].join(",").length > 450) continue
+    vistas.add(e.toLowerCase())
+    etiquetas.push(e)
+  }
+  // Si no se dice, «no listado»: nada queda a la vista de todos por descuido
+  const visibilidad = (VISIBILIDADES as readonly string[]).includes(String(d?.visibilidad)) ? (d.visibilidad as Visibilidad) : "unlisted"
+  return { estado: "pendiente", titulo, descripcion: String(d?.descripcion || "").replace(/[<>]/g, "").trim().slice(0, 4800), etiquetas: etiquetas.join(","), visibilidad }
+}
+
+/** Lo que se manda a n8n para subir el video completo (video normal, no Short). */
+export function cuerpoLargo(l: Pick<Largo, "titulo" | "descripcion" | "etiquetas" | "visibilidad">, video: string) {
+  return { red: "youtube", video, titulo: l.titulo, texto: l.descripcion || l.titulo, largo: true, visibilidad: l.visibilidad, ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) }
+}
+
+/**
+ * pendiente → subiendo → publicado | error; de error se puede reintentar.
+ * Un video «subiendo» o «publicado» nunca se vuelve a mandar. «liga»: el dueño
+ * pega la liga de YouTube a mano (p. ej. si lo subió por su cuenta).
+ */
+export function siguienteLargo(estado: string, evento: "publicar" | "hecho" | "fallo" | "liga"): EstadoLargo | null {
+  if (evento === "publicar") return estado === "pendiente" || estado === "error" ? "subiendo" : null
+  if (evento === "hecho" || evento === "fallo") return estado === "subiendo" ? (evento === "hecho" ? "publicado" : "error") : null
+  if (evento === "liga") return estado === "pendiente" || estado === "error" ? "publicado" : null
+  return null
+}
+
+/** Id de un video de YouTube a partir de su id o de cualquiera de sus ligas; null si no lo es. */
+export function idYoutube(x: string): string | null {
+  const t = String(x || "").trim()
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t
+  const m = t.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/)
+  return m ? m[1] : null
+}
+export const urlYoutube = (id: string) => `https://www.youtube.com/watch?v=${id}`
+
+/** Cómo queda el video completo según lo que contestó n8n. */
+export function resultadoLargo(r: { ok?: boolean; id?: string | null; url?: string | null; error?: string | null; sin_respuesta?: boolean }): Partial<Largo> {
+  const id = idYoutube(String(r?.id || "")) || idYoutube(String(r?.url || ""))
+  if (r?.ok && id) return { estado: "publicado", id, url: urlYoutube(id), error: null, dudoso: false, publicado_en: new Date().toISOString() }
+  if (r?.ok) return { estado: "error", dudoso: true, error: "n8n dijo que se subió pero no devolvió el id del video. Búscalo en YouTube Studio y pega aquí su liga; no lo reintentes sin revisar." }
+  if (r?.sin_respuesta) return { estado: "error", dudoso: true, error: `No llegó respuesta de la subida (${String(r.error || "sin detalle").slice(0, 120)}). El video pudo haberse subido: revisa YouTube Studio antes de reintentar; si ya está, pega aquí su liga.` }
+  return { estado: "error", dudoso: false, error: String(r?.error || "YouTube rechazó el video.").slice(0, 300) }
+}
+
+const SOLO_HASHTAGS = /^\s*#[^\s#]+(\s+#[^\s#]+)*\s*$/
+const SOLO_LIGA = /^\s*(\{\{liga\}\}|https?:\/\/\S+)\s*$/
+export const LINEA_LARGO = "Video completo:"
+/**
+ * Agrega «Video completo: <liga>» a la descripción de un corto: después del
+ * texto del dueño y antes de los hashtags del final. La liga medida no se toca.
+ * Si ya trae la línea (o no hay liga), regresa el texto igual.
+ */
+export function conVideoCompleto(texto: string, url?: string | null) {
+  const t = String(texto || "")
+  if (!url || t.includes(LINEA_LARGO)) return t
+  const lineas = t.replace(/\s+$/, "").split("\n")
+  // Desde el final: se brincan renglones vacíos y la liga suelta; se busca el bloque de hashtags
+  let corte = lineas.length
+  for (let i = lineas.length - 1; i >= 0; i--) {
+    if (SOLO_HASHTAGS.test(lineas[i])) corte = i
+    else if (lineas[i].trim() && !SOLO_LIGA.test(lineas[i])) break
+  }
+  const linea = `${LINEA_LARGO} ${url}`
+  if (corte === lineas.length) return `${lineas.join("\n")}${lineas.join("").trim() ? "\n\n" : ""}${linea}`
+  const antes = lineas.slice(0, corte).join("\n").replace(/\s+$/, "")
+  return `${antes}${antes ? "\n\n" : ""}${linea}\n\n${lineas.slice(corte).join("\n")}`
+}
+
+// ---------------------------------------------------------------------
 // Estado (config del Social Hub, sin tablas nuevas)
 // ---------------------------------------------------------------------
 
 export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number }
-export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string }
+export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean }
 
 const CLAVE = "estudio_cortos"
+const MAX_FUENTES = 8
 export async function leerFuentes(knex: any): Promise<Fuente[]> {
   const r = await knex(T_CONFIG_S).where({ clave: CLAVE }).first().catch(() => null)
   return Array.isArray(r?.valor) ? r.valor : []
 }
 async function guardarFuentes(knex: any, fs_: Fuente[]) {
-  await knex.raw(`insert into ?? (clave, valor) values (?, ?::jsonb) on conflict (clave) do update set valor = excluded.valor`, [T_CONFIG_S, CLAVE, JSON.stringify(fs_.slice(0, 8))])
+  await knex.raw(`insert into ?? (clave, valor) values (?, ?::jsonb) on conflict (clave) do update set valor = excluded.valor`, [T_CONFIG_S, CLAVE, JSON.stringify(fs_.slice(0, MAX_FUENTES))])
 }
-/** Lee, cambia una fuente y guarda (un solo trabajo escribe a la vez). */
-async function cambiar(knex: any, id: string, fn: (f: Fuente) => void) {
-  const todas = await leerFuentes(knex)
-  const f = todas.find((x) => x.id === id)
-  if (!f) return null
-  fn(f)
-  f.updated_at = new Date().toISOString()
-  await guardarFuentes(knex, todas)
-  return f
+/** Las escrituras van en fila: el armado de cortos y la subida a YouTube corren a la vez y guardan la misma lista. */
+let FILA: Promise<any> = Promise.resolve()
+function enFila<T>(fn: () => Promise<T>): Promise<T> {
+  const r = FILA.then(fn, fn)
+  FILA = r.catch(() => {})
+  return r
+}
+/** Lee, cambia una fuente y guarda. `fn` puede lanzar: entonces no se guarda nada. */
+async function cambiar(knex: any, id: string, fn: (f: Fuente) => void, o: { tocar?: boolean } = {}) {
+  return enFila(async () => {
+    const todas = await leerFuentes(knex)
+    const f = todas.find((x) => x.id === id)
+    if (!f) return null
+    fn(f)
+    // `tocar: false`: cambios del video completo, que no deben hacer ver «vivo» un armado de cortos colgado
+    if (o.tocar !== false) f.updated_at = new Date().toISOString()
+    await guardarFuentes(knex, todas)
+    return f
+  })
 }
 
 /** Un solo video largo a la vez en este proceso. */
@@ -570,22 +676,98 @@ async function bajarADisco(url: string, archivo: string, topeMb = 2048) {
 }
 
 /** Registra el video y arranca el trabajo en segundo plano. */
-export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean }, logger?: any) {
+export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean; cortos?: boolean; largo?: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string } | null }, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   if (d.permiso !== true) throw new Error(MSG_PERMISO)
-  if (!ffmpegDisponible()) throw new Error("Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.")
+  // Dos cosas independientes: sacar cortos (por omisión, sí) y publicar el video completo en YouTube
+  const sacar = d.cortos !== false
+  const largo = d.largo ? datosLargo(d.largo) : null
+  if (!sacar && !largo) throw new Error("Marca al menos una: publicar el video completo o sacar cortos.")
+  if (sacar && !ffmpegDisponible()) throw new Error("Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.")
   const url = String(d.url || "").trim()
   if (!/^https:\/\//.test(url) && !rutaLocal(url)) throw new Error("Falta el video: súbelo o pega la liga de un archivo que ya esté en el almacenamiento del sitio.")
   // Sólo archivos del propio sitio (o de su almacenamiento): no se bajan videos de otras páginas
   const base = (process.env.FILE_BACKEND_URL || "http://localhost:9000/static").replace(/\/$/, "")
   if (!url.startsWith(base + "/")) throw new Error("Ese video no está en el almacenamiento del sitio. Súbelo desde aquí.")
-  if (TRABAJO.fuente || (await leerFuentes(knex)).some((f) => f.estado === "procesando" && Date.now() - Date.parse(f.updated_at) < 15 * 60_000)) throw new Error("Ya se está procesando un video. Espera a que termine.")
+  if (sacar && (TRABAJO.fuente || (await leerFuentes(knex)).some((f) => f.estado === "procesando" && Date.now() - Date.parse(f.updated_at) < 15 * 60_000))) throw new Error("Ya se está procesando un video. Espera a que termine.")
+  if (largo && !rutaLocal(url)) throw new Error("No encontré ese video en el almacenamiento del sitio. Súbelo desde aquí.")
   const fotos = (Array.isArray(d.fotos) ? d.fotos : []).map((x) => String(x || "").trim()).filter((x) => x.startsWith(base + "/")).slice(0, 12)
   const ahora = new Date().toISOString()
-  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: "procesando", avance: 0, paso: "En cola", cortos: [], created_at: ahora, updated_at: ahora }
-  await guardarFuentes(knex, [f, ...(await leerFuentes(knex))])
-  procesarFuente(scope, f.id, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "procesando" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar }
+  await enFila(async () => {
+    const todas = await leerFuentes(knex)
+    // El mismo archivo no se registra dos veces si ya tiene (o va a tener) su video en YouTube: sería subirlo doble
+    if (largo && todas.some((x) => x.url === url && x.largo && x.largo.estado !== "error")) throw new Error("Ese video ya está en la lista con su publicación en YouTube.")
+    // La lista guarda 8: no se saca de ella un video que se está subiendo a YouTube
+    if (todas.length >= MAX_FUENTES && todas.slice(MAX_FUENTES - 1).some((x) => x.largo?.estado === "subiendo")) throw new Error("La lista está llena y el video más viejo se está subiendo a YouTube. Espera a que termine o quita uno.")
+    await guardarFuentes(knex, [f, ...todas])
+  })
+  // Las dos cosas corren aparte: si una falla, la otra sigue
+  if (sacar) procesarFuente(scope, f.id, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+  // El dueño ya confirmó título y visibilidad en el panel al apretar el botón
+  if (largo) await publicarLargo(scope, f.id, logger).catch((e) => cambiar(knex, f.id, (x) => { if (x.largo) x.largo.error = (e as Error).message.slice(0, 300) }, { tocar: false }))
   return f
+}
+
+/** Subidas a YouTube en curso en este proceso. */
+export const LARGOS = new Set<string>()
+
+/**
+ * Manda el video completo a YouTube por n8n. Regresa en cuanto queda «subiendo»;
+ * la subida sigue en segundo plano (`fin` termina con ella). Nunca manda dos
+ * veces el mismo video: sólo sale de «pendiente» o de «error», y si el error fue
+ * por falta de respuesta (pudo haberse subido) pide `confirmado`.
+ */
+export async function publicarLargo(scope: any, id: string, logger?: any, o: { confirmado?: boolean; enviar?: (cuerpo: any, o: { topeMs: number }) => Promise<any> } = {}) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (LARGOS.has(id)) throw new Error("Ese video ya se está subiendo a YouTube.")
+  LARGOS.add(id)
+  let cuerpo: any = null
+  try {
+    const f = await cambiar(knex, id, (x) => {
+      if (!x.largo) throw new Error("Ese video no tiene datos para YouTube.")
+      const s = siguienteLargo(x.largo.estado, "publicar")
+      if (!s) throw new Error(x.largo.estado === "publicado" ? "Ese video ya está en YouTube." : "Ese video ya se está subiendo a YouTube.")
+      if (x.largo.dudoso && o.confirmado !== true) throw new Error("La subida anterior pudo haber llegado a YouTube. Revisa YouTube Studio: si ya está, pega su liga; si no, confirma el reintento.")
+      if (!/^https:\/\//.test(x.url)) throw new Error("n8n sólo puede bajar el video por https (revisa FILE_BACKEND_URL en el servidor).")
+      Object.assign(x.largo, { estado: s, error: null, dudoso: false, desde: new Date().toISOString() })
+      cuerpo = cuerpoLargo(x.largo, x.url)
+    }, { tocar: false })
+    if (!f) throw new Error("No encontré ese video.")
+  } catch (e) {
+    LARGOS.delete(id)
+    throw e
+  }
+  const enviar = o.enviar || require("../social-hub").enviarAN8n
+  const fin = (async () => {
+    let r: any
+    try { r = await enviar(cuerpo, { topeMs: topeLargoMin() * 60_000 }) } catch (e) { r = { ok: false, sin_respuesta: true, error: (e as Error).message } }
+    const nuevo = resultadoLargo(r)
+    await cambiar(knex, id, (x) => { if (x.largo?.estado === "subiendo") Object.assign(x.largo, nuevo) }, { tocar: false }).catch((e) => logger?.warn?.(`[cortos] no pude guardar el resultado del video largo: ${(e as Error).message}`))
+    if (nuevo.estado !== "publicado") logger?.warn?.(`[cortos] video largo ${id}: ${nuevo.error}`)
+    return nuevo
+  })().finally(() => LARGOS.delete(id))
+  fin.catch(() => {})
+  return { estado: "subiendo" as EstadoLargo, fin }
+}
+
+/** El dueño pega la liga de YouTube a mano (lo subió por su cuenta, o la subida se quedó sin respuesta). */
+export async function ligaLargo(knex: any, fuente: string, liga: string) {
+  const id = idYoutube(liga)
+  if (!id) throw new Error("Esa no parece una liga de un video de YouTube.")
+  const f = await cambiar(knex, fuente, (x) => {
+    if (!x.largo) x.largo = { estado: "pendiente", titulo: x.nombre || "Video", descripcion: "", etiquetas: "", visibilidad: "unlisted" }
+    const s = siguienteLargo(x.largo.estado, "liga")
+    if (!s) throw new Error(x.largo.estado === "publicado" ? "Ese video ya tiene su liga de YouTube." : "Ese video se está subiendo: espera a que termine.")
+    Object.assign(x.largo, { estado: s, id, url: urlYoutube(id), error: null, dudoso: false, publicado_en: new Date().toISOString() })
+  }, { tocar: false })
+  if (!f) throw new Error("No encontré ese video.")
+}
+
+/** Al publicar un corto: si salió de un video largo que ya está en YouTube, su descripción lo enlaza. */
+export async function textoConLargo(knex: any, postId: string, texto: string) {
+  const f = (await leerFuentes(knex)).find((x) => x.cortos.some((c) => c.post_id === postId))
+  return f?.largo?.estado === "publicado" ? conVideoCompleto(texto, f.largo.url) : texto
 }
 
 /** Transcripción con lo que ya existe (el Whisper de la Fábrica en RunPod). Null si no hay o falla; nunca se inventa. */
@@ -790,7 +972,10 @@ export async function programarCorto(knex: any, fuente: string, corto: string, l
   const cuando = await E.cuandoPublicar(knex)
   const ocupados = todas.flatMap((f) => f.cortos).filter((x) => x.estado === "programado").map((x) => x.programada_para)
   const fecha = diaLibre(new Date(cuando.fecha), ocupados as string[])
-  const desc = c.descripcion.includes("{{liga}}") ? c.descripcion : `${c.descripcion}${c.descripcion ? "\n\n" : ""}{{liga}}`
+  // Si el video completo ya está en YouTube, la descripción lo enlaza (si todavía no, se agrega al publicar)
+  const largo = todas.find((f) => f.id === fuente)?.largo
+  const propia = conVideoCompleto(c.descripcion, largo?.estado === "publicado" ? largo.url : null)
+  const desc = propia.includes("{{liga}}") ? propia : `${propia}${propia ? "\n\n" : ""}{{liga}}`
   const texto = `${c.titulo}\n${desc}`
   const post = await require("../social-hub").crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `✂️ Corto · ${c.titulo}`, texto_base: texto, textos: { youtube: texto },
@@ -814,7 +999,16 @@ export async function rehacerCorto(scope: any, fuente: string, corto: string, lo
 
 export async function quitarFuente(knex: any, id: string) {
   if (TRABAJO.fuente === id) throw new Error("Ese video se está procesando: espera a que termine.")
-  await guardarFuentes(knex, (await leerFuentes(knex)).filter((f) => f.id !== id))
+  const quitada = await enFila(async () => {
+    const todas = await leerFuentes(knex)
+    const f = todas.find((x) => x.id === id)
+    if (f?.largo?.estado === "subiendo" && LARGOS.has(id)) throw new Error("Ese video se está subiendo a YouTube: espera a que termine.")
+    await guardarFuentes(knex, todas.filter((x) => x.id !== id))
+    return f
+  })
+  // El archivo grande que se subió por partes se borra del disco (los cortos tienen su propio archivo)
+  const archivo = quitada ? rutaLocal(quitada.url) : null
+  if (archivo && require("./subida-grande").esSubidaGrande(archivo)) fs.rmSync(archivo, { force: true })
 }
 
 /** Lo que ve el panel. Un trabajo que se quedó a medias (reinicio del servidor) se marca con error. */
@@ -823,6 +1017,12 @@ export async function resumenCortos(knex: any) {
   const colgadas = fuentes.filter((f) => f.estado === "procesando" && TRABAJO.fuente !== f.id && Date.now() - Date.parse(f.updated_at) > 15 * 60_000)
   if (colgadas.length) {
     for (const f of colgadas) await cambiar(knex, f.id, (x) => { x.estado = x.cortos.some((c) => c.estado === "listo") ? "listo" : "error"; x.error = "Se interrumpió (se reinició el servidor). Vuelve a subirlo o rehaz los cortos con error."; x.paso = "Interrumpido"; for (const c of x.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "Se interrumpió." }) })
+    fuentes = await leerFuentes(knex)
+  }
+  // Una subida a YouTube que se quedó a medias (reinicio del servidor): no se sabe si llegó
+  const sueltas = fuentes.filter((f) => f.largo?.estado === "subiendo" && !LARGOS.has(f.id) && Date.now() - Date.parse(f.largo.desde || f.created_at) > 2 * 60_000)
+  if (sueltas.length) {
+    for (const f of sueltas) await cambiar(knex, f.id, (x) => { if (x.largo?.estado === "subiendo" && !LARGOS.has(x.id)) Object.assign(x.largo, resultadoLargo({ ok: false, sin_respuesta: true, error: "se reinició el servidor a media subida" })) }, { tocar: false })
     fuentes = await leerFuentes(knex)
   }
   // Lo que ha traído cada corto ya programado (misma medición que los videos del Estudio)
@@ -834,9 +1034,13 @@ export async function resumenCortos(knex: any) {
     transcripcion: require("./runpod").runpodListo(),
     max_cortos: maxCortos(),
     max_minutos: maxMinutos(),
+    subida_max_bytes: require("./subida-grande").maxBytes(),
     ocupado: !!TRABAJO.fuente || fuentes.some((f) => f.estado === "procesando"),
+    subiendo_largo: fuentes.some((f) => f.largo?.estado === "subiendo"),
+    youtube: !!(process.env.N8N_SOCIAL_URL || process.env.N8N_REDES_URL),
     fuentes: fuentes.map((f) => ({
-      id: f.id, nombre: f.nombre || "video", url: f.url, estado: f.estado, avance: f.avance, paso: f.paso || null, error: f.error || null, nota: f.nota || null, duracion: f.duracion || null, fotos: (f.fotos || []).length, created_at: f.created_at,
+      id: f.id, nombre: f.nombre || "video", url: f.url, estado: f.estado, avance: f.avance, paso: f.paso || null, error: f.error || null, nota: f.nota || null, duracion: f.duracion || null, fotos: (f.fotos || []).length, created_at: f.created_at, sin_cortos: !!f.sin_cortos,
+      largo: f.largo ? { estado: f.largo.estado, titulo: f.largo.titulo, visibilidad: f.largo.visibilidad, url: f.largo.url || null, error: f.largo.error || null, dudoso: !!f.largo.dudoso } : null,
       cortos: f.cortos.filter((c) => c.estado !== "descartado").map((c) => ({
         id: c.id, estado: c.estado, desde: c.ini, hasta: c.fin, segundos: c.segundos || null, titulo: c.titulo, descripcion: c.descripcion, gancho: c.gancho, falta_texto: !!c.falta_texto, subtitulos: (c.subs || []).length > 0, apoyos: c.apoyos ?? null,
         video: c.video_url || null, error: c.error || null, post: c.post_id || null, programada_para: c.programada_para || null,
