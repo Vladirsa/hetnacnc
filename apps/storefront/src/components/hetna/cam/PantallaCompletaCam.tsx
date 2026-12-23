@@ -53,7 +53,7 @@ export function alternarCompleta() {
   }
 }
 
-export function GuardiaPantallaCompleta() {
+export function GuardiaPantallaCompleta({ sinPestanita = false }: { sinPestanita?: boolean }) {
   const t = useT()
   const completa = usePantallaCompleta()
 
@@ -85,7 +85,7 @@ export function GuardiaPantallaCompleta() {
     }
   }, [])
 
-  if (!completa) return null
+  if (!completa || sinPestanita) return null
   return (
     <button
       type="button"
