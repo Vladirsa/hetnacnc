@@ -13,6 +13,7 @@ import { materialReferencia } from "@/lib/generador/hojasFabricar"
 import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/generador/presupuestoMueble"
 
 import { Titulo } from "./PiezasUi"
+import { PrecioCliente } from "./PrecioCliente"
 import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
@@ -138,6 +139,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
           <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
+      <PrecioCliente material={totalCosto(renglones)} />
     </section>
   )
 }
