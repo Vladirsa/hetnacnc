@@ -79,6 +79,19 @@ export function perfilInicial(d: DatosCuenta) {
   return perfil
 }
 
+// Dos talleres pueden llamarse igual ("Láser Mérida"), pero Mercur no acepta dos
+// tiendas con el mismo nombre: la cuenta no se creaba y al taller sólo se le
+// decía "Recibimos tu registro". Se prueba con su ciudad y luego con un número;
+// el nombre lo puede cambiar después en su panel.
+export function nombresPosibles(nombre: string, ciudad?: string): string[] {
+  const lista = [nombre]
+  if (ciudad && !nombre.toLowerCase().includes(ciudad.toLowerCase())) lista.push(`${nombre} ${ciudad}`)
+  const base = lista[lista.length - 1]
+  for (let i = 2; i <= 6; i++) lista.push(`${base} ${i}`)
+  return lista
+}
+const nombreOcupado = (e: unknown) => /seller with (name|handle)\b.*already exists/i.test(String((e as Error)?.message || ""))
+
 export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<ResultadoCuenta> {
   const { auth, tiendas, crearCuenta } = deps
   const email = d.email
@@ -104,14 +117,14 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
 
   const perfil = perfilInicial(d)
   const [nombre, ...apellidos] = (d.contacto || "").split(/\s+/).filter(Boolean)
-  try {
-    const tienda = await crearCuenta({
+  const crear = (nombreTienda: string) =>
+    crearCuenta({
       auth_identity_id: identidadId,
       member_email: email,
       first_name: nombre || undefined,
       last_name: apellidos.join(" ") || undefined,
       seller: {
-        name: d.nombre_taller,
+        name: nombreTienda,
         email,
         currency_code: "mxn",
         metadata: {
@@ -122,7 +135,15 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
         },
       },
     })
-    return { estado: "creada", seller_id: tienda.id }
+  try {
+    const nombres = nombresPosibles(d.nombre_taller, d.ciudad)
+    for (let i = 0; ; i++) {
+      try {
+        return { estado: "creada", seller_id: (await crear(nombres[i])).id }
+      } catch (e) {
+        if (!nombreOcupado(e) || i === nombres.length - 1) throw e
+      }
+    }
   } catch (e) {
     // Sin tienda, el acceso recién creado estorbaría (el taller no podría
     // registrarse después con ese correo): se borra.

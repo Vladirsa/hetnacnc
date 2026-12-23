@@ -29,6 +29,7 @@ import { MercurModules } from "@mercurjs/types"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { STORE_URL, VENDOR_URL, boton, esc, fila, marco } from "./licitacion"
 import { sendEmail } from "./resend"
+import { folioInteres } from "./trabajo-interes"
 import { secretoLigas } from "./secreto-ligas"
 
 export const ALTA_DESDE = () => new Date(process.env.ALTA_TALLER_DESDE || "2026-11-02T00:00:00Z")
@@ -118,6 +119,13 @@ export async function mandarConfirmacion(t: TallerAlta) {
   if (!t.email) return { sent: false, reason: "el taller no tiene correo" }
   const ligaConfirmar = liga("confirmar", t.id, VIGENCIA_CONFIRMAR_DIAS, t.email)
   if (!ligaConfirmar) return { sent: false, reason: "falta el secreto para firmar la liga (BAJA_SECRET)" }
+  // Con el alta automática (lib/aprobar-taller.ts) queda activo al confirmar: antes
+  // el correo decía "en menos de un día hábil" y el taller se quedaba esperando.
+  const folio = folioInteres(t.metadata?.trabajo_interes)
+  const despues =
+    process.env.ALTA_AUTOMATICA === "false"
+      ? "Después revisamos tu taller y te avisamos por correo cuando puedas publicar (normalmente en menos de un día hábil)."
+      : `Al confirmar, tu taller queda activo en ese momento${folio ? ` y te llevamos a cotizar el trabajo ${folio}` : ""}.`
   if (!puedeEnviar(`confirmar:${t.id}`)) return { sent: false, reason: "ya se mandó hace menos de un minuto" }
   return sendEmail({
     to: t.email,
@@ -126,7 +134,7 @@ export async function mandarConfirmacion(t: TallerAlta) {
       "Confirma tu correo",
       `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">Hola: recibimos el registro de <strong>${esc(t.name || "tu taller")}</strong> en HETNA CNC. Para seguir, confirma que este correo es tuyo:</p>` +
         boton("Confirmar mi correo", ligaConfirmar) +
-        `<p style="margin:16px 0 0;color:#6B6A63;font-size:13px;line-height:1.5">Después revisamos tu taller y te avisamos por correo cuando puedas publicar (normalmente en menos de un día hábil). La liga sirve ${VIGENCIA_CONFIRMAR_DIAS} días. Si tú no te registraste, ignora este correo.</p>`
+        `<p style="margin:16px 0 0;color:#6B6A63;font-size:13px;line-height:1.5">${despues} La liga sirve ${VIGENCIA_CONFIRMAR_DIAS} días. Si tú no te registraste, ignora este correo.</p>`
     ),
   })
 }

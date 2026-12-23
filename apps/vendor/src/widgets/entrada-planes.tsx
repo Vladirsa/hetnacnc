@@ -1,11 +1,12 @@
 // @ts-nocheck
 // Página de entrada del panel de vendedor: planes y comisiones de HETNA y la
-// casilla para aceptar los Términos para vendedores. Sin la casilla marcada no
-// se puede entrar. La aceptación se registra en el servidor (versión, fecha e
-// IP) en cuanto entra al panel (lib/requisitos.tsx), y se vuelve a pedir sólo
-// cuando cambia la versión de los términos.
+// casilla para aceptar los Términos para vendedores. La casilla no impide entrar
+// (un taller que ya los aceptó en otro equipo no tiene por qué marcarla otra
+// vez): el servidor los exige para publicar y cotizar (lib/requisitos-vendedor.ts).
+// Si la marca, la aceptación se registra en el servidor (versión, fecha e IP) en
+// cuanto entra al panel (lib/requisitos.tsx).
 import { T } from "../lib/idioma"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { defineWidgetConfig } from "@mercurjs/dashboard-sdk"
 
 import { LLAVE_TERMINOS } from "../lib/requisitos"
@@ -39,7 +40,6 @@ function IconoRed({ red }: { red: string }) {
 function EntradaPlanes() {
   const [datos, setDatos] = useState(null)
   const [acepto, setAcepto] = useState(false)
-  const [aviso, setAviso] = useState(false)
   const [abierto, setAbierto] = useState(true)
   // Entrar con Google, Facebook o LinkedIn (sólo las redes con llaves en el servidor)
   const [redes, setRedes] = useState<string[]>([])
@@ -50,9 +50,6 @@ function EntradaPlanes() {
       return ""
     }
   })
-  const caja = useRef<HTMLDivElement>(null)
-  const aceptado = useRef(false)
-  aceptado.current = acepto
 
   useEffect(() => {
     fetch("/api/hetna-planes")
@@ -74,24 +71,8 @@ function EntradaPlanes() {
       .catch(() => setRedes([]))
   }, [])
 
-  // Sin la casilla no se manda el formulario de entrada (también con Enter)
-  useEffect(() => {
-    const alEnviar = (ev: Event) => {
-      const form = ev.target as HTMLFormElement
-      if (!form?.querySelector?.('input[type="password"]')) return
-      if (aceptado.current) return
-      ev.preventDefault()
-      ev.stopImmediatePropagation()
-      setAviso(true)
-      caja.current?.scrollIntoView({ behavior: "smooth", block: "center" })
-    }
-    window.addEventListener("submit", alEnviar, true)
-    return () => window.removeEventListener("submit", alEnviar, true)
-  }, [])
-
   const cambiar = (v: boolean) => {
     setAcepto(v)
-    setAviso(false)
     try {
       if (v && datos?.terminos_version) localStorage.setItem(LLAVE_TERMINOS, datos.terminos_version)
       if (!v) localStorage.removeItem(LLAVE_TERMINOS)
@@ -103,7 +84,7 @@ function EntradaPlanes() {
   const academia = datos?.grupos?.find((g) => g.id === "academia")
 
   return (
-    <div ref={caja} style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
       <label
         style={{
           display: "flex",
@@ -111,8 +92,7 @@ function EntradaPlanes() {
           alignItems: "flex-start",
           padding: 12,
           borderRadius: 10,
-          border: `1.5px solid ${aviso ? "#DC2626" : "#E4E4E7"}`,
-          background: aviso ? "#FEF2F2" : "transparent",
+          border: "1.5px solid #E4E4E7",
           fontSize: 13,
           lineHeight: 1.45,
           cursor: "pointer",
@@ -129,7 +109,6 @@ function EntradaPlanes() {
             <T>Aviso de privacidad</T>
           </a>
           .
-          {aviso && <strong style={{ display: "block", color: "#B91C1C", marginTop: 4 }}><T>Marca la casilla para entrar.</T></strong>}
         </span>
       </label>
 
@@ -233,7 +212,10 @@ function EntradaPlanes() {
 }
 
 export const config = defineWidgetConfig({
-  zone: "login.after",
+  // El ".after" doble es a propósito: Mercur 2.3.6 pide en la entrada la zona
+  // "login.after" completa, pero su registro le quita el último tramo a lo que se
+  // escribe aquí. Con "login.after" este recuadro no salía nunca.
+  zone: "login.after.after",
 })
 
 export default EntradaPlanes

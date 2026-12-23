@@ -5,9 +5,11 @@
 // El GET no confirma a propósito: los antivirus del correo abren las ligas
 // solos y con eso un taller quedaba confirmado y aprobado con correo ajeno.
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { avisarAdmin, avisarAdminAltaAutomatica, firmaConfirmacion, marcarConfirmado, servicioTalleres } from "../../../../lib/alta-taller"
 import { altaAutomatica, aprobarTaller } from "../../../../lib/aprobar-taller"
+import { trabajoDeInteres } from "../../../../lib/trabajo-interes"
 
 const leer = async (req: MedusaRequest, d: Record<string, unknown>) => {
   const id = String(d.s || "")
@@ -24,11 +26,15 @@ const leer = async (req: MedusaRequest, d: Record<string, unknown>) => {
   return firma ? { id, t, firma } : null
 }
 
+// Si se registró por un trabajo que sigue abierto, la página lo lleva a cotizarlo
+const trabajoDe = (req: MedusaRequest, t: { metadata?: Record<string, unknown> | null }) =>
+  trabajoDeInteres(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), t.metadata)
+
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const r = await leer(req, (req.query || {}) as Record<string, unknown>)
   if (!r) return res.status(400).json({ ok: false, motivo: "liga" })
   // "ya" es que este taller abrió antes la liga (no los talleres de antes, que nunca confirmaron)
-  res.json({ ok: true, ya: r.t.metadata?.correo_confirmado === true, aprobado: r.t.status === "open" })
+  res.json({ ok: true, ya: r.t.metadata?.correo_confirmado === true, aprobado: r.t.status === "open", trabajo: await trabajoDe(req, r.t) })
 }
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
@@ -63,5 +69,5 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       }
     }
   }
-  res.json({ ok: true, ya: !primeraVez, aprobado: t.status === "open" })
+  res.json({ ok: true, ya: !primeraVez, aprobado: t.status === "open", trabajo: await trabajoDe(req, t) })
 }

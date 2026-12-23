@@ -76,8 +76,8 @@ export function AvisoRequisitos() {
       }}
     >
       <span style={{ fontSize: 14 }}>
-        <strong>Activa tu cuenta:</strong> {texto} Toma un minuto; el cargo de ${e.monto_verificacion || 10} de la tarjeta se devuelve
-        al momento.
+        <strong>Activa tu cuenta:</strong> {texto} Toma un minuto;{" "}
+        {e.metodos?.stripe ? "verificar la tarjeta no tiene costo." : `el cargo de $${e.monto_verificacion || 10} de la tarjeta se devuelve al momento.`}
       </span>
       <a
         href="/seller/requisitos"

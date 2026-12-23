@@ -215,11 +215,17 @@ export default function FormRegistroTaller() {
       sitio_web: v("sitio_web"),
       // Reclamar un perfil del directorio da 14 días del plan Pro (lib/prueba-reclamo.ts del backend)
       perfil: new URLSearchParams(window.location.search).get("perfil") || undefined,
+      trabajo: folioTrabajo || undefined,
+      acepta_terminos: fd.get("acepta_terminos") === "on",
     })
     if (r.ok) {
       guardadoElegidos.borrar()
       guardadoDom.borrar()
       if (rastreo) trackRegistroTaller(eventoId, fabrica ? servicios : vende)
+      if (r.terminos) {
+        // La entrada del panel (mismo dominio) trae la casilla ya marcada: es la misma aceptación
+        try { localStorage.setItem("hetna_terminos_aceptados", r.terminos) } catch { /* sin almacenamiento: la marca allá */ }
+      }
       setPanel(r.panel)
       setCuenta(r.cuenta)
       setCorreo(v("email").toLowerCase())

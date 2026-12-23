@@ -1,5 +1,9 @@
 "use server"
 
+import { headers } from "next/headers"
+
+import { cabeceraIpCliente } from "@/lib/seguridad/ip-firmada"
+
 // Registro de un taller que quiere unirse a la red (POST /store/talleres-registro).
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
@@ -31,18 +35,28 @@ export type RegistroTallerInput = {
   sitio_web?: string
   /** Perfil del directorio que está reclamando (/talleres/unete?perfil=<slug>): le da 14 días de Pro */
   perfil?: string
+  /** Trabajo abierto por el que se registra (?trabajo=HET-000NN): al confirmar su correo se le lleva a cotizarlo */
+  trabajo?: string
+  /** Marcó la casilla de los Términos para vendedores: queda registrada y el panel no los vuelve a pedir */
+  acepta_terminos?: boolean
 }
 
 export async function registrarTaller(
   entrada: RegistroTallerInput
-): Promise<{ ok: true; panel: string; cuenta: "creada" | "existente" | "pendiente" } | { ok: false; mensaje: string }> {
+): Promise<{ ok: true; panel: string; cuenta: "creada" | "existente" | "pendiente"; terminos?: string } | { ok: false; mensaje: string }> {
   const { rastreo, evento_id, ...input } = entrada
   try {
+    // La IP y el navegador de quien se registra: sin ellos, el tope de registros por
+    // hora contaba para todo el sitio junto y la aceptación de los términos quedaba
+    // con los datos de este servidor.
+    const agente = (await headers()).get("user-agent") || ""
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/talleres-registro`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string,
+        ...(agente ? { "User-Agent": agente } : {}),
+        ...(await cabeceraIpCliente()),
       },
       body: JSON.stringify(input),
     })
@@ -53,7 +67,7 @@ export async function registrarTaller(
       await reportarLeadMeta({ evento: "CompleteRegistration", eventId: evento_id, contenido: "Registro de taller", email: input.email, telefono: input.whatsapp, ciudad: input.ciudad, estado: input.estado_mx })
     }
     const cuenta = ["creada", "existente"].includes(body.cuenta) ? body.cuenta : "pendiente"
-    return { ok: true, panel: body.panel || "/seller", cuenta }
+    return { ok: true, panel: body.panel || "/seller", cuenta, terminos: typeof body.terminos_version === "string" ? body.terminos_version : undefined }
   } catch {
     return { ok: false, mensaje: "No pudimos guardar tu registro. Intenta de nuevo." }
   }

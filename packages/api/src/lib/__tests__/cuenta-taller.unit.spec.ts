@@ -1,4 +1,4 @@
-import { claveValida, crearCuentaTaller, perfilInicial } from "../cuenta-taller"
+import { claveValida, crearCuentaTaller, nombresPosibles, perfilInicial } from "../cuenta-taller"
 
 const base = { email: "taller@ejemplo.com", password: "secreta123", nombre_taller: "Cortes del Bajío", contacto: "Juan Pérez López", whatsapp: "4421234567", ciudad: "Querétaro", estado_mx: "Querétaro", servicios: ["Corte láser"], materiales: ["MDF"] }
 
@@ -45,6 +45,21 @@ describe("cuenta del taller desde /talleres/unete", () => {
     expect(input.seller.metadata.perfil).toEqual({ tipo_cuenta: "taller", ciudad: "Querétaro", estado: "Querétaro", servicios: ["Corte láser"], materiales: ["MDF"] })
     // La contraseña no se guarda en la tienda
     expect(JSON.stringify(input)).not.toContain(base.password)
+  })
+
+  it("otro taller ya se llama igual: se crea con su ciudad, y si no con un número", async () => {
+    const { d, llamadas } = deps()
+    const ocupados = new Set([base.nombre_taller, `${base.nombre_taller} Querétaro`])
+    d.crearCuenta = async (input: any) => {
+      llamadas.crear.push(input)
+      if (ocupados.has(input.seller.name)) throw new Error(`Seller with name: ${input.seller.name}, already exists.`)
+      return { id: "sel_nuevo" }
+    }
+    expect(await crearCuentaTaller(d as any, base)).toEqual({ estado: "creada", seller_id: "sel_nuevo" })
+    expect(llamadas.crear.map((x) => x.seller.name)).toEqual(["Cortes del Bajío", "Cortes del Bajío Querétaro", "Cortes del Bajío Querétaro 2"])
+    expect(llamadas.register).toHaveLength(1)
+    expect(llamadas.borrar).toHaveLength(0)
+    expect(nombresPosibles("Láser Mérida", "Mérida")[1]).toBe("Láser Mérida 2")
   })
 
   it("ya hay taller con ese correo: no toca nada", async () => {

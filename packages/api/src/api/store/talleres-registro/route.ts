@@ -17,6 +17,8 @@ import { getSignedDownloadUrls } from "../../../lib/backblaze"
 import { VENDOR_URL, boton, esClaveDeTaller, esc, fila, marco, nuevoId } from "../../../lib/licitacion"
 import { sendEmail } from "../../../lib/resend"
 import { ipCliente } from "../../../lib/ip-cliente"
+import { TERMINOS_VERSION, aceptarTerminos } from "../../../lib/requisitos-vendedor"
+import { folioInteres } from "../../../lib/trabajo-interes"
 import { CLAVE_MIN, claveValida, crearCuentaTaller, tipoCuenta, type ResultadoCuenta } from "../../../lib/cuenta-taller"
 
 export const T_PROSPECTO = "hetna_taller_prospecto"
@@ -129,6 +131,9 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     perfil: /^[a-z0-9-]{3,120}$/.test(String(b.perfil || "")) ? String(b.perfil) : undefined,
   }
 
+  // Llegó desde la ficha de un trabajo abierto: al confirmar su correo se le lleva a cotizarlo
+  const trabajo = folioInteres(b.trabajo)
+
   // La cuenta del panel, antes de guardar: si el correo ya es de un cliente y
   // la contraseña no es la suya, no se guarda nada y se le pide corregirla.
   let cuenta: ResultadoCuenta | { estado: "pendiente" } = { estado: "pendiente" }
@@ -140,7 +145,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
           tiendas: req.scope.resolve(MercurModules.SELLER) as any,
           crearCuenta: async (input) => (await createSellerAccountWorkflow(req.scope).run({ input: input as any })).result as any,
         },
-        { ...datos, password }
+        { ...datos, password, ...(trabajo ? { metadata: { trabajo_interes: trabajo } } : {}) }
       )
     } catch (e) {
       logger.error(`[talleres-registro] no se pudo crear la cuenta de ${email}: ${(e as Error).message}`)
@@ -153,6 +158,19 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
   const conCuenta = cuenta.estado === "creada" || cuenta.estado === "existente"
 
+  // La casilla de los Términos para vendedores del formulario ya es su aceptación:
+  // queda registrada aquí y el panel no se los vuelve a pedir. Sólo en la cuenta
+  // recién creada (en una que ya existía los acepta quien entre a su panel).
+  let terminos: string | undefined
+  if (cuenta.estado === "creada" && b.acepta_terminos === true) {
+    try {
+      await aceptarTerminos(knex, cuenta.seller_id, { version: TERMINOS_VERSION, ip, agente: String(req.headers["user-agent"] || ""), quien: email })
+      terminos = TERMINOS_VERSION
+    } catch (e) {
+      logger.warn(`[talleres-registro] no se registraron los términos de ${email}: ${(e as Error).message}`)
+    }
+  }
+
   try {
     await asegurarTabla(knex)
     const id = nuevoId("tpro")
@@ -163,7 +181,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     // Con la cuenta ya creada el taller sí quedó registrado: no se le pide repetir
     if (!conCuenta) return res.status(500).json({ message: "No pudimos guardar tu registro. Intenta de nuevo en unos minutos." })
   }
-  res.status(201).json({ ok: true, panel: VENDOR_URL, cuenta: cuenta.estado })
+  res.status(201).json({ ok: true, panel: VENDOR_URL, cuenta: cuenta.estado, terminos_version: terminos })
 
   const destino = process.env.HETNA_LEADS_EMAIL
   if (destino) {
