@@ -14,6 +14,7 @@ import { ShieldCheck } from "@medusajs/icons"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 import { LLAVE_TERMINOS, aceptarTerminos, leerRequisitos } from "../../lib/requisitos"
+import { leerTrabajo } from "../../lib/trabajo-pendiente"
 
 export const config: RouteConfig = {
   label: "Activa tu cuenta",
@@ -96,8 +97,16 @@ export default function RequisitosPage() {
   if (error) return <Container className="p-6"><Text className="text-ui-fg-error"><T>{error}</T></Text></Container>
   if (!e) return <Container className="p-6"><Text><T>Cargando…</T></Text></Container>
 
+  // Venía de cotizar un trabajo: en cuanto termina, se le regresa a él
+  const trabajo = leerTrabajo()
   return (
     <div className="flex flex-col gap-3">
+      {e.completo && trabajo && (
+        <Container className="flex flex-wrap items-center justify-between gap-3 p-6">
+          <Text weight="plus"><T>Listo: ya puedes enviar tu precio.</T></Text>
+          <Link to={`/solicitudes?cotizar=${encodeURIComponent(trabajo)}`}><Button><T>Volver al trabajo</T> {/^HET-/.test(trabajo) ? trabajo : ""}</Button></Link>
+        </Container>
+      )}
       <Container className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
