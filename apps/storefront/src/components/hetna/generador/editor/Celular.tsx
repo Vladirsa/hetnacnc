@@ -1,7 +1,7 @@
 "use client"
 
-// Celular: el 3D se queda fijo arriba y debajo se ve una sola cosa a la vez, con estas pestañas.
-// En computadora no cambia nada: los grupos usan lg:contents y se ven todos seguidos.
+// Una sola cosa a la vez, con pestañas. En el celular el 3D se queda fijo arriba y las pestañas
+// van pegadas a él; en computadora van arriba del panel izquierdo (antes todo iba seguido, ~8,500 px).
 import { useEffect, useRef, useState } from "react"
 
 import { duplicar, quitar } from "@/lib/generador/editorTableros"
@@ -13,21 +13,47 @@ export type PestanaCel = "muebles" | "editar" | "material" | "costo" | "fabricar
 
 /** Lo que va en una pestaña del celular. En computadora es como si no estuviera. */
 export function EnCelular({ g, en, className = "", children }: { g: EditorMueble; en: PestanaCel; className?: string; children: React.ReactNode }) {
-  return <div className={`${g.pestanaCel === en ? "flex" : "hidden"} flex-col gap-4 lg:contents ${className}`}>{children}</div>
+  return <div role="tabpanel" data-pestana={en} className={`${g.pestanaCel === en ? "flex" : "hidden"} flex-col gap-4 ${className}`}>{children}</div>
+}
+
+const nombresPestanas = (g: EditorMueble): [PestanaCel, string][] => [
+  ...(g.sinBiblioteca ? [] : [["muebles", g.enfoque === "imagen" ? "Foto" : "Muebles"] as [PestanaCel, string]]),
+  ["editar", "Editar"],
+  ["material", "Material"],
+  ["costo", "Costo"],
+  ["fabricar", "Fabricar"],
+]
+
+/** Computadora: las pestañas arriba del panel, con el costo siempre a la vista. */
+export function PestanasEscritorio({ g }: { g: EditorMueble }) {
+  const { pestanaCel, setPestanaCel, m, costo, pesos } = g
+  return (
+    <div className="sticky top-0 z-[3] -mx-4 -mt-1 hidden flex-col gap-2 bg-[#111722] px-4 pt-1 lg:flex" data-testid="pestanas-escritorio">
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setPestanaCel("costo")} className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#2A3546] hover:bg-[#243045]" data-testid="ver-costo-mueble">
+          Ver costo{m.piezas.length ? `: ${pesos(costo.total)}` : ""}
+        </button>
+        <button type="button" onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]">
+          Ir a descargar →
+        </button>
+      </div>
+      <div role="tablist" aria-label="Qué cambiar" className="flex border-b border-[#1F2937]">
+        {nombresPestanas(g).map(([id, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={pestanaCel === id} onClick={() => setPestanaCel(id)} className={`min-h-[40px] flex-1 border-b-2 px-0.5 text-[12.5px] font-bold ${pestanaCel === id ? "border-[#F07A1A] text-white" : "border-transparent text-[#8A97AB] hover:text-[#C9D2E0]"}`}>
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 const B = "grid min-h-[46px] place-items-center rounded-[10px] bg-[#1C2431] px-2 text-[14px] font-bold text-[#C9D2E0] active:bg-[#243045] disabled:opacity-35"
 
 /** Fila pegada al 3D: qué se ve abajo. */
 export function PestanasCelular({ g }: { g: EditorMueble }) {
-  const { pestanaCel, setPestanaCel, enfoque, sinBiblioteca } = g
-  const lista: [PestanaCel, string][] = [
-    ...(sinBiblioteca ? [] : [["muebles", enfoque === "imagen" ? "Foto" : "Muebles"] as [PestanaCel, string]]),
-    ["editar", "Editar"],
-    ["material", "Material"],
-    ["costo", "Costo"],
-    ["fabricar", "Fabricar"],
-  ]
+  const { pestanaCel, setPestanaCel } = g
+  const lista = nombresPestanas(g)
   const fila = useRef<HTMLDivElement>(null)
   const antes = useRef(pestanaCel)
   useEffect(() => {
