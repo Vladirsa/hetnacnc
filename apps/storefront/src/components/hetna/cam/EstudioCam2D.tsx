@@ -109,7 +109,7 @@ const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
   tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "prisma" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -125,6 +125,7 @@ const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "incrustacion_macho", nombre: "Incrustación: pieza", nota: "Corta la pieza que embona en la caja, con holgura" },
   { id: "planeado", nombre: "Planeado (rectificar la cara)", nota: "Pasadas paralelas sobre toda el área: cama de sacrificio o tablón" },
   { id: "chaflan", nombre: "Chaflán", nota: "Bisel en la orilla con fresa en V, del ancho que pidas" },
+  { id: "prisma", nombre: "Prisma (letras con lomo)", nota: "Letras y figuras en relieve con lomo afilado, talladas con fresa en V" },
 ]
 const OPS_LASER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "laser_corte", nombre: "Corte", nota: "Corta los contornos cerrados" },
@@ -183,6 +184,8 @@ type Op = {
   // grabado en V: vaciar antes el fondo plano con una fresa recta de este diámetro
   vFondo?: boolean
   diamFondo?: string
+  // prisma: bajar lo justo para que el lomo cierre afilado (apagado = la profundidad capturada)
+  prismaCompleto?: boolean
   // roscado
   paso: string
   roscaIzq: boolean
@@ -214,7 +217,7 @@ const CON_ACABADO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustac
 const CON_PESTANAS: TipoOp[] = ["corte", "fuera", "incrustacion_macho"]
 const CON_ALIVIO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra"]
 /** Operaciones que trabajan con fresa en V */
-const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan"
+const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan" || t === "prisma"
 const sinCero = (v?: number) => (v && v > 0 ? String(v) : "")
 
 /** Quita el rótulo de material (se lee, no se maquina). Devuelve el mismo dibujo si no lo trae. */
@@ -225,9 +228,9 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   id: `op${++contador}`,
   tipo,
   capa: "",
-  diametro: esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
+  diametro: tipo === "prisma" ? "20" : esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
   angulo: "90",
-  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
+  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" || tipo === "prisma" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
   numPestanas: "4",
   largoPestana: "6",
@@ -268,9 +271,10 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   cara: "A",
   vFondo: false,
   diamFondo: "6",
+  prismaCompleto: true,
 })
 
-type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number }
+type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number; prisma?: { profundidad: number; trazo_mm: number } }
 type Plan = {
   operaciones: OpPlan[]
   largo_corte_mm: number
@@ -742,6 +746,7 @@ export function EstudioCam2D() {
         ...(o.tipo === "planeado" ? { angulo_pasadas: numero(o.anguloPasadas ?? "0") || 0, pasar_borde: o.pasarBorde !== false } : {}),
         ...(o.tipo === "chaflan" ? { ancho_chaflan: numero(o.anchoChaflan ?? "2") || 2, punta_afuera: Math.max(0, numero(o.puntaAfuera ?? "0") || 0) } : {}),
         ...(o.registro ? { registro: true } : {}),
+        ...(o.tipo === "prisma" ? { prisma_completo: o.prismaCompleto !== false } : {}),
         ...(o.tipo === "grabado_v" && o.vFondo ? { fresa_desbaste: Math.min(30, Math.max(1, numero(o.diamFondo ?? "6") || 6)) } : {}),
         ...(o.tipo === "roscado" ? { paso: numero(o.paso) || 0, rosca_izquierda: o.roscaIzq, rosca_exterior: o.roscaExt } : {}),
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
@@ -1486,7 +1491,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                     </Select>
                     <div className="grid grid-cols-2 gap-2">
                       <CampoNum etiqueta={esV(o.tipo) ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
-                      {o.tipo !== "chaflan" && <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
+                      {o.tipo !== "chaflan" && !(o.tipo === "prisma" && o.prismaCompleto !== false) && <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
                       {esV(o.tipo) && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
                     </div>
                     {!esV(o.tipo) && o.largoCorte > 0 && numero(o.profundidad) > o.largoCorte && (
@@ -1502,6 +1507,17 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                           <T>{o.vFondo
                             ? "Primero la fresa recta vacía el centro hasta la profundidad máxima; después la V hace las paredes y los rincones donde la recta no cupo. Son dos herramientas: el programa pide el cambio."
                             : "En letras y figuras anchas la V sola deja surcos en el fondo. Enciéndelo para que el fondo quede plano."}</T>
+                        </span>
+                      </>
+                    )}
+                    {o.tipo === "prisma" && (
+                      <>
+                        <Interruptor etiqueta="Prisma completo (lomo afilado)" activo={o.prismaCompleto !== false} cambiar={(v) => cambiarOp(i, { prismaCompleto: v })} />
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                          <T>{o.prismaCompleto !== false
+                            ? "El programa mide el trazo más ancho de tus letras y baja la V lo justo para que los dos biseles se encuentren en una cresta. La profundidad sale en el resultado."
+                            : "La V baja lo que captures. Si es menos de lo necesario, los trazos anchos quedan con la cima plana."}</T>{" "}
+                          <T>La punta de la V sigue la orilla de cada letra: el material de alrededor se rebaja aparte, con un cajeado.</T>
                         </span>
                       </>
                     )}
@@ -1815,6 +1831,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                       <b>{i + 1}.</b> {NOMBRE_OP[o.tipo] || o.nombre}
                       {o.capa && <span className="text-[#8A97AB]"> · <T>{o.capa}</T></span>}
                       <span className="block text-[11px] text-[#8A97AB]"><T>{o.figuras}</T> <T>figura(s)</T></span>
+                      {o.prisma && <span data-testid="nota-prisma" className="block text-[11px] text-[#F7B27A]"><T>la V baja</T> {o.prisma.profundidad} mm · <T>trazo más ancho</T> {o.prisma.trazo_mm} mm</span>}
                     </span>
                     <span className="shrink-0 tabular-nums text-[#C9D2E0]">{reloj(o.minutos)}</span>
                   </li>

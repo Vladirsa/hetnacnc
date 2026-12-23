@@ -48,7 +48,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -68,6 +68,7 @@ NOMBRES = {
     "planeado": "Planeado",
     "chaflan": "Chaflán",
     "v_fondo": "Grabado en V: vaciar el fondo",
+    "prisma": "Prisma",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -1242,6 +1243,52 @@ def op_chaflan(g, polys, diam, angulo, ancho, punta_afuera, espesor, receta, avi
     return hechos, z
 
 
+def medio_ancho_maximo(region, tol: float = 0.01) -> float:
+    """La mitad del trazo más ancho de la figura: lo más que se puede meter la
+    orilla hacia adentro antes de que la figura desaparezca."""
+    if region.is_empty:
+        return 0.0
+    x0, y0, x1, y1 = region.bounds
+    lo, hi = 0.0, max(x1 - x0, y1 - y0) / 2 + 1
+    while hi - lo > tol:
+        mid = (lo + hi) / 2
+        if region.buffer(-mid, join_style=1, quad_segs=6).is_empty:
+            hi = mid
+        else:
+            lo = mid
+    return lo
+
+
+def op_prisma(g, polys, diam, angulo, prof, completo, espesor, receta, avisos):
+    """Letras y figuras en relieve con lomo afilado: la punta de la V sigue la
+    orilla de la figura y sus flancos tallan un bisel hacia adentro. Con
+    `completo` baja justo lo necesario para que los dos biseles del trazo más
+    ancho se encuentren en una cresta a ras de la superficie. Devuelve
+    (figuras, profundidad, ancho del trazo más ancho)."""
+    region = _region(polys)
+    if region.is_empty:
+        return 0, 0.0, 0.0
+    t = _tan_v(angulo)
+    medio = medio_ancho_maximo(region)
+    z = medio / t if completo else prof
+    if z > espesor - 0.5:
+        avisos.append(f"Prisma: para cerrar el lomo del trazo más ancho ({2 * medio:.1f} mm) la V bajaría {z:.1f} mm, casi todo el espesor ({espesor:g} mm). Se limitó a {max(0.5, espesor - 0.5):g} mm: ese trazo queda con la cima plana. Usa una V más abierta o un material más grueso.")
+        z = max(0.5, espesor - 0.5)
+    if z * t > diam / 2 + 1e-6:
+        avisos.append(f"Prisma: a {z:.1f} mm de fondo el bisel mide {z * t:.1f} mm y no cabe en una V de Ø{diam:g} mm: quedaría un escalón en el lomo. Usa una V más ancha.")
+    if not completo and z * t < medio - 0.05:
+        avisos.append(f"Prisma: con {z:g} mm de fondo el trazo más ancho ({2 * medio:.1f} mm) queda con la cima plana. Para que cierre afilado enciende «Prisma completo» ({medio / t:.1f} mm).")
+    hechos = 0
+    for anillo in _anillos(region):
+        if len(anillo) < 2:
+            continue
+        for zz in _profundidades(z, receta["profundidad_pasada"]):
+            _recorrer(g, anillo, zz, receta["avance"] * 0.8, receta["penetracion"])
+        g.subir()
+        hechos += 1
+    return hechos, z, 2 * medio
+
+
 def forma_incrustable(polys, r: float, holgura: float):
     """La figura tal como la deja una fresa de radio r al vaciarla (esquinas
     interiores redondeadas), reducida por la holgura: es la pieza que embona."""
@@ -1913,6 +1960,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         herramientas_t: list = []  # (herramienta, número T) con cambiador automático
         resumen = []
         for i, op in enumerate(ops, 1):
+            nota_prisma = None  # profundidad que calculó el prisma, para mostrarla en el resultado
             tipo = str(op.get("tipo", ""))
             if tipo not in TIPOS_ROUTER | TIPOS_LASER | TIPOS_PLASMA:
                 avisos.append(f"Operación {i}: tipo desconocido, se omitió.")
@@ -1932,7 +1980,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if tipo in TIPOS_ROUTER:
                 diam = float(op.get("diametro", 6))
                 # las fresas de planear y las V anchas pasan de los 30 mm de una fresa común
-                diam_max = 80 if tipo in ("planeado", "chaflan") else 30
+                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma") else 30
                 if not (0.1 <= diam <= diam_max):
                     return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", f"Captúralo en mm, entre 0.1 y {diam_max}.")
                 # Para la simulación del material quitado (leer-gcode.ts)
@@ -1983,11 +2031,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):
                     largo_filo = 0
-                if tipo not in ("grabado_v", "chaflan") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
+                if tipo not in ("grabado_v", "chaflan", "prisma") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
                     avisos.append(f"{nombre}: la profundidad ({prof:g} mm) es mayor que el largo de corte de la fresa ({largo_filo:g} mm): el zanco rozaría el material. Usa una fresa de filo más largo.")
                 # La herramienta es el diámetro y si es recta o en V (no las
                 # rpm: una recta de 8 y una V de 12 giran igual en la tabla).
-                en_v = tipo in ("grabado_v", "chaflan")
+                en_v = tipo in ("grabado_v", "chaflan", "prisma")
                 herramienta = (round(diam, 3), "v", float(op.get("angulo", 90))) if en_v else (round(diam, 3), "recta")
                 try:
                     num_t = int(op.get("numero") or 0)
@@ -2107,6 +2155,12 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if not (math.isfinite(r_des) and 0 <= r_des <= 15):
                         return error("entrada_invalida", f"Operación {i}: el diámetro de la fresa de desbaste no es válido.", "Captúralo en mm, entre 1 y 30, o deja apagado el vaciado del fondo.")
                     figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos, r_des)
+                elif tipo == "prisma":
+                    completo = bool(op.get("prisma_completo", True))
+                    figuras, z_pr, ancho_pr = op_prisma(g, polys, diam, float(op.get("angulo", 90)), prof, completo, espesor, receta, avisos)
+                    if figuras:
+                        g.c(f"Prisma: la V baja {z_pr:.3f} mm; trazo mas ancho {ancho_pr:.2f} mm")
+                        nota_prisma = {"profundidad": round(z_pr, 2), "trazo_mm": round(ancho_pr, 2)}
                 elif tipo == "v_fondo":
                     figuras = op_fondo_v(g, polys, float(op.get("angulo", 90)), diam / 2, prof, receta, traslape, avisos)
                 else:
@@ -2131,6 +2185,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 "figuras": figuras,
                 "largo_mm": round(g.corte - antes[0], 1),
                 "minutos": round(g.minutos - antes[1], 2),
+                **({"prisma": nota_prisma} if nota_prisma else {}),
             })
         g.subir()
         if refri_actual:
