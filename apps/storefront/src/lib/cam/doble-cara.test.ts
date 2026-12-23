@@ -73,3 +73,44 @@ test("avisa cuando el origen no se mide sobre el tablero o el cero Z cambia entr
   expect(avisosDobleCara({ origenSobre: "tablero", ancho: 600, alto: 400 })).toEqual([])
   expect(avisosDobleCara({ origenSobre: "tablero", ancho: 600, alto: 400, ceroZ: "superficie", ceroZB: "cama" }).length).toBe(1)
 })
+
+// ---- barrenos de registro ----
+import { avisosRegistro, barrenosDeRegistro, CAPA_REGISTRO, conRegistro } from "./doble-cara"
+
+const CAJA = { x0: 10, y0: 20, ancho: 100, alto: 60 }
+const OPC = { margen: 15, asimetria: 10 }
+
+test("los barrenos quedan sobre el eje de volteo: al voltear caen en el mismo lugar", () => {
+  const h = barrenosDeRegistro(CAJA, "horizontal", OPC)
+  expect(h).toEqual([[60, 5], [60, 105]]) // x = centro de la pieza; abajo a 15 mm, arriba a 15 + 10 mm
+  // reflejar X sobre el centro de la pieza (x = 60) los deja donde estaban
+  expect(h.map(([x, y]) => [2 * 60 - x, y])).toEqual(h)
+  const v = barrenosDeRegistro(CAJA, "vertical", OPC)
+  expect(v).toEqual([[-5, 50], [135, 50]])
+  expect(v.map(([x, y]) => [x, 2 * 50 - y])).toEqual(v)
+})
+
+test("son asimétricos: volteado al revés ya no coinciden", () => {
+  const h = barrenosDeRegistro(CAJA, "horizontal", OPC)
+  const alReves = h.map(([x, y]) => [x, 2 * 50 - y]) // volteo por el otro eje (o media vuelta)
+  for (const p of alReves) expect(h).not.toContainEqual(p)
+})
+
+test("el dibujo de la cara B lleva los barrenos en el mismo lugar que el de la cara A", () => {
+  const centros = barrenosDeRegistro(cajaDe(L)!, "horizontal", OPC)
+  const a = conRegistro(L, centros, 6)
+  const b = conRegistro(reflejarDibujo(L, "horizontal"), centros, 6)
+  const reg = (d: Dibujo) => d.trazos.filter((t) => t.capa === CAPA_REGISTRO)
+  expect(reg(a).length).toBe(2)
+  expect(reg(b)).toEqual(reg(a))
+  expect(cajaDe({ ...a, trazos: reg(a).slice(0, 1) })!.ancho).toBeCloseTo(6, 6)
+  expect(conRegistro(a, centros, 6).trazos.length).toBe(a.trazos.length) // no se duplican
+})
+
+test("avisa si un barreno cae fuera del tablero", () => {
+  const centros = barrenosDeRegistro(CAJA, "horizontal", OPC)
+  const base = { origenSobre: "tablero" as const, ancho: 600, alto: 400 }
+  expect(avisosRegistro(CAJA, centros, 6, { ...base, piezaX: 50, piezaY: 30 })).toEqual([])
+  expect(avisosRegistro(CAJA, centros, 6, { ...base, piezaX: 50, piezaY: 5 }).length).toBe(1) // el de abajo quedaría en Y = -10
+  expect(avisosRegistro(CAJA, centros, 6, {}).length).toBe(1) // sin tablero: recuerda dejar material
+})

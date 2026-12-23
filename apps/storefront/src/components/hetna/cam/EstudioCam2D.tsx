@@ -46,7 +46,7 @@ import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCot
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
-import { avisosDobleCara, cajaDe, ceroZDeCara, opsDeCara, proyectoDeCaraB, reflejarDibujo, NOMBRE_VOLTEO, type Cara } from "@/lib/cam/doble-cara"
+import { avisosDobleCara, cajaDe, ceroZDeCara, opsDeCara, proyectoDeCaraB, reflejarDibujo, NOMBRE_VOLTEO, avisosRegistro, barrenosDeRegistro, conRegistro, CAPA_REGISTRO, type Cara } from "@/lib/cam/doble-cara"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
 
@@ -178,6 +178,8 @@ type Op = {
   puntaAfuera?: string
   // doble cara: en cuál se hace (sin dato = cara A)
   cara?: "A" | "B"
+  // barrenos de registro de la doble cara: los pone el programa y pueden entrar en la cama
+  registro?: boolean
   // roscado
   paso: string
   roscaIzq: boolean
@@ -363,11 +365,24 @@ export function EstudioCam2D() {
   const [caraElegida, setCara] = useState<Cara>("A")
   const cara: Cara = dobleCara ? caraElegida : "A"
   const volteo = proyectoBase.volteo ?? "horizontal"
-  const dibujo = useMemo(() => (cara === "B" && dibujoCaraA ? reflejarDibujo(dibujoCaraA, volteo) : dibujoCaraA), [cara, dibujoCaraA, volteo])
+  // Barrenos de registro: dos agujeros sobre el eje de volteo que entran en la cama; con pernos ahí el
+  // tablero volteado queda en su lugar y NO se vuelve a poner el cero X/Y (la pieza no cambia de orilla).
+  const [registro, setRegistro] = useState({ on: false, diametro: "6", margen: "15", cama: "10" })
+  const registroOn = dobleCara && registro.on
+  const cajaPieza = useMemo(() => (dibujoCaraA ? cajaDe(dibujoCaraA) : null), [dibujoCaraA])
+  const diamRegistro = Math.min(20, Math.max(2, numero(registro.diametro) || 6))
+  const centrosRegistro = useMemo(
+    () => (registroOn && cajaPieza ? barrenosDeRegistro(cajaPieza, volteo, { margen: Math.min(300, Math.max(diamRegistro, numero(registro.margen) || 15)), asimetria: 10 }) : []),
+    [registroOn, cajaPieza, volteo, registro.margen, diamRegistro]
+  )
+  const dibujo = useMemo(() => {
+    const d = cara === "B" && dibujoCaraA ? reflejarDibujo(dibujoCaraA, volteo) : dibujoCaraA
+    return d && centrosRegistro.length ? conRegistro(d, centrosRegistro, diamRegistro) : d
+  }, [cara, dibujoCaraA, volteo, centrosRegistro, diamRegistro])
   const proyecto = useMemo(() => {
-    const c = cara === "B" && dibujoCaraA ? cajaDe(dibujoCaraA) : null
+    const c = cara === "B" && !registroOn && dibujoCaraA ? cajaDe(dibujoCaraA) : null
     return c ? proyectoDeCaraB(proyectoBase, c, volteo) : proyectoBase
-  }, [cara, dibujoCaraA, proyectoBase, volteo])
+  }, [cara, dibujoCaraA, proyectoBase, volteo, registroOn])
   const origenXY = proyecto.origenXY ?? "ai"
   const ceroZ = ceroZDeCara(proyecto, cara)
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [], materiales: [] })
@@ -458,10 +473,19 @@ export function EstudioCam2D() {
   const cajaDibujo = useMemo(() => {
     if (!dibujo) return null
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-    for (const t of dibujo.trazos) for (const [x, y] of t.pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    // la caja es la de la pieza: los barrenos de registro no cuentan para el origen
+    for (const t of dibujo.trazos) if (t.capa !== CAPA_REGISTRO) for (const [x, y] of t.pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
     return Number.isFinite(x0) ? { x0, y0, ancho: x1 - x0, alto: y1 - y0 } : null
   }, [dibujo])
-  const absoluta: [number, number] | undefined = sobreTablero && cajaDibujo ? referenciaAbsoluta(cajaDibujo, proyecto) : undefined
+  // Punto del dibujo que queda en (0,0). Sin «mover al origen», una cara B o un dibujo con registro se
+  // mandan ya armados y conservan sus coordenadas ([0,0] = no mover nada).
+  const absoluta: [number, number] | undefined = !cajaDibujo
+    ? undefined
+    : !(origen || esSVG)
+      ? (cara === "B" || registroOn ? [0, 0] : undefined)
+      : sobreTablero || registroOn
+        ? referenciaAbsoluta(cajaDibujo, proyecto)
+        : undefined
   const avisosDelTablero = sobreTablero && cajaDibujo ? avisosTablero(cajaDibujo, proyecto) : []
 
   // Máquinas y fresas guardadas: de la cuenta o, sin sesión, del navegador
@@ -517,7 +541,7 @@ export function EstudioCam2D() {
     setGcode(null)
   }, [maquina.tipo, espesor])
 
-  const capas = useMemo(() => (dibujo ? [...new Set(dibujo.trazos.map((t) => t.capa || "0"))].sort() : []), [dibujo])
+  const capas = useMemo(() => (dibujo ? [...new Set(dibujo.trazos.filter((t) => t.capa !== CAPA_REGISTRO).map((t) => t.capa || "0"))].sort() : []), [dibujo])
 
   const abrir = async (f?: File | null) => {
     if (!f) return
@@ -632,7 +656,11 @@ export function EstudioCam2D() {
   }
 
   // en doble cara sólo se calculan las operaciones de la cara elegida; el resultado se lee contra esta lista
-  const opsCara = dobleCara ? opsDeCara(ops, cara) : ops
+  // con registro, el programa de la cara A empieza barrenando los dos agujeros (antes de soltar nada)
+  const opRegistro: Op | null = registroOn && cara === "A"
+    ? { ...nuevaOp("barrenado", espesor), id: "registro", capa: CAPA_REGISTRO, diametro: String(diamRegistro), profundidad: String((numero(espesor) || 0) + Math.min(25, Math.max(3, numero(registro.cama) || 10))), registro: true }
+    : null
+  const opsCara = dobleCara ? [...(opRegistro ? [opRegistro] : []), ...opsDeCara(ops, cara)] : ops
   const cambiarOp = (i: number, cambio: Partial<Op>) => setOps((l) => l.map((o, j) => (j === i ? { ...o, ...cambio } : o)))
   const moverOp = (i: number, d: number) =>
     setOps((l) => {
@@ -654,7 +682,7 @@ export function EstudioCam2D() {
     // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
-    const cuerpo = esSVG || origen || variasCopias || cara === "B" ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
+    const cuerpo = esSVG || origen || variasCopias || cara === "B" || registroOn ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
     // material de tu biblioteca: su tabla de corte viaja con la petición
     const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
     if (esMaterialPropio(material) && !propio) {
@@ -701,6 +729,7 @@ export function EstudioCam2D() {
         ...(o.tipo === "textura" ? { separacion_textura: numero(o.sepTextura) || 5, onda: numero(o.onda) || 30, angulo_textura: numero(o.anguloTextura) || 0 } : {}),
         ...(o.tipo === "planeado" ? { angulo_pasadas: numero(o.anguloPasadas ?? "0") || 0, pasar_borde: o.pasarBorde !== false } : {}),
         ...(o.tipo === "chaflan" ? { ancho_chaflan: numero(o.anchoChaflan ?? "2") || 2, punta_afuera: Math.max(0, numero(o.puntaAfuera ?? "0") || 0) } : {}),
+        ...(o.registro ? { registro: true } : {}),
         ...(o.tipo === "roscado" ? { paso: numero(o.paso) || 0, rosca_izquierda: o.roscaIzq, rosca_exterior: o.roscaExt } : {}),
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
@@ -1215,7 +1244,8 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
           )}
           {!anidarHojas && acomodo?.aviso && <Aviso><T>{acomodo.aviso}</T></Aviso>}
           {avisosDelTablero.map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
-          {dobleCara && avisosDobleCara(proyectoBase).map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
+          {registroOn && cajaPieza && avisosRegistro(cajaPieza, centrosRegistro, diamRegistro, proyectoBase).map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
+          {dobleCara && !registroOn && avisosDobleCara(proyectoBase).map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
           <div className="flex flex-col gap-2 rounded-[10px] border border-[#2B3648] bg-[#0F151E] p-2.5">
             <Interruptor
               etiqueta="Anidar en varias hojas"
@@ -1336,6 +1366,24 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                 <T>Cero Z de esta cara:</T> <b className="text-white"><T>{ceroZ === "cama" ? "cama de la máquina" : "superficie del material"}</T></b><T>{". "}</T>
                 <T>El volteo y el cero Z de la cara B se cambian en «Configuración del material».</T>
               </span>
+              <div data-testid="registro">
+                <Interruptor etiqueta="Barrenos de registro (pernos para alinear las dos caras)" activo={registro.on} cambiar={(v) => { setRegistro((r) => ({ ...r, on: v })); setPlan(null); setGcode(null) }} />
+              </div>
+              {registro.on && (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    <CampoNum etiqueta="Ø del perno" valor={registro.diametro} cambiar={(v) => setRegistro((r) => ({ ...r, diametro: v }))} />
+                    <CampoNum etiqueta="Separación de la pieza" valor={registro.margen} cambiar={(v) => setRegistro((r) => ({ ...r, margen: v }))} />
+                    <CampoNum etiqueta="Entra en la cama" valor={registro.cama} cambiar={(v) => setRegistro((r) => ({ ...r, cama: v }))} />
+                  </div>
+                  <span className="text-[11.5px] leading-snug text-[#C5CEDB]">
+                    <T>{cara === "A"
+                      ? "Este programa empieza barrenando 2 agujeros que atraviesan el tablero y entran en la cama. Usa una fresa o broca del diámetro del perno."
+                      : "Antes de correr este programa: mete los pernos en los 2 agujeros de la cama y ensarta el tablero ya volteado. No muevas el cero X/Y."}</T>{" "}
+                    <T>Los dos van sobre la línea de volteo y a distinta distancia de la pieza: si volteas el tablero al revés, no entran.</T>
+                  </span>
+                </>
+              )}
             </div>
           )}
           {ops.map((o, i) => {

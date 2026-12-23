@@ -43,6 +43,7 @@ from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(__file__))
 from dxf_gcode import error, parametros_de_corte  # noqa: E402
 
+CAPA_REGISTRO = "REGISTRO"  # barrenos de registro de un trabajo a doble cara
 TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
@@ -1858,7 +1859,9 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 avisos.append(f"Operación {i} ({NOMBRES[tipo]}): no es para esta máquina, se omitió.")
                 continue
             capa = op.get("capa")
-            sel = [t for t in trazos if not capa or t.capa == capa]
+            # La capa REGISTRO (barrenos para alinear las dos caras) sólo la trabaja la operación que la pide:
+            # un «todas las capas» no debe cortarlos como si fueran parte de la pieza.
+            sel = [t for t in trazos if (t.capa == capa if capa else t.capa != CAPA_REGISTRO)]
             polys = _poligonos(sel)
             antes = (g.corte, g.minutos)
             nombre = f"{i}. {NOMBRES[tipo]}"
@@ -1911,7 +1914,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 if alivio not in ("ninguno", "hueso", "t"):
                     alivio = "ninguno"
                 prof = float(op.get("profundidad") or espesor)
-                prof = max(0.05, min(prof, espesor + 2))
+                # los barrenos de registro atraviesan el tablero y entran en la cama para alojar los pernos
+                prof = max(0.05, min(prof, espesor + (30 if op.get("registro") and tipo == "barrenado" else 2)))
                 try:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):

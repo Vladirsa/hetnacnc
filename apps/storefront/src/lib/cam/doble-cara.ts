@@ -73,3 +73,52 @@ export function avisosDobleCara(p: ProyectoCam): string[] {
   if ((p.ceroZ ?? "superficie") !== (p.ceroZB ?? p.ceroZ ?? "superficie")) r.push("El cero Z cambia entre la cara A y la B: vuelve a poner el cero Z después de voltear.")
   return r
 }
+
+// ---------------------------------------------------------------------------------------------
+// BARRENOS DE REGISTRO: dos agujeros que atraviesan el tablero y entran en la cama. Al voltear se
+// meten pernos en los agujeros de la cama y el tablero se ensarta en ellos: queda en su lugar sin
+// volver a poner el cero X/Y.
+//
+// Van SOBRE EL EJE DE VOLTEO (la línea que no se mueve al voltear): así cada agujero del tablero
+// vuelve a caer sobre su mismo agujero de la cama. Un barreno fuera de ese eje caería, volteado,
+// donde no hay perno. Quedan a distinta distancia del centro: si el tablero se voltea al revés
+// (girado media vuelta, o por el otro eje) los agujeros no coinciden y el error se nota antes de cortar.
+// ---------------------------------------------------------------------------------------------
+export const CAPA_REGISTRO = "REGISTRO"
+
+export type OpcionesRegistro = { margen: number; asimetria: number }
+
+/** Centros de los dos barrenos, en las coordenadas del dibujo. `caja` es la de la pieza sola. */
+export function barrenosDeRegistro(caja: Caja, volteo: Volteo, o: OpcionesRegistro): [number, number][] {
+  const cx = caja.x0 + caja.ancho / 2
+  const cy = caja.y0 + caja.alto / 2
+  return volteo === "horizontal"
+    ? [[cx, caja.y0 - o.margen], [cx, caja.y0 + caja.alto + o.margen + o.asimetria]]
+    : [[caja.x0 - o.margen, cy], [caja.x0 + caja.ancho + o.margen + o.asimetria, cy]]
+}
+
+/** El dibujo con los barrenos agregados como círculos en la capa REGISTRO. */
+export function conRegistro(d: Dibujo, centros: [number, number][], diametro: number): Dibujo {
+  const r = diametro / 2
+  const N = 48
+  const circulos = centros.map(([cx, cy]) => ({
+    capa: CAPA_REGISTRO,
+    cerrado: true,
+    pts: Array.from({ length: N }, (_, i) => [cx + r * Math.cos((2 * Math.PI * i) / N), cy + r * Math.sin((2 * Math.PI * i) / N)] as [number, number]),
+  }))
+  return { ...d, trazos: [...d.trazos.filter((t) => t.capa !== CAPA_REGISTRO), ...circulos] }
+}
+
+/** Avisos de los barrenos: si con el origen sobre el tablero alguno cae fuera de él. */
+export function avisosRegistro(caja: Caja, centros: [number, number][], diametro: number, p: ProyectoCam): string[] {
+  const W = Number(p.ancho), H = Number(p.alto)
+  if (p.origenSobre !== "tablero" || !(W > 0 && H > 0)) {
+    return [`Los barrenos de registro van fuera de la pieza: revisa que tu tablero tenga material ahí (${Math.round(Math.max(...centros.map(([x, y]) => Math.max(caja.x0 - x, x - caja.x0 - caja.ancho, caja.y0 - y, y - caja.y0 - caja.alto))) + diametro)} mm más allá de la pieza por el lado más largo).`]
+  }
+  const px = Number(p.piezaX) || 0, py = Number(p.piezaY) || 0
+  const fuera = centros.some(([x, y]) => {
+    const tx = px + (x - caja.x0), ty = py + (y - caja.y0)
+    return tx - diametro < 0 || ty - diametro < 0 || tx + diametro > W || ty + diametro > H
+  })
+  return fuera ? ["Un barreno de registro cae fuera del tablero o pegado a su orilla: centra más la pieza en el tablero, reduce la separación o usa un tablero más grande."] : []
+}
