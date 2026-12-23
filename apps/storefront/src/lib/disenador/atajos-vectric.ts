@@ -38,3 +38,28 @@ export const ATAJOS_VECTRIC: readonly (readonly [string, string])[] = [
   ["Ctrl+S", "Guardar en este navegador"],
   ["Ctrl+O", "Abrir o importar"],
 ]
+
+// ---------------------------------------------------------------------------------------------
+// LETRAS ESTILO VECTRIC (interruptor, apagado de fábrica). Con el interruptor encendido, estas letras
+// hacen lo mismo que en Aspire / VCarve en vez de elegir la herramienta de dibujo del Diseñador.
+export type LetraVectric = "nodos" | "unir" | "agrupar" | "desagrupar" | "girar" | "escalar"
+
+const LETRAS: Record<string, LetraVectric> = { n: "nodos", j: "unir", g: "agrupar", u: "desagrupar", r: "girar", t: "escalar" }
+
+export function letraVectric(e: Tecla, activo: boolean): LetraVectric | null {
+  if (!activo || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null
+  return LETRAS[e.key.toLowerCase()] ?? null
+}
+
+/** ¿Esta letra de herramienta del Diseñador queda ocupada por una letra de Vectric? */
+export const letraCedida = (tecla: string, activo: boolean) => activo && tecla.toLowerCase() in LETRAS && tecla.toLowerCase() !== "n"
+
+/** Para la ayuda: letra → lo que hace con el interruptor encendido. */
+export const LETRAS_VECTRIC: readonly (readonly [string, string])[] = [
+  ["N", "Editar nodos"],
+  ["J", "Unir vectores abiertos"],
+  ["G", "Agrupar"],
+  ["U", "Desagrupar"],
+  ["R", "Girar (abre Transformar)"],
+  ["T", "Escalar (abre Transformar)"],
+]

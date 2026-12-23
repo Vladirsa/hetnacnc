@@ -34,7 +34,7 @@ import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } fro
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
-import { atajoVectric, type AccionVectric } from "@/lib/disenador/atajos-vectric"
+import { LETRAS_VECTRIC, atajoVectric, letraCedida, letraVectric, type AccionVectric, type LetraVectric } from "@/lib/disenador/atajos-vectric"
 import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
 import { formasDeFotoLineas, fotoLineas, type OpcionesFotoLineas } from "@/lib/disenador/fotoLineas"
 import { MAX_PUNTOS_SEMITONO, formasDeSemitono, profundidadDePunto, rejillaSemitono, semitono, type OpcionesSemitono } from "@/lib/disenador/semitono"
@@ -148,7 +148,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 ]
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
-  "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Pincel": "objeto", "Color y regiones": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
+  "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Pincel": "objeto", "Color y regiones": "objeto", "Editar objetos": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Foto tallada (puntos o líneas)": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en rejilla": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
@@ -252,6 +252,9 @@ export function DisenadorVectorial() {
   }, [])
   // Lo que hace cada atajo «como Vectric»; se llena más abajo, cuando ya existen las funciones
   const atajosRef = useRef<Partial<Record<AccionVectric, () => void>>>({})
+  // letras sueltas estilo Vectric (interruptor en el panel Diseño): apagadas de fábrica
+  const [teclasVectric, setTeclasVectric] = useState(false)
+  const letrasRef = useRef<Partial<Record<LetraVectric, () => void>>>({})
   const [pasoSel, setPasoSel] = useState<string | null>(null)
   const [verAlturas, setVerAlturas] = useState(true)
   const [herr, setHerr] = useState<Herramienta>("seleccionar")
@@ -2428,6 +2431,13 @@ export function DisenadorVectorial() {
         setPuntos([])
         return
       }
+      // con el interruptor «Teclas estilo Vectric», N J G U R T hacen lo de Vectric y no eligen herramienta
+      const deVectric = letraVectric(e, teclasVectric)
+      if (deVectric) {
+        e.preventDefault()
+        letrasRef.current[deVectric]?.()
+        return
+      }
       const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === k)
       if (h) {
         setHerr(h.id)
@@ -2583,11 +2593,12 @@ export function DisenadorVectorial() {
     setImanes(new Set(p.imanes))
     setOrto(p.orto)
     setPanelOculto(p.panelOculto)
+    setTeclasVectric(p.teclasVectric)
   }
   useEffect(() => {
     if (!pantallaLista.current) return
-    guardarPantalla(localStorage, { verModo, verAlturas, cuadricula, paso, iman, imanes: [...imanes], orto, panelOculto })
-  }, [verModo, verAlturas, cuadricula, paso, iman, imanes, orto, panelOculto])
+    guardarPantalla(localStorage, { verModo, verAlturas, cuadricula, paso, iman, imanes: [...imanes], orto, panelOculto, teclasVectric })
+  }, [verModo, verAlturas, cuadricula, paso, iman, imanes, orto, panelOculto, teclasVectric])
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
   // copiar / mover / girar tomando un punto como referencia (se toca el punto base y luego el destino)
   const [modoBase, setModoBase] = useState<null | "copiar" | "mover" | "girar">(null)
@@ -2637,6 +2648,14 @@ export function DisenadorVectorial() {
       const k = items.indexOf(document.activeElement as HTMLElement)
       items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1 + (k < 0 ? 1 : 0))) % items.length]?.focus()
     }
+  }
+  letrasRef.current = {
+    nodos: () => { setHerr("nodos"); setPuntos([]) },
+    unir: hacerUnirTol,
+    agrupar,
+    desagrupar,
+    girar: () => { setCinta("transformar"); irASeccion("Selección"); setAviso("Girar: escribe los grados en «Girar» (panel Objeto) o usa «Girar 90°» de la barra.") },
+    escalar: () => { setCinta("transformar"); irASeccion("Selección"); setAviso("Escalar: escribe el ancho o el alto en el panel Objeto. «Mantener proporción» cuida la forma.") },
   }
   atajosRef.current = {
     ver2d: () => setVerModo("2d"),
@@ -2906,7 +2925,7 @@ export function DisenadorVectorial() {
                   <button
                     key={h.id}
                     type="button"
-                    title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
+                    title={`${t(h.nombre)}${letraCedida(h.tecla, teclasVectric) ? "" : ` (${h.tecla})`}${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
                     aria-label={t(h.nombre)}
                     aria-pressed={activa}
                     onClick={() => {
@@ -2920,7 +2939,7 @@ export function DisenadorVectorial() {
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d={h.icono} />
                     </svg>
-                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-80">{h.tecla}</span>
+                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-80">{letraCedida(h.tecla, teclasVectric) ? "" : h.tecla}</span>
                   </button>
                 )
               })}
@@ -3054,13 +3073,13 @@ export function DisenadorVectorial() {
           )}
           {cinta === "vector" && (
             <>
-            <IcoBarra color="#22C55E" titulo="Contorno paralelo" onClick={hacerOffset} disabled={!sel.length} d="M4 4h16v16H4zM8 8h8v8H8z" />
-            <IcoBarra color="#F97316" titulo="Redondear esquinas" onClick={hacerRedondear} disabled={!sel.length} d="M4 20V10a6 6 0 016-6h10" />
+            <IcoBarra color="#22C55E" titulo="Contorno paralelo: abre sus medidas" onClick={() => irASeccion("Contorno paralelo (offset)")} d="M4 4h16v16H4zM8 8h8v8H8z" />
+            <IcoBarra color="#F97316" titulo="Redondear esquinas: abre su medida" onClick={() => irASeccion("Contorno paralelo (offset)")} d="M4 20V10a6 6 0 016-6h10" />
             <IcoBarra color="#06B6D4" titulo="Unir rutas abiertas" onClick={hacerUnirRutas} d="M3 8h7v8H3zM14 8h7v8h-7zM10 12h4" />
             <IcoBarra color="#EC4899" titulo="Reparar" onClick={hacerReparar} d="M14 6l4 4-9 9H5v-4zM12 8l4 4" />
             <IcoBarra color="#A855F7" titulo="Quitar duplicados" onClick={hacerDuplicados} d="M8 8h12v12H8zM4 16V4h12M11 14h6" />
             <IcoBarra color="#F59E0B" titulo="Fraccionar" onClick={hacerFraccionar} d="M4 12h6M14 12h6M12 4v6M12 14v6" />
-            <IcoBarra color="#14B8A6" titulo="Plantilla (stencil)" onClick={hacerStencil} disabled={!sel.length} d="M5 5h14v14H5zM9 9h2v6H9zM13 9h2v2h-2z" />
+            <IcoBarra color="#14B8A6" titulo="Plantilla (stencil): abre sus medidas" onClick={() => irASeccion("Letra de una línea y plantilla (stencil)")} d="M5 5h14v14H5zM9 9h2v6H9zM13 9h2v2h-2z" />
             </>
           )}
           {cinta === "aplicaciones" && (
@@ -3082,7 +3101,6 @@ export function DisenadorVectorial() {
           )}
           {cinta === "vista" && (
             <>
-            <IcoBarra color="#22C55E" titulo="Ver todo (F)" onClick={() => ajustarVista()} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
             <IcoBarra color="#F59E0B" titulo="Elegir todo (Ctrl+A)" onClick={() => setSel(seleccionables.map((x) => x.id))} d="M4 4h16v16H4zM8 12l3 3 5-6" />
             <IcoBarra color="#3B82F6" titulo="Quitar la selección (Esc)" onClick={() => setSel([])} disabled={!sel.length} d="M5 5l14 14M19 5L5 19" />
             <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
@@ -3650,21 +3668,19 @@ export function DisenadorVectorial() {
               </Chip>
             ))}
           </div>
+          <div data-testid="teclas-vectric" className="flex flex-col gap-1">
+            <Casilla activo={teclasVectric} cambiar={setTeclasVectric}>
+              <T>Teclas estilo Vectric</T>
+            </Casilla>
+            <Nota>{teclasVectric ? `${LETRAS_VECTRIC.map(([k, n]) => `${k} = ${t(n)}`).join(" · ")}. ${t("Rectángulo, ranura, polígono, texto y fillet se eligen con clic o con el buscador.")}` : "Apagado: cada letra elige una herramienta de dibujo (R rectángulo, T texto…). Enciéndelo si vienes de Aspire o VCarve."}</Nota>
+          </div>
         </Bloque>
 
         <Bloque titulo="Editar objetos">
           <div className="grid grid-cols-4 gap-1.5">
-            <Icono titulo="Soldar" onClick={hacerSoldar} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
-            <Icono titulo="Restar" onClick={hacerRestar} d="M4 6h12v12H4zM14 10h6v10h-6" />
-            <Icono titulo="Intersectar" onClick={hacerIntersectar} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
-            <Icono titulo="Cerrar vectores" onClick={hacerCerrar} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
-            <Icono titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} d="M3 17l5-8 5 6 5-9 3 4M3 17C6 5 12 19 21 10" />
             <Icono titulo="Repartir a lo ancho" onClick={() => hacerDistribuir("x")} d="M4 6v12M20 6v12M9 9h2v6H9zM13 9h2v6h-2z" />
             <Icono titulo="Repartir a lo alto" onClick={() => hacerDistribuir("y")} d="M6 4h12M6 20h12M9 9h6v2H9zM9 13h6v2H9z" />
-            <Icono titulo="Quitar vectores repetidos" onClick={hacerDuplicados} d="M8 8h11v11H8zM5 5h11M5 5v11M11 11l5 5M16 11l-5 5" />
-            <Icono titulo="Fraccionar vectores" onClick={hacerFraccionar} d="M4 18l5-12M11 6l3 12M16 18l4-12" />
             <Icono titulo="Cortar vectores por el límite (la forma cerrada más grande)" onClick={hacerCortarLimite} d="M4 4h16v16H4zM2 12h20M12 2v20" />
-            <Icono titulo="Reparar vectores (repetidos y uniones)" onClick={hacerReparar} d="M14 4a4 4 0 00-4 5L4 15l3 3 6-6a4 4 0 005-4l-3 1-2-2z" />
             <Icono titulo="Anidar: acomodar las piezas en la hoja" onClick={hacerAnidar} d="M3 3h18v18H3zM6 6h5v7H6zM13 6h5v4h-5zM13 12h5v6h-5zM6 15h5v3H6z" />
           </div>
           <label className="cursor-pointer rounded-[8px] bg-[#1C2431] px-3 py-2 text-center text-[12.5px] font-semibold text-[#7DB4FF] hover:bg-[#2B3648] hover:text-white">
@@ -3955,16 +3971,7 @@ export function DisenadorVectorial() {
                 <Num etiqueta="Girar" valor={giro} sufijo="°" cambiar={setGiro} />
                 <BotonPanel onClick={() => hacerGirar(num(giro) || 0)}>Girar</BotonPanel>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <BotonPanel onClick={() => duplicar()}>Duplicar</BotonPanel>
-                <BotonPanel onClick={() => hacerEspejo("h")}>Espejo ↔</BotonPanel>
-                <BotonPanel onClick={() => hacerEspejo("v")}>Espejo ↕</BotonPanel>
-                <BotonPanel onClick={agrupar}>Agrupar</BotonPanel>
-                <BotonPanel onClick={desagrupar}>Desagrupar</BotonPanel>
-                <BotonPanel onClick={borrarSel} peligro>
-                  Borrar
-                </BotonPanel>
-              </div>
+              <Nota>Duplicar, borrar, agrupar y espejo están en la barra de arriba (pestañas Estándar y Transformar).</Nota>
               <div className="grid grid-cols-1 gap-1.5">
                 <BotonPanel onClick={() => empezarBase("copiar")}>Copiar con punto base</BotonPanel>
                 <BotonPanel onClick={() => empezarBase("mover")}>Mover con punto base</BotonPanel>
@@ -4070,29 +4077,10 @@ export function DisenadorVectorial() {
           <Nota>Si mueves a mano una figura que sigue a otra, vuelve a su lugar. Quita la restricción con la × para soltarla.</Nota>
         </Bloque>
 
-        <Bloque titulo="Alinear">
-          <div className="grid grid-cols-3 gap-1.5">
-            <BotonPanel onClick={() => hacerAlinear("izq")}>Izquierda</BotonPanel>
-            <BotonPanel onClick={() => hacerAlinear("centroH")}>Centro ↔</BotonPanel>
-            <BotonPanel onClick={() => hacerAlinear("der")}>Derecha</BotonPanel>
-            <BotonPanel onClick={() => hacerAlinear("arriba")}>Arriba</BotonPanel>
-            <BotonPanel onClick={() => hacerAlinear("centroV")}>Centro ↕</BotonPanel>
-            <BotonPanel onClick={() => hacerAlinear("abajo")}>Abajo</BotonPanel>
-          </div>
-          <BotonPanel onClick={centrarEnHoja}>Centrar en la hoja</BotonPanel>
-          <Nota>Con una forma se alinea con la hoja; con varias, entre ellas.</Nota>
-        </Bloque>
-
         <Bloque titulo="Combinar">
-          <div className="grid grid-cols-2 gap-1.5">
-            <BotonPanel onClick={hacerSoldar}>Soldar</BotonPanel>
-            <BotonPanel onClick={hacerRestar}>Restar</BotonPanel>
-            <BotonPanel onClick={hacerIntersectar}>Intersectar</BotonPanel>
-            <BotonPanel onClick={hacerExcluir}>Excluir</BotonPanel>
-          </div>
+          <BotonPanel onClick={hacerExcluir}>Excluir</BotonPanel>
           <Nota>Excluir: queda lo que no comparten; donde se traslapan se hace un hueco.</Nota>
-          <BotonPanel onClick={hacerUnirRutas}>Unir rutas abiertas</BotonPanel>
-          <Nota>Restar: a la forma más grande se le quitan las demás.</Nota>
+          <Nota>Soldar, restar, intersectar y unir rutas están en la barra de arriba (pestañas Combinar y Vector). Restar: a la forma más grande se le quitan las demás.</Nota>
         </Bloque>
 
         <Bloque titulo="Copias a lo largo, dividir e inclinar">
@@ -4314,11 +4302,7 @@ export function DisenadorVectorial() {
                 </label>
               </>
             )}
-            <div className="grid grid-cols-2 gap-1.5">
-              <BotonPanel onClick={mandarAlCam}>Ajustar y guardar G-code →</BotonPanel>
-              <BotonPanel onClick={mandarAMaquilar}>Mandar a maquilar</BotonPanel>
-            </div>
-            <Nota>Para elegir fresas, pestañas, máquina y bajar el G-code se abre Maquinar con este mismo dibujo.</Nota>
+            <Nota>Para elegir fresas, pestañas y máquina, y bajar el G-code, usa el botón «Maquinar →» de arriba: abre Maquinar con este mismo dibujo.</Nota>
           </div>
         </Bloque>
 
