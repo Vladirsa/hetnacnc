@@ -109,7 +109,7 @@ const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
   tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -180,6 +180,9 @@ type Op = {
   cara?: "A" | "B"
   // barrenos de registro de la doble cara: los pone el programa y pueden entrar en la cama
   registro?: boolean
+  // grabado en V: vaciar antes el fondo plano con una fresa recta de este diámetro
+  vFondo?: boolean
+  diamFondo?: string
   // roscado
   paso: string
   roscaIzq: boolean
@@ -263,6 +266,8 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   anchoChaflan: "2",
   puntaAfuera: "0",
   cara: "A",
+  vFondo: false,
+  diamFondo: "6",
 })
 
 type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number }
@@ -660,7 +665,14 @@ export function EstudioCam2D() {
   const opRegistro: Op | null = registroOn && cara === "A"
     ? { ...nuevaOp("barrenado", espesor), id: "registro", capa: CAPA_REGISTRO, diametro: String(diamRegistro), profundidad: String((numero(espesor) || 0) + Math.min(25, Math.max(3, numero(registro.cama) || 10))), registro: true }
     : null
-  const opsCara = dobleCara ? [...(opRegistro ? [opRegistro] : []), ...opsDeCara(ops, cara)] : ops
+  // un grabado en V con «vaciar el fondo» son dos trabajos: primero la fresa recta, luego la V
+  const conFondoV = (lista: Op[]): Op[] =>
+    lista.flatMap((o) =>
+      o.tipo === "grabado_v" && o.vFondo
+        ? [{ ...nuevaOp("cajeado", espesor), tipo: "v_fondo" as TipoOp, id: `${o.id}-fondo`, capa: o.capa, cara: o.cara, diametro: String(Math.min(30, Math.max(1, numero(o.diamFondo ?? "6") || 6))), angulo: o.angulo, profundidad: o.profundidad }, o]
+        : [o]
+    )
+  const opsCara = conFondoV(dobleCara ? [...(opRegistro ? [opRegistro] : []), ...opsDeCara(ops, cara)] : ops)
   const cambiarOp = (i: number, cambio: Partial<Op>) => setOps((l) => l.map((o, j) => (j === i ? { ...o, ...cambio } : o)))
   const moverOp = (i: number, d: number) =>
     setOps((l) => {
@@ -730,6 +742,7 @@ export function EstudioCam2D() {
         ...(o.tipo === "planeado" ? { angulo_pasadas: numero(o.anguloPasadas ?? "0") || 0, pasar_borde: o.pasarBorde !== false } : {}),
         ...(o.tipo === "chaflan" ? { ancho_chaflan: numero(o.anchoChaflan ?? "2") || 2, punta_afuera: Math.max(0, numero(o.puntaAfuera ?? "0") || 0) } : {}),
         ...(o.registro ? { registro: true } : {}),
+        ...(o.tipo === "grabado_v" && o.vFondo ? { fresa_desbaste: Math.min(30, Math.max(1, numero(o.diamFondo ?? "6") || 6)) } : {}),
         ...(o.tipo === "roscado" ? { paso: numero(o.paso) || 0, rosca_izquierda: o.roscaIzq, rosca_exterior: o.roscaExt } : {}),
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
@@ -1480,6 +1493,17 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                       <span className="rounded-[8px] bg-[#2a1a0c] px-2.5 py-1.5 text-[12px] leading-snug text-[#F6C79B]">
                         <T>La profundidad es mayor que el largo de corte de esta fresa (</T><T>{o.largoCorte}</T> <T>mm): el zanco rozaría el material.</T>
                       </span>
+                    )}
+                    {o.tipo === "grabado_v" && (
+                      <>
+                        <Interruptor etiqueta="Vaciar el fondo con fresa recta" activo={!!o.vFondo} cambiar={(v) => cambiarOp(i, { vFondo: v })} />
+                        {o.vFondo && <CampoNum etiqueta="Ø de la fresa recta" valor={o.diamFondo ?? "6"} cambiar={(v) => cambiarOp(i, { diamFondo: v })} />}
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                          <T>{o.vFondo
+                            ? "Primero la fresa recta vacía el centro hasta la profundidad máxima; después la V hace las paredes y los rincones donde la recta no cupo. Son dos herramientas: el programa pide el cambio."
+                            : "En letras y figuras anchas la V sola deja surcos en el fondo. Enciéndelo para que el fondo quede plano."}</T>
+                        </span>
+                      </>
                     )}
                     {o.tipo === "planeado" && (
                       <>

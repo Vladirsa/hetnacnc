@@ -48,7 +48,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -67,6 +67,7 @@ NOMBRES = {
     "incrustacion_macho": "Incrustación: pieza",
     "planeado": "Planeado",
     "chaflan": "Chaflán",
+    "v_fondo": "Grabado en V: vaciar el fondo",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -1336,27 +1337,89 @@ def op_cajeado(g, polys, r, prof, receta, traslape, avisos, sobre=0.0, alivio="n
     return hechas
 
 
-def op_grabado_v(g, polys, angulo, prof_max, receta, avisos):
+def _tan_v(angulo: float) -> float:
+    return math.tan(math.radians(max(10, min(150, angulo)) / 2))
+
+
+def fondo_plano_v(polys, angulo, prof_max):
+    """La parte de las figuras donde la V ya llegó a su profundidad máxima: el
+    fondo plano de un grabado en V. Vacío si las figuras son angostas y la V
+    cierra sola en el centro."""
+    region = _region(polys)
+    if region.is_empty:
+        return region
+    return region.buffer(-prof_max * _tan_v(angulo), join_style=1, quad_segs=6)
+
+
+def op_fondo_v(g, polys, angulo_v, r, prof, receta, traslape, avisos):
+    """Vacía con fresa recta el fondo plano de un grabado en V, para que la V
+    sólo tenga que hacer las paredes inclinadas. Deja sin tocar la franja de
+    las paredes: ahí la recta se comería el bisel."""
+    fondo = fondo_plano_v(polys, angulo_v, prof)
+    if fondo.is_empty:
+        avisos.append("Fondo del grabado en V: las figuras son angostas y la V llega al centro sola; no hay fondo plano que vaciar.")
+        return 0
+    partes = list(fondo.geoms) if hasattr(fondo, "geoms") else [fondo]
+    return op_cajeado(g, partes, r, prof, receta, traslape, avisos)
+
+
+def op_grabado_v(g, polys, angulo, prof_max, receta, avisos, r_desbaste=0.0):
     """V-carve aproximado por desfases: la punta va a una distancia d de la
     orilla y a una profundidad d / tan(ángulo/2), así la pared queda justo en
-    la línea. Donde se llega al máximo, se sigue plano."""
+    la línea. Donde se llega al máximo, se sigue plano.
+    Con `r_desbaste` (radio de la fresa recta que ya vació el fondo) la V hace
+    las paredes, una vuelta por el pie de la pared y sólo los rincones del
+    fondo donde la recta no cupo."""
     region = _region(polys)
     if region.is_empty:
         return 0
-    t = math.tan(math.radians(max(10, min(150, angulo)) / 2))
+    t = _tan_v(angulo)
     paso = max(0.15, min(0.6, prof_max * t / 6))
     d = paso / 2
     niveles = 0
+    resto = None  # lo que la fresa recta dejó sin vaciar en el fondo
+    vueltas_planas = 0
+    if r_desbaste > 0:
+        fondo = region.buffer(-prof_max * t, join_style=1, quad_segs=6)
+        if not fondo.is_empty:
+            alcanzado = fondo.buffer(-r_desbaste, join_style=1, quad_segs=6).buffer(r_desbaste + 0.05, join_style=1, quad_segs=6)
+            resto = fondo.difference(alcanzado)
+            resto = resto.buffer(paso, join_style=1, quad_segs=4) if not resto.is_empty and resto.area > 0.05 else Polygon()
+    elif not region.buffer(-(prof_max * t + max(paso, 2 * prof_max * t * 0.7)), join_style=1, quad_segs=4).is_empty:
+        avisos.append("Grabado en V: las figuras son anchas y el fondo se repasa sólo con la V, que deja surcos. Enciende «Vaciar el fondo con fresa recta» para que quede plano.")
     while True:
         z = -min(prof_max, d / t)
         g_ = region.buffer(-d, join_style=1, quad_segs=6)
         if g_.is_empty:
             break
-        for anillo in _anillos(g_):
-            if len(anillo) >= 2:
-                _recorrer(g, anillo, z, receta["avance"] * 0.8, receta["penetracion"])
-        g.subir()
-        niveles += 1
+        en_lo_plano = d / t >= prof_max
+        if resto is not None and en_lo_plano and vueltas_planas >= 1:
+            # el fondo ya lo vació la recta: sólo se repasan los rincones que le quedaron
+            if resto.is_empty:
+                break
+            trabajo = False
+            for anillo in _anillos(g_):
+                if len(anillo) < 2:
+                    continue
+                for tramo in _anillos(LineString(anillo).intersection(resto)):
+                    if len(tramo) < 2 or _largo(tramo) < 0.2:
+                        continue
+                    g.ir(tramo[0][0], tramo[0][1])
+                    g.bajar(z, receta["penetracion"])
+                    for x, y in tramo[1:]:
+                        g.mover(x, y, receta["avance"] * 0.8)
+                    g.subir()
+                    trabajo = True
+            if trabajo:
+                niveles += 1
+        else:
+            for anillo in _anillos(g_):
+                if len(anillo) >= 2:
+                    _recorrer(g, anillo, z, receta["avance"] * 0.8, receta["penetracion"])
+            g.subir()
+            niveles += 1
+            if en_lo_plano:
+                vueltas_planas += 1
         # en lo plano el ancho de corte es mayor: se avanza más
         d += paso if d / t < prof_max else max(paso, 2 * prof_max * t * 0.7)
         if niveles > 3000:
@@ -2040,7 +2103,12 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if figuras:
                         g.c(f"Chaflan de {ancho_ch:g} mm: la V baja {z_ch:.3f} mm")
                 elif tipo == "grabado_v":
-                    figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos)
+                    r_des = float(op.get("fresa_desbaste") or 0) / 2
+                    if not (math.isfinite(r_des) and 0 <= r_des <= 15):
+                        return error("entrada_invalida", f"Operación {i}: el diámetro de la fresa de desbaste no es válido.", "Captúralo en mm, entre 1 y 30, o deja apagado el vaciado del fondo.")
+                    figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos, r_des)
+                elif tipo == "v_fondo":
+                    figuras = op_fondo_v(g, polys, float(op.get("angulo", 90)), diam / 2, prof, receta, traslape, avisos)
                 else:
                     figuras = op_barrenado(g, polys, diam, prof, receta, avisos)
                 g.subir()
