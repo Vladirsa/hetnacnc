@@ -12,6 +12,8 @@ export type DatosPdf = {
   muebles: MueblePdf[]
   acabados: [string, string][]
   resumen: { muebles: number; piezas: number; hojas: number; tableros: number; herrajes: number; total: number; aparte: string[] }
+  /** precio al cliente (mano de obra y ganancia del taller): si viene, la portada lo enseña en lugar del costo del material */
+  venta?: { subtotal: number; iva: number; total: number; conIva: boolean; taller: string; telefono: string; condiciones: string[] }
   compras: { nombre: string; cantidad: number }[]
   avisos: string[]
   leyenda: string
@@ -131,21 +133,31 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
   }
 
   // precio
-  const det = [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])]
-  const lineasDet = det.flatMap((l) => renglones(l, 9, anchoUtil / 2 - 8 * MM))
-  const cajaH = Math.max(30 * MM, 8 * MM + lineasDet.length * 12)
-  espacio(cajaH + 10)
-  hoja.drawRectangle({ x: ORILLA, y: y - cajaH, width: anchoUtil, height: cajaH, borderColor: LINEA, borderWidth: 1, color: rgb(1, 0.97, 0.94) })
-  hoja.drawText("Tableros y herrajes, aproximado", { x: ORILLA + 5 * MM, y: y - 8 * MM, size: 10, font: negrita, color: GRIS })
-  hoja.drawText(pesos(d.resumen.total), { x: ORILLA + 5 * MM, y: y - 18 * MM, size: 26, font: negrita, color: TINTA })
-  let yd = y - 8 * MM
-  for (const r of lineasDet) {
-    hoja.drawText(r, { x: ORILLA + anchoUtil / 2, y: yd, size: 9, font: letra, color: TINTA })
-    yd -= 12
+  const cajaPrecio = (rotulo: string, monto: number, det: string[]) => {
+    const lineasDet = det.flatMap((l) => renglones(l, 9, anchoUtil / 2 - 8 * MM))
+    const cajaH = Math.max(30 * MM, 8 * MM + lineasDet.length * 12)
+    espacio(cajaH + 10)
+    hoja.drawRectangle({ x: ORILLA, y: y - cajaH, width: anchoUtil, height: cajaH, borderColor: LINEA, borderWidth: 1, color: rgb(1, 0.97, 0.94) })
+    hoja.drawText(rotulo, { x: ORILLA + 5 * MM, y: y - 8 * MM, size: 10, font: negrita, color: GRIS })
+    hoja.drawText(pesos(monto), { x: ORILLA + 5 * MM, y: y - 18 * MM, size: 26, font: negrita, color: TINTA })
+    let yd = y - 8 * MM
+    for (const r of lineasDet) {
+      hoja.drawText(r, { x: ORILLA + anchoUtil / 2, y: yd, size: 9, font: letra, color: TINTA })
+      yd -= 12
+    }
+    y -= cajaH + 6
   }
-  y -= cajaH + 6
-  texto(d.leyenda, { tam: 8, color: GRIS })
-  texto("No incluye corte, enchapado de cantos, armado, flete ni instalación: eso lo cotiza el taller.", { tam: 8, color: GRIS })
+  if (d.venta) {
+    // para el cliente: el precio del taller, sin el costo del material ni la ganancia
+    const v = d.venta
+    cajaPrecio(v.conIva ? "Precio, IVA incluido" : "Precio", v.total, [...(v.conIva ? [`Subtotal: ${pesos(v.subtotal)}`, `IVA (16%): ${pesos(v.iva)}`] : ["Precio sin IVA"]), ...v.condiciones, ...(d.resumen.aparte.length ? [`Se cotiza aparte: ${d.resumen.aparte.join(", ")}`] : [])])
+    if (v.taller || v.telefono) texto([v.taller, v.telefono].filter(Boolean).join(" · "), { tam: 9, f: negrita })
+    texto("Incluye materiales, herrajes y fabricación. Precio sujeto a confirmar medidas en sitio.", { tam: 8, color: GRIS })
+  } else {
+    cajaPrecio("Tableros y herrajes, aproximado", d.resumen.total, [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])])
+    texto(d.leyenda, { tam: 8, color: GRIS })
+    texto("No incluye corte, enchapado de cantos, armado, flete ni instalación: eso lo cotiza el taller.", { tam: 8, color: GRIS })
+  }
 
   // ---- muebles ----
   titulo("Muebles", 100) // el título no se queda solo al pie: pide lugar para el encabezado y una fila
@@ -193,7 +205,11 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
   }
 
   titulo("Siguiente paso")
-  texto(`Abre tu diseño en ${d.url}, ve a «Piezas y fabricar» y pide cotización: los talleres de HETNA te mandan su precio por cortarlo, enchaparlo y armarlo. También puedes descargar los archivos para cortarlo en tu propia router CNC.`, { tam: 10 })
+  if (d.venta) {
+    // el PDF lo entrega un taller a su cliente: no se le manda a pedir cotización a otros talleres
+    const quien = [d.venta.taller, d.venta.telefono].filter(Boolean).join(", ")
+    texto(`Para apartar tu pedido o cambiar algo del diseño${quien ? `, comunícate con ${quien}` : ", comunícate con tu taller"}. Las medidas se confirman en sitio antes de cortar.`, { tam: 10 })
+  } else texto(`Abre tu diseño en ${d.url}, ve a «Piezas y fabricar» y pide cotización: los talleres de HETNA te mandan su precio por cortarlo, enchaparlo y armarlo. También puedes descargar los archivos para cortarlo en tu propia router CNC.`, { tam: 10 })
   pie()
   return doc.save()
 }
