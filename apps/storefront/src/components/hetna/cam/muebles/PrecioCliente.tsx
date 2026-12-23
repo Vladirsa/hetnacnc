@@ -6,7 +6,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react"
 
 import { PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
-import { type AjustesVenta, guardarVenta, numeroEscrito, precioCliente, ventaValida } from "@/lib/muebles/precioCliente"
+import { type AjustesVenta, guardarVenta, numeroEscrito, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
 
 const oyentes = new Set<() => void>()
 const leer = () => {
@@ -35,21 +35,24 @@ const deTexto = (crudo: string | null): unknown => {
   }
 }
 
-/** La mano de obra y la ganancia guardadas, y cómo cambiarlas. `guardado`: false si el navegador no dejó guardar. */
-export function useVenta(): { venta: AjustesVenta; cambiar: (a: Partial<AjustesVenta>) => boolean } {
+/** La mano de obra y la ganancia guardadas, y cómo cambiarlas. `cambiar` da false si el navegador no dejó guardar. */
+export function useVenta(): { venta: AjustesVenta; enPdf: boolean; cambiar: (a: Partial<AjustesVenta>) => boolean; ponerEnPdf: (si: boolean) => boolean } {
   const crudo = useSyncExternalStore(oir, leer, () => null)
   const venta = useMemo(() => ventaValida(deTexto(crudo)), [crudo])
-  const cambiar = (a: Partial<AjustesVenta>) => {
+  const enPdf = useMemo(() => ventaEnPdf(deTexto(crudo)), [crudo])
+  const guardar = (f: (antes: unknown) => Record<string, unknown>) => {
     try {
-      const antes = deTexto(leer())
-      window.localStorage.setItem(PRESUPUESTO_GUARDADO, JSON.stringify(guardarVenta(antes, { ...ventaValida(antes), ...a })))
-      oyentes.forEach((f) => f())
+      window.localStorage.setItem(PRESUPUESTO_GUARDADO, JSON.stringify(f(deTexto(leer()))))
+      oyentes.forEach((o) => o())
       return true
     } catch {
       return false
     }
   }
-  return { venta, cambiar }
+  const cambiar = (a: Partial<AjustesVenta>) => guardar((antes) => guardarVenta(antes, { ...ventaValida(antes), ...a }))
+  // se guarda junto con la mano de obra y la ganancia de ese momento, para que el PDF dé lo mismo que la pantalla
+  const ponerEnPdf = (si: boolean) => guardar((antes) => ({ ...guardarVenta(antes, ventaValida(antes)), enPdf: si }))
+  return { venta, enPdf, cambiar, ponerEnPdf }
 }
 
 export const pesosVenta = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: n >= 1000 ? 0 : 2 })}`
@@ -61,10 +64,12 @@ type Props = {
   material: number
   /** Cosas sin precio que no entraron en `material`: el precio al cliente sale corto. */
   faltan?: number
+  /** Cuarto completo: ofrece llevar este precio al PDF del proyecto. */
+  conPdf?: boolean
 }
 
-export function PrecioCliente({ material, faltan = 0 }: Props) {
-  const { venta, cambiar } = useVenta()
+export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
+  const { venta, enPdf, cambiar, ponerEnPdf } = useVenta()
   // lo que se está tecleando, tal cual; null: se enseña lo guardado
   const [mo, setMo] = useState<string | null>(null)
   const [mg, setMg] = useState<string | null>(null)
@@ -120,6 +125,16 @@ export function PrecioCliente({ material, faltan = 0 }: Props) {
         <div className={fila}><dt>Ganancia ({venta.margen}%)</dt><dd className="m-0 font-mono text-white" data-testid="venta-ganancia-pesos">{pesosVenta(p.ganancia)}</dd></div>
         {venta.iva && <div className={fila}><dt>IVA</dt><dd className="m-0 font-mono text-white">{pesosVenta(p.iva)}</dd></div>}
       </dl>
+      {conPdf && (
+        <label className="flex min-h-[44px] items-start gap-2 rounded-[8px] border border-[#2A3546] p-2 text-[12px] leading-snug text-[#C9D2E0]">
+          <input type="checkbox" checked={enPdf} onChange={(e) => setFallo(!ponerEnPdf(e.target.checked))} className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6A1A]" data-testid="venta-en-pdf" />
+          <span>
+            <b className="text-white">Poner este precio en el PDF</b>
+            <br />
+            El cliente ve el precio final, no el costo del material ni tu ganancia.
+          </span>
+        </label>
+      )}
       {faltan > 0 && <p className="m-0 rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{faltan === 1 ? "Hay 1 cosa sin precio" : `Hay ${faltan} cosas sin precio`}: no está sumada y el precio al cliente sale más bajo de lo real.</p>}
       {fallo && <p role="alert" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">Este navegador no dejó guardar: el cambio se pierde al cerrar la página.</p>}
       <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: se guardan en este navegador y valen para todos tus muebles y para el Presupuesto PDF de Un mueble y Diseño libre.</p>
