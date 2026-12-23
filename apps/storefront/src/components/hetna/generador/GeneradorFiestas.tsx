@@ -1,7 +1,7 @@
 "use client"
 
 // Fiestas del año (2D Studio): letreros y toppers calados con texto de cada
-// temporada, corona de Reyes para niños, lámpara LED con nombres, y calavera y altar de Muertos (GeneradorArmado).
+// temporada, corona de Reyes para niños, lámpara LED con nombres, y calavera, altar de Muertos, corazón con nombres, caja para rosas y portarretrato de pareja (GeneradorArmado).
 // Motores: lib/generador/fiestas.ts y lib/generador/lamparaLed.ts.
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
@@ -37,7 +37,8 @@ import { useFuente } from "./useFuente"
 
 const GeneradorArmado = dynamic(() => import("./GeneradorArmado").then((x) => x.GeneradorArmado))
 
-export type ModoFiestas = "calavera" | "altar" | ModoFiestaSimple
+type ModoArmado = "calavera" | "altar" | "corazon-nombres" | "caja-rosas" | "portarretrato-pareja"
+export type ModoFiestas = ModoArmado | ModoFiestaSimple
 type ModoFiestaSimple = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
 
 const MODOS: Modo<ModoFiestas>[] = [
@@ -71,6 +72,27 @@ const MODOS: Modo<ModoFiestas>[] = [
         <path d="M10 34h20" />
       </>
     ),
+  },
+  {
+    id: "corazon-nombres",
+    slug: "corazon-nombres",
+    nombre: "Corazón con nombres",
+    nota: "Partido en dos, de pie o cruzado",
+    icono: <path d="M20 34C10 27 5 21 5 14a7.5 7.5 0 0 1 15-1 7.5 7.5 0 0 1 15 1c0 7-5 13-15 20zM20 13v6l4 3-4 3v9" />,
+  },
+  {
+    id: "caja-rosas",
+    slug: "caja-rosas",
+    nombre: "Caja para rosas",
+    nota: "O chocolates: con charola y tapa de corazón",
+    icono: <path d="M6 15h28v19H6zM4 8h32v7H4zM20 30c-4-2.5-6-4.5-6-7a3 3 0 0 1 6 0 3 3 0 0 1 6 0c0 2.5-2 4.5-6 7z" />,
+  },
+  {
+    id: "portarretrato-pareja",
+    slug: "portarretrato-pareja",
+    nombre: "Portarretrato de pareja",
+    nota: "Con ventana de corazón, nombres y fecha",
+    icono: <path d="M8 4h24v28H8zM5 36h30M20 25c-5-3.5-8-6-8-10a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 4-3 6.5-8 10z" />,
   },
   {
     id: "separador",
@@ -135,10 +157,13 @@ const num = (t: string, d: number) => {
   return Number.isFinite(v) && t.trim() !== "" ? v : d
 }
 
+const ARMADOS: ModoFiestas[] = ["calavera", "altar", "corazon-nombres", "caja-rosas", "portarretrato-pareja"]
+const esArmado = (m: ModoFiestas): m is ModoArmado => ARMADOS.includes(m)
+
 export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: ModoFiestas }) {
   const [modo, setModo] = useState<ModoFiestas>(modoInicial)
   const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
-  if (modo === "calavera" || modo === "altar") return <GeneradorArmado key={modo} que={modo} cabecera={cabecera} />
+  if (esArmado(modo)) return <GeneradorArmado key={modo} que={modo} cabecera={cabecera} />
   return <FiestaSimple modo={modo} cabecera={cabecera} />
 }
 

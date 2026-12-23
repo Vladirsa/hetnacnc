@@ -124,6 +124,10 @@ export const TEMPORADA_HERRAMIENTA: Record<string, string[]> = {
   "arbol-encastre": ["navidad"],
   nacimiento: ["navidad"],
   "calendario-adviento": ["navidad"],
+  "corazon-nombres": ["san_valentin"],
+  // las rosas y el portarretrato también son regalo para mamá
+  "caja-rosas": ["san_valentin", "dia_madre"],
+  "portarretrato-pareja": ["san_valentin"],
   "calavera-catrina": ["muertos"],
   "altar-muertos": ["muertos"],
   "navidad-3d": ["navidad"],

@@ -397,7 +397,7 @@ export function hacerCalendario(f: Fuente, o: OpcionesCalendario): ResultadoFies
 }
 
 // ───────────────────────── Vista armada ─────────────────────────
-export type FiguraVista = { pts: P[][]; tono: "fondo" | "madera" | "frente" | "tinta" | "metal" | "tela" }
+export type FiguraVista = { pts: P[][]; tono: "fondo" | "madera" | "frente" | "tinta" | "metal" | "tela" | "rosa" | "petalo" }
 export type VistaCalendario = { ancho: number; alto: number; figuras: FiguraVista[] }
 
 /** El calendario ya armado y visto de frente, puesto en una fecha. */

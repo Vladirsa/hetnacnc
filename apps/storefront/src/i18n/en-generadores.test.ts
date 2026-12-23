@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { DOBLEZ_MARCAR, ETIQUETAS, FORMAS, GRUPOS, TAMANOS_HOJA, acomodarEnHojas, generarEmpaque, hojaAjustada, paginasMosaico, type Datos } from "../lib/generador/empaques"
 import { hacerOrganizador } from "../lib/generador/organizador"
 import { hacerQR } from "../lib/generador/qrGrabado"
@@ -68,6 +69,12 @@ describe("Generadores en inglés: textos y avisos de los motores", () => {
     ]
     expect(malas(xs)).toEqual([])
     expect(en("Unión¦Imanes")).toBe("Magnets")
+  })
+  test("galería de Imagen a 3D: rótulos del visor", () => {
+    const visor = readFileSync(new URL("../components/hetna/escaneos/VisorMuestras3D.tsx", import.meta.url), "utf8")
+    const xs = [...[...visor.matchAll(/<T>\s*([^<{]+?)\s*<\/T>/g)].map((m) => m[1]), ...[...visor.matchAll(/\{boton\("\w+", "([^"]+)"/g)].map((m) => m[1]), "Modelo con IA"]
+    expect(xs.length).toBeGreaterThan(8)
+    expect(malas(xs)).toEqual([])
   })
   test("página de Imagen a 3D (servidor)", () => {
     for (const x of ["Convierte una foto en modelo 3D para imprimir o maquinar", "El primer modelo de cada mes es gratis. Después cada modelo cuesta 2 créditos ($10 MXN); 1 crédito = $5 MXN y se compran en paquetes desde $25 MXN."]) {

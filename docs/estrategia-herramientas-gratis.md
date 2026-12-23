@@ -33,6 +33,9 @@ Con esto se cerró la lista que había quedado pendiente (motores en `lib/genera
 | Número de casa (placa, silueta o dos capas) | `/disenar/numero-casa` | todo el año | las cinco; plasma por calibre |
 | Maceta de lámina (doblada o soldada) | `/disenar/maceta-lamina` | feb–may | plasma y fibra, por calibre |
 | Tabla de quesos con nombre | `/disenar/tabla-quesos` | nov–dic, bodas | router, CO₂ |
+| Corazón con dos nombres (mitades, de pie, cruzado) | `/disenar/corazon-nombres` | ene–feb | las cinco |
+| Caja para rosas o chocolates | `/disenar/caja-rosas` | ene–feb, may | CO₂, router |
+| Portarretrato de pareja | `/disenar/portarretrato-pareja` | ene–feb | las cinco |
 | Calavera / catrina de encastre | `/disenar/calavera-catrina` | ago–oct | las cinco |
 | Altar de Muertos en miniatura | `/disenar/altar-muertos` | sep–oct | CO₂, router |
 | Nacimiento (portal o figuras) | `/disenar/nacimiento` | oct–dic | las cinco |
@@ -72,7 +75,7 @@ tarda en indexar. Navidad empieza a buscarse en octubre (Think with Google).
 
 | Lanzar en | Para | Herramientas |
 |-----------|------|--------------|
-| ene 2027 | San Valentín (14 feb), Día del Niño | calendario perpetuo (ya), posavasos y marcalugares con corazón (ya), soporte de celular |
+| ene 2027 | San Valentín (14 feb), Día del Niño | corazón con dos nombres, caja para rosas y portarretrato de pareja (ya), calendario perpetuo (ya), posavasos y marcalugares con corazón (ya) |
 | feb | Día de las Madres, graduaciones | placa de casa, macetas de lámina, tabla de quesos |
 | mar–abr | Día del Padre, regreso a clases | regla con nombre (ya), laberinto, soporte de celular |
 | may–jun | Fiestas Patrias, vacaciones | papel picado (ya), maceta, letreros |
