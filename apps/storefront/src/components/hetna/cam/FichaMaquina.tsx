@@ -8,6 +8,7 @@ import { useState } from "react"
 
 import { Aviso, Boton, CampoNum, Interruptor, numero } from "@/components/hetna/estudio3d/Controles"
 import { CINEMATICAS, CLASES, TIPICOS, avisosDeMaquina, cinematicaDe, cinematicasDeEjes, rotativosDe } from "@/lib/cam/maquinas-ejes"
+import { AL_TERMINAR, avisosAlturasFin, type AlTerminar } from "@/lib/cam/alturas-fin"
 import type { CinematicaId, ClaseMaquina, EjeRotativo, MaquinaCam } from "@/lib/data/cam-maquinas"
 
 const campoTexto = "w-full rounded-[8px] bg-[#1C2431] px-2.5 py-2 text-[13px] text-white outline-none placeholder:text-[#8A97AB] focus:ring-1 focus:ring-[#C2560A]"
@@ -46,6 +47,9 @@ export function FichaMaquina({
     avanceMax: s(base.avanceMax), rapido: s(base.rapido), posicionesAtc: s(base.posicionesAtc),
     // la espera sí enseña el 0 (sin pausa); vacío = los 3 segundos de fábrica
     esperaHusillo: base.esperaHusillo === undefined ? "" : String(base.esperaHusillo),
+    zSeguro: s(base.zSeguro), zTransicion: s(base.zTransicion),
+    // el punto para descargar sí enseña el 0
+    estacionX: base.estacionX === undefined ? "" : String(base.estacionX), estacionY: base.estacionY === undefined ? "" : String(base.estacionY),
   })
   const pon = (k: keyof typeof t) => (v: string) => setT((x) => ({ ...x, [k]: v }))
   const n = (k: keyof typeof t) => Math.max(0, numero(t[k]) || 0)
@@ -59,12 +63,17 @@ export function FichaMaquina({
     rpmMin: router ? n("rpmMin") : 0, rpmMax: router ? n("rpmMax") : 0,
     avanceMax: n("avanceMax"), rapido: n("rapido"),
     esperaHusillo: router && t.esperaHusillo.trim() !== "" && Number.isFinite(numero(t.esperaHusillo)) ? Math.min(30, Math.max(0, numero(t.esperaHusillo))) : undefined,
+    zSeguro: router && n("zSeguro") >= 1 ? Math.min(100, n("zSeguro")) : undefined,
+    zTransicion: router && n("zTransicion") >= 1 ? Math.min(100, n("zTransicion")) : undefined,
+    alTerminar: m.alTerminar === "quedarse" || m.alTerminar === "estacion" ? m.alTerminar : undefined,
+    estacionX: m.alTerminar === "estacion" ? numero(t.estacionX) || 0 : undefined,
+    estacionY: m.alTerminar === "estacion" ? numero(t.estacionY) || 0 : undefined,
     atc: router && !!m.atc, posicionesAtc: router && m.atc ? Math.round(n("posicionesAtc")) : 0,
     ejes: router ? m.ejes : 3,
     cinematica: router ? m.cinematica : "xyz",
     rotativos: router ? m.rotativos : [],
   })
-  const avisos = avisosDeMaquina(armar())
+  const avisos = [...avisosDeMaquina(armar()), ...avisosAlturasFin(armar())]
 
   const cambiarTipo = (tipo: MaquinaCam["tipo"]) =>
     setM((x) => ({
@@ -183,6 +192,32 @@ export function FichaMaquina({
           </p>
         </div>
       )}
+      <div data-testid="alturas-fin" className="flex flex-col gap-2">
+        <b className="text-[12.5px]"><T>Alturas de traslado y fin de programa</T></b>
+        {router && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <CampoNum etiqueta="Altura de seguridad" valor={t.zSeguro} cambiar={pon("zSeguro")} sufijo="mm" />
+              <CampoNum etiqueta="Altura de transición" valor={t.zTransicion} cambiar={pon("zTransicion")} sufijo="mm" />
+            </div>
+            <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
+              <T>Seguridad: a la que la fresa arranca, cambia de herramienta y termina (vacío = 5 mm). Súbela si usas prensas o tornillos. Transición: a la que pasa de una figura a otra; si la dejas más baja que la de seguridad, el programa tarda menos (vacío = igual que la de seguridad).</T>
+            </p>
+          </>
+        )}
+        <Lista etiqueta="Al terminar el programa" valor={m.alTerminar ?? "origen"} cambiar={(v) => setM({ ...m, alTerminar: v as AlTerminar })}>
+          {AL_TERMINAR.map((o) => (
+            <option key={o.id} value={o.id}>{o.nombre}</option>
+          ))}
+        </Lista>
+        <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>{AL_TERMINAR.find((o) => o.id === (m.alTerminar ?? "origen"))?.nota ?? ""}</T></span>
+        {m.alTerminar === "estacion" && (
+          <div className="grid grid-cols-2 gap-2">
+            <CampoNum etiqueta="Punto para descargar: X" valor={t.estacionX} cambiar={pon("estacionX")} sufijo="mm" />
+            <CampoNum etiqueta="Punto para descargar: Y" valor={t.estacionY} cambiar={pon("estacionY")} sufijo="mm" />
+          </div>
+        )}
+      </div>
       {router && (
         <>
           <Interruptor etiqueta="Cambiador automático de herramientas" activo={!!m.atc} cambiar={(v) => setM({ ...m, atc: v })} />

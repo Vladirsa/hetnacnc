@@ -785,6 +785,12 @@ class Gcode:
             self.emitir(f"G0 Z{self.seg:.3f}")
             self.z = self.seg
 
+    def subir_a(self, z: float):
+        """Sube hasta z (la altura de seguridad) aunque ya esté en la de transición."""
+        if not self.sinz and self.z < z:
+            self.emitir(f"G0 Z{z:.3f}")
+            self.z = z
+
     def ir(self, x: float, y: float):
         d = math.hypot(x - self.x, y - self.y)
         if d < 1e-4 and self.ubicado:
@@ -1887,6 +1893,30 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         seguridad = float(maquina.get("seguridad", 5))
         if not (math.isfinite(seguridad) and 1 <= seguridad <= 100):
             return error("entrada_invalida", "La altura de seguridad no es válida.", "Captúrala en mm, entre 1 y 100.")
+        # Z de transición: altura para pasar de una figura a otra DENTRO del programa. La altura de
+        # seguridad se queda para el arranque, los cambios de herramienta y el final. Sirve cuando la
+        # seguridad es alta (prensas, tornillos): no se sube hasta arriba entre cada figura.
+        transicion = seguridad
+        if maquina.get("transicion") not in (None, "", 0) and tipo_maquina == "router":
+            try:
+                transicion = float(maquina["transicion"])
+            except (TypeError, ValueError):
+                transicion = float("nan")
+            if not (math.isfinite(transicion) and 1 <= transicion <= seguridad):
+                return error("entrada_invalida", "La altura de transición no es válida.",
+                             f"Captúrala en mm, entre 1 y la altura de seguridad ({seguridad:g} mm).")
+        # Qué hace la máquina al terminar: volver al origen (de fábrica), quedarse donde acabó o ir a un punto
+        al_terminar = str(maquina.get("al_terminar") or "origen")
+        if al_terminar not in ("origen", "quedarse", "estacion"):
+            return error("entrada_invalida", "La opción de fin de programa no es válida.", "Elige: volver al origen, quedarse donde terminó o ir a un punto.")
+        estacion = (0.0, 0.0)
+        if al_terminar == "estacion":
+            try:
+                estacion = (float(maquina.get("estacion_x", 0)), float(maquina.get("estacion_y", 0)))
+            except (TypeError, ValueError):
+                estacion = (float("nan"), 0.0)
+            if not all(math.isfinite(v) and -10000 <= v <= 10000 for v in estacion):
+                return error("entrada_invalida", "El punto donde se estaciona la máquina al terminar no es válido.", "Captura X y Y en mm.")
         smax = float(maquina.get("smax", 1000))
         # cambiador automático de herramientas: cada fresa va con su número T y M6 (sin pausa)
         atc = bool(maquina.get("atc")) and tipo_maquina == "router"
@@ -1909,7 +1939,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if corte in tipos and any(t not in ("corte", "fuera", "laser_corte") for t in tipos[tipos.index(corte) + 1:]):
                 avisos.append("Conviene dejar el corte de la pieza al final: si la pieza se suelta antes, las demás operaciones se mueven.")
                 break
-        g = Gcode(post, seguridad, tipo_maquina == "laser", smax)
+        g = Gcode(post, transicion, tipo_maquina == "laser", smax)
+        g.z = seguridad
         orden_cfg = str(config.get("orden_corte") or "optimo")
         if orden_cfg not in ("optimo", "archivo"):
             return error("entrada_invalida", "El orden de corte no es válido.", "Elige «más corto» o «como viene en el archivo».")
@@ -2046,7 +2077,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 if herramienta_actual != herramienta and atc:
                     # con cambiador: la máquina guarda la fresa y toma la que sigue
                     if herramienta_actual is not None:
-                        g.subir()
+                        g.subir_a(seguridad)
                         if refri_actual:
                             g.emitir("M9")
                             refri_actual = None
@@ -2071,7 +2102,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not perfil["pausa"]:
                             return error("entrada_invalida", "Tu controlador no puede pausar a mitad del programa para cambiar la herramienta.",
                                          "Haz un programa por herramienta: deja sólo las operaciones de una fresa, baja el archivo y repite con la siguiente.")
-                        g.subir()
+                        g.subir_a(seguridad)
                         if refri_actual:
                             g.emitir("M9")
                             refri_actual = None
@@ -2187,12 +2218,18 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 "minutos": round(g.minutos - antes[1], 2),
                 **({"prisma": nota_prisma} if nota_prisma else {}),
             })
-        g.subir()
+        g.subir_a(seguridad)
         if refri_actual:
             g.emitir("M9")
         if not g.sinz or tipo_maquina == "laser":
             g.emitir("M5")
-        g.emitir("G0 X0 Y0")
+        if al_terminar == "origen":
+            g.emitir("G0 X0 Y0")
+        elif al_terminar == "estacion":
+            g.c("Fin: la maquina se estaciona fuera de la pieza")
+            g.emitir(f"G0 X{estacion[0]:.3f} Y{estacion[1]:.3f}")
+        else:
+            g.c("Fin: la maquina se queda donde termino, con la fresa arriba")
         g.emitir(perfil["fin"])
         # el archivo para la máquina; si el controlador no acepta comentarios,
         # aparte va la versión con comentarios para la simulación (trae el

@@ -13,6 +13,7 @@
 // El cálculo vive en el servidor (POST /api/cam/gcode con "config" → motor
 // infra/cam/bridges/cam2d.py). Las máquinas y fresas se guardan en la cuenta
 // del cliente (lib/data/cam-maquinas) o, sin sesión, en este navegador.
+import { AL_TERMINAR, alturaSeguridad, alturaTransicion, alturasYFinParaMotor } from "@/lib/cam/alturas-fin"
 import { useParams } from "next/navigation"
 import { useTipoCambio } from "@/lib/moneda/useTipoCambio"
 import { soloUsd } from "@/lib/moneda/formato"
@@ -731,7 +732,9 @@ export function EstudioCam2D() {
       cero_z: ceroZ,
       origen_xy: !absoluta && referencia[0] === 0 && referencia[1] === 0 ? "bi" : origenXY,
       maquina: {
-        tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5,
+        tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc,
+        // alturas de traslado y qué hace la máquina al terminar (ficha de la máquina)
+        ...alturasYFinParaMotor(maquina),
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
         ejes: maquina.ejes || 3, mesa_x: maquina.mesaX || 0, mesa_y: maquina.mesaY || 0, mesa_z: maquina.mesaZ || 0,
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
@@ -1064,7 +1067,9 @@ export function EstudioCam2D() {
     }).join("")
     const revisiones = revisarContraMaquina(plan.medidas as [number, number], maquina, ops.map((o) => ({ rpm: o.rpm, avance: o.avance })), enIngles)
     const avisosHoja = [...plan.advertencias.map((a) => tr(a)), ...avisosDelTablero.map((a) => tr(a)), ...revisiones, ...(anidarHojas ? avisosAnidado : [])]
-    const seguridadHoja = plasma ? 20 : 5
+    const seguridadHoja = alturaSeguridad(maquina)
+    const transicionHoja = alturaTransicion(maquina)
+    const finHoja = AL_TERMINAR.find((o) => o.id === (maquina.alTerminar ?? "origen"))?.nombre ?? ""
     const hojaAnidada = anidarHojas && anidado ? `${anidado.totalPiezas} ${tr("piezas en")} ${anidado.hojas.length} ${tr(anidado.hojas.length === 1 ? "hoja" : "hojas")} ${tr("de")} ${numero(hoja.ancho) || 1220} × ${numero(hoja.largo) || 2440} mm · ${tr("aprovechamiento")} ${Math.round(anidado.aprovechamiento * 100)}%${Math.abs(anidado.aprovechamientoReal - anidado.aprovechamiento) >= 0.01 ? ` · ${tr("material real")} ${Math.round(anidado.aprovechamientoReal * 100)}%` : ""}${anidado.hojas.length > 1 ? ` · ${tr("hoja")} ${hojaActual + 1}` : ""}` : ""
     // cambios de herramienta en orden
     const cambios: string[] = []
@@ -1081,7 +1086,7 @@ svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.bar
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}${dobleCara ? `<br><b>${tr("Cara de este programa:")}</b> ${cara} · ${tr("volteo")}: ${esc(tr(NOMBRE_VOLTEO[volteo]))} · ${tr("cero Z en")} ${tr(ceroZ === "cama" ? "cama de la máquina" : "superficie del material")}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? (sobreTablero ? `${NOMBRE_ORIGEN_XY[origenXY]} del tablero` : origenXY === "ai" ? "esquina de abajo a la izquierda del dibujo" : NOMBRE_ORIGEN_XY[origenXY]) : "el del archivo")} · <b>Z0</b> ${tr(!laser && !plasma && ceroZ === "cama" ? "en la cama de la máquina" : "en la cara del material")}</div></div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${transicionHoja ? `<br><b>${tr("Altura de transición:")}</b> ${transicionHoja} mm` : ""}<br><b>${tr("Al terminar:")}</b> ${esc(tr(finHoja))}${maquina.alTerminar === "estacion" ? ` (X${maquina.estacionX ?? 0} Y${maquina.estacionY ?? 0})` : ""}${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
 <div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
