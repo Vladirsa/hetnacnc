@@ -231,7 +231,7 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
     const suma = durs.reduce((a, b) => a + b, 0)
     if (suma < 20) durs[durs.length - 1] += 20 - suma
     // 3. Clips: uno por escena, del tema del guion (si faltan, de otros temas)
-    const tema = temaClipDe(`${g.tema} ${g.titulo_seo}`)
+    const tema = g.tema_clip || temaClipDe(`${g.tema} ${g.titulo_seo}`)
     const elegidos = elegirClips(banco, tema, narr.length)
     if (elegidos.length < MIN_CLIPS) throw new Error(MSG_SIN_CLIPS)
     const clips: string[] = []
@@ -252,7 +252,7 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
       .replace(/(Style: Sub,[^,]+,\d+,)&H[0-9A-F]{8}/, `$1${AMARILLO_ASS}`)
     const nSubs = (ass.match(/^Dialogue: 0,/gm) || []).length
     const musica = await musicaAlAzar(knex).catch(() => null)
-    const mp4 = await E.armar(clips, durs, voces.length ? voces : vozUna, musica, ass, dir)
+    const mp4 = await E.armar(clips, durs, voces.length ? voces : vozUna, musica, ass, dir, { desde: ultimo, hasta: t })
     // 5. Revisión antes de guardarlo como listo
     const final = path.join(dir, "final.mp4")
     fs.writeFileSync(final, mp4)
