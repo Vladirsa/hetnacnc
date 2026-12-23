@@ -2673,6 +2673,7 @@ export function DisenadorVectorial() {
       nombre: "Archivo",
       items: [
         { n: "Nuevo trabajo…", f: () => setNuevoTrabajo(true) },
+        { n: "Importar modelo 3D (STL, OBJ, STEP)…", f: () => setNuevoTrabajo(true) },
         { n: "Guardar en este navegador", f: guardarEnNavegador, atajo: "Ctrl+S" },
         { n: "Abrir o importar…", f: () => irAPanel("archivo"), atajo: "Ctrl+O" },
         "-",

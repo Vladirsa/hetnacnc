@@ -2,10 +2,12 @@
 
 // «Nuevo trabajo»: lo primero que se define es qué se va a hacer (una cara, dos caras o giratorio) y con
 // qué material. Es un borrador: nada cambia en el proyecto hasta pulsar «Empezar».
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useParams } from "next/navigation"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { NOMBRE_VOLTEO, VOLTEOS } from "@/lib/cam/doble-cara"
+import { mandarALaboratorio, trabajoLabDe } from "@/lib/generador/aLaboratorio"
 import { lienzoDesplegado, radioDeGiro, type ProyectoCam, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 
 import { CampoMedida } from "./BarraProyecto"
@@ -37,6 +39,22 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
     window.addEventListener("keydown", alTeclear, true)
     return () => window.removeEventListener("keydown", alTeclear, true)
   }, [alCerrar])
+
+  // Importar un modelo 3D (STL, OBJ, STEP): se guarda el trabajo y el modelo se abre en «3 y 4 ejes»
+  // con el material ya puesto: placa → por arriba (3 ejes); giratorio → montado en la barra (4.º eje).
+  const { locale } = useParams<{ locale: string }>()
+  const entradaModelo = useRef<HTMLInputElement>(null)
+  const [estadoModelo, setEstadoModelo] = useState("")
+  const importarModelo = async (archivo: File | undefined) => {
+    if (!archivo) return
+    if (!/\.(stl|obj|step|stp|iges|igs)$/i.test(archivo.name)) return setEstadoModelo("Ese archivo no es un modelo 3D. Usa STL, OBJ o STEP.")
+    if (archivo.size > 80 * 1024 * 1024) return setEstadoModelo("El modelo pesa más de 80 MB. Redúcelo antes de subirlo.")
+    setEstadoModelo("Abriendo el modelo…")
+    const proyecto = { ...b, tipoTrabajo: tipo, ...(lienzo ? { ancho: lienzo.ancho, alto: lienzo.alto } : {}) }
+    if (!falta) publicarProyecto(proyecto)
+    const ok = await mandarALaboratorio(archivo.name, await archivo.arrayBuffer(), locale || "mx", falta ? { tipo: tipo === "giratorio" ? "giratorio" : "plano" } : trabajoLabDe({ ...b, tipoTrabajo: tipo }))
+    if (!ok) setEstadoModelo("No se pudo abrir el modelo. Intenta de nuevo.")
+  }
 
   const empezar = () => {
     if (falta) return
@@ -152,6 +170,20 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
               )}
             </div>
           )}
+        </div>
+
+        <div data-testid="nt-modelo3d" className="mt-3 flex flex-col gap-1.5 rounded-[10px] border border-[#2B3648] bg-[#0D1015] p-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <b className="text-[13px]"><T>¿Ya tienes un modelo 3D?</T></b>
+            <input ref={entradaModelo} type="file" accept=".stl,.obj,.step,.stp,.iges,.igs" className="hidden" data-testid="nt-archivo-modelo" onChange={(e) => { void importarModelo(e.target.files?.[0]); e.target.value = "" }} />
+            <button type="button" data-testid="nt-importar-modelo" onClick={() => entradaModelo.current?.click()} className="min-h-[34px] rounded-[8px] border border-[#F28A3C] px-3 text-[12.5px] font-bold text-[#F6B27A] hover:bg-[#F28A3C]/15">
+              <T>Importar modelo 3D (STL, OBJ, STEP)</T>
+            </button>
+          </div>
+          <span className="text-[12px] leading-snug text-white/65">
+            <T>{tipo === "giratorio" ? "Se monta en la barra con el diámetro y el largo de arriba y se maquina girando (4.º eje). Ahí lo orientas, lo escalas y eliges el eje de giro." : tipo === "doble_cara" ? "Se abre para maquinarlo por arriba con el bloque de arriba (3 ejes). El maquinado 3D por las dos caras todavía no está: por ahora se hace una cara." : "Se coloca en el bloque de arriba y se maquina por arriba (3 ejes). Ahí lo orientas, lo escalas y eliges qué tan hondo queda."}</T>
+          </span>
+          {estadoModelo && <span role="status" className="text-[12px] text-[#F6C79B]"><T>{estadoModelo}</T></span>}
         </div>
 
         {hayDibujo && (
