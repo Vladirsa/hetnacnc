@@ -52,6 +52,19 @@ function renderRotTest(){
   host.querySelectorAll('[data-rot-inv]').forEach(b=>b.addEventListener('click',()=>{const q=+b.dataset.rotInv;m.inv[q]=!m.inv[q];$(q?'#m_r2inv':'#m_r1inv').checked=m.inv[q];refreshPostIfAny();renderRotTest();toast(`Listo: «Invertir» quedó ${m.inv[q]?'marcado':'desmarcado'} en ese eje. Descarga la prueba otra vez y confirma que ya gira bien.`);}));
 }
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
+/* Velocidad y aceleración de la máquina del usuario: se guardan en su navegador (son de su máquina, no del proyecto). */
+function syncDinUI(){const d=S.din||(S.din=dinLeer());for(const k of ['vxy','vz','va','axy','az','aa','tol'])$('#d_'+k).value=d[k];$('#d_k').value=+d.k.toFixed(3);$('#d_cv').value=d.cv?'1':'0';
+  const js=S.jobStats;$('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:''):'Calcula una trayectoria para ver el tiempo.';}
+function initDinUI(){
+  const cambio=()=>{dinGuardar(S.din);refreshPostIfAny();syncDinUI();};
+  for(const k of ['vxy','vz','va','axy','az','aa','tol','k'])$('#d_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)&&v>0)S.din[k]=v;dinGuardar(S.din);S.din=dinLeer();cambio();});
+  $('#d_cv').addEventListener('change',e=>{S.din.cv=e.target.value==='1';cambio();});
+  $('#d_calibrar').addEventListener('click',()=>{const real=parseFloat($('#d_real').value),js=S.jobStats;
+    if(!js||!(js.totalSinAjuste>0)){toast('Primero calcula la trayectoria del programa que cronometraste');return;}
+    if(!Number.isFinite(real)||real<=0){toast('Escribe cuántos minutos tardó de verdad');return;}
+    const k=real/js.totalSinAjuste;if(k<0.2||k>5){toast('Ese tiempo queda muy lejos del cálculo: revisa primero las velocidades y aceleraciones');return;}
+    S.din.k=+k.toFixed(3);cambio();toast(`Ajuste guardado: ×${nf(S.din.k,2)}. Se aplicará a todos tus tiempos en esta máquina.`);});
+  syncDinUI();}
 /* herramientas */
 function renderToolList(){
   // por grupo, en orden alfabético; las que no tienen grupo al final
@@ -539,7 +552,7 @@ function asegurar3y4(){
 /* ---------------- Arranque ---------------- */
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
-  libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
+  libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
   initPlantillas();initPartes();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
