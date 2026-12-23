@@ -424,8 +424,9 @@ export async function registrarClic(knex: any, codigo: string) {
   if (u.origin === new URL(STORE_URL).origin) {
     u.searchParams.set("utm_source", l.red)
     u.searchParams.set("utm_medium", "social")
-    u.searchParams.set("utm_campaign", l.post_id || "hetna")
-    if (l.grupo) u.searchParams.set("utm_content", l.grupo.slice(0, 60))
+    // Si el destino ya trae su campaña (p. ej. los videos del Estudio: utm_content = id del video), se respeta
+    if (!u.searchParams.get("utm_campaign")) u.searchParams.set("utm_campaign", l.post_id || "hetna")
+    if (l.grupo && !u.searchParams.get("utm_content")) u.searchParams.set("utm_content", l.grupo.slice(0, 60))
   }
   return { destino: u.toString(), red: l.red }
 }

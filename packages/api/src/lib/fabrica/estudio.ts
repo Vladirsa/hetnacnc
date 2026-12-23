@@ -47,7 +47,7 @@ const MODELO_IMAGEN = () => process.env.ESTUDIO_MODELO_IMAGEN || "fal-ai/flux-pr
 // H3 Max completo (23 nov 2026): más detalle en humo, chispas y metal que Turbo, al doble de precio por segundo (US$0.0375 vs 0.01875)
 const MODELO_VIDEO = () => process.env.ESTUDIO_MODELO_VIDEO || "minimax/h3-max/image-to-video"
 const USD_IMAGEN = 0.04
-const USD_VIDEO_SEG = 0.0375 // H3 Max (Turbo era 0.01875)
+const USD_VIDEO_SEG = 0.05 // H3 Max: tarifa base de fal por segundo (23 dic 2026)
 
 // ---------------------------------------------------------------------
 // Fórmulas (de las guías de copywriting que dio el dueño)
@@ -194,6 +194,9 @@ const ESQUEMA = {
 let ia: Anthropic | null = null
 export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean } = {}) {
   ia ??= new Anthropic()
+  // Tema y tipo de gancho del día según lo que ha funcionado (estudio-aprendizaje.ts); la novela sigue su historia
+  const A = require("./estudio-aprendizaje")
+  const hoy = tipo === "novela" ? null : await A.temaDelDia(knex).catch(() => null)
   const recientes = await knex(T_ESTUDIO).whereIn("estado", ["listo", "haciendo"]).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(30).select("tipo", "guion")
   const temas = recientes.map((r: any) => r.guion?.tema).filter(Boolean)
   const tomas = recientes.flatMap((r: any) => (r.guion?.escenas || []).map((e: any) => e.toma)).slice(0, 60)
@@ -227,6 +230,8 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     notas.length ? `Notas del analista de retención (aplícalas): ${notas.join(" | ")}` : "",
     ideas.tendencias.length ? `Videos que están pegando en YouTube (toma el ángulo o la idea, NO copies): ${ideas.tendencias.join("; ")}` : "",
     ideas.referencias.length ? `Videos que le gustan al dueño (inspírate en su estilo y ritmo): ${ideas.referencias.join("; ")}` : "",
+    hoy?.tema ? `El video de hoy trata de: ${A.TEMA_GUION[hoy.tema]}.` : "",
+    hoy?.gancho ? `Tipo de gancho de hoy: ${FORMULAS.ganchos[A.GANCHOS.indexOf(hoy.gancho)]}` : "",
     "Escribe el guion de hoy.",
   ].filter(Boolean).join("\n")
   let g: any = null
@@ -248,6 +253,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
   if (!g) throw new Error("La IA entregó el guion incompleto dos veces.")
   g.escenas = (g.escenas || []).filter((e: any) => e.narracion && e.toma).slice(0, 7)
   if (g.escenas.length < 3) throw new Error("El guion salió con muy pocas escenas.")
+  if (hoy?.tema) Object.assign(g, { tema_clip: hoy.tema, gancho_estilo: hoy.gancho, eleccion: hoy.modo })
   return g
 }
 
@@ -348,7 +354,27 @@ export function cortesDe(d: number) {
   return Array.from({ length: n }, (_, k) => ({ desde: k * paso, hasta: k === n - 1 ? d : (k + 1) * paso }))
 }
 
-export async function armar(clips: string[], durs: number[], voz: string | string[] | null, musica: string | null, ass: string, dir: string) {
+/** Logo de la marca (PNG) para la tarjeta final; null si no está en el servidor. */
+export function logoMarca() {
+  const f = path.resolve(carpetaFuentes(), "..", "marca", "logo-hetna.png")
+  if (!fs.existsSync(f)) return null
+  const b = fs.readFileSync(f)
+  const ancho = b.readUInt32BE(16), alto = b.readUInt32BE(20)
+  return ancho > 0 && alto > 0 ? { archivo: f, ancho, alto } : null
+}
+
+/** Filtro que pone el logo (sobre una tarjeta blanca) arriba de la CTA mientras dura la última escena. */
+export function filtroLogo(entrada: number, logo: { ancho: number; alto: number }, desde: number, hasta: number) {
+  const w = 620, h = Math.round((w * logo.alto) / logo.ancho / 2) * 2
+  return [
+    `color=c=white:s=${w + 80}x${h + 60}:r=30[lgf]`,
+    `[${entrada}:v]scale=${w}:${h},format=rgba[lgi]`,
+    `[lgf][lgi]overlay=40:30:shortest=1[lg]`,
+    `[va][lg]overlay=(W-w)/2:440:enable='between(t,${desde.toFixed(2)},${hasta.toFixed(2)})'[vout]`,
+  ]
+}
+
+export async function armar(clips: string[], durs: number[], voz: string | string[] | null, musica: string | null, ass: string, dir: string, tarjeta?: { desde: number; hasta: number } | null) {
   const fps = 30
   const entradas: string[] = []
   const filtros: string[] = []
@@ -371,9 +397,15 @@ export async function armar(clips: string[], durs: number[], voz: string | strin
   const assArchivo = path.join(dir, "subs.ass")
   fs.writeFileSync(assArchivo, ass)
   const esc = (x: string) => x.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")
-  filtros.push(`[vb]ass='${esc(assArchivo)}':fontsdir='${esc(carpetaFuentes())}'[vout]`)
+  const logo = tarjeta ? logoMarca() : null
+  filtros.push(`[vb]ass='${esc(assArchivo)}':fontsdir='${esc(carpetaFuentes())}'[${logo ? "va" : "vout"}]`)
   const total = durs.reduce((a, b) => a + b, 0)
   let idx = clips.length
+  if (logo) {
+    entradas.push("-loop", "1", "-i", logo.archivo)
+    filtros.push(...filtroLogo(idx, logo, tarjeta!.desde, tarjeta!.hasta))
+    idx++
+  }
   const audio: string[] = []
   if (musica) {
     entradas.push("-stream_loop", "-1", "-i", musica)
@@ -450,7 +482,8 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   }
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
-    textos, url: `${STORE_URL}/mx`, redes: ["youtube", "instagram", "tiktok", "facebook"], medios: [{ url: f.video_url, tipo: "video" }],
+    // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
+    textos, url: require("./estudio-aprendizaje").ligaVideo(f.id), redes: ["youtube", "instagram", "tiktok", "facebook"], medios: [{ url: f.video_url, tipo: "video" }],
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })
@@ -570,7 +603,8 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
         const imagen = img?.images?.[0]?.url
         if (!imagen) throw new Error("La IA de imagen no regresó imagen")
         const seg = Math.min(10, Math.max(3, Math.ceil(durs[i] + 0.5)))
-        const r = await require("./video-wan").clipEscena(cfgVideo, { prompt: p.video, imagen }, async () => {
+        const W = require("./video-wan")
+        const r = await W.clipEscena(cfgVideo, { prompt: p.video, imagen }, async () => {
         let url: string | null = null
         if (motorHiggsfield()) {
           // Higgsfield (Seedance 2.5): se le pasa la imagen de arranque como archivo
@@ -578,13 +612,16 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
           await bajar(imagen, ini)
           url = await escenaHiggsfield(p.video, ini, Math.max(4, seg))
         } else {
-          const vid = await fal(MODELO_VIDEO(), { prompt: p.video, image_url: imagen, duration: seg, resolution: "1080P", prompt_expansion_mode: "balanced" }, 15)
+          const res = W.resolucionPara(MODELO_VIDEO())
+          const vid = await fal(MODELO_VIDEO(), { prompt: p.video, image_url: imagen, duration: seg, ...(res ? { resolution: res } : {}), prompt_expansion_mode: "balanced" }, 15)
           costo += seg * USD_VIDEO_SEG
           url = vid?.video?.url
         }
         return url
         }, logger)
         const url = r.url
+        // Lo que cobra fal por el clip de Wan también cuenta para el tope del día y del mes
+        if (r.modelo === "wan" && url) costo += W.usdClipWan()
         if (!url) throw new Error("La IA de video no regresó video")
         const archivo = path.join(dir, `c${i}.mp4`)
         await bajar(url, archivo)
@@ -599,7 +636,7 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
     const ultimo = t - durs[durs.length - 1]
     const ass = assEstudio(subs.slice(0, -1).concat([{ ...subs[subs.length - 1], fin: ultimo + 0.01 }]).filter((s) => s.fin > s.inicio), g.gancho_pantalla, { texto: g.cta, inicio: ultimo, fin: t })
     const musica = await musicaAlAzar(knex).catch(() => null)
-    const mp4 = await armar(clips, durs, vocesEscena.length ? vocesEscena : voz?.url || null, musica, ass, dir)
+    const mp4 = await armar(clips, durs, vocesEscena.length ? vocesEscena : voz?.url || null, musica, ass, dir, { desde: ultimo, hasta: t })
     const videoUrl = await subir(scope, `estudio-${id}.mp4`, "video/mp4", mp4)
     // Virality Predictor (si Higgsfield está activo): calificación antes de publicar
     if (motorHiggsfield()) {
@@ -655,7 +692,11 @@ export async function resumenEstudio(knex: any) {
   await asegurarEstudio(knex)
   const videos = await knex(T_ESTUDIO).orderBy("created_at", "desc").limit(10).select("id", "dia", "tipo", "estado", "costo_usd", "video_url", "post_id", "error", "guion")
   const mes = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).sum({ s: "costo_usd" }).first().catch(() => null)
+  // Medición por video y lo aprendido (estudio-aprendizaje.ts); si falla la lectura, el panel dice "sin datos"
+  const A = require("./estudio-aprendizaje")
+  const medidos = await A.medicionEstudio(knex).catch(() => [])
   return {
+    aprendizaje: A.resumenAprendizaje(medidos),
     listo: estudioRealListo(),
     especial_listo: estudioListo(),
     tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
@@ -678,6 +719,10 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo) })),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+      // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
+      ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
+      medicion: medidos.find((m: any) => m.id === v.id) || null,
+    })),
   }
 }

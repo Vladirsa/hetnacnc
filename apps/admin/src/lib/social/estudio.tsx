@@ -709,8 +709,39 @@ export function EstudioDiario() {
               {v.video && <a href={v.video} target="_blank" rel="noreferrer">Ver video</a>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
+              {v.ligas && (
+                <span style={{ color: C.tenue, width: "100%" }}>
+                  {v.medicion?.publicado
+                    ? <>📊 {([["vistas", "Vistas (Instagram)"], ["retencion", "Llegó al final (YouTube)"], ["visitas", "Visitas"], ["cotizaciones", "Cotizaciones"], ["registros", "Registros"]] as const).map(([k, n]) => `${n}: ${v.medicion[k] == null ? "sin datos" : k === "retencion" ? `${v.medicion[k]}%` : v.medicion[k]}`).join(" · ")}</>
+                    : "📊 Sin datos todavía: se mide cuando se publica."}
+                  {" · "}
+                  <details style={{ display: "inline" }}>
+                    <summary style={{ display: "inline", cursor: "pointer", textDecoration: "underline" }}>Liga medida</summary>
+                    <span style={{ display: "grid", gap: 2, marginTop: 4 }}>
+                      {Object.entries(v.ligas as Record<string, string>).map(([red, url]) => (
+                        <span key={red}>{red}: <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ ...campo, width: "min(100%, 520px)", padding: 3, fontSize: 11 }} /></span>
+                      ))}
+                      <span>La publicación ya lleva su liga corta, que manda a ésta. Usa estas ligas si pegas el video a mano (perfil, comentario fijado).</span>
+                    </span>
+                  </details>
+                </span>
+              )}
             </div>
           ))}
+        </div>
+      )}
+      {d.aprendizaje && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: C.suave, fontSize: 12 }}>
+          <b>🧠 Qué está funcionando</b> <span style={{ color: C.tenue }}>({d.aprendizaje.muestra} videos publicados en {d.aprendizaje.dias} días)</span>
+          {([["mejor", "Mejor tema", C.verde], ["peor", "El que menos trae", C.rojo]] as const).map(([k, n, color]) => {
+            const t = d.aprendizaje[k]
+            return (
+              <div key={k} style={{ marginTop: 4 }}>
+                <span style={{ color, fontWeight: 600 }}>{n}:</span> {TEMAS.find(([c]) => c === t.clave)?.[1] || t.clave} · {t.videos} {t.videos === 1 ? "video" : "videos"} · {t.cotizaciones} cotizaciones · {t.registros} registros · {t.visitas} visitas
+              </div>
+            )
+          })}
+          <div style={{ color: C.tenue, marginTop: 4 }}>El video diario elige más seguido los temas que traen cotizaciones y registros, y 1 de cada 4 veces prueba otro tema.</div>
         </div>
       )}
       {d.datos && <EstudioDatos datos={d.datos} api={api} alCambiar={cargar} avisar={setNota} />}
