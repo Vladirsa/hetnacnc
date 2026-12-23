@@ -41,7 +41,7 @@ export function AvisoTrabajo() {
             </>
           )}
           {". "}
-          <T>Registra tu taller gratis y al terminar te llevamos a cotizarlo. Antes de tu primera propuesta aceptas los términos y verificas una tarjeta.</T>{" "}
+          <T>Registra tu taller gratis y al terminar te llevamos a cotizarlo. Tu primera propuesta no pide tarjeta.</T>{" "}
           <a href="#registro" className="font-semibold text-[#C2560A] underline">
             <T>Ir al registro</T>
           </a>

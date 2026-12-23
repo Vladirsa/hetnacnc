@@ -1,7 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { cuentaDe } from "../../../../../lib/cotizador-activar"
+import { cuentaParaCotizar } from "../../../../../lib/cotizador-activar"
 import { ErrorSuscripcion } from "../../../../../lib/cotizador-suscripciones"
 import { comoTaller, lanzarSiError, tallerApp } from "../../../../../lib/cotizador-solicitudes"
 import { POST as mandarPropuesta } from "../../../../vendor/hetna-solicitudes/[id]/propuesta/route"
@@ -17,8 +17,8 @@ export const POST = (req: MedusaRequest, res: MedusaResponse) =>
   responderTaller(req, res, "propuesta", async () => {
     const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
     const { correo, usuarioId, seller } = await tallerApp(knex, tokenDe(req))
-    const cuenta = cuentaDe(seller, usuarioId, correo)
-    if (!seller || cuenta.estado !== "listo") throw new ErrorSuscripcion(cuenta.mensaje, 403)
     const id = String((req.params as any)?.id || "").slice(0, 80)
+    const cuenta = await cuentaParaCotizar(knex, seller, usuarioId, correo, id)
+    if (!seller || cuenta.estado !== "listo") throw new ErrorSuscripcion(cuenta.mensaje, 403)
     return lanzarSiError(await comoTaller(mandarPropuesta, req, seller.id, { params: { id }, body: req.body || {} }))
   })

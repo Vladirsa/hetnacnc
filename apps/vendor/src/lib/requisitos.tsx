@@ -55,10 +55,13 @@ export function useRequisitos() {
 export function AvisoRequisitos() {
   const e = useRequisitos()
   if (!e || e.completo) return null
-  // Para publicar basta con los términos; la tarjeta es para cotizar y cobrar
+  // Para publicar y para la primera propuesta bastan los términos; la tarjeta es
+  // para seguir cotizando y para cobrar
   const texto = !e.terminos.ok
-    ? "para publicar falta aceptar los Términos para vendedores" + (e.tarjeta.ok ? "." : "; la tarjeta la verificas para cotizar licitaciones y cobrar tus ventas.")
-    : "ya puedes publicar. Para cotizar licitaciones y cobrar tus ventas falta verificar tu tarjeta."
+    ? "para publicar falta aceptar los Términos para vendedores" + (e.tarjeta.ok ? "." : e.primera_propuesta ? "; con eso ya puedes mandar tu primera propuesta, sin tarjeta." : "; la tarjeta la verificas para mandar otra propuesta y cobrar tus ventas.")
+    : e.primera_propuesta
+      ? "ya puedes publicar y mandar tu primera propuesta. La tarjeta la verificas para mandar la siguiente y cobrar tus ventas."
+      : "ya puedes publicar. Para mandar otra propuesta y cobrar tus ventas falta verificar tu tarjeta."
   return (
     <div
       style={{

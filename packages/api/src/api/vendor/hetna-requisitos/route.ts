@@ -4,6 +4,7 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { primeraPropuestaLibre, puedeCotizar } from "../../../lib/primera-propuesta"
 import { MONTO_VERIFICACION, confirmarPagoMP, confirmarStripe, estadoRequisitos } from "../../../lib/requisitos-vendedor"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -33,5 +34,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   }
   const seller = await knex("seller").where({ id: sellerId }).first("id", "email", "name", "metadata")
   res.setHeader("Cache-Control", "no-store")
-  return res.json({ ...estadoRequisitos(seller), monto_verificacion: MONTO_VERIFICACION, aviso })
+  // La primera propuesta no pide tarjeta: el panel lo dice y no lo manda a verificarla antes
+  const primera = await primeraPropuestaLibre(knex, sellerId)
+  return res.json({ ...estadoRequisitos(seller), primera_propuesta: primera, puede_cotizar: puedeCotizar(seller, primera), monto_verificacion: MONTO_VERIFICACION, aviso })
 }

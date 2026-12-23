@@ -73,8 +73,8 @@ export const EN_R5_C: Record<string, string> = {
   // Registro desde un trabajo abierto (?trabajo=HET-000NN)
   "Este trabajo está esperando tu precio:": "This job is waiting for your price:",
   "cierra pronto": "closing soon",
-  "Registra tu taller gratis y al terminar te llevamos a cotizarlo. Antes de tu primera propuesta aceptas los términos y verificas una tarjeta.":
-    "Register your shop for free and we'll take you to quote it when you're done. Before your first proposal, you accept the terms and verify a card.",
+  "Registra tu taller gratis y al terminar te llevamos a cotizarlo. Tu primera propuesta no pide tarjeta.":
+    "Register your shop for free and we'll take you to quote it when you're done. Your first proposal doesn't need a card.",
   "Ir al registro": "Go to registration",
   "El trabajo que viste te espera en «Solicitudes» de tu panel:": "The job you saw is waiting for you under “Requests” in your dashboard:",
   ". Ya llenamos lo que sabemos; revisa, elige qué fabricas y crea tu contraseña. Cuando se aprueba tu cuenta tienes 14 días del plan Pro gratis.":

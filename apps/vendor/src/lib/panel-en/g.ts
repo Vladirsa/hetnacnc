@@ -104,4 +104,7 @@ export const PANEL_EN_G: Record<string, string> = {
   "Listo: ya puedes enviar tu precio.": "Done: you can now send your price.",
   "Volver al trabajo": "Back to the job",
   "Activar mi cuenta": "Activate my account",
+  "Tu primera propuesta no pide tarjeta. La verificas después, para mandar la siguiente.": "Your first proposal doesn't need a card. You verify it later, before sending the next one.",
+  "Para publicar y para mandar tu primera propuesta basta con aceptar los términos. La tarjeta se verifica desde tu segunda propuesta y antes de cobrar tus ventas. Así los clientes saben que tratan con negocios reales.": "To publish and to send your first proposal you only need to accept the terms. The card is verified from your second proposal on and before you get paid for your sales. That way customers know they're dealing with real businesses.",
+  "2. Verifica tu tarjeta de débito o crédito (para seguir cotizando y cobrar)": "2. Verify your debit or credit card (to keep quoting and get paid)",
 }

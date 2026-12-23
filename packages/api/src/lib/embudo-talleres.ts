@@ -43,9 +43,10 @@ export function armarEmbudoTalleres(
     { id: "registrados", nombre: "Talleres registrados", ok: () => true, atoro: "" },
     { id: "correo", nombre: "Confirmaron su correo", ok: (s) => correoConfirmado(s as any), atoro: "Sin confirmar el correo" },
     { id: "aprobada", nombre: "Tienda aprobada", ok: (s) => s.status === "open", atoro: "Esperando aprobación" },
-    { id: "terminos", nombre: "Aceptaron los términos", ok: (s) => estadoRequisitos(s).terminos.ok, atoro: "Sin aceptar términos" },
-    { id: "tarjeta", nombre: "Verificaron su tarjeta (ya pueden cotizar)", ok: (s) => estadoRequisitos(s).tarjeta.ok, atoro: "Sin verificar tarjeta" },
+    { id: "terminos", nombre: "Aceptaron los términos (ya pueden mandar su primera propuesta)", ok: (s) => estadoRequisitos(s).terminos.ok, atoro: "Sin aceptar términos" },
+    // La primera propuesta no pide tarjeta (lib/primera-propuesta.ts)
     { id: "propuesta", nombre: "Mandaron una propuesta", ok: (s) => conPropuesta.has(s.id), atoro: "Pueden cotizar y no han cotizado" },
+    { id: "tarjeta", nombre: "Verificaron su tarjeta (pueden seguir cotizando)", ok: (s) => estadoRequisitos(s).tarjeta.ok, atoro: "Ya cotizaron y falta su tarjeta" },
   ]
 
   const pasos: PasoTaller[] = []

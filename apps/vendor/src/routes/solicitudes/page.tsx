@@ -1213,13 +1213,15 @@ function FaltaParaCotizar({ sol }) {
     ]).then(([alta, req]) => {
       if (!vivo) return
       // Ya puede cotizar: la próxima vez que entre no hay que traerlo aquí
-      if (alta?.puede_publicar && req?.completo) olvidarTrabajo()
+      if (alta?.puede_publicar && req?.puede_cotizar) olvidarTrabajo()
       setFalta({
         correo: Boolean(alta && !alta.puede_publicar && !alta.correo_confirmado),
         revision: Boolean(alta && !alta.puede_publicar && alta.correo_confirmado),
         cual: alta?.correo || "",
         terminos: Boolean(req && !req.exento && !req.terminos.ok),
-        tarjeta: Boolean(req && !req.exento && !req.tarjeta.ok),
+        // La primera propuesta no pide tarjeta (packages/api/src/lib/primera-propuesta.ts)
+        tarjeta: Boolean(req && !req.exento && !req.tarjeta.ok && !req.primera_propuesta),
+        primera: Boolean(req && !req.exento && !req.tarjeta.ok && req.primera_propuesta),
         sinCosto: Boolean(req?.metodos?.stripe),
       })
     })
@@ -1227,7 +1229,10 @@ function FaltaParaCotizar({ sol }) {
       vivo = false
     }
   }, [])
-  if (!falta || !(falta.correo || falta.revision || falta.terminos || falta.tarjeta)) return null
+  if (!falta) return null
+  const primera = falta.primera && <T>Tu primera propuesta no pide tarjeta. La verificas después, para mandar la siguiente.</T>
+  if (!(falta.correo || falta.revision || falta.terminos || falta.tarjeta))
+    return primera ? <p role="status" style={{ background: "#EAF6EC", borderRadius: 12, padding: "10px 14px", margin: "0 0 14px", fontSize: 13.5, color: "#1E5B2E" }}>✅ {primera}</p> : null
 
   const reenviar = async () => {
     setEnviando(true)
@@ -1255,11 +1260,12 @@ function FaltaParaCotizar({ sol }) {
       {falta.revision && <p style={punto}>🕒 <T>Que HETNA apruebe tu tienda. Te avisamos por correo.</T></p>}
       {(falta.terminos || falta.tarjeta) && (
         <div style={punto}>
-          💳 <T>{falta.terminos && falta.tarjeta ? "Aceptar los términos y verificar una tarjeta" : falta.terminos ? "Aceptar los términos" : "Verificar una tarjeta"}</T>
+          {falta.tarjeta ? "💳" : "📄"} <T>{falta.terminos && falta.tarjeta ? "Aceptar los términos y verificar una tarjeta" : falta.terminos ? "Aceptar los términos" : "Verificar una tarjeta"}</T>
           {falta.tarjeta && <> <T>{falta.sinCosto ? "(sin costo)" : "(cargo de $10 que se devuelve)"}</T></>}.{" "}
           <Link to="/requisitos" onClick={() => guardarTrabajo(sol.folio || sol.id)} style={{ ...S.btn2, display: "inline-block", padding: "4px 10px", fontSize: 12, textDecoration: "none" }}><T>Hacerlo ahora</T></Link>
         </div>
       )}
+      {primera && <p style={punto}>✅ {primera}</p>}
       <p style={{ margin: "10px 0 0", fontSize: 12.5, color: "#6B675C" }}><T>Puedes ir llenando tu propuesta: lo que escribas se guarda aquí y al terminar te regresamos a este trabajo.</T></p>
     </div>
   )
