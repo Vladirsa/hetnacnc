@@ -31,7 +31,7 @@ const NOTA_TIPO: Record<TipoTrabajo, string> = {
 const MM_POR_PULGADA = 25.4
 
 /** Campo numérico que muestra el valor en la unidad elegida y guarda siempre en mm. */
-function CampoMedida({ etiqueta, mm, pulgadas, cambiar, permitirCero }: { etiqueta: string; mm?: number; pulgadas: boolean; cambiar: (mm: number) => void; permitirCero?: boolean }) {
+export function CampoMedida({ etiqueta, mm, pulgadas, cambiar, permitirCero }: { etiqueta: string; mm?: number; pulgadas: boolean; cambiar: (mm: number) => void; permitirCero?: boolean }) {
   const mostrar = (v?: number) => (v === undefined ? "" : String(pulgadas ? Math.round((v / MM_POR_PULGADA) * 1000) / 1000 : v))
   const [texto, setTexto] = useState(mostrar(mm))
   useEffect(() => setTexto(mostrar(mm)), [mm, pulgadas]) // eslint-disable-line react-hooks/exhaustive-deps

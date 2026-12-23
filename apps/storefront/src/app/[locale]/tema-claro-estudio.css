@@ -302,6 +302,7 @@
 .zona-estudio[data-tema="claro"] .hover\:border-\[\#F07A1A\]:hover { border-color: #F07A1A; }
 .zona-estudio[data-tema="claro"] .hover\:border-\[\#F25C54\]:hover { border-color: #F25C54; }
 .zona-estudio[data-tema="claro"] .hover\:border-\[\#F28A3C\]:hover { border-color: #F28A3C; }
+.zona-estudio[data-tema="claro"] .hover\:border-\[\#F28A3C\]\/60:hover { border-color: rgb(242 138 60 / 0.6); }
 .zona-estudio[data-tema="claro"] .hover\:border-\[\#FF6A1A\]:hover { border-color: #FF6A1A; }
 .zona-estudio[data-tema="claro"] .hover\:border-\[\#FF8A80\]:hover { border-color: #FF8A80; }
 .zona-estudio[data-tema="claro"] .hover\:border-white\/15:hover { border-color: rgb(20 18 10 / 0.15); }

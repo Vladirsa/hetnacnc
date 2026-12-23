@@ -16,6 +16,7 @@
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
+import { NuevoTrabajo } from "@/components/hetna/cam/NuevoTrabajo"
 import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
@@ -231,6 +232,13 @@ export function DisenadorVectorial() {
     if (!completa) setSoloLienzo(false)
   }, [completa])
   const sinPaneles = completa && soloLienzo
+  // «Nuevo trabajo»: tipo de trabajo y medidas del material. Se abre solo la primera vez que alguien
+  // entra a Diseñar con el lienzo vacío, y después desde Archivo → Nuevo trabajo.
+  const [nuevoTrabajo, setNuevoTrabajo] = useState(false)
+  const cerrarNuevoTrabajo = useCallback(() => {
+    setNuevoTrabajo(false)
+    try { localStorage.setItem("hetna_cam_nuevo_trabajo_visto", "1") } catch {}
+  }, [])
   // Lo que hace cada atajo «como Vectric»; se llena más abajo, cuando ya existen las funciones
   const atajosRef = useRef<Partial<Record<AccionVectric, () => void>>>({})
   const [pasoSel, setPasoSel] = useState<string | null>(null)
@@ -624,6 +632,13 @@ export function DisenadorVectorial() {
       // sin almacenamiento o dato viejo: diseño nuevo
     }
     cargado.current = true
+    // primera vez en Diseñar y sin dibujo guardado: se pregunta qué trabajo se va a hacer
+    try {
+      const guardado = documentoValido(JSON.parse(localStorage.getItem(LLAVE) || "null"))
+      if (!guardado?.formas.length && !localStorage.getItem("hetna_cam_nuevo_trabajo_visto") && activaRef.current) setNuevoTrabajo(true)
+    } catch {
+      // sin almacenamiento: no se pregunta
+    }
   }, [])
   useEffect(() => {
     try {
@@ -2522,6 +2537,7 @@ export function DisenadorVectorial() {
     {
       nombre: "Archivo",
       items: [
+        { n: "Nuevo trabajo…", f: () => setNuevoTrabajo(true) },
         { n: "Guardar en este navegador", f: guardarEnNavegador, atajo: "Ctrl+S" },
         { n: "Abrir o importar…", f: () => irAPanel("archivo"), atajo: "Ctrl+O" },
         "-",
@@ -2744,6 +2760,20 @@ export function DisenadorVectorial() {
   )
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:min-h-0 lg:flex-1 lg:flex-row">
+      {nuevoTrabajo && (
+        <NuevoTrabajo
+          hayDibujo={doc.formas.length > 0}
+          alCerrar={cerrarNuevoTrabajo}
+          alEmpezar={(vaciar) => {
+            if (vaciar) {
+              cambiar(() => documentoNuevo())
+              setSel([])
+            }
+            cerrarNuevoTrabajo()
+            setTimeout(() => atajosRef.current.ajustarMaterial?.(), 150)
+          }}
+        />
+      )}
       {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
       <nav aria-label={t("Herramientas de dibujo")} className={`flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2 ${sinPaneles ? "lg:hidden" : ""}`}>
         {GRUPOS_BARRA.map((g) => (
