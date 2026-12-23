@@ -485,6 +485,17 @@ export async function medicionEstudio(knex: any, dias = DIAS_APRENDIZAJE): Promi
   return medirVideos(videos, d)
 }
 
+/** Lo medido de videos sueltos que no viven en la tabla del Estudio (los cortos): `[{ id, post_id }]`. */
+export async function medicionSueltos(knex: any, videos: { id: string; post_id?: string | null }[]): Promise<MedicionVideo[]> {
+  const { T_POST, T_LIGA, T_EVENTO_S } = require("../social-hub")
+  const ids = videos.map((v) => v.post_id).filter(Boolean)
+  if (!ids.length) return medirVideos(videos, {})
+  const posts = await knex(T_POST).whereIn("id", ids).select("id", "estado", "publicada_en", "estadisticas")
+  const ligas = await knex(T_LIGA).whereIn("post_id", ids).select("post_id", "red", "clics")
+  const eventos = await knex(`${T_EVENTO_S} as e`).join(`${T_LIGA} as l`, "l.codigo", "e.codigo").whereIn("l.post_id", ids).whereNot("e.tipo", "clic").groupBy("l.post_id", "e.tipo").select("l.post_id", "e.tipo").count({ n: "*" })
+  return medirVideos(videos, { posts, ligas, eventos })
+}
+
 /** Lo medido por video y por publicación (video × red, con su gancho), con una sola lectura. */
 export async function medicionCompleta(knex: any, dias = DIAS_APRENDIZAJE): Promise<{ videos: MedicionVideo[]; pubs: MedicionPub[] }> {
   const { videos, d } = await datosMedicion(knex, dias)
