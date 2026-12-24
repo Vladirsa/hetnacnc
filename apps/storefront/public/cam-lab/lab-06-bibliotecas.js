@@ -185,6 +185,7 @@ function syncExtrasUI(){
       $('#o_dos').textContent=!on?'':(d.lado==='B'
         ?`Cara B: voltea el material media vuelta sobre el eje ${d.eje==='y'?'Y':'X'}, sin moverlo de su centro, y vuelve a poner el cero en el mismo punto. La pieza queda colgada del marco por los puentes; al terminar se cortan a mano.`
         :'Cara A: se maquina primero. Genera y guarda este programa, y después cambia a «Cara B» para generar el del reverso. El material debe ser más grande que la pieza: lo que sobra es el marco que la sostiene.')
+        +(S.dosInfo&&S.dosInfo.falta?` Atención: con el plano de unión en ${nf(d.plano,1)} % esta cara deja sin maquinar unos ${nf(S.dosInfo.falta.area/100,1)} cm² (hasta ${nf(S.dosInfo.falta.hondo,1)} mm de material) que la otra cara tampoco alcanza. Prueba con ${nf(S.dosInfo.falta.pct,1)} %.`:'')
         +(d.pg<=2*d.pasa?' Atención: el puente es más delgado que dos veces el traslape; súbele el grosor o baja el traslape para que no se corte.':'');}
     $('#w_detail').hidden=st.kind!=='top3'&&st.kind!=='rot4';
     if(st.detailTool&&!chicas.some(t=>t.id===st.detailTool))st.detailTool=0;
