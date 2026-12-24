@@ -10,6 +10,7 @@
 // lanza como subproceso en vez de reimplementarlo en TypeScript: está
 // verificado contra geometría real y portarlo sería reescribir código probado
 // para ganar nada.
+import { limpiarDinamica, tiempoRealDeGcode, type Dinamica } from "@/lib/cam/tiempo-real"
 import { spawn } from "node:child_process"
 import { comentariosAscii, comentariosEnIngles } from "@/lib/cam/gcode-en"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
@@ -79,6 +80,15 @@ export async function POST(req: Request) {
 
   const descargar = form.get("descargar") === "1"
   const ingles = form.get("idioma") === "en"
+  // velocidad y aceleración de la máquina del usuario, para el tiempo real (opcional)
+  let dinamicaPedida: Dinamica | null = null
+  try {
+    const txt = form.get("dinamica")
+    if (typeof txt === "string" && txt.length < 600) dinamicaPedida = limpiarDinamica(JSON.parse(txt))
+  } catch {
+    dinamicaPedida = null
+  }
+  const din = dinamicaPedida
   const material = String(form.get("material") || "")
   if (!MATERIALES.includes(material)) {
     return fallo("entrada_invalida", "Material no reconocido.", "Elige uno de la lista.")
@@ -101,7 +111,7 @@ export async function POST(req: Request) {
     if (!Number.isFinite(espesorOps) || espesorOps <= 0 || espesorOps > 200) {
       return fallo("entrada_invalida", "El espesor del material no es válido.", "Captúralo en milímetros, entre 0.5 y 200.")
     }
-    return conOperaciones(archivo, { ...config, material, espesor: espesorOps }, descargar, ingles)
+    return conOperaciones(archivo, { ...config, material, espesor: espesorOps }, descargar, ingles, din)
   }
 
   const diametro = Number(form.get("diametro"))
@@ -128,7 +138,7 @@ export async function POST(req: Request) {
       return NextResponse.json(resultado, { status: 422 })
     }
 
-    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, undefined, ingles)
+    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, undefined, ingles, "2d", din)
   } catch (e) {
     console.error("[cam] falló la generación de G-code", e)
     return falloServidor(ingles)
@@ -151,7 +161,7 @@ function esPlasma(config: Record<string, unknown>): boolean {
 
 /** Al calcular: el dibujo de la trayectoria. Al descargar: el programa, si el plan lo permite. */
 // sim: la versión con comentarios (diámetro de cada fresa) cuando el controlador no los acepta
-async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false, tipo: TipoCam = "2d") {
+async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false, tipo: TipoCam = "2d", din: Dinamica | null = null) {
   // /us: comentarios del programa en inglés (ronda 11, Sam)
   if (ingles) gcode = comentariosEnIngles(gcode)
   // Ronda 16 (Sam): comentarios solo ASCII en /mx y /us
@@ -159,13 +169,21 @@ async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: 
   if (sim) sim = comentariosAscii(ingles ? comentariosEnIngles(sim) : sim)
   // Ronda 9 (Gaby): sin cuenta se enseñan las primeras líneas del programa
   // (encabezado y arranque); el programa completo sigue pidiendo la descarga.
-  if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })
+  let tiempoReal = null
+  if (!descargar && din) {
+    try {
+      tiempoReal = tiempoRealDeGcode(gcode, din)
+    } catch {
+      tiempoReal = null
+    }
+  }
+  if (!descargar) return NextResponse.json({ ok: true, plan, tiempoReal, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })
   const no = await autorizarDescarga(tipo, huella(gcode))
   if (no) return NextResponse.json(no.negado, { status: no.status })
   return NextResponse.json({ ok: true, plan, gcode })
 }
 
-async function conOperaciones(archivo: Blob, config: Record<string, unknown>, descargar: boolean, ingles = false) {
+async function conOperaciones(archivo: Blob, config: Record<string, unknown>, descargar: boolean, ingles = false, din: Dinamica | null = null) {
   const carpeta = await mkdtemp(path.join(tmpdir(), "hetna-cam-"))
   const entrada = path.join(carpeta, "pieza.dxf")
   const salida = path.join(carpeta, "pieza.nc")
@@ -176,7 +194,7 @@ async function conOperaciones(archivo: Blob, config: Record<string, unknown>, de
     const resultado = await correrBridge([entrada, salida, rutaConfig], BRIDGE_OPS)
     if (!resultado.ok) return NextResponse.json(resultado, { status: 422 })
     const sim = await readFile(`${salida}.sim`, "utf-8").catch(() => undefined)
-    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles, esPlasma(config) ? "plasma" : "2d")
+    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles, esPlasma(config) ? "plasma" : "2d", din)
   } catch (e) {
     console.error("[cam] falló la generación por operaciones", e)
     return falloServidor(ingles)

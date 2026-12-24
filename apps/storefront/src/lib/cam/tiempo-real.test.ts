@@ -78,3 +78,29 @@ describe("el planeador de aquí y el de «3 y 4 ejes» dan lo mismo", () => {
       for (let i = 0; i < tramos.length; i++) expect(aqui[i]).toBeCloseTo(lab[i + 1], 9)
     })
 })
+
+describe("arcos G2/G3", () => {
+  const ex: Dinamica = { ...DIN, cv: false }
+  test("círculo completo con I J: el papel es el perímetro ÷ avance", () => {
+    expect(tiempoRealDeGcode("G1 X50 Y0 F3000\nG2 X50 Y0 I-50 J0 F1200", ex).minutosPapel - 50 / 3000).toBeCloseTo((2 * Math.PI * 50) / 1200, 3)
+  })
+  test("cuarto de círculo G3 con R mide lo mismo que con I J", () => {
+    const a = tiempoRealDeGcode("G1 X50 Y0 F3000\nG3 X0 Y50 R50 F1200", ex), b = tiempoRealDeGcode("G1 X50 Y0 F3000\nG3 X0 Y50 I-50 J0 F1200", ex)
+    expect(a.minutosPapel).toBeCloseTo(b.minutosPapel, 9)
+    expect(a.minutosPapel - 50 / 3000).toBeCloseTo((Math.PI * 25) / 1200, 3)
+  })
+  test("un círculo chico a mucho avance tarda más que el papel: la curva obliga a ir despacio", () => {
+    const r = tiempoRealDeGcode("G1 X2 Y0 F3000\nG2 X2 Y0 I-2 J0 F5000", DIN)
+    expect(r.minutos).toBeGreaterThan(r.minutosPapel * 1.5)
+  })
+})
+
+import { soloCambioAjuste } from "./tiempo-real"
+describe("soloCambioAjuste", () => {
+  test("cambiar sólo k no obliga a recalcular; cambiar una velocidad sí", () => {
+    expect(soloCambioAjuste(DIN, { ...DIN, k: 1.2 })).toBe(true)
+    expect(soloCambioAjuste(DIN, { ...DIN, vxy: 6000 })).toBe(false)
+    expect(soloCambioAjuste(DIN, { ...DIN, cv: false, k: 1.2 })).toBe(false)
+    expect(soloCambioAjuste(null, DIN)).toBe(false)
+  })
+})

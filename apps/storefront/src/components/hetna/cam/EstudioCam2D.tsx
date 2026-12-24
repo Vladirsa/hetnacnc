@@ -26,7 +26,9 @@ import { Aviso, Boton, CampoNum, Datos, Interruptor, Opciones, Seccion, numero }
 import type { DatosCam, FresaCam, MaquinaCam } from "@/lib/data/cam-maquinas"
 import { CandadoCam, type NegadoCam, textoCupo, textoCupoPlasma, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { FichaFresa } from "@/components/hetna/cam/FichaFresa"
+import DinamicaMaquina, { useDinamica } from "@/components/hetna/cam/DinamicaMaquina"
 import { FichaMaquina } from "@/components/hetna/cam/FichaMaquina"
+import { soloCambioAjuste } from "@/lib/cam/tiempo-real"
 import { FichaMaterial } from "@/components/hetna/cam/FichaMaterial"
 import { PREFIJO_PROPIO, esMaterialPropio, idPropio, paraElMotor, resumenMaterial } from "@/lib/cam/materiales-cam"
 import { catalogoPorGrupo, yaEsta } from "@/lib/cam/catalogo-fresas"
@@ -433,6 +435,8 @@ export function EstudioCam2D() {
   const [recalcular, setRecalcular] = useState(false)
   const [ejemploListo, setEjemploListo] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [tiempoReal, setTiempoReal] = useState<{ minutos: number; minutosSinAjuste: number; minutosPapel: number } | null>(null)
+  const [dinamica, setDinamica] = useDinamica()
   // Al calcular llega el dibujo de la trayectoria; el programa se pide al descargar
   const [movimientos, setMovimientos] = useState<Movimiento[]>([])
   const gcode = movimientos.length > 0 // "ya hay un programa calculado"
@@ -806,6 +810,7 @@ export function EstudioCam2D() {
     form.append("material", propio ? "propio" : material)
     form.append("espesor", espesor)
     form.append("config", JSON.stringify(config))
+    if (dinamica) form.append("dinamica", JSON.stringify(dinamica))
     if (window.location.pathname.startsWith("/us")) form.append("idioma", "en")
     pedido.current = form
     setNegado(null)
@@ -815,6 +820,7 @@ export function EstudioCam2D() {
       if (!r.ok) setError({ mensaje: r.mensaje || "No se pudo generar el G-code.", remedio: r.remedio || "" })
       else {
         setPlan(r.plan)
+        setTiempoReal(r.tiempoReal && r.tiempoReal.minutos > 0 ? r.tiempoReal : null)
         // en celular el resultado queda ~2000 px abajo: llevar la vista ahí (ronda 15, Irene)
         if (window.innerWidth < 1024) requestAnimationFrame(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }))
         setVistaG(typeof r.vista === "string" ? { texto: r.vista, total: Number(r.lineas) || 0 } : null)
@@ -1028,7 +1034,8 @@ export function EstudioCam2D() {
 
   const X = (x: number) => f2(x - (lienzo?.x0 || 0) + (lienzo?.mar || 0))
   const Y = (y: number) => f2((lienzo?.H || 0) - (lienzo?.mar || 0) - (y - (lienzo?.y0 || 0)))
-  const minutos = plan ? plan.tiempo_estimado_min : 0
+  // tiempo real (con la aceleración y los topes de la máquina del usuario) cuando el servidor lo pudo calcular
+  const minutos = plan ? (tiempoReal?.minutos ?? plan.tiempo_estimado_min) : 0
   // "248:00 min" no se lee: arriba de una hora va en horas y minutos (ronda 15, Irene)
   const reloj = (min: number) => {
     if (min >= 60) {
@@ -1126,7 +1133,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
     )
     if (!ok) setAvisoDoc("El trabajo es muy grande para mandarlo así. Descarga el DXF y súbelo en el cotizador.")
   }
-  const costo = plan && maquina.tarifa ? (plan.tiempo_estimado_min / 60) * maquina.tarifa : 0
+  const costo = plan && maquina.tarifa ? (minutos / 60) * maquina.tarifa : 0
   const catalogo = laser ? OPS_LASER : plasma ? OPS_PLASMA : OPS_ROUTER
 
   return (
@@ -1860,12 +1867,15 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
           {plan ? (
             <>
               <div className="rounded-[12px] bg-[#1C2431] p-3">
-                <span className="block text-[11px] uppercase tracking-wide text-[#8A97AB]"><T>Tiempo estimado</T></span>
-                <span className="text-[26px] font-bold leading-tight">{reloj(plan.tiempo_estimado_min)} <T>min</T></span>
+                <span className="block text-[11px] uppercase tracking-wide text-[#8A97AB]"><T>{tiempoReal ? "Tiempo real estimado" : "Tiempo estimado"}</T></span>
+                <span data-testid="tiempo-2d" className="text-[26px] font-bold leading-tight">{reloj(minutos)} <T>min</T></span>
+                {!tiempoReal && dinamica && plan && <span data-testid="tiempo-2d-recalcular" className="block text-[11.5px] text-[#F6C79B]"><T>Cambiaste los datos de tu máquina: toca «Calcular trayectoria» para ver el tiempo real.</T></span>}
+                {tiempoReal && <span data-testid="tiempo-2d-papel" className="block text-[11.5px] text-[#8A97AB]"><T>Sólo distancia ÷ avance:</T> {reloj(tiempoReal.minutosPapel)} <T>min</T></span>}
                 <span className="mt-1 block text-[11.5px] leading-snug text-[#8A97AB]">
                   <T>Incluye corte, movimientos rápidos y cambios de herramienta; por eso es mayor que la suma de las operaciones de abajo.</T>
                 </span>
               </div>
+              <DinamicaMaquina oscuro giratorio={false} din={dinamica} onCambio={(d) => { const soloK = soloCambioAjuste(dinamica, d); setDinamica(d); setTiempoReal((t) => (t && soloK ? { ...t, minutos: t.minutosSinAjuste * d.k } : null)) }} minutosSinAjuste={tiempoReal?.minutosSinAjuste} />
               <Datos
                 filas={[
                   ["Corte", `${(plan.largo_corte_mm / 1000).toFixed(2)} m`],
