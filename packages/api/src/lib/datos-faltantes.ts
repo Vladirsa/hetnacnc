@@ -80,7 +80,7 @@ export function faltantesProducto(p: Producto): string[] {
 export function faltantesPerfil(perfil: Record<string, any> | null | undefined): string[] {
   const p = perfil || {}
   const falta: string[] = []
-  if (!texto(p.estado) || !texto(p.ciudad)) falta.push("estado y ciudad")
+  if ((!texto(p.estado) && p.fuera_mx !== true) || !texto(p.ciudad)) falta.push("estado y ciudad")
   // Proveedores y artesanos (oficio) no necesitan máquinas CNC ni ficha técnica
   const fabricaCnc = p.tipo_cuenta !== "proveedor" && p.tipo_cuenta !== "artesano"
   if (fabricaCnc && !(Array.isArray(p.maquinas) && p.maquinas.length)) falta.push("máquinas")

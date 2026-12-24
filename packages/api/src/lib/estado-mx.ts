@@ -22,6 +22,9 @@ export function normalizarEstado(v: unknown): string | null {
   return ESTADOS_MX.find((e) => sinAcentos(e) === t) || null
 }
 
+/** Opción del registro y del panel para quien no está en México (no sale en el mapa por estado). */
+export const FUERA_DE_MEXICO = "Fuera de México"
+
 /**
  * Ciudad y estado del registro de talleres (/store/talleres-registro): obligatorios.
  * El proveedor de otro país (/sell-in-mexico) no tiene estado de México: sólo se le
@@ -32,7 +35,7 @@ export function ubicacionRegistro(b: Record<string, unknown>): { ciudad: string;
   if (Array.isArray(b.servicios) && b.servicios.includes("proveedor_extranjero")) {
     return { ciudad, estado_mx: String(b.estado_mx ?? "").trim().slice(0, 60) }
   }
-  const estado = normalizarEstado(b.estado_mx)
+  const estado = b.estado_mx === FUERA_DE_MEXICO ? FUERA_DE_MEXICO : normalizarEstado(b.estado_mx)
   if (!ciudad || !estado) return { error: "Escribe la ciudad y elige el estado donde está tu taller o negocio." }
   return { ciudad, estado_mx: estado }
 }

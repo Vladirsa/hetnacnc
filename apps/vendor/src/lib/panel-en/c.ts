@@ -153,6 +153,7 @@ export const PANEL_EN_C: Record<string, string> = {
   "+ Agregar fotos": "+ Add photos",
   "Fotos de piezas terminadas, tu taller y tus máquinas. No pongas teléfonos ni datos de contacto en las imágenes. Recuerda guardar.": "Photos of finished parts, your shop and your machines. Don't put phone numbers or contact details in the images. Remember to save.",
   "Ubicación": "Location",
+  "Fuera de México": "Outside Mexico",
   "Municipio o ciudad": "Municipality or city",
   "Ej. Apizaco": "E.g. Apizaco",
   "Código postal del taller": "Shop ZIP code",

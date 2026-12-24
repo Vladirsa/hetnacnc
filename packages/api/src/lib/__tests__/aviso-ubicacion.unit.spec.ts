@@ -1,5 +1,7 @@
 import { DESDE, correoUbicacion, faltaUbicacion, loteAvisoUbicacion } from "../aviso-ubicacion"
-import { ubicacionRegistro } from "../estado-mx"
+import { perfilInicial } from "../cuenta-taller"
+import { faltantesPerfil } from "../datos-faltantes"
+import { FUERA_DE_MEXICO, ubicacionRegistro } from "../estado-mx"
 
 describe("ubicación obligatoria en el registro", () => {
   it("pide ciudad y un estado de México", () => {
@@ -7,6 +9,15 @@ describe("ubicación obligatoria en el registro", () => {
       expect(ubicacionRegistro(b)).toHaveProperty("error")
     }
     expect(ubicacionRegistro({ ciudad: " Apizaco ", estado_mx: "tlaxcala" })).toEqual({ ciudad: "Apizaco", estado_mx: "Tlaxcala" })
+  })
+  it("quien está fuera de México lo dice, sin estado inventado", () => {
+    const r = ubicacionRegistro({ ciudad: "Medellín, Colombia", estado_mx: FUERA_DE_MEXICO }) as any
+    expect(r).toEqual({ ciudad: "Medellín, Colombia", estado_mx: FUERA_DE_MEXICO })
+    const perfil = perfilInicial({ email: "a@b.c", password: "x", nombre_taller: "T", ...r })
+    expect(perfil).toMatchObject({ ciudad: "Medellín, Colombia", fuera_mx: true })
+    expect(perfil).not.toHaveProperty("estado")
+    expect(faltaUbicacion(perfil)).toBe(false)
+    expect(faltantesPerfil(perfil)).not.toContain("estado y ciudad")
   })
   it("al proveedor de otro país no se le pide estado", () => {
     expect(ubicacionRegistro({ ciudad: "Shenzhen, China", servicios: ["proveedor_extranjero"] })).toEqual({ ciudad: "Shenzhen, China", estado_mx: "" })

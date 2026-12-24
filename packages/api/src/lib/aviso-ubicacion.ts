@@ -19,9 +19,9 @@ const ESPERA_MS = 2 * 86_400_000
 
 export const ASUNTO = "¿En qué ciudad está tu taller? Así sales en el mapa de HETNA"
 
-/** Misma regla que el mapa (MapaTalleres.tsx: estadoValido). El que vende desde otro país no lleva estado. */
+/** Misma regla que el mapa (MapaTalleres.tsx: estadoValido). Quien está o vende desde otro país no lleva estado. */
 export function faltaUbicacion(perfil: Record<string, any> | null | undefined): boolean {
-  if (perfil?.importacion?.pais) return false
+  if (perfil?.importacion?.pais || perfil?.fuera_mx === true) return false
   return !normalizarEstado(perfil?.estado)
 }
 
@@ -36,6 +36,7 @@ export function correoUbicacion(nombre: string | undefined) {
        <li>En <b>Ubicación</b>, escribe tu ciudad y elige tu estado.</li>
        <li>Toca <b>Guardar perfil</b>.</li>
      </ol>
+     <p ${p}>¿Tu taller está en otro país? En Estado elige <b>Fuera de México</b>.</p>
      ${boton("Poner mi ubicación", `${VENDOR_URL}/perfil-taller#ubicacion`)}
      <p style="color:#6B675C;font-size:13px;margin-top:18px;line-height:1.5">El mapa sólo muestra cuántos talleres hay por estado y municipio. Tu dirección y tu teléfono no se publican.</p>`
   )
@@ -68,12 +69,18 @@ export async function loteAvisoUbicacion(knex: any, logger?: any, o: { limite?: 
     .select("s.id", "s.name", "s.email", knex.raw("s.metadata->'perfil' as perfil"))) as { id: string; name: string; email: string; perfil: Record<string, any> | null }[]
 
   const casa = correosDeLaCasa()
+  // Proveedores que se registraron en /sell-in-mexico: su país quedó en ese registro
+  const extranjeros = new Set<string>(
+    (await knex.schema.hasTable("hetna_taller_prospecto"))
+      ? (await knex("hetna_taller_prospecto").whereRaw(`datos->'servicios' @> '["proveedor_extranjero"]'::jsonb`).select("email")).map((x: any) => String(x.email).toLowerCase())
+      : []
+  )
   let enviados = 0
   const marcar = (id: string) => knex(T_AVISO_CATALOGO).insert({ seller_id: id, campana: CAMPANA_UBICACION }).onConflict(["seller_id", "campana"]).ignore()
   for (const f of filas) {
     if (enviados >= limite) break
     const correo = String(f.email).trim().toLowerCase()
-    if (!faltaUbicacion(f.perfil) || casa.includes(correo)) continue
+    if (!faltaUbicacion(f.perfil) || casa.includes(correo) || extranjeros.has(correo)) continue
     try {
       if (await estaDeBaja(knex, correo)) {
         await marcar(f.id)

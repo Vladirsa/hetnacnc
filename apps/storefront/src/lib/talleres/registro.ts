@@ -64,7 +64,7 @@ export async function registrarTaller(
     if (!res.ok) return { ok: false, mensaje: body.message || "No pudimos guardar tu registro. Intenta de nuevo." }
     if (rastreo && evento_id && /^reg_[\w-]{6,40}$/.test(evento_id)) {
       const { reportarLeadMeta } = await import("@/lib/analytics/meta-lead")
-      await reportarLeadMeta({ evento: "CompleteRegistration", eventId: evento_id, contenido: "Registro de taller", email: input.email, telefono: input.whatsapp, ciudad: input.ciudad, estado: input.estado_mx })
+      await reportarLeadMeta({ evento: "CompleteRegistration", eventId: evento_id, contenido: "Registro de taller", email: input.email, telefono: input.whatsapp, ciudad: input.ciudad, estado: input.estado_mx === "Fuera de México" ? undefined : input.estado_mx })
     }
     const cuenta = ["creada", "existente"].includes(body.cuenta) ? body.cuenta : "pendiente"
     return { ok: true, panel: body.panel || "/seller", cuenta, terminos: typeof body.terminos_version === "string" ? body.terminos_version : undefined }

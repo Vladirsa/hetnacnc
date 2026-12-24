@@ -361,9 +361,11 @@ export default function FormRegistroTaller() {
             {ESTADOS.map((x) => (
               <option key={x} value={x}>{x}</option>
             ))}
+            {/* Mismo valor que FUERA_DE_MEXICO en packages/api/src/lib/estado-mx.ts */}
+            <option value="Fuera de México">{tr("Fuera de México")}</option>
           </select>
         </div>
-        <p className="-mt-2 text-xs text-[#6B675C] sm:col-span-2"><T>Con tu ciudad y estado sales en el mapa y cuando un cliente busca por estado. Tu dirección y teléfono no se publican.</T></p>
+        <p className="-mt-2 text-xs text-[#6B675C] sm:col-span-2"><T>Con tu ciudad y estado sales en el mapa y cuando un cliente busca por estado. Tu dirección y teléfono no se publican. Si estás en otro país, escribe ciudad y país.</T></p>
       </div>
 
       <div>
