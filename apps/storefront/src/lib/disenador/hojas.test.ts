@@ -73,6 +73,13 @@ describe("varias hojas en un diseño", () => {
     expect(figurasPorHoja(abierto)).toEqual([2, 1])
     expect(cambiarHoja(abierto, 0).formas.map((f) => f.id)).toEqual(["a", "b"])
   })
+  test("las restricciones de una hoja que no está activa sobreviven a guardar y abrir", () => {
+    let d: Documento = { ...base(), restricciones: [{ id: "r1", tipo: "igualAncho", a: ["a"], b: ["b"] }] }
+    d = agregarHoja(d)
+    const abierto = documentoValido(JSON.parse(JSON.stringify(d)))!
+    expect(abierto.restricciones).toBeUndefined()
+    expect(cambiarHoja(abierto, 0).restricciones).toEqual([{ id: "r1", tipo: "igualAncho", a: ["a"], b: ["b"] }])
+  })
   test("hojas con basura adentro se limpian al abrir", () => {
     const d = JSON.parse(JSON.stringify(agregarHoja(base())))
     d.hojas.lista[0].formas.push({ id: 5 }, null, { id: "x", capa: "corte", nodos: [] })

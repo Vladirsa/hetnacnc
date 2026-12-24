@@ -1006,6 +1006,10 @@ export function documentoValido(x: unknown): Documento | null {
   if (!d || d.version !== 1 || !Array.isArray(d.formas) || !Array.isArray(d.capas) || !d.hoja) return null
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v)
   const pt = (p: unknown) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1])
+  const restriccionesBuenas = (lista: NonNullable<Documento["restricciones"]>) =>
+    lista
+            .filter((r) => r && typeof r.id === "string" && ["igualAncho", "igualAlto", "igualTamano", "centrar", "alinear"].includes(r.tipo) && Array.isArray(r.a) && Array.isArray(r.b) && r.a.every((i) => typeof i === "string") && r.b.every((i) => typeof i === "string"))
+            .map((r) => ({ id: r.id, tipo: r.tipo, a: r.a, b: r.b, ...(r.modo ? { modo: r.modo } : {}) }))
   const formaBuena = (f: Forma) => f && typeof f.id === "string" && typeof f.capa === "string" && Array.isArray(f.nodos) && f.nodos.length && f.nodos.every((n) => n && pt(n.p) && (!n.a || pt(n.a)) && (!n.b || pt(n.b)))
   const formas = d.formas.filter(formaBuena)
   // varias hojas: de cada hoja guardada se revisa el dibujo; lo demás (relieve, cotas, guías) pasa por la misma revisión al activarla
@@ -1018,6 +1022,7 @@ export function documentoValido(x: unknown): Documento | null {
           ...(Array.isArray(h.formas) ? { formas: h.formas.filter(formaBuena) } : {}),
           ...(relieveValido(h.relieve) ? { relieve: relieveValido(h.relieve)! } : {}),
           ...(Array.isArray(h.cotas) ? { cotas: h.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)).map(limpiarCota) } : {}),
+          ...(Array.isArray(h.restricciones) ? { restricciones: restriccionesBuenas(h.restricciones) } : {}),
           ...(Array.isArray(h.guias) ? { guias: h.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
         })),
       }
@@ -1037,13 +1042,7 @@ export function documentoValido(x: unknown): Documento | null {
     ...(d.parametros && typeof d.parametros === "object" && !Array.isArray(d.parametros)
       ? { parametros: Object.fromEntries(Object.entries(d.parametros).filter(([k, v]) => k.trim() && k.length <= 30 && num(v) && v > 0)) }
       : {}),
-    ...(Array.isArray(d.restricciones)
-      ? {
-          restricciones: d.restricciones
-            .filter((r) => r && typeof r.id === "string" && ["igualAncho", "igualAlto", "igualTamano", "centrar", "alinear"].includes(r.tipo) && Array.isArray(r.a) && Array.isArray(r.b) && r.a.every((i) => typeof i === "string") && r.b.every((i) => typeof i === "string"))
-            .map((r) => ({ id: r.id, tipo: r.tipo, a: r.a, b: r.b, ...(r.modo ? { modo: r.modo } : {}) })),
-        }
-      : {}),
+    ...(Array.isArray(d.restricciones) ? { restricciones: restriccionesBuenas(d.restricciones) } : {}),
     ...(Array.isArray(d.guias) ? { guias: d.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
   }
 }
