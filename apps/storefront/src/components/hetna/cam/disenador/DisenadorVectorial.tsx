@@ -2155,6 +2155,38 @@ export function DisenadorVectorial() {
       setMecanizado({ estado: "error", mensaje: "No se pudo calcular: revisa tu conexión e intenta de nuevo." })
     }
   }
+  // Varias hojas: el mismo cálculo, una hoja tras otra, para saber cuánto tarda el trabajo completo
+  const [todasHojas, setTodasHojas] = useState<{ estado: "nada" | "calculando" | "listo"; filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] }>({ estado: "nada", filas: [] })
+  const calcularTodasLasHojas = async () => {
+    const lista = hojasDe(doc).lista, filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] = []
+    setTodasHojas({ estado: "calculando", filas: [] })
+    for (let k = 0; k < lista.length; k++) {
+      const dk = cambiarHoja(doc, k), d = aDibujo(dk), capas = [...new Set(d.trazos.map((x) => x.capa))]
+      const fila: { nombre: string; minutos?: number; figuras: number; nota?: string } = { nombre: lista[k].nombre, figuras: d.trazos.length }
+      if (!d.trazos.length) fila.nota = "Vacía"
+      else {
+        const cfg = configMecanizado(capas, doc.hoja.espesor, leerProyecto().ceroZ === "cama" ? "cama" : "superficie")
+        if (!cfg.operaciones.length) fila.nota = "Sin operación en sus capas"
+        else {
+          try {
+            const form = new FormData()
+            form.append("dxf", new Blob([dibujoDXF(d, undefined, [0, 0], [0, 0])], { type: "application/dxf" }), "pieza.dxf")
+            form.append("material", leerProyecto().material || "mdf")
+            form.append("espesor", String(doc.hoja.espesor))
+            form.append("config", JSON.stringify(cfg))
+            const r = await (await fetch("/api/cam/gcode", { method: "POST", body: form })).json()
+            if (r.ok && r.plan) fila.minutos = Number(r.plan.tiempo_estimado_min) || 0
+            else fila.nota = String(r.mensaje || "No se pudo calcular").slice(0, 90)
+          } catch {
+            fila.nota = "No se pudo calcular"
+          }
+        }
+      }
+      filas.push(fila)
+      setTodasHojas({ estado: "calculando", filas: [...filas] })
+    }
+    setTodasHojas({ estado: "listo", filas })
+  }
   const mandarAlCam = async () => {
     const d = dibujoSalida()
     if (!d) return
@@ -4339,6 +4371,33 @@ export function DisenadorVectorial() {
                   <T>Ver el recorrido sobre el dibujo (verde = corte, amarillo = en el aire)</T>
                 </label>
               </>
+            )}
+            {hojas.lista.length > 1 && (
+              <div data-testid="mecanizado-hojas" className="flex flex-col gap-1.5 border-t border-[#F28A3C]/25 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <b className="text-[12.5px] text-white"><T>Todas las hojas</T></b>
+                  <button type="button" data-testid="calcular-todas-hojas" onClick={calcularTodasLasHojas} disabled={todasHojas.estado === "calculando"} className="rounded-[7px] border border-[#F28A3C] px-2.5 py-1 text-[12px] font-bold text-[#F6B27A] hover:bg-[#F28A3C]/15 disabled:opacity-60">
+                    <T>{todasHojas.estado === "calculando" ? "Calculando…" : "Calcular el trabajo completo"}</T>
+                  </button>
+                </div>
+                {todasHojas.filas.length > 0 && (
+                  <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                    {todasHojas.filas.map((f, i) => (
+                      <li key={i} data-testid={`fila-hoja-${i}`} className="flex items-baseline justify-between gap-2 rounded-[6px] bg-[#151C27] px-2 py-1 text-[12px]">
+                        <span className="min-w-0 truncate"><b>{f.nombre}</b> <span className="text-[#8A97AB]">· {f.figuras} <T>figura(s)</T></span></span>
+                        <span className={`shrink-0 font-mono ${f.minutos === undefined ? "text-[#F6C79B]" : "text-[#C9D2E0]"}`}>{f.minutos === undefined ? <T>{f.nota || "…"}</T> : `${f.minutos.toFixed(1)} min`}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {todasHojas.estado === "listo" && (
+                  <div className="flex items-baseline justify-between text-[12.5px]">
+                    <span className="text-[#8A97AB]"><T>Total del trabajo</T></span>
+                    <b data-testid="total-hojas" className="font-mono text-[15px] text-white">{todasHojas.filas.reduce((a, f) => a + (f.minutos ?? 0), 0).toFixed(1)} min</b>
+                  </div>
+                )}
+                <Nota>Cada hoja se maquina por separado: ábrela y usa «Maquinar →» para sacar su G-code. El total no incluye cambiar de tablero entre hojas.</Nota>
+              </div>
             )}
             <Nota>Para elegir fresas, pestañas y máquina, y bajar el G-code, usa el botón «Maquinar →» de arriba: abre Maquinar con este mismo dibujo.</Nota>
           </div>
