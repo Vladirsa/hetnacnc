@@ -740,6 +740,13 @@ export async function descartarVencidas(knex: any, logger?: any) {
   return n
 }
 
+/** Título con el que los cortos del Estudio llegan al Social Hub (lib/fabrica/cortos-video.ts). */
+export const PREFIJO_CORTO = "✂️ Corto"
+/** Cortos al día. Van en su propio turno: ni gastan ni esperan el tope general. */
+export const CORTOS_AL_DIA = 1
+
+export const esCorto = (p: { fuente?: string | null; titulo?: string | null }) => p.fuente === "estudio" && String(p.titulo || "").startsWith(PREFIJO_CORTO)
+
 /** Job: publica las programadas que ya tocan. */
 export async function publicarPendientes(knex: any, logger?: any) {
   await asegurarSocial(knex)
@@ -748,13 +755,13 @@ export async function publicarPendientes(knex: any, logger?: any) {
   await knex(T_POST).where({ estado: "publicando" }).where("updated_at", "<", knex.raw("now() - interval '30 minutes'")).update({ estado: "programada" })
   await descartarVencidas(knex, logger)
   // Las solicitudes de cotización van primero: tienen fecha de cierre y cada hora cuenta
-  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc").orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen")
+  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc, (titulo like ?) desc", [`${PREFIJO_CORTO}%`]).orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen", "titulo")
   // Las cuentas de HETNA son de México: lo de otros mercados (EE. UU., Colombia…) no
   // sale en las mismas cuentas salvo que se active en Configuración (mercados_redes)
   const mercadosOk: string[] = Array.isArray(cfg.mercados_redes) && cfg.mercados_redes.length ? cfg.mercados_redes : ["mx"]
   const ritmo = { max: Number(cfg.max_dia ?? 3), separacion: Number(cfg.separacion_h ?? 3) }
   let n = 0
-  for (const { id, mercado, redes, medios, fuente, origen } of listas) {
+  for (const { id, mercado, redes, medios, fuente, origen, titulo } of listas) {
     const m = mercado || "mx"
     // Con cuentas propias (cuentas_mercado), sólo ahí; inglés y portugués, nunca en las de México
     const cuentasM = m === "mx" ? null : redesDelMercado(cfg, m)
@@ -771,8 +778,19 @@ export async function publicarPendientes(knex: any, logger?: any) {
     // Las historias y las solicitudes de cotización no esperan turno ni cuentan para el tope:
     // una solicitud que sale al día siguiente ya llegó tarde (los talleres cotizan en horas).
     const soloHistoria = Array.isArray(redes) && redes.length > 0 && redes.every((r: string) => r === "instagram_historia")
-    if (!soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
-      const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
+    // Los cortos se programan con semanas de anticipación, uno por día: si esperaran turno con
+    // lo demás, casi todos se descartarían por «viejos». Tienen su propio turno y nunca se descartan.
+    const corto = esCorto({ fuente, titulo })
+    if (corto) {
+      const zonaCorto = zonaDe(mercado)
+      const salidos = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaCorto, zonaCorto])).whereIn("estado", ["publicada", "parcial"]).where({ fuente: "estudio" }).where("titulo", "like", `${PREFIJO_CORTO}%`).select("id")
+      if (salidos.length >= CORTOS_AL_DIA) {
+        await knex(T_POST).where({ id }).update({ programada_para: dentroDeHorario(new Date(Date.now() + 24 * 3600_000), cfg.horario, zonaCorto) })
+        continue
+      }
+    }
+    if (!corto && !soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
+      const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").where((q: any) => q.whereNull("titulo").orWhere("titulo", "not like", `${PREFIJO_CORTO}%`)).whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
       const ultima = hoy[0]?.publicada_en ? new Date(hoy[0].publicada_en).getTime() : 0
       const espera = ultima + ritmo.separacion * 3600_000 - Date.now()
       if (hoy.length >= ritmo.max || espera > 0) {
