@@ -25,7 +25,7 @@ Crea estas listas en YouTube. Un video puede ir en varias.
 
 El orden no es al azar:
 
-1. **Lo que ya buscan en Google y nos encuentra:** letreros (20 clics, posición 4.9), cuánto cobrar por corte CNC (202 vistas en Google y sólo 3 clics) y torno (460 vistas y ningún clic).
+1. **Lo que ya buscan en Google y nos encuentra:** letreros, cuánto cobrar por corte CNC y torno.
 2. **Temporada:** el corazón con nombres sale seis semanas antes del 14 de febrero, porque el taller necesita tiempo para producir y vender.
 3. **Mezcla:** cada semana lleva algo para diseñar, algo para la máquina y algo para vender o cobrar.
 

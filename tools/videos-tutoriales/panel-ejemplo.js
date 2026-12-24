@@ -1,4 +1,4 @@
-// Datos INVENTADOS para grabar el panel del taller en local (`cd apps/vendor && bunx vite`).
+// Datos INVENTADOS para grabar el panel del taller en local (`cd apps/vendor && bun run dev`).
 // Nada sale a internet ni toca la tienda: todas las respuestas del servidor son de aquí.
 const BASE = "http://localhost:7001/seller"
 const dia = (n) => new Date(Date.now() + n * 864e5).toISOString()
@@ -65,13 +65,14 @@ const RESPUESTAS = {
   "GET /vendor/sellers/me": { seller },
   "GET /vendor/hetna-solicitudes": {
     solicitudes, cupo: { plan: "taller", nombre: "Taller", limite: 5, quedan: 5 },
-    cobro_taller: { mercadopago: true, paypal: false, comision_pct: 1 }, filtro_clientes: { minimo: 0, nuevos: true, ocultas: 0 },
+    cobro_taller: { mercadopago: true, paypal: false, comision_pct: 1, comision_hasta: "2027-02-28T06:00:00Z", comision_despues: 5 }, filtro_clientes: { minimo: 0, nuevos: true, ocultas: 0 },
   },
   "POST /vendor/hetna-solicitudes/s1/propuesta": { ok: true },
   "GET /vendor/hetna-mis-precios": precios,
   "GET /vendor/hetna-cotizaciones": cotizaciones,
   "GET /vendor/hetna-saldo": saldo,
   "GET /vendor/hetna-publicar": publicar,
+  "GET /vendor/hetna-requisitos": { exento: true, listo: true, terminos: { ok: true }, tarjeta: { ok: true } },
   "GET /vendor/hetna-alta": { puede_publicar: true },
   "POST /vendor/hetna-publicar": { handle: "ejemplo" },
   "POST /vendor/hetna-publicar/revisar-foto": { blanco: true },

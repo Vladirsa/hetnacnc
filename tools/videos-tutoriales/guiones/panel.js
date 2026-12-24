@@ -1,5 +1,5 @@
 // Panel del taller, grabado en local con datos inventados (../panel-ejemplo.js).
-// Antes: cd apps/vendor && bunx vite
+// Antes: cd apps/vendor && bun run dev
 const { BASE: base, datos } = require("../panel-ejemplo")
 const INI = (voz) => ({ tarjeta: "inicio", voz })
 const FIN = (voz) => ({ tarjeta: "final", voz })

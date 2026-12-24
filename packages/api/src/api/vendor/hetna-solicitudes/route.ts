@@ -225,11 +225,15 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   // Cómo cobraría si gana: cuenta conectada en la app y comisión de su plan
   const cuenta = seller ? await cuentaTaller((seller as any).email).catch(() => null) : null
   const plan = seller ? await planComision(seller as any).catch(() => "gratis") : "gratis"
+  // Desde el 13 dic 2026: la comisión de bienvenida de este taller (lib/comision-promo.ts).
+  // Se fija cuando el cliente lo elige (prepararCobro); sin datos del taller, null.
+  const comision = seller ? (pctComision(plan) > 0 ? comisionDelTaller(seller as any) : { pct: 0, promo: false, hasta: null, despues: 0 }) : null
   const cobro_taller = {
     mercadopago: Boolean(cuenta?.mp),
     paypal: Boolean(cuenta?.paypal),
-    // Desde el 13 dic 2026: la comisión de bienvenida de este taller (lib/comision-promo.ts)
-    comision_pct: pctComision(plan) > 0 && seller ? comisionDelTaller(seller as any).pct : pctComision(plan),
+    comision_pct: comision?.pct ?? null,
+    comision_hasta: comision?.hasta ?? null,
+    comision_despues: comision?.promo ? comision.despues : null,
   }
 
   return res.json({ solicitudes, cupo, cobro_taller, filtro_clientes: { ...filtroClientes(yo?.metadata), ocultas: ocultasPorFiltro } })

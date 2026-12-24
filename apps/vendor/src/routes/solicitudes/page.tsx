@@ -131,11 +131,22 @@ function FichaTrabajo({ t, sinTitulo }) {
   )
 }
 
-// Comisión real del taller, la que fija el servidor (cobro_taller.comision_pct, lib/comision-promo.ts)
-const avisoComision = (pct) =>
-  Number(pct) > 0
-    ? `HETNA cobra ${pct}% de comisión, y la pasarela de pago descuenta su cargo aparte.`
-    : "HETNA no cobra comisión."
+// Comisión real del taller, la que calcula el servidor (cobro_taller, lib/comision-promo.ts).
+// Se fija el día en que el cliente elige: por eso avisa si la de bienvenida está por cambiar.
+function AvisoComision({ cobro }) {
+  const pct = cobro?.comision_pct
+  if (pct == null) return null
+  if (!(pct > 0)) return <T>HETNA no cobra comisión.</T>
+  const { comision_hasta: hasta, comision_despues: despues } = cobro
+  return (
+    <>
+      <T>{`HETNA cobra ${pct}% de comisión, y la pasarela de pago descuenta su cargo aparte.`}</T>
+      {hasta && despues != null && despues !== pct && (
+        <>{" "}<T>{`Si el cliente te elige a partir del ${new Date(hasta).toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" })}, será ${despues}%.`}</T></>
+      )}
+    </>
+  )
+}
 
 const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -940,7 +951,7 @@ function Pedido({ sol, alGuardar }) {
         <p style={{ fontSize: 13, color: "#40403A", margin: "8px 0 0" }}>
           <T>{sol.cobro.modo === "taller"
             ? `Cobro directo a tu cuenta · pagado ${pesos(pagado)} de ${pesos(precio)}${falta > 0 ? ` · falta ${pesos(falta)}: el cliente lo paga desde su liga; avísale con un avance cuando esté listo.` : " · liquidado."}`
-            : `Cobra HETNA · pagado ${pesos(pagado)}. Te transferimos el pago completo al confirmar la entrega.`}</T>
+            : `Cobra HETNA · pagado ${pesos(pagado)}. Te transferimos el pago al confirmar la entrega${sol.cobro.comision_pct > 0 ? `, menos ${sol.cobro.comision_pct}% de comisión y el cargo de la pasarela` : ""}.`}</T>
         </p>
       )}
       <Plano sol={sol} alCambiar={() => setVueltaHitos((n) => n + 1)} />
@@ -1420,7 +1431,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         <T>{directo
           ? `Si ganas, el cliente te paga directo a tu ${cobroTaller.mercadopago ? "Mercado Pago" : "PayPal"}.`
           : `Sin Mercado Pago ni PayPal conectados, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalos en la app para pedir anticipo y cobrar directo.`}</T>{" "}
-        <T>{avisoComision(cobroTaller?.comision_pct)}</T>
+        <AvisoComision cobro={cobroTaller} />
       </p>
       <DesglosePropuesta f={f} set={set} pidio={pidioPartes} />
       <p style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 700, color: "#142033" }}>
@@ -1680,12 +1691,12 @@ export default function SolicitudesPage() {
           {cobroTaller.mercadopago || cobroTaller.paypal ? (
             <>
               <T>✓ Cobras directo a tu</T> <T>{[cobroTaller.mercadopago && "Mercado Pago", cobroTaller.paypal && "PayPal"].filter(Boolean).join(" y ")}</T><T>. Puedes pedir anticipo.</T>
-              {" "}<strong><T>{avisoComision(cobroTaller.comision_pct)}</T></strong>
+              {" "}<strong><AvisoComision cobro={cobroTaller} /></strong>
             </>
           ) : (
             <>
               <T>Conecta tu</T> <strong><T>Mercado Pago o PayPal</T></strong> <T>en la app HETNA CNC para talleres (Configuración → Cobros en línea) y cobra directo,
-              con anticipo. Mientras, el cliente paga a HETNA y te transferimos el pago al entregar.</T> <strong><T>{avisoComision(cobroTaller.comision_pct)}</T></strong>
+              con anticipo. Mientras, el cliente paga a HETNA y te transferimos el pago al entregar.</T> <strong><AvisoComision cobro={cobroTaller} /></strong>
             </>
           )}
         </div>
