@@ -564,6 +564,7 @@ export function EstudioMuebles() {
       <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
       <ProgramaMuebles
         reglasTaller={taller.reglas}
+        gruesoCanto={taller.reglas.gruesoCanto}
         entrada={entrada}
         alEditarSolo={editarSolo}
         modos={
@@ -646,14 +647,14 @@ export function EstudioMuebles() {
       {modo === "foto" ? (
         // Foto, plano o catálogo de caja y espiga (antes vivía en el 2D Studio, /disenar/muebles-desde-imagen)
         <div className={RUEDA_LIBRE}>
-          <GeneradorTableros key="foto" enfoque="imagen" />
+          <GeneradorTableros key="foto" enfoque="imagen" gruesoCanto={taller.reglas.gruesoCanto} />
         </div>
       ) : modo === "libre" ? (
         <div className={RUEDA_LIBRE}>
           <div className="hidden border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/70 lg:block" data-testid="guia-libre">
             <T>Diseño libre: arrastra para girar el mueble. Toca una pieza y jala sus caras para cambiarle la medida, o usa «+ Agregar» para poner repisas, divisiones, puertas y cajones. El despiece de cada tablero está en «Piezas 2D».</T>
           </div>
-          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} bibliotecaPrimero />
+          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} bibliotecaPrimero gruesoCanto={taller.reglas.gruesoCanto} />
         </div>
       ) : modo === "avanzado" ? (
         <div className={RUEDA_LIBRE}>
@@ -667,6 +668,7 @@ export function EstudioMuebles() {
           </div>
           <GeneradorTableros
             key={vueltaAvanzado}
+            gruesoCanto={taller.reglas.gruesoCanto}
             enfoque="cocina"
             inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: grosorDe(estado), union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
           />

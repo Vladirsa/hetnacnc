@@ -7,7 +7,7 @@ import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { useParams } from "next/navigation"
 import { Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import type { Herramienta } from "@/lib/generador/ensamble"
-import { HOJAS_TABLERO, type Veta, acomodarEnTablero, listaCorteCSV } from "@/lib/generador/acomodoHojas"
+import { HOJAS_TABLERO, type Veta, listaCorteCSV } from "@/lib/generador/acomodoHojas"
 import { dibujo } from "@/lib/generador/geo2d"
 import { TABLEROS_INICIO, type Tablero, type TipoUnion, UNIONES } from "@/lib/generador/tableros"
 import { type DefHerraje, HERRAJE_DE_UNION, HERRAJES_BASE } from "@/lib/generador/herrajes"
@@ -22,12 +22,14 @@ import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina
 import { CATALOGO, miniaturaSVG } from "@/lib/generador/catalogoMuebles"
 import { type Abertura, COCINA_INICIO, HABITACION_INICIO, type Modulo, type OpcionesHabitacion, proponerModulos } from "@/lib/generador/cocina"
 import { GABINETE_INICIO, type OpcionesGabinete, gabinete } from "@/lib/generador/gabinete"
-import { type DisenoFrente, type Tirador, type TableroC, type TipoComponente, agregarComponente, esEstructura, materialDe, muebleCompleto } from "@/lib/generador/componentes"
+import { type DisenoFrente, type Tirador, type TableroC, type TipoComponente, agregarComponente, esEstructura, ladosPieza, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import { disenarTablerosDesdeImagen, mandarAlCotizador, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { type Eje, type TipoNuevo, agregar, duplicar, ejeDelgado, mover, quitar } from "@/lib/generador/editorTableros"
 import { type Jalon, deltaDeMedida, despuesDeJalar, medidaJalada } from "@/lib/generador/jalon"
 import { lugarDeGrupo, tiposDePiezas } from "@/lib/generador/tiposModelo"
 import { pegar, textoPegado } from "@/lib/generador/imanes"
+import { muebleSinCanto } from "@/lib/generador/descuentoCanto"
+import { acomodarConVeta, bloquesDeVeta } from "@/lib/muebles/vetaContinua"
 import { cuantasSiguen, empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
 import { claveDiseno, piezasTendidas, reducirImagen } from "../GeneradorEnsamble"
 import { useHerrajes } from "../BibliotecaHerrajes"
@@ -45,9 +47,9 @@ import { type DisenoInicial, EJEMPLO, type Pt, TABLERO, bajarArchivo, nombreArch
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
 // claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
-export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }
+export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void; /** regla del taller: mm que descuenta en cada orilla con canto (0: no descuenta) */ gruesoCanto?: number }
 
-export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave }: PropsEditor) {
+export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave, gruesoCanto = 0 }: PropsEditor) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -95,7 +97,11 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const [futuro, setFuturo] = useState<TableroC[][]>([])
   const [material, setMaterial] = useState(inicial?.material || "melamina-blanca")
   const [patas, setPatas] = useState("0")
-  const [cantoG, setCantoG] = useState(1)
+  const [cantoPropio, setCantoG] = useState<number | null>(null)
+  // ¿se cortan las piezas sin el canto? null: lo que diga la regla del taller
+  const [descontar, setDescontar] = useState<boolean | null>(null)
+  const cantoG = cantoPropio ?? (gruesoCanto || 1)
+  const cantoCorte = (descontar ?? gruesoCanto > 0) ? cantoG : 0
   const [tirador, setTirador] = useState<Tirador>(inicial?.tirador || "jaladera")
   const [disenoFrente, setDisenoFrente] = useState<DisenoFrente>(inicial?.disenoFrente || "liso")
   // cocina completa en una pared
@@ -174,6 +180,8 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const clave = JSON.stringify({ tableros, opciones })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const m = useMemo(() => muebleCompleto(tableros, opciones), [clave])
+  // lo que se corta: las piezas a su medida de corte (el 3D, los planos y el costo del canto usan la final)
+  const mCorte = useMemo(() => muebleSinCanto(m, cantoCorte), [m, cantoCorte])
   // ---- acomodo en hojas ----
   // Ronda 8 (Héctor): el costo contaba 2 hojas cuando cabían en 1. El acomodo real se calcula
   // siempre para el costo; el interruptor sólo decide si se dibuja y descarga acomodado. Se recuerda.
@@ -183,7 +191,10 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const [hojaId, setHojaId] = useState<string>(HOJAS_TABLERO[0].id)
   const [hojaPropia, setHojaPropia] = useState({ largo: "2440", ancho: "1220" })
   const [ah, setAh] = useState({ separacion: "", margen: "10", copias: "1" })
-  const [conVeta, setConVeta] = useState(false)
+  const [vetaElegida, setConVeta] = useState<boolean | null>(null)
+  // sin escoger: se respeta en los materiales que traen veta (encino, nogal…)
+  const conVeta = vetaElegida ?? m.piezas.some((p) => materialDe(p.material).veta)
+  const conVetaEn = (material: string) => vetaElegida ?? materialDe(material).veta
   const [etiquetas, setEtiquetas] = useState(true)
   const [vetas, setVetas] = useState<Record<string, Veta>>({}) // por nombre de pieza
   const hoja = hojaId === "propia" ? { largo: numero(hojaPropia.largo) || 2440, ancho: numero(hojaPropia.ancho) || 1220 } : HOJAS_TABLERO.find((h) => h.id === hojaId) || HOJAS_TABLERO[0]
@@ -194,22 +205,30 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   // piezas de distinto material o grosor van en hojas distintas: un acomodo por grupo
   const acomodoReal = useMemo(() => {
     if (!m.piezas.length || m.errores.length) return null
-    const grupos = new Map<string, { nombre: string; idx: number[] }>()
+    const grupos = new Map<string, { nombre: string; material: string; idx: number[] }>()
     m.piezas.forEach((p, i) => {
       const g = Math.round(p.grosor * 10) / 10
       const k = `${p.material}|${g}`
-      if (!grupos.has(k)) grupos.set(k, { nombre: `${materialDe(p.material).nombre} ${g} mm`, idx: [] })
+      if (!grupos.has(k)) grupos.set(k, { material: p.material, nombre: `${materialDe(p.material).nombre} ${g} mm`, idx: [] })
       grupos.get(k)!.idx.push(i)
     })
-    const res: { nombre: string; r: ReturnType<typeof acomodarEnTablero> }[] = []
-    const trazos: ReturnType<typeof acomodarEnTablero>["trazos"] = []
+    const res: { nombre: string; r: ReturnType<typeof acomodarConVeta>["r"] }[] = []
+    const trazos: ReturnType<typeof acomodarConVeta>["r"]["trazos"] = []
     let dy = 0
     let n0 = 0
+    let vetaContinua = 0
+    const margen = Math.max(0, numero(ah.margen) || 0)
+    const veces = acomodar ? copias : 1
     for (const g of grupos.values()) {
-      const r = acomodarEnTablero(
-        g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: acomodar ? copias : 1 })),
-        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0, rotulo: g.nombre },
+      const vetaG = conVetaEn(g.material)
+      // puertas y cajones vecinos, juntos en la hoja: el dibujo de la madera sigue de uno al otro
+      const bloques = vetaG && veces === 1 ? bloquesDeVeta(mCorte, separacion, vetaDe, { largo: hoja.largo - 2 * margen, ancho: hoja.ancho - 2 * margen }) : []
+      const { r, juntas } = acomodarConVeta(
+        g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([mCorte.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: veces })),
+        bloques,
+        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen, conVeta: vetaG, etiquetas: acomodar && etiquetas, desde: n0, rotulo: g.nombre },
       )
+      vetaContinua += juntas
       n0 += r.piezas
       for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
       dy -= r.hojas.length * (hoja.ancho + 150) + (r.hojas.length ? 250 : 0)
@@ -224,37 +243,32 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
       noCaben: res.flatMap((x) => x.r.noCaben),
       aprovechamiento: hojasTot ? area / hojasTot : 0,
       trazos,
+      vetaContinua,
     }
-  }, [acomodar, m, hoja.largo, hoja.ancho, separacion, ah.margen, conVeta, etiquetas, copias, vetas]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [acomodar, m, mCorte, hoja.largo, hoja.ancho, separacion, ah.margen, vetaElegida, etiquetas, copias, vetas]) // eslint-disable-line react-hooks/exhaustive-deps
   const acomodo = acomodar ? acomodoReal : null
   const d = useMemo(() => {
     if (!m.piezas.length || m.errores.length) return null
     if (acomodo && acomodo.hojas.length) return dibujo(acomodo.trazos)
-    return dibujo(piezasTendidas(m.piezas))
-  }, [m, acomodo])
+    return dibujo(piezasTendidas(mCorte.piezas))
+  }, [m, mCorte, acomodo])
   const bajarLista = () => {
     if (!acomodo) return
     const numeros = new Map<string, number[]>()
     for (const h of acomodo.hojas) for (const c of h.colocadas) numeros.set(c.id, [...(numeros.get(c.id) || []), c.n])
-    // orillas con canto: puertas, frentes y cubierta todo el contorno; la estructura, la orilla del frente
-    const yFrente = Math.min(...m.piezas.filter((p) => p.rol === "estructura").flatMap((p) => p.contorno.map(([u, v]) => (p.plano === "lateral" ? u : p.plano === "horizontal" ? v : Infinity))))
+    // orillas con canto: las de la pieza (automáticas o escogidas a mano), las mismas que se descuentan en los archivos
     const filas = m.piezas.map((p, i) => {
-      const us0 = p.contorno.map((q) => q[0]), vs0 = p.contorno.map((q) => q[1])
-      const du = Math.max(...us0) - Math.min(...us0), dv = Math.max(...vs0) - Math.min(...vs0)
-      const conCanto = materialDe(p.material).canto
       let l1 = false, l2 = false, a1 = false, a2 = false
-      if (conCanto && (p.rol === "puerta" || p.rol === "frente" || p.rol === "cubierta")) l1 = l2 = a1 = a2 = true
-      else if (conCanto && p.rol === "estructura") {
-        // la orilla del frente: en costados es u mínima (orilla paralela a v); en horizontales es v mínima
-        const frenteU = p.plano === "lateral" && Math.abs(Math.min(...us0) - yFrente) < 25
-        const frenteV = p.plano === "horizontal" && Math.abs(Math.min(...vs0) - yFrente) < 25
-        // una orilla paralela a v mide dv: es larga si dv >= du
-        if (frenteU) (dv >= du ? (l1 = true) : (a1 = true))
-        if (frenteV) (du >= dv ? (l1 = true) : (a1 = true))
+      const { a: ladoU, b: ladoV } = ladosPieza(p)
+      for (const l of p.cantoLados || []) {
+        // una orilla «u» mide lo que la pieza en v
+        const larga = l[0] === "u" ? ladoV >= ladoU : ladoU >= ladoV
+        if (larga) l1 ? (l2 = true) : (l1 = true)
+        else a1 ? (a2 = true) : (a1 = true)
       }
       const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
       const a = Math.max(...us) - Math.min(...us), b = Math.max(...vs) - Math.min(...vs)
-      return { canto: { l1, l2, a1, a2, grosor: cantoG }, nombre: p.nombre, material: materialDe(p.material).nombre, largo: Math.max(a, b), ancho: Math.min(a, b), grosor: p.grosor, cantidad: copias, veta: conVeta ? vetaDe(p.nombre) : ("libre" as Veta), numeros: (numeros.get(`p${i}`) || []).sort((x, y) => x - y) }
+      return { canto: { l1, l2, a1, a2, grosor: cantoG, descontar: cantoCorte }, nombre: p.nombre, material: materialDe(p.material).nombre, largo: Math.max(a, b), ancho: Math.min(a, b), grosor: p.grosor, cantidad: copias, veta: conVetaEn(p.material) ? vetaDe(p.nombre) : ("libre" as Veta), numeros: (numeros.get(`p${i}`) || []).sort((x, y) => x - y) }
     })
     const url = URL.createObjectURL(new Blob(["\ufeff" + listaCorteCSV(filas)], { type: "text/csv;charset=utf-8" }))
     const a = document.createElement("a")
@@ -473,7 +487,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const renombrarCapa = useCallback((c: string) => capaFinal(c, capas), [JSON.stringify(capas)])
   const bajarZip = () => {
     const usados = new Set<string>()
-    const archivos = m.piezas.map((p, i) => {
+    const archivos = mCorte.piezas.map((p, i) => {
       let base = `${String(i + 1).padStart(2, "0")}-${nombreArchivo(p.nombre)}`
       while (usados.has(base)) base += "b"
       usados.add(base)
@@ -530,7 +544,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     const filas = listaCorte(m)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     // el proyecto acomodado en hojas: un DXF por hoja y el estimado de referencia
-    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe, numeros: etiquetas })
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta: conVetaEn, vetaDe, canto: cantoCorte, numeros: etiquetas })
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m por mueble${copias > 1 ? ` (${Math.round(m.cantoMetros * copias * 10) / 10} m en total)` : ""}.` : "", herr.length ? `Herrajes por mueble: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
@@ -538,7 +552,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     let ok: boolean
     if (filas.length <= MAX_ARCHIVOS_FABRICAR) {
       const piezasPaq = filas.map((f) => {
-        const p = m.piezas[f.nums[0] - 1]
+        const p = mCorte.piezas[f.nums[0] - 1]
         const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
         return { nombre: `${nombreArchivo(f.nombres[0])}-${f.largo}x${f.ancho}x${f.grosor}.dxf`, contenido: dibujoDXF({ ...dib, trazos: dib.trazos.map((t) => ({ ...t, capa: "corte" })) }) }
       })
@@ -593,7 +607,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   })
   const [cliente, setCliente] = useState("")
   const [avisoDoc, setAvisoDoc] = useState("")
-  const datosDoc = () => ({ nombre, m, union: nombreUnion, taller: presu.taller || undefined, vetaLarga: (n: string) => vetaDe(n) !== "ancho" })
+  const datosDoc = () => ({ nombre, m, union: nombreUnion, taller: presu.taller || undefined, vetaLarga: (n: string) => vetaDe(n) !== "ancho", gruesoCanto: cantoCorte })
   const abrir = (html: string) => setAvisoDoc(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver el documento.")
   const partidasMateriales = () => [
       ...costo.filas.filter((f) => f.precio).map((f) => ({ concepto: `${f.nombre} (${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"})`, importe: f.total })),
@@ -719,6 +733,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     disenoFrente,
     varios,
     cantoG,
+    ...(descontar === null ? {} : { descontar }),
     movibles,
     esquinas,
     alivio,
@@ -745,7 +760,10 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     if (typeof d.tirador === "string") setTirador(d.tirador as Tirador)
     if (typeof d.disenoFrente === "string") setDisenoFrente(d.disenoFrente as DisenoFrente)
     setVarios(!!d.varios)
-    if (typeof d.cantoG === "number") setCantoG(d.cantoG)
+    if (typeof d.cantoG === "number") {
+      setCantoG(d.cantoG)
+      setDescontar(typeof d.descontar === "boolean" ? d.descontar : null)
+    }
     setMovibles(!!d.movibles)
     if (d.esquinas && typeof d.esquinas === "object") setEsquinas(d.esquinas as typeof esquinas)
     if (d.alivio === "hueso" || d.alivio === "t" || d.alivio === "ninguno") setAlivio(d.alivio)
@@ -845,6 +863,6 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enfoque])
 
-  return { pestanaCel, setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, revisandoPresu, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, verPresupuesto, vetaDe, vista, vistaInicial, whatsCliente }
+  return { cantoCorte, setDescontar, pestanaCel, setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, revisandoPresu, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, verPresupuesto, vetaDe, vista, vistaInicial, whatsCliente }
 }
 export type EditorMueble = ReturnType<typeof useEditorMueble>

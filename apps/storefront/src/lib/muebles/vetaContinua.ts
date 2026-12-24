@@ -6,6 +6,7 @@
 // un solo bloque y, si el bloque obliga a abrir otra hoja, `acomodarMueble` los suelta.
 
 import { orientacion } from "@/lib/generador/caraArriba"
+import { type PiezaHoja, acomodarEnTablero } from "@/lib/generador/acomodoHojas"
 import { type MuebleCompleto, materialDe } from "@/lib/generador/componentes"
 
 export const VETA_CONTINUA = { igual: 1.5 /* mm: tolerancia para «mismo ancho» o «mismo alto» */, vecinos: 20 /* mm: holgura máxima entre dos frentes seguidos */ }
@@ -20,7 +21,7 @@ type Frente = { i: number; u0: number; u1: number; v0: number; v1: number; clave
  * Sólo frentes (puertas y frentes de cajón) de material con veta, en el mismo plano, del mismo
  * tablero y que queden con la misma cara hacia arriba.
  */
-export function bloquesDeVeta(m: MuebleCompleto, separacion: number, veta?: (nombre: string) => string): BloqueVeta[] {
+export function bloquesDeVeta(m: Pick<MuebleCompleto, "piezas">, separacion: number, veta?: (nombre: string) => string, /** lo útil de la hoja: una fila más larga se parte en varias, en vez de quedar suelta */ util?: { largo: number; ancho: number }): BloqueVeta[] {
   const frentes: Frente[] = []
   m.piezas.forEach((p, i) => {
     if (p.plano !== "frontal" || (p.rol !== "puerta" && p.rol !== "frente") || !materialDe(p.material).veta) return
@@ -38,10 +39,15 @@ export function bloquesDeVeta(m: MuebleCompleto, separacion: number, veta?: (nom
     for (const ini of orden) {
       if (!libres.has(ini)) continue
       const cadena = [ini]
+      const mide = (f: Frente) => (col ? f.v1 - f.v0 : f.u1 - f.u0)
+      // el lado largo de cada frente va a lo largo de la hoja: se apilan a lo ancho, o al revés
+      const tope = !util ? Infinity : (col ? ini.u1 - ini.u0 >= mide(ini) : ini.v1 - ini.v0 >= mide(ini)) ? util.ancho : util.largo
+      let suma = mide(ini)
       for (;;) {
         const ult = cadena[cadena.length - 1]
         const sig = orden.find((f) => libres.has(f) && !cadena.includes(f) && f.clave === ult.clave && (col ? cerca(f.u0, ult.u0) && cerca(f.u1, ult.u1) : cerca(f.v0, ult.v0) && cerca(f.v1, ult.v1)) && (col ? f.v0 - ult.v1 : f.u0 - ult.u1) > -0.01 && (col ? f.v0 - ult.v1 : f.u0 - ult.u1) <= VETA_CONTINUA.vecinos)
-        if (!sig) break
+        if (!sig || suma + separacion + mide(sig) > tope) break
+        suma += separacion + mide(sig)
         cadena.push(sig)
       }
       if (cadena.length < 2) continue
@@ -60,4 +66,22 @@ export function bloquesDeVeta(m: MuebleCompleto, separacion: number, veta?: (nom
   cadenas("columna")
   cadenas("fila")
   return bloques
+}
+
+/**
+ * Acomoda las piezas de un material con los bloques pegados. La veta continua no debe costar otra
+ * hoja ni dejar piezas fuera: si pasa, van sueltas. `juntas`: cuántos grupos sí quedaron pegados.
+ */
+export function acomodarConVeta(piezas: PiezaHoja[], bloques: BloqueVeta[], op: Parameters<typeof acomodarEnTablero>[1]): { r: ReturnType<typeof acomodarEnTablero>; juntas: number } {
+  const suyos = bloques.filter((b) => b.idx.every((i) => piezas.some((p) => p.id === `p${i}`)))
+  const suelto = acomodarEnTablero(piezas, op)
+  if (!suyos.length) return { r: suelto, juntas: 0 }
+  const lugar = new Map<string, { id: string; x: number; y: number }>(suyos.flatMap((b, k) => b.idx.map((i, j) => [`p${i}`, { id: `v${k}`, ...b.pos[j] }] as const)))
+  const r = acomodarEnTablero(piezas.map((p) => ({ ...p, bloque: lugar.get(p.id) })), op)
+  if (r.hojas.length > suelto.hojas.length || r.noCaben.length > suelto.noCaben.length) return { r: suelto, juntas: 0 }
+  const juntas = suyos.filter((b) => r.hojas.some((h) => {
+    const cs = b.idx.map((i) => h.colocadas.find((c) => c.id === `p${i}`))
+    return cs.every((c, j) => !!c && !!cs[0] && Math.abs(Math.hypot(c.x - cs[0].x, c.y - cs[0].y) - Math.hypot(b.pos[j].x - b.pos[0].x, b.pos[j].y - b.pos[0].y)) < 0.01)
+  })).length
+  return { r, juntas }
 }
