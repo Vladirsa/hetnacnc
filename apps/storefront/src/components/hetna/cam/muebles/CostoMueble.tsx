@@ -139,7 +139,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
           <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
-      <PrecioCliente material={totalCosto(renglones)} />
+      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} />
     </section>
   )
 }
