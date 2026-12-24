@@ -3,7 +3,7 @@
 export const EN_PAGINAS: Record<string, string> = {
   "$100 de descuento": "$100 off",
   "% del diámetro": "% of diameter",
-  "(cláusula 8).": "(clause 8).",
+  "(cláusula 12).": "(clause 12).",
   "(dentro del mismo límite)": "(within the same limit)",
   "(el cuadrito con la flecha) y luego": "(the square with the arrow) and then",
   "(en adelante, «HETNA»). En HETNA, talleres, fabricantes y comercios (cada uno, el «Vendedor») publican y venden productos, diseños y servicios de CNC a clientes.": "(hereinafter, «HETNA»). On HETNA, shops, manufacturers and businesses (each, the «Seller») list and sell CNC products, designs and services to customers.",
@@ -1956,4 +1956,22 @@ export const EN_PAGINAS: Record<string, string> = {
   "Zona:": "Area:",
   ". Según la información pública de la empresa; confirma la dirección con ella antes de visitarla.":
     ". Based on the company's public information; confirm the address with them before visiting.",
+  // Contratos para talleres y clientes (dic 2026)
+  "Al crear tu cuenta": "When you created your account",
+  "Al pagar": "When paying",
+  "Al enviar tu solicitud": "When you sent your request",
+  "En la plataforma": "On the platform",
+  "Anexo A. Lista de precios y comisiones": "Annex A. Price and fee list",
+  "Al enviar aceptas los": "By sending, you accept the",
+  "Contratos que aceptaste": "Agreements you accepted",
+  "Tu constancia en PDF, con el texto completo de los Términos y condiciones como estaban ese día.": "Your record as a PDF, with the full text of the Terms and conditions as they were that day.",
+  "Descargar PDF": "Download PDF",
+  "publicada el": "published on",
+  "Descargar el contrato en PDF": "Download the agreement as a PDF (Spanish)",
+  "Huella del texto en español (SHA-256):": "Fingerprint of the Spanish text (SHA-256):",
+  "Es la misma que lleva tu constancia: sirve para comprobar que nadie cambió el texto.": "It is the same one shown on your record: it lets anyone check that the text was not changed.",
+  "Descargar el texto exacto": "Download the exact text",
+  "¿Ya vendías en HETNA?": "Already selling on HETNA?",
+  "La versión que aceptaste sigue valiendo hasta un día antes del": "The version you accepted is valid until the day before",
+  "Desde ese día, para publicar y cotizar necesitas aceptar ésta en tu panel, en Activa tu cuenta.": "From that day on, you need to accept this one in your panel, under Activate your account, to publish and quote.",
 }

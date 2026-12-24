@@ -1,4 +1,5 @@
 "use client"
+import { AceptaTerminos } from "@/components/hetna/AceptaTerminos"
 import { usePais } from "@/lib/hetna/con-pais"
 import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
@@ -1332,6 +1333,7 @@ export default function FormSolicitudTaller({
           <T>Es gratis y sin compromiso. Tu correo y WhatsApp sólo los ve HETNA: los talleres reciben lo que tú permitas en la privacidad, nunca tus datos sin tu autorización.</T>
         </span>
       </div>
+      <AceptaTerminos />
       {estado === "error" && <p className="text-sm text-[#B3261E]"><T>{mensaje}</T></p>}
     </form>
     </>

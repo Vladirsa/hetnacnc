@@ -2,7 +2,8 @@
 // Requisitos para ofrecer servicios o vender en HETNA (decisión del 4 nov 2026):
 //
 //   1. Aceptar los Términos para vendedores en su versión vigente
-//      (se guarda versión, fecha e IP; se vuelve a pedir sólo si cambian).
+//      (se guarda versión, huella, fecha, IP y quién: lib/contratos/aceptaciones.ts;
+//      se vuelve a pedir sólo si cambian, con 15 días de aviso).
 //   2. Verificar una tarjeta de débito o crédito: un cargo de $10 MXN con
 //      Mercado Pago o PayPal que se devuelve al momento. Sólo comprueba que
 //      la tarjeta es real (frena cuentas falsas); no se guarda la tarjeta ni
@@ -20,6 +21,9 @@
 // (PROTEGIDAS de api/vendor/hetna-verificacion/middlewares.ts).
 import { randomBytes } from "crypto"
 
+import { pasarDeMetadata, registrarAceptacion, type Aceptacion } from "./contratos/aceptaciones"
+import { mandarConstanciaTaller } from "./contratos/avisos"
+import { CONTRATOS } from "./contratos/texto"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { STORE_URL, VENDOR_URL, esc } from "./licitacion"
 import { paypal, paypalListo } from "./paypal-api"
@@ -27,12 +31,15 @@ import { pagoActivo } from "./pagos-activos"
 import { stripe, stripeListo } from "./stripe-api"
 import { sendEmail } from "./resend"
 
-/**
- * Versión vigente de los Términos para vendedores. Debe ser la misma que
- * VERSION en apps/storefront/src/app/[locale]/(main)/terminos-vendedores/page.tsx:
- * al publicar una versión nueva, cambia las dos y cada taller la vuelve a aceptar.
- */
-export const TERMINOS_VERSION = process.env.TERMINOS_VENDEDOR_VERSION || "1.9"
+/** Versión vigente del contrato para talleres. Sale del mismo archivo que el texto
+ *  (lib/contratos/contrato-taller.ts): no se puede cambiar una sin el otro. */
+export const TERMINOS_VERSION = CONTRATOS.taller.version
+
+/** Versión anterior: sigue valiendo hasta que se cumple el aviso de 15 días (cláusula 21). */
+const TERMINOS_ANTERIOR = "1.9"
+const EXIGIBLE = new Date(`${CONTRATOS.taller.exigible}T00:00:00-06:00`)
+export const terminosAceptados = (version: unknown, ahora: Date = new Date()): boolean =>
+  version === TERMINOS_VERSION || (version === TERMINOS_ANTERIOR && ahora < EXIGIBLE)
 
 export const MONTO_VERIFICACION = 10 // MXN, se devuelve
 const MP_API = "https://api.mercadopago.com"
@@ -44,7 +51,8 @@ const meta = (s: any) => (s?.metadata && typeof s.metadata === "object" ? s.meta
 
 export type EstadoRequisitos = {
   exento: boolean
-  terminos: { ok: boolean; version_vigente: string; version_aceptada: string | null; en: string | null }
+  /** nueva: aceptó la anterior, que vale hasta exigible_desde */
+  terminos: { ok: boolean; version_vigente: string; version_aceptada: string | null; en: string | null; nueva: boolean; exigible_desde: string | null }
   tarjeta: { ok: boolean; proveedor: string | null; detalle: string | null; en: string | null }
   metodos: { mercadopago: boolean; paypal: boolean; stripe: boolean }
   completo: boolean
@@ -60,12 +68,19 @@ export function esExento(s: any): boolean {
 export function estadoRequisitos(s: any): EstadoRequisitos {
   const m = meta(s)
   const exento = esExento(s)
-  const terminosOk = m.terminos_version === TERMINOS_VERSION
+  const terminosOk = terminosAceptados(m.terminos_version)
   const t = m.tarjeta && typeof m.tarjeta === "object" ? m.tarjeta : null
   const tarjetaOk = Boolean(m.tarjeta_verificada_en)
   return {
     exento,
-    terminos: { ok: terminosOk, version_vigente: TERMINOS_VERSION, version_aceptada: m.terminos_version || null, en: m.terminos_vendedor_en || null },
+    terminos: {
+      ok: terminosOk,
+      version_vigente: TERMINOS_VERSION,
+      version_aceptada: m.terminos_version || null,
+      en: m.terminos_vendedor_en || null,
+      nueva: !exento && terminosOk && m.terminos_version !== TERMINOS_VERSION,
+      exigible_desde: CONTRATOS.taller.exigible,
+    },
     tarjeta: {
       ok: tarjetaOk,
       proveedor: t?.proveedor || null,
@@ -102,15 +117,52 @@ async function guardar(knex: any, sellerId: string, datos: Record<string, unknow
   ])
 }
 
-export async function aceptarTerminos(knex: any, sellerId: string, info: { version: string; ip?: string; agente?: string; quien?: string }) {
+type InfoAceptacion = {
+  version: string
+  ip?: string
+  agente?: string
+  /** Correo (o cuenta) de quien acepta */
+  quien?: string
+  nombre?: string
+  origen?: "panel" | "registro_taller" | "app"
+  /** Lista de precios del momento (lib/contratos/anexo.ts) */
+  anexo?: Aceptacion["anexo"]
+}
+
+export async function aceptarTerminos(knex: any, sellerId: string, info: InfoAceptacion) {
   if (info.version !== TERMINOS_VERSION) throw Object.assign(new Error("Esa versión de los términos ya no es la vigente. Recarga la página."), { status: 409 })
+  // Lo que había aceptado antes pasa a la tabla antes de que metadata cambie
+  const antes = await knex("seller").where({ id: sellerId }).first("id", "name", "email", "metadata").catch(() => null)
+  if (antes) await pasarDeMetadata(knex, antes).catch((e: Error) => console.warn(`[contratos] aceptación anterior de ${sellerId}: ${e.message}`))
+  const ahora = new Date().toISOString()
   await guardar(knex, sellerId, {
     terminos_version: TERMINOS_VERSION,
-    terminos_vendedor_en: new Date().toISOString(),
+    terminos_vendedor_en: ahora,
     terminos_ip: String(info.ip || "").slice(0, 64) || null,
     terminos_agente: String(info.agente || "").slice(0, 200) || null,
     terminos_quien: String(info.quien || "").slice(0, 160) || null,
+    terminos_nombre: String(info.nombre || "").trim().slice(0, 160) || null,
   })
+  // Si esto falla la aceptación ya quedó en metadata y se pasa a la tabla la
+  // próxima vez que se consulte (pasarDeMetadata): no se le niega el paso al taller.
+  try {
+    const a = await registrarAceptacion(knex, {
+      clave: `taller:${sellerId}:${TERMINOS_VERSION}`,
+      tipo: "taller",
+      sujeto_id: sellerId,
+      representado: antes?.name,
+      nombre: info.nombre,
+      correo: /[^\s<>()]+@[^\s<>()]+/.exec(info.quien || "")?.[0] || antes?.email,
+      ip: info.ip,
+      agente: info.agente,
+      origen: info.origen || "panel",
+      anexo: info.anexo,
+      aceptado: ahora,
+    })
+    if (a) void mandarConstanciaTaller(knex, a)
+  } catch (e) {
+    console.warn(`[contratos] no se guardó la evidencia de ${sellerId}: ${(e as Error).message}`)
+  }
 }
 
 // ---------------------------------------------------------------------

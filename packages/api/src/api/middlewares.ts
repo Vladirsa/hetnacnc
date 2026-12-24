@@ -47,6 +47,7 @@ import { vendorAltaCuentaMiddlewares } from "./vendor/hetna-alta-cuenta/middlewa
 import { adminSubirDisenosMiddlewares } from "./admin/hetna-subir-disenos/middlewares";
 import { storeCuponesMiddlewares } from "./store/hetna-cupones/middlewares";
 import { corsAppMiddlewares } from "./api/cors-app";
+import { storeContratoMiddlewares } from "./store/hetna-contrato/middlewares";
 import { storeRecomiendaMiddlewares } from "./store/hetna-recomienda/middlewares";
 import { storeOpinionMiddlewares } from "./store/hetna-opinion/middlewares";
 import { storeAfiliacionMiddlewares } from "./store/hetna-afiliacion/middlewares";
@@ -370,6 +371,7 @@ export default defineMiddlewares({
         ...storeHetnaPedidosMiddlewares,
         ...storeSolicitudesTallerMiddlewares,
         ...storeCuponesMiddlewares,
+        ...storeContratoMiddlewares,
         ...storeRecomiendaMiddlewares,
         ...storeOpinionMiddlewares,
         ...storeAfiliacionMiddlewares,

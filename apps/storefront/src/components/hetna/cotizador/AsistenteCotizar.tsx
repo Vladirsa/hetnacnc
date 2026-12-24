@@ -9,6 +9,7 @@
 // pieza con sus medidas, metros de corte y perforaciones para el taller, sin
 // precio (el precio lo pone el taller).
 
+import { AceptaTerminos } from "@/components/hetna/AceptaTerminos"
 import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
@@ -662,6 +663,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
             </button>
             {subiendo && <p className="-mt-2 truncate text-center text-[14px] font-semibold text-[#17633A]" data-testid="asistente-subiendo">{subiendo}</p>}
             <p className="-mt-2 text-center text-[14px] text-[#5E5A50]"><T>Gratis y sin cuenta. Los talleres te escriben y cotizan aquí en HETNA; tú comparas, eliges y pagas protegido.</T></p>
+            <AceptaTerminos className="-mt-2 text-center text-[14px]" />
           </form>
         )}
       </div>

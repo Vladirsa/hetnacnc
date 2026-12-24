@@ -120,7 +120,7 @@ export const asegurarCobro = async (knex: any) => {
 //   - cobra HETNA: al liquidarle se le descuentan el 1% y lo que el procesador
 //     le cobró a HETNA por ese pago (costo_cobro).
 // Antes (7 nov) estaba en 0%. Se publica el 28 nov 2026 (términos 1.8) y, como
-// dicen los términos (cláusula 17: cambios de comisión con 15 días de aviso),
+// dicen los términos (cláusula 21: cambios de comisión con 15 días de aviso),
 // aplica a las licitaciones que se elijan desde el 13 dic 2026. Las fechas se
 // pueden mover con COMISION_LICITACION_DESDE y COSTO_COBRO_DESDE.
 export const PCT_POR_PLAN: Record<string, number> = { gratis: 1, taller: 1, pro: 1, industrial: 1 }
