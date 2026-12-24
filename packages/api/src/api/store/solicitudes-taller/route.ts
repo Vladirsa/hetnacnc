@@ -14,6 +14,7 @@ import { difundirSolicitud } from "../../../lib/difusion"
 import { estadoPorCp } from "../../../lib/estado-mx"
 import { ADMIN_URL, asegurarSeguimiento, cambiarEtapa, horasRevision, revisionActiva } from "../../../lib/seguimiento"
 import { ligarCliente } from "../../../lib/licitacion-extra"
+import { aceptoAlEnviar } from "../../../lib/contratos/cliente"
 import { asegurarPrivacidad, invitarTalleres, leerModalidad, leerPrivacidad } from "../../../lib/licitacion-privacidad"
 import { asegurarPropuestaFormal } from "../../../lib/licitacion-propuesta"
 import { esMiembroEmpresarial } from "../../../lib/confianza"
@@ -80,6 +81,8 @@ type Body = {
   // Licitaciones 3.0 (Fase 1): privacidad por elemento y modalidad
   empresa?: string
   modalidad?: string
+  /** La página mostró los Términos y condiciones junto al botón de enviar */
+  acepta_terminos?: boolean
   privacidad?: Record<string, string> | string
   difundir_redes?: boolean | string
   invitados?: string[] | string
@@ -303,6 +306,8 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
     logger.error(`[licitacion] no se pudo guardar la solicitud: ${(e as Error).message}`)
     return res.status(500).json({ message: "No se pudo registrar tu solicitud. Intenta de nuevo en unos minutos." })
   }
+
+  if (sol) await aceptoAlEnviar(knex, req, { solicitud: sol.id, folio, contacto: { ...contacto, email } })
 
   // WhatsApp al cliente: «ya te estamos buscando el mejor taller» (lib/solicitud-whatsapp).
   // Sin esperar: la cola de WhatsApp pausa entre mensajes.

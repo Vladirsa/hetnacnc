@@ -35,6 +35,10 @@ import { toast } from "@/lib/helpers/toast"
 import { trackIrAPagar } from "@/lib/analytics/events"
 import { ligaVencida } from "@/lib/hetna/sesion-pago"
 
+// Junto al botón dice «Al pagar confirmas que leíste y aceptas…»: al tocarlo queda
+// la evidencia. No detiene el pago si falla (keepalive: sigue aunque cambie de página).
+const aceptarTerminos = () => void fetch("/api/contrato/aceptar", { method: "POST", keepalive: true }).catch(() => undefined)
+
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
   "data-testid": string
@@ -157,6 +161,7 @@ const BotonPagoExterno = ({
       return
     }
     setSubmitting(true)
+    aceptarTerminos()
     trackIrAPagar(proveedor, cart.total ?? 0, cart.currency_code)
     window.location.href = checkoutUrl
   }
@@ -230,6 +235,7 @@ const StripePaymentButton = ({
       setSubmitting(false)
       return
     }
+    aceptarTerminos()
 
     await stripe
       .confirmCardPayment(session?.data.client_secret as string, {
@@ -319,6 +325,7 @@ const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
   }
 
   const handlePayment = () => {
+    aceptarTerminos()
     onPaymentCompleted()
   }
 

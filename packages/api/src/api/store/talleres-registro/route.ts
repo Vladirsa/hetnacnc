@@ -16,7 +16,8 @@ import { T_SUBIDA, asegurarSubidas } from "../../../lib/archivo-seguro"
 import { getSignedDownloadUrls } from "../../../lib/backblaze"
 import { VENDOR_URL, boton, esClaveDeTaller, esc, fila, marco, nuevoId } from "../../../lib/licitacion"
 import { sendEmail } from "../../../lib/resend"
-import { ipCliente } from "../../../lib/ip-cliente"
+import { agenteCliente, ipCliente } from "../../../lib/ip-cliente"
+import { anexoTarifas } from "../../../lib/contratos/anexo"
 import { TERMINOS_VERSION, aceptarTerminos } from "../../../lib/requisitos-vendedor"
 import { folioInteres } from "../../../lib/trabajo-interes"
 import { CLAVE_MIN, claveValida, crearCuentaTaller, tipoCuenta, type ResultadoCuenta } from "../../../lib/cuenta-taller"
@@ -164,7 +165,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   let terminos: string | undefined
   if (cuenta.estado === "creada" && b.acepta_terminos === true) {
     try {
-      await aceptarTerminos(knex, cuenta.seller_id, { version: TERMINOS_VERSION, ip, agente: String(req.headers["user-agent"] || ""), quien: email })
+      await aceptarTerminos(knex, cuenta.seller_id, { version: TERMINOS_VERSION, ip, agente: agenteCliente(req as any), quien: email, nombre: datos.contacto || undefined, origen: "registro_taller", anexo: await anexoTarifas(req.scope) })
       terminos = TERMINOS_VERSION
     } catch (e) {
       logger.warn(`[talleres-registro] no se registraron los términos de ${email}: ${(e as Error).message}`)

@@ -4,6 +4,7 @@
 // Llama a POST /store/solicitudes-taller desde el servidor.
 
 import { getAuthHeaders } from "@/lib/data/cookies"
+import { cabeceraIpCliente } from "@/lib/seguridad/ip-firmada"
 import type { Desglose } from "@/lib/cotizador/partes-proyecto"
 import { eventoSocial } from "@/lib/hetna/social-evento"
 import { reportarLeadMeta } from "@/lib/analytics/meta-lead"
@@ -86,8 +87,10 @@ export async function enviarSolicitudTaller(
         "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string,
         // Con sesión, la solicitud queda en "Mis solicitudes"
         ...(await getAuthHeaders()),
+        ...(await cabeceraIpCliente()),
       },
-      body: JSON.stringify(input),
+      // Los tres formularios que llaman aquí muestran <AceptaTerminos /> junto al botón
+      body: JSON.stringify({ ...input, acepta_terminos: true }),
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
