@@ -12,6 +12,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { estaDeBaja, ligaBaja } from "../../../../lib/baja"
 import { STORE_URL, boton, esc, marco } from "../../../../lib/licitacion"
 import { sendEmail } from "../../../../lib/resend"
+import { sinPrueba } from "../../../../lib/taller-prueba"
 
 // Sección del foro → servicios del perfil del taller (los mismos nombres que
 // usan las solicitudes). Las secciones generales no avisan a nadie.
@@ -51,6 +52,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
 
   const talleres = (await knex("seller")
     .whereNull("deleted_at")
+    .whereRaw(sinPrueba())
     .whereNotNull("email")
     .limit(500)
     .select("email", "name", "metadata")) as { email: string; name: string; metadata: any }[]

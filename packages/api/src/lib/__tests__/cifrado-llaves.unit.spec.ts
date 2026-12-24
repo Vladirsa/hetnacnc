@@ -156,11 +156,17 @@ function knexFalso(inicial: Record<string, any>) {
   const datos: Record<string, any> = { ...inicial }
   const escrito: any[] = []
   const knex: any = (_tabla: string) => ({
-    where: ({ clave }: any) => ({ first: async () => (datos[clave] ? { valor: datos[clave] } : undefined) }),
+    where: ({ clave }: any) => {
+      const q = { first: async () => (datos[clave] ? { valor: datos[clave] } : undefined), forUpdate: () => q }
+      return q
+    },
   })
+  knex.transaction = (f: any) => f(knex)
   knex.raw = async (sql: string, params: any[]) => {
-    const clave = /values \('([a-z]+)'/.exec(sql)?.[1] as string
-    const v = JSON.parse(params[1])
+    if (/^create table/.test(sql)) return
+    // TikTok pasa tabla, columna y clave como parámetros; las demás redes llevan la clave en el texto
+    const clave = (/values \('([a-z]+)'/.exec(sql)?.[1] || params[2]) as string
+    const v = JSON.parse(params.find((x) => typeof x === "string" && x.startsWith("{")))
     datos[clave] = v
     escrito.push(v)
   }

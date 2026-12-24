@@ -7,6 +7,7 @@ import { estaDeBaja, ligaBaja } from "./baja"
 import { VENDOR_URL, boton, esc, marco } from "./licitacion"
 import { pushATalleres } from "./push"
 import { sendEmail } from "./resend"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_CAMPANA_PRECIOS = "hetna_campana_precios"
 const LOTE_DIA = Number(process.env.CAMPANA_PRECIOS_LOTE || 60)
@@ -123,6 +124,7 @@ export async function resumenCampanaPrecios(knex: any) {
   await asegurar(knex)
   const talleres = (await knex("seller")
     .whereNull("deleted_at")
+    .whereRaw(sinPrueba())
     .whereRaw(`coalesce(metadata->'perfil'->>'tipo_cuenta', 'taller') <> 'proveedor'`)
     .select("metadata")) as any[]
   const conPrecios = talleres.filter((t) => tienePrecios(t.metadata?.perfil)).length

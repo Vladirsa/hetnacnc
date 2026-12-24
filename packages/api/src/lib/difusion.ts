@@ -24,6 +24,7 @@ import {
   boton,
   tablaTrabajo,
 } from "./licitacion"
+import { sinPrueba } from "./taller-prueba"
 
 const SITIO = process.env.NEXT_PUBLIC_SITE_NAME || "HETNA CNC"
 const MAX_AVISOS = 60
@@ -59,6 +60,7 @@ export async function candidatosAbiertos(knex: any, s: any, excluir?: string | n
   const suministro = s.tipo === "suministro"
   const otros = (await knex("seller")
     .whereNull("deleted_at")
+    .whereRaw(sinPrueba())
     .whereNotNull("email")
     .modify((q: any) => (excluir ? q.whereNot({ id: excluir }) : q))
     .limit(500)

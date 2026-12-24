@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { estadoRequisitos } from "../lib/requisitos-vendedor"
 import { publicacionAutomatica } from "../lib/social-hub"
+import { esTallerDePrueba } from "../lib/taller-prueba"
 
 export default async function productCreatedSocialPost({
   event,
@@ -61,6 +62,7 @@ export default async function productCreatedSocialPost({
     }
     if (sellerId) {
       const { data: [vendedor] } = await query.graph({ entity: "seller", fields: ["id", "email", "metadata"], filters: { id: sellerId } })
+      if (esTallerDePrueba(vendedor as any)) return // taller de demostración: no se anuncia
       const e = vendedor ? estadoRequisitos(vendedor) : null
       verificado = !!e && (e.exento || e.tarjeta.ok)
     }

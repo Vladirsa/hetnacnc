@@ -19,6 +19,7 @@ import { fondoDe, musicaAlAzar, subir, temaDe } from "./index"
 import { T_PROMO, cuandoPromo, vozPara } from "./promociones"
 import { cuadroDato, cuadroVideo, tarjeta } from "./render"
 import { corto, ffmpegDisponible } from "./video"
+import { sinPrueba } from "../taller-prueba"
 
 export const MINIMO = 3
 const hoyTexto = () => new Date().toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", year: "numeric" })
@@ -53,7 +54,7 @@ export async function solicitudesAbiertas(knex: any) {
 
 /** Talleres abiertos por estado. */
 export async function talleresPorEstado(knex: any) {
-  const todos = await knex("seller").whereNull("deleted_at").where({ status: "open" }).select("metadata").catch(() => knex("seller").whereNull("deleted_at").select("metadata").catch(() => []))
+  const todos = await knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).where({ status: "open" }).select("metadata").catch(() => knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).select("metadata").catch(() => []))
   const porEstado: Record<string, number> = {}
   for (const t of todos) {
     const e = String(t.metadata?.perfil?.estado || "").trim()
