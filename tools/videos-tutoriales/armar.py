@@ -30,12 +30,12 @@ def dicho(t):
     return t
 
 
-def hablar(textos):
+def hablar(textos, vel=1.03):
     from kokoro_onnx import Kokoro
     k = Kokoro(str(VOZ / "model.onnx"), str(VOZ / "voces.npz"))
     r = []
     for t in textos:
-        a, sr = k.create(dicho(t), voice="em_alex", speed=1.03, lang="es-419")
+        a, sr = k.create(dicho(t), voice="em_alex", speed=vel, lang="es-419")
         # Si el modelo devuelve silencio o se salta palabras, no se publica un video mudo.
         if len(a) / sr < len(t) * 0.035 or not np.isfinite(a).all() or abs(a).max() < 0.05:
             sys.exit(f"voz incompleta: {t[:60]}")
@@ -226,4 +226,5 @@ def main():
     print(f"{SAL.name}: {t0:.1f} s")
 
 
-main()
+if __name__ == "__main__":
+    main()
