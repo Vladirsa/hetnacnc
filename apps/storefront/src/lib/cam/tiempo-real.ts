@@ -46,6 +46,11 @@ export function guardarDinamica(d: Dinamica) {
   } catch {}
 }
 
+/** ¿Sólo cambió el ajuste con cronómetro? Entonces el tiempo se puede reescalar sin volver a calcular el programa. */
+export function soloCambioAjuste(a: Dinamica | null, b: Dinamica): boolean {
+  return !!a && (Object.keys(b) as (keyof Dinamica)[]).every((k) => k === "k" || a[k] === b[k])
+}
+
 /** Minutos de un tramo de largo s: entra a ve, sale a vx, tope v, aceleración a (trapecio, o triángulo si no alcanza el tope). */
 export function tiempoTramo(s: number, ve: number, vx: number, v: number, a: number): number {
   if (!(s > 0)) return 0

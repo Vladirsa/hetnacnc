@@ -94,3 +94,13 @@ describe("arcos G2/G3", () => {
     expect(r.minutos).toBeGreaterThan(r.minutosPapel * 1.5)
   })
 })
+
+import { soloCambioAjuste } from "./tiempo-real"
+describe("soloCambioAjuste", () => {
+  test("cambiar sólo k no obliga a recalcular; cambiar una velocidad sí", () => {
+    expect(soloCambioAjuste(DIN, { ...DIN, k: 1.2 })).toBe(true)
+    expect(soloCambioAjuste(DIN, { ...DIN, vxy: 6000 })).toBe(false)
+    expect(soloCambioAjuste(DIN, { ...DIN, cv: false, k: 1.2 })).toBe(false)
+    expect(soloCambioAjuste(null, DIN)).toBe(false)
+  })
+})

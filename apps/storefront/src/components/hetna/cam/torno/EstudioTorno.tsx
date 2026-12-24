@@ -17,6 +17,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
 import DinamicaMaquina, { useDinamica } from "@/components/hetna/cam/DinamicaMaquina"
+import { soloCambioAjuste } from "@/lib/cam/tiempo-real"
 
 import { BarraEstadoCam, EsqueletoCam } from "@/components/hetna/cam/BarraEstadoCam"
 import { CandadoCam, type NegadoCam, textoCupo, useCupoCam } from "@/components/hetna/cam/CandadoCam"
@@ -1251,7 +1252,7 @@ export function EstudioTorno() {
                 </span>
               )}
             </label>
-            <DinamicaMaquina din={dinamica} onCambio={(d) => { setDinamica(d); limpiarResultado() }} minutosSinAjuste={resumen?.realSinAjuste} />
+            <DinamicaMaquina din={dinamica} onCambio={(d) => { const soloK = soloCambioAjuste(dinamica, d); setDinamica(d); if (soloK && resumen?.realSinAjuste) setResumen({ ...resumen, real: resumen.realSinAjuste * d.k }); else limpiarResultado() }} minutosSinAjuste={resumen?.realSinAjuste} />
           </div>
         </section>
 
