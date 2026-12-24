@@ -4,7 +4,7 @@
 // Qué revisa:
 //   1. Errores y advertencias que ya da el generador (repisa movida, etc.).
 //   2. Piezas que no caben en la hoja elegida (y si cabrían en otra hoja).
-//   3. Repisas largas que se pandean: más de 800 mm con tablero de 16 mm o menos.
+//   3. Repisas largas que se pandean: más de 800 mm con tablero de 16 mm o menos, o de 1000 mm con el de 18.
 //   4. Si bajando unos milímetros el ancho, el alto o el fondo el mueble cabe en
 //      una hoja menos (esta es lenta: se calcula aparte, sin trabar la pantalla).
 //
@@ -41,6 +41,8 @@ export type EntradaRevisor = {
 
 /** Repisa más larga que esto, con tablero delgado, se pandea con peso. */
 export const LARGO_REPISA_MAX_MM = 800
+/** Y con tablero de 18 mm, más de esto: con 50 kg por m², 1 m baja unos 5 mm (el límite, largo/200) y 1.16 m, unos 9. */
+export const LARGO_REPISA_MAX_18_MM = 1000
 /** «Delgado»: 16 mm o menos (con tolerancia: el tablero real mide 15.2, 16.0…). */
 export const GROSOR_DELGADO_MM = 16.5
 /** Reglas de carpintería que revisa el Revisor (mm). */
@@ -65,6 +67,8 @@ const SEPARACION = 8.35
 const MARGEN = 10
 const opcionesHoja = (h: { largo: number; ancho: number }, conVeta: boolean, separacion = SEPARACION) => ({ largo: h.largo, ancho: h.ancho, separacion, margen: MARGEN, conVeta, etiquetas: false })
 const r1 = (n: number) => Math.round(n * 10) / 10
+/** En mostradores, góndolas y exhibidores las repisas van como estructura: se reconocen por el nombre. */
+const ES_REPISA = /^(Repisa|Entrepaño)\b/
 const ORDEN: Record<Nivel, number> = { urgente: 0, atencion: 1, info: 2 }
 
 /** Los avisos del generador que piden hacer algo (no los de «se compra aparte»). */
@@ -108,7 +112,7 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
   // 3. repisas largas con tablero delgado
   const largas = e.mueble.piezas
     .map((p, i) => ({ p, i, largo: medidasPieza(p).largo }))
-    .filter((x) => x.p.rol === "repisa" && x.largo > LARGO_REPISA_MAX_MM && x.p.grosor <= GROSOR_DELGADO_MM + 1 && e.estado.grosor < 18)
+    .filter((x) => (x.p.rol === "repisa" || ES_REPISA.test(x.p.nombre)) && x.largo > (e.estado.grosor < 18 ? LARGO_REPISA_MAX_MM : LARGO_REPISA_MAX_18_MM))
   if (largas.length) {
     const max = Math.round(Math.max(...largas.map((x) => x.largo)))
     const g = r1(largas[0].p.grosor)
@@ -116,13 +120,19 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
     // una división más acorta las repisas a menos de la mitad
     const masDivisiones = divisionesDe(e.estado) < maxDivisiones(e.estado) ? divisionesDe(e.estado) + 1 : 0
     const una = largas.length === 1
+    // con 18 mm ya no hay tablero más grueso que ofrecer: o se acorta, o se refuerza la orilla
+    const remedio = e.estado.grosor < 18
+      ? { una: "Usa tablero de 18 mm o ponle una división en medio.", varias: "Usa tablero de 18 mm o ponles una división en medio." }
+      : masDivisiones
+        ? { una: "Ponle una división en medio.", varias: "Ponles una división en medio." }
+        : { una: "Ponle un listón de 40 mm bajo la orilla del frente o haz el mueble más angosto.", varias: "Ponles un listón de 40 mm bajo la orilla del frente o haz el mueble más angosto." }
     s.push({
       id: "pandeo",
       nivel: "atencion",
       titulo: una ? "Una repisa larga se puede pandear" : "Repisas largas se pueden pandear",
       detalle: una
-        ? `Una repisa mide ${max} mm de largo y el tablero es de ${g} mm: con peso se dobla. Usa tablero de 18 mm o ponle una división en medio.`
-        : `${largas.length} repisas miden más de ${LARGO_REPISA_MAX_MM} mm (la más larga, ${max} mm) y el tablero es de ${g} mm: con peso se doblan. Usa tablero de 18 mm o ponles una división en medio.`,
+        ? `Una repisa mide ${max} mm de largo y el tablero es de ${g} mm: con peso se dobla. ${remedio.una}`
+        : `${largas.length} repisas miden más de ${e.estado.grosor < 18 ? LARGO_REPISA_MAX_MM : LARGO_REPISA_MAX_18_MM} mm (la más larga, ${max} mm) y el tablero es de ${g} mm: con peso se doblan. ${remedio.varias}`,
       // primero la división (una pieza más); si el mueble no las admite, el tablero más grueso
       aplicar: masDivisiones
         ? { texto: "Poner una división", accion: { tipo: "estado", cambio: { divisiones: masDivisiones }, etiqueta: `Divisiones ${masDivisiones}` } }
