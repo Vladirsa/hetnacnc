@@ -155,13 +155,42 @@ export function tiempoRealDeGcode(gcode: string, dinEntrada: Dinamica, op: Opcio
       continue
     }
     if (/\bM0?[016]\b/.test(l) && !/\bM0?3\b/.test(l)) tramos.push({ d: [], t0: 0, paro: true }) // paro de programa o cambio de fresa
-    const g = /\bG0?([01])\b/.exec(l)
+    const g = /\bG0?([0123])\b/.exec(l)
     if (g) modo = Number(g[1])
     const nf = val("F")
     if (nf !== undefined) f = nf
     const q = [val("X") ?? p[0], val("Y") ?? p[1], val("Z") ?? p[2], val("A") ?? val("B") ?? val("C") ?? p[3]]
     const d = q.map((v, c) => v - p[c])
-    if (modo < 0 || d.every((v) => v === 0) || d.some((v) => !Number.isFinite(v))) continue
+    const circuloCompleto = modo >= 2 && (val("I") !== undefined || val("J") !== undefined)
+    if (modo < 0 || (d.every((v) => v === 0) && !circuloCompleto) || d.some((v) => !Number.isFinite(v))) continue
+    if (modo >= 2) {
+      // arco en el plano XY (centro con I J desde el punto de inicio, o radio R): se parte en cuerdas cortas
+      const I = val("I"), J = val("J"), R = val("R"), horario = modo === 2
+      let cx: number, cy: number
+      if (I !== undefined || J !== undefined) { cx = p[0] + (I ?? 0); cy = p[1] + (J ?? 0) }
+      else if (R !== undefined && Math.hypot(d[0], d[1]) > 1e-9) {
+        const c = Math.hypot(d[0], d[1]), h = Math.sqrt(Math.max(0, R * R - (c * c) / 4)), s = (horario ? -1 : 1) * (R < 0 ? -1 : 1)
+        cx = p[0] + d[0] / 2 - (s * h * d[1]) / c; cy = p[1] + d[1] / 2 + (s * h * d[0]) / c
+      } else { cx = NaN; cy = NaN }
+      const r = Math.hypot(p[0] - cx, p[1] - cy)
+      if (Number.isFinite(r) && r > 1e-6 && f > 0) {
+        const a0 = Math.atan2(p[1] - cy, p[0] - cx)
+        let barrido = Math.atan2(q[1] - cy, q[0] - cx) - a0
+        if (horario && barrido >= -1e-12) barrido -= 2 * Math.PI
+        if (!horario && barrido <= 1e-12) barrido += 2 * Math.PI
+        const n = Math.max(2, Math.min(720, Math.ceil(Math.abs(barrido) / (Math.PI / 36))))
+        let ax = p[0], ay = p[1]
+        for (let k = 1; k <= n; k++) {
+          const a = a0 + (barrido * k) / n, bx = k === n ? q[0] : cx + r * Math.cos(a), by = k === n ? q[1] : cy + r * Math.sin(a)
+          const dd = [bx - ax, by - ay, d[2] / n, d[3] / n], t0 = Math.hypot(dd[0], dd[1], dd[2]) / f
+          if (t0 > 0) { tramos.push({ d: dd, t0 }); papel += t0 }
+          ax = bx; ay = by
+        }
+        p.splice(0, 4, ...q)
+        continue
+      }
+      // arco que no se pudo leer: se cuenta como recta
+    }
     p.splice(0, 4, ...q)
     let t0: number
     if (modo === 0) {
