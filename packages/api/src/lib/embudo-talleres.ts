@@ -14,6 +14,7 @@ import { type SellerApp } from "./cotizador-solicitudes"
 import { T_AVISO_APP, alcanceApp } from "./te-traemos-clientes"
 import { T_PROPUESTA, T_SOLICITUD } from "./licitacion"
 import { esExento, estadoRequisitos } from "./requisitos-vendedor"
+import { esTallerDePrueba } from "./taller-prueba"
 
 export type PasoTaller = { id: string; nombre: string; n: number }
 export type ResumenTalleres = {
@@ -77,7 +78,7 @@ export async function resumenTalleres(knex: any, query: any, desde: Date): Promi
     fields: ["id", "email", "name", "status", "created_at", "metadata"],
     pagination: { take: 5000 },
   })
-  const tiendas = (data || []) as SellerApp[]
+  const tiendas = ((data || []) as SellerApp[]).filter((t) => !esTallerDePrueba(t as any))
 
   const filas = (await knex(T_PROPUESTA).distinct("seller_id").catch(() => [])) as { seller_id: string }[]
   const conPropuesta = new Set(filas.map((f) => f.seller_id))

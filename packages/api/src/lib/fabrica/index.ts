@@ -29,6 +29,7 @@ import { iconoPara, temaPara } from "./hyperframes"
 import { laminaEstilo, miniaturaEstilo } from "./poster"
 import { modeloIA } from "../ia-modelo"
 import { posterMarca } from "./poster-marca"
+import { sinPrueba } from "../taller-prueba"
 
 export const T_TRABAJO = "hetna_fabrica_trabajo"
 export const T_FONDO = "hetna_fabrica_fondo"
@@ -186,7 +187,7 @@ export async function generarPaquete(entrada: { guion?: string; tema?: string; m
 
 async function contexto(knex: any) {
   const partes = ["Cotizar es gratis para los talleres y el cliente no paga comisión; talleres verificados y con certificaciones; ranking público por evaluaciones reales; contratos SafeDeal opcionales; ligas en hetnacnc.com."]
-  const n = await knex("seller").whereNull("deleted_at").count({ n: "*" }).first().catch(() => null)
+  const n = await knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).count({ n: "*" }).first().catch(() => null)
   if (n) partes.push(`Talleres registrados: ${n.n}.`)
   const { guiaParaPrompt } = require("../referencias")
   const guia = await guiaParaPrompt(knex)

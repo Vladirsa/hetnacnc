@@ -10,6 +10,8 @@ import { CampanasAds, Estrategia, Fabrica, Puntaje, Radar } from "../../lib/soci
 import { CalendarioSemanal } from "../../lib/social/calendario"
 import { Resumen } from "../../lib/social/resumen"
 import { PalabrasClave } from "../../lib/social/palabras"
+// La misma pantalla que usan los talleres (un solo archivo para que las reglas de TikTok no se separen)
+import { TikTokCompositor } from "../../../../vendor/src/lib/tiktok-compositor"
 
 function Chips({ redes, todas, alCambiar }: { redes: string[]; todas: RedInfo[]; alCambiar: (r: string[]) => void }) {
   return (
@@ -536,6 +538,7 @@ function TikTokConexion() {
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [falla, setFalla] = useState<string | null>(null)
+  const [directo, setDirecto] = useState<"" | "hetna" | "sandbox">("")
   const cargar = () => api<any>("/tiktok").then((x) => { setE(x); setFalla(null) }).catch((er) => setFalla((er as Error).message))
   useEffect(() => { void cargar() }, [])
   // Siempre se muestra: si el servidor no contesta, se dice por qué (antes se escondía y no se sabía qué pasaba)
@@ -569,6 +572,8 @@ function TikTokConexion() {
         <span style={{ flex: 1 }} />
         {e.configurado && <button type="button" style={boton(e.conectado ? "normal" : "primario")} disabled={ocupado} onClick={() => void hacer("conectar")}>{e.conectado ? "Volver a conectar" : "Conectar TikTok"}</button>}
         {e.conectado && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void hacer("probar")}>Probar</button>}
+        {e.conectado && <button type="button" style={boton("normal")} onClick={() => setDirecto(directo === "hetna" ? "" : "hetna")}>{directo === "hetna" ? "Cerrar" : "Publicar un video"}</button>}
+        {e.sandbox && <button type="button" style={boton("normal")} onClick={() => setDirecto(directo === "sandbox" ? "" : "sandbox")}>{directo === "sandbox" ? "Cerrar Sandbox" : "Sandbox"}</button>}
         {e.conectado && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void hacer("desconectar")}>Desconectar</button>}
       </div>
       <div style={{ color: C.tenue, fontSize: 12, marginTop: 4 }}>
@@ -576,6 +581,11 @@ function TikTokConexion() {
         {!e.configurado && " Guarda TIKTOK_CLIENT_KEY y TIKTOK_CLIENT_SECRET en el .env del backend."}
       </div>
       {nota && <div style={{ fontSize: 12, fontWeight: 600, color: nota.ok ? C.verde : C.rojo, marginTop: 4 }}>{nota.t}</div>}
+      {directo && (
+        <div style={{ borderTop: `1px solid ${C.borde}`, marginTop: 10, paddingTop: 14 }}>
+          <TikTokCompositor key={directo} ruta="/admin/hetna-social/tiktok/directo" cabeceras={cabeceras} hetna sandbox={directo === "sandbox"} />
+        </div>
+      )}
     </div>
   )
 }

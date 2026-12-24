@@ -34,6 +34,7 @@ import { leerFicha } from "./ficha-extendida"
 import { VENDOR_URL, boton, esc, marco } from "./licitacion"
 import { sendEmail } from "./resend"
 import { tieneFichaTecnica } from "./aviso-ficha-tecnica"
+import { esTallerDePrueba } from "./taller-prueba"
 
 const DIA = 86_400_000
 export const CADA_DIAS = 7
@@ -164,7 +165,7 @@ export async function talleresConFaltantes(container: MedusaContainer, ahora = n
   const casa = new Set(correosDeLaCasa().map((c) => c.toLowerCase()))
   const out: { taller: Taller; faltan: ReturnType<typeof faltantesTaller>; avance: Avance }[] = []
   for (const t of (data || []) as unknown as Taller[]) {
-    if (!t.email || casa.has(t.email.toLowerCase())) continue
+    if (!t.email || casa.has(t.email.toLowerCase()) || esTallerDePrueba(t as any)) continue
     const f = faltantesTaller(t)
     const avance = tocaCorreo(t, f.total, ahora)
     if (avance) out.push({ taller: t, faltan: f, avance })

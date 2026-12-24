@@ -18,6 +18,7 @@
 //     taller. Si no, "clave_distinta" (no se crea nada).
 
 import { FUERA_DE_MEXICO } from "./estado-mx"
+import { esCorreoDePrueba } from "./taller-prueba"
 
 export type ResultadoCuenta =
   | { estado: "creada"; seller_id: string }
@@ -136,6 +137,7 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
           ...(d.whatsapp ? { whatsapp: d.whatsapp } : {}),
           ...(d.metadata || {}),
           registro_desde: d.origen || "talleres_unete",
+          prueba: esCorreoDePrueba(email) || undefined,
         },
       },
     })
