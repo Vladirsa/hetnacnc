@@ -15,7 +15,7 @@ import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelCorte({ g }: { g: EditorMueble }) {
-  const { abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hoja, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
+  const { cantoCorte, setDescontar, abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hoja, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
   return (
     <>
       <EnCelular g={g} en="fabricar">
@@ -71,7 +71,7 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
             </div>
             <span className="text-[12px] text-[#8A97AB]">Separación vacía = la fresa más 2 mm. Margen = orilla de la hoja que no se usa (la prensa o el canto dañado).</span>
             <label className="flex items-center justify-between gap-2 text-[12.5px] text-[#C9D2E0]">
-              El material tiene veta (melamina con diseño, triplay)
+              Respetar la veta (madera, triplay, melamina con diseño)
               <input type="checkbox" checked={conVeta} onChange={(e) => setConVeta(e.target.checked)} className="h-4 w-4 accent-[#C2560A]" />
             </label>
             <label className="flex items-center justify-between gap-2 text-[12.5px] text-[#C9D2E0]">
@@ -108,6 +108,11 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
                       </li>
                     ))}
                   </ul>
+                )}
+                {acomodo.vetaContinua > 0 && (
+                  <span data-testid="veta-continua">
+                    Veta continua: {acomodo.vetaContinua} {acomodo.vetaContinua === 1 ? "grupo de frentes va junto" : "grupos de frentes van juntos"} en la hoja, para que el dibujo siga de uno a otro.
+                  </span>
                 )}
                 {acomodo.noCaben.length > 0 && (
                   <span className="text-[#F6B8AE]">
@@ -148,11 +153,19 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
         {materialDe(material).canto && (
           <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#C9D2E0]">
             Canto de PVC:
-            {[0.45, 1, 2].map((g) => (
+            {[...new Set([0.45, 1, 2, cantoG])].sort((a, b) => a - b).map((g) => (
               <button key={g} type="button" aria-pressed={cantoG === g} onClick={() => setCantoG(g)} className={`rounded-[6px] px-2 py-1 font-semibold ${cantoG === g ? "bg-[#C2560A] text-white" : "bg-[#1C2431] hover:bg-[#243045]"}`}>
                 {g} mm
               </button>
             ))}
+            <label className="flex w-full items-start gap-2">
+              <input type="checkbox" checked={cantoCorte > 0} onChange={(e) => setDescontar(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#C2560A]" data-testid="descontar-canto" />
+              <span>
+                Cortar las piezas sin el canto
+                <br />
+                <span className="text-[#8A97AB]">{cantoCorte > 0 ? `Los archivos y la lista van ${cantoCorte} mm más chicos en cada orilla con canto: ya enchapada, la pieza queda a su medida.` : "Los archivos van a medida final. Con canto de 1 o 2 mm la pieza enchapada queda más grande."}</span>
+              </span>
+            </label>
           </div>
         )}
         <span className="text-[12.5px] font-semibold text-white">Cómo se abren</span>
