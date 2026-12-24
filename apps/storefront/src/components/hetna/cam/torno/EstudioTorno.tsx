@@ -16,6 +16,8 @@ import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
+import DinamicaMaquina, { useDinamica } from "@/components/hetna/cam/DinamicaMaquina"
+
 import { BarraEstadoCam, EsqueletoCam } from "@/components/hetna/cam/BarraEstadoCam"
 import { CandadoCam, type NegadoCam, textoCupo, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
@@ -320,7 +322,8 @@ export function EstudioTorno() {
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
   // números del último programa generado (para la hoja de taller) y el nombre del taller que la imprime
-  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number } | null>(null)
+  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number; real?: number; realSinAjuste?: number } | null>(null)
+  const [dinamica, setDinamica] = useDinamica()
   const [taller, setTaller] = useState("")
   const [avisoHoja, setAvisoHoja] = useState("")
   const idioma = useIdioma()
@@ -627,7 +630,7 @@ export function EstudioTorno() {
       const resp = await fetch("/api/cam/torno", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pedidoTorno()),
+        body: JSON.stringify({ ...pedidoTorno(), dinamica: dinamica ?? undefined }),
       })
       const data = await resp.json().catch(() => ({}))
       if (!resp.ok) {
@@ -639,10 +642,10 @@ export function EstudioTorno() {
       setAvisos(data.avisos ?? [])
       setVerif(data.verificacion?.revisado ? data.verificacion : null)
       setPista(data.simulacion?.etapas?.length ? data.simulacion : null)
-      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados })
+      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados, real: data.tiempoReal?.minutos, realSinAjuste: data.tiempoReal?.minutosSinAjuste })
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
-          `${data.totalLineas.toLocaleString("es-MX")} líneas · unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`
+          `${data.totalLineas.toLocaleString("es-MX")} líneas · ` + (data.tiempoReal?.minutos > 0 ? `unos ${Math.max(1, Math.round(data.tiempoReal.minutos))} min reales (${Math.max(1, Math.round(data.minutosEstimados))} min si sólo se divide distancia entre avance)` : `unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`)
       )
     } catch {
       setError("No se pudo conectar con el servidor. Intenta de nuevo.")
@@ -673,7 +676,7 @@ export function EstudioTorno() {
         radioMax: resumen.radioMax,
         radioMin: Math.min(...perfil.map((q) => q[1])),
         lineas: resumen.lineas,
-        minutos: resumen.minutos,
+        minutos: resumen.real ?? resumen.minutos,
         bloque: stockWidthMm,
         margenInicio: startOffsetMm,
         margenFin: endOffsetMm,
@@ -1248,6 +1251,7 @@ export function EstudioTorno() {
                 </span>
               )}
             </label>
+            <DinamicaMaquina din={dinamica} onCambio={(d) => { setDinamica(d); limpiarResultado() }} minutosSinAjuste={resumen?.realSinAjuste} />
           </div>
         </section>
 
@@ -1331,7 +1335,7 @@ export function EstudioTorno() {
             { rotulo: "Bloque", valor: `${stockWidthMm} mm`, alerta: radioMaxPieza * 2 > stockWidthMm + 0.01 },
             { rotulo: "Eje del largo", valor: ejeLargo },
             { rotulo: "Control", valor: control === "mach3" ? "Mach3 · G94" : control === "linuxcnc" ? "LinuxCNC · G93" : control === "grblhal" ? "grblHAL · G93" : "Syntec · G93" },
-            { rotulo: "Tiempo", valor: resumen ? `${Math.max(1, Math.round(resumen.minutos))} min` : "" },
+            { rotulo: resumen?.real ? "Tiempo real" : "Tiempo", valor: resumen ? `${Math.max(1, Math.round(resumen.real ?? resumen.minutos))} min` : "" },
             { rotulo: "Líneas", valor: resumen ? resumen.lineas.toLocaleString("es-MX") : "" },
           ]}
           nota={generando ? "Generando…" : resumen ? "" : radioMaxPieza * 2 > stockWidthMm + 0.01 ? "La pieza no cabe en el bloque" : "Sin programa: toca «Generar G-code»"}

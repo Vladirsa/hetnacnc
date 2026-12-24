@@ -15,6 +15,7 @@ import { NextResponse } from "next/server"
 import { pistaSimulacion } from "@/lib/torno/pista"
 import { verificarPrograma } from "@/lib/torno/verificar"
 import { autorizarDescarga, huella } from "@/lib/cam/cupo-servidor"
+import { limpiarDinamica, tiempoRealDeGcode } from "@/lib/cam/tiempo-real"
 import { generarGCode, validarEntrada, invertirGiroA, paraControl } from "@/lib/torno/gcode"
 
 export const dynamic = "force-dynamic"
@@ -73,7 +74,23 @@ export async function POST(req: Request) {
       } catch {
         simulacion = null
       }
-      return NextResponse.json({ ...datos, verificacion, simulacion, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
+      // Tiempo real: con la velocidad y aceleración de la máquina del usuario (si las mandó)
+      let tiempoReal = null
+      try {
+        const din = (body as { dinamica?: unknown })?.dinamica
+        if (din && typeof din === "object") tiempoReal = tiempoRealDeGcode(gcode, limpiarDinamica(din), { radioMach3: revisado.entrada.radioMach3 })
+      } catch {
+        tiempoReal = null
+      }
+      // El eje giratorio tiene tope: si se piden más RPM de las que da, el control lo frena y el trabajo se alarga
+      try {
+        const din = (body as { dinamica?: unknown })?.dinamica
+        if (tiempoReal && din && typeof din === "object") {
+          const tope = limpiarDinamica(din).va / 360, pedidas = Math.max(...Object.values(revisado.entrada.rpm ?? {}).filter((v): v is number => typeof v === "number" && v > 0), 0)
+          if (pedidas > tope * 1.02) datos.avisos.push(`Pides hasta ${pedidas} RPM de la pieza, pero tu eje giratorio da como máximo ${tope.toFixed(1)} RPM (${Math.round(tope * 360)} °/min en tu control). La máquina irá más lento de lo pedido y el trabajo tardará lo que dice el tiempo real. Baja las RPM de la pieza o revisa la velocidad del eje A en tu control.`)
+        }
+      } catch {}
+      return NextResponse.json({ ...datos, tiempoReal, verificacion, simulacion, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
     }
     // Con grabado o relieve sobre la pieza se necesita el plan que los incluye
     const t = revisado.entrada.tallados

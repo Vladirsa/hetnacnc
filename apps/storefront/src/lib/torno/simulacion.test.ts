@@ -143,3 +143,43 @@ describe("simulación del torno: tallados", () => {
     expect(r.zMin).toBeGreaterThanOrEqual(16 - 2 - 0.01)
   }, 120_000)
 })
+
+// ---------------- tiempo real (con aceleración) sobre programas reales del torno ----------------
+import { tiempoRealDeGcode, type Dinamica } from "@/lib/cam/tiempo-real"
+
+describe("tiempo real del programa del torno", () => {
+  // eje A capaz de dar las 60 rpm que piden estos casos (21 600 °/min)
+  const DIN: Dinamica = { vxy: 5500, axy: 450, vz: 3500, az: 400, va: 30000, aa: 3000, cv: true, tol: 0.05, k: 1 }
+  const variantes: [string, Record<string, unknown>][] = [
+    ["Mach3 con Use Radius", { control: "mach3", radioMach3: 18 }],
+    ["Mach3 sin Use Radius", { control: "mach3" }],
+    ["LinuxCNC G93", { control: "linuxcnc" }],
+    ["Syntec G93", { control: "syntec" }],
+  ]
+  const tiempos: number[] = []
+  for (const [nombre, extra] of variantes)
+    test(`bola · ${nombre}: el papel coincide con el generador y el real nunca es menor`, () => {
+      const p = preparar(PIEZAS.bola, extra), t = tiempoRealDeGcode(p.gcode, DIN, { radioMach3: p.entrada.radioMach3 })
+      // el «papel» de aquí incluye los rápidos a tope de eje; el del generador sólo el corte y las bajadas
+      expect(t.minutosPapel).toBeGreaterThan(p.minutosEstimados * 0.97)
+      expect(t.minutosPapel).toBeLessThan(p.minutosEstimados * 1.1)
+      expect(t.minutos).toBeGreaterThanOrEqual(t.minutosPapel - 1e-9)
+      expect(t.minutos).toBeLessThan(t.minutosPapel * 1.6)
+      tiempos.push(t.minutos)
+    })
+  test("los cuatro controles mueven la máquina igual: mismo tiempo real (±3 %)", () => {
+    expect(tiempos.length).toBe(4)
+    for (const t of tiempos) expect(Math.abs(t - tiempos[0]) / tiempos[0]).toBeLessThan(0.03)
+  })
+  test("si el eje A no da las RPM pedidas, el tiempo real lo delata", () => {
+    // tope de 4500 °/min = 12.5 rpm; el cilindrado pide 60 rpm → el programa tarda varias veces más
+    const p = preparar(PIEZAS.cilindro, { control: "linuxcnc" })
+    const t = tiempoRealDeGcode(p.gcode, { ...DIN, va: 4500, aa: 450 })
+    expect(t.minutos).toBeGreaterThan(t.minutosPapel * 2)
+  })
+  test("una máquina más floja tarda más con el mismo programa", () => {
+    const p = preparar(PIEZAS.cintura, { control: "linuxcnc" })
+    const normal = tiempoRealDeGcode(p.gcode, DIN).minutos, floja = tiempoRealDeGcode(p.gcode, { ...DIN, va: 1500, aa: 60, axy: 80, az: 80 }).minutos
+    expect(floja).toBeGreaterThan(normal * 1.05)
+  })
+})
