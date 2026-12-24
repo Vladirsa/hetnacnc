@@ -292,7 +292,7 @@ function updateDRO(pose){
   const rows=[['X',ry?-pm[1]:pm[0]],['Y',ry?pm[0]:pm[1]],['Z',pm[2]],...axes.map((a,q)=>[ry?(m.rotLetter==='B'?'B':'A'):a,(pose.ang?.[q]||0)*(m.inv[q]?-1:1)])];
   const mv=S.moves[pose.i];const F=mv?.t==='R'?'RÁPIDO':(mv?.t==='P'?fd.plunge:fd.feed);
   rows.push(['F',F],['S',fd.rpm]);
-  $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
+  $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(!Number.isFinite(v)?'—':k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
   $('#droMode').textContent=`T${tl.num} · ${tcp?'TCP':'MÁQ'}`;
   const lo=S.gcode&&S.gcode.lineOf,ln=lo&&lo.length===S.moves.length?lo[pose.i]+1:0; // línea del archivo en la que va
   $('#droLine').textContent=mv?(mv.t==='R'?'G0 · traslado rápido':mv.t==='P'?'G1 · entrada':'G1 · corte')+(ln?` · línea ${ln.toLocaleString('es-MX')}`:''):'—';
