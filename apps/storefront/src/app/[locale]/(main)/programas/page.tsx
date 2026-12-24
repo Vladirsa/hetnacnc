@@ -32,7 +32,8 @@ export default function ProgramasPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-8"><LocalizedClientLink href="/herramientas-cnc" className="inline-flex min-h-[44px] items-center font-semibold text-[#B34D07] underline"><TS>Ver todas las herramientas CNC</TS></LocalizedClientLink></p>
+        <p className="mt-8"><LocalizedClientLink href="/muebles-para-carpinteros" className="inline-flex min-h-[44px] items-center font-semibold text-[#B34D07] underline"><TS>Muebles para carpinteros: del 3D al presupuesto y al corte</TS></LocalizedClientLink></p>
+        <p className="mt-1"><LocalizedClientLink href="/herramientas-cnc" className="inline-flex min-h-[44px] items-center font-semibold text-[#B34D07] underline"><TS>Ver todas las herramientas CNC</TS></LocalizedClientLink></p>
       </section>
     </main>
   )
