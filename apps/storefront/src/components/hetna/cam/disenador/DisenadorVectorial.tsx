@@ -2195,6 +2195,17 @@ export function DisenadorVectorial() {
     const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(d), locale, { espesor: doc.hoja.espesor, porCapas: true })
     if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
   }
+  // Varias hojas: a Maquinar van todas, para bajar un programa por hoja
+  const mandarHojasAlCam = async () => {
+    const hojasDibujo = hojasDe(doc).lista.map((h, k) => ({ nombre: h.nombre, dk: cambiarHoja(doc, k) })).map(({ nombre, dk }) => ({ nombre, dk, d: aDibujo(dk) }))
+    const conDibujo = hojasDibujo.filter((h) => h.d.trazos.length)
+    if (!conDibujo.length) return setAviso("No hay nada que maquinar: dibuja algo en una capa que se maquine.")
+    const abiertas = hojasDibujo.some((h) => h.dk.formas.some((f) => !f.cerrada && f.capa !== "guia" && ["corte", "cajeado"].includes(f.capa)))
+    if (abiertas && !window.confirm(t("Hay líneas abiertas en Corte o Cajeado: esas operaciones sólo usan formas cerradas. ¿Mandar de todos modos?"))) return
+    const hojasLote = hojasDibujo.map((h) => ({ nombre: h.nombre, dxf: dibujoDXF(h.d) }))
+    const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(conDibujo[0].d), locale, { espesor: doc.hoja.espesor, porCapas: true, hojas: hojasLote })
+    if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
+  }
   const mandarAMaquilar = () => {
     const d = dibujoSalida()
     if (!d) return
@@ -4396,7 +4407,10 @@ export function DisenadorVectorial() {
                     <b data-testid="total-hojas" className="font-mono text-[15px] text-white">{todasHojas.filas.reduce((a, f) => a + (f.minutos ?? 0), 0).toFixed(1)} min</b>
                   </div>
                 )}
-                <Nota>Cada hoja se maquina por separado: ábrela y usa «Maquinar →» para sacar su G-code. El total no incluye cambiar de tablero entre hojas.</Nota>
+                <button type="button" data-testid="mandar-hojas" onClick={mandarHojasAlCam} className="min-h-[36px] rounded-[7px] bg-[#C2560A] px-2.5 py-1.5 text-[12.5px] font-bold text-white hover:brightness-110">
+                  <T>Mandar todas las hojas a Maquinar →</T>
+                </button>
+                <Nota>Allá eliges las fresas una vez y bajas un .zip con un programa por hoja. El total no incluye cambiar de tablero entre hojas.</Nota>
               </div>
             )}
             <Nota>Para elegir fresas, pestañas y máquina, y bajar el G-code, usa el botón «Maquinar →» de arriba: abre Maquinar con este mismo dibujo.</Nota>
