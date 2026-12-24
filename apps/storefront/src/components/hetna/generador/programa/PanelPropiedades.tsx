@@ -19,7 +19,9 @@ import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
 import { RecorteCostados } from "./RecorteCostados"
 import { ReglasCuarto } from "./ReglasCuarto"
+import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
+import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
@@ -38,7 +40,9 @@ const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string)
 
 type Props = {
   gruesoCanto: number
-  precio: { total: number; tableros: number; herrajes: number; hojas: number; aparte: string[] }
+  precio: PrecioCuarto
+  /** guarda el precio de un material, el mismo que usa Un mueble */
+  ponerPrecio: (k: string, v: string) => void
   nMuebles: number
   alDescargar: () => void
   paneles: Paneles
@@ -86,7 +90,8 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, nMuebles, alDescargar, gruesoCanto }: Props) {
+export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
+  const [verPrecios, setVerPrecios] = useState(false)
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
   const idSel = sel?.id
@@ -516,18 +521,24 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
       <HojaPestana id="costo" activa={pestana}>
         <section className="space-y-3" aria-label="Costo" data-testid="costo-cuarto">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Material: tableros y herrajes, aprox.</p>
-            <p className="text-[26px] font-black leading-tight text-white">{pesos(precio.total)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Material: tableros, canto y herrajes, aprox.</p>
+            <p className="text-[26px] font-black leading-tight text-white" data-testid="cuarto-material">{pesos(precio.total)}{precio.aparte.length > 0 ? "+" : ""}</p>
           </div>
           <dl className="space-y-1.5 text-[13px] text-[#C9D2E0]">
             <div className="flex justify-between gap-2"><dt>Tableros ({precio.hojas} {precio.hojas === 1 ? "hoja" : "hojas"} aprox.)</dt><dd className="font-semibold text-white">{pesos(precio.tableros)}</dd></div>
             <div className="flex justify-between gap-2"><dt>Herrajes y accesorios</dt><dd className="font-semibold text-white">{pesos(precio.herrajes)}</dd></div>
-            {m.cantoMetros > 0 && <div className="flex justify-between gap-2"><dt>Canto de PVC</dt><dd className="font-semibold text-white">{m.cantoMetros} m</dd></div>}
+            {m.cantoMetros > 0 && <div className="flex justify-between gap-2"><dt>Canto de PVC ({precio.renglones.find((r) => r.k === "canto")?.cantidad ?? m.cantoMetros} m, con 10% extra)</dt><dd className="font-semibold text-white">{precio.canto ? pesos(precio.canto) : "sin precio"}</dd></div>}
             <div className="flex justify-between gap-2"><dt>Muebles</dt><dd className="font-semibold text-white">{nMuebles}</dd></div>
             <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
           </dl>
-          {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio, se cotiza aparte: {precio.aparte.join(", ")}.</p>}
-          <PrecioCliente material={precio.total} conPdf />
+          {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio y sin sumar: {precio.aparte.join(", ")}.</p>}
+          {precio.renglones.length > 0 && (
+            <>
+              <button type="button" aria-expanded={verPrecios} onClick={() => setVerPrecios((v) => !v)} data-testid="cuarto-ver-precios" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white">{verPrecios ? "Ocultar precios ▴" : "Ver y cambiar precios ▾"}</button>
+              {verPrecios && <ListaPrecios renglones={precio.renglones} poner={ponerPrecio} />}
+            </>
+          )}
+          <PrecioCliente material={precio.total} faltan={precio.aparte.length} conPdf />
           <p className="text-[11px] leading-snug text-[#8A97AB]">Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
