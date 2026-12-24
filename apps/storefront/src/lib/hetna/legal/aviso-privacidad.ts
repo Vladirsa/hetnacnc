@@ -108,6 +108,9 @@ export const avisoEs = (d: Datos): Seccion[] => [
       {
         p: "Datos patrimoniales y financieros: los datos bancarios del taller se usan solo para pagarle lo que vende. Los pedimos con su consentimiento expreso: el formulario donde los captura incluye la autorización por escrito, y al guardarlos queda registrada la fecha en que la otorgó.",
       },
+      {
+        p: "Si conectas tu cuenta de TikTok, guardamos su identificador, el nombre de la cuenta y los permisos de acceso, además de los videos que subes y el estado de cada publicación. Consultamos tu foto y tus opciones de publicación solo para mostrártelas. Usamos estos datos únicamente para publicar o enviar como borrador lo que tú apruebas. Puedes desconectar tu cuenta cuando quieras: pedimos a TikTok cancelar el permiso y borramos los accesos.",
+      },
     ],
   },
   {
@@ -451,6 +454,9 @@ export const avisoEn = (d: Datos): Seccion[] => [
       {
         p: "Financial data: a shop's bank details are used only to pay it for what it sells. We collect them with its express consent: the form where it enters them includes the written authorization, and the date it was given is recorded when they are saved.",
       },
+      {
+        p: "If you connect your TikTok account, we store its identifier, the account name and the access permissions, as well as the videos you upload and the status of each post. We look up your picture and your posting options only to show them to you. We use this data only to post, or send as a draft, what you approve. You can disconnect your account at any time: we ask TikTok to cancel the permission and we delete the access credentials.",
+      },
     ],
   },
   {
@@ -733,6 +739,12 @@ export const avisoEn = (d: Datos): Seccion[] => [
 
 // Historial de versiones (lo más nuevo arriba)
 export const HISTORIAL = [
+  {
+    version: "3.1",
+    fecha: "2026-12-24",
+    cambio: "Cuentas de TikTok conectadas: qué datos guardamos, para qué los usamos y cómo desconectarlas.",
+    cambioEn: "Connected TikTok accounts: what data we store, what we use it for and how to disconnect them.",
+  },
   {
     version: "3.0",
     fecha: "2026-12-24",
