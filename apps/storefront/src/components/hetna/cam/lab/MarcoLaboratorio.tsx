@@ -126,7 +126,7 @@ export function MarcoLaboratorio({
   }, [locale, router])
 
   return (
-    <div className="relative w-full">
+    <div className={`relative w-full ${pantallaCompleta ? "flex min-h-0 flex-1 flex-col" : ""}`}>
       {aviso && (
         <div
           role="status"
@@ -142,7 +142,7 @@ export function MarcoLaboratorio({
           ref={marco}
           src={src}
           title="Laboratorio CAM 3 y 4 ejes"
-          className={`block w-full border-0 bg-[#0F1115] ${sinBarras ? "h-[100dvh] min-h-[560px]" : pantallaCompleta ? "h-[calc(100dvh-3.5rem)] min-h-[560px]" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
+          className={`block w-full border-0 bg-[#0F1115] ${sinBarras ? "h-[100dvh] min-h-[560px]" : pantallaCompleta ? "min-h-[480px] flex-1" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
           allow="fullscreen; clipboard-write"
           // En /us (o con EN elegido) el laboratorio se traduce con el diccionario del sitio
           onLoad={() => {
