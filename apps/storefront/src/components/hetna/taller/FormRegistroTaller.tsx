@@ -183,6 +183,12 @@ export default function FormRegistroTaller() {
     }
     const fd = new FormData(e.currentTarget)
     const v = (k: string) => String(fd.get(k) || "").trim()
+    // «required» deja pasar una ciudad de puros espacios
+    if (!v("ciudad") || !v("estado_mx")) {
+      setEstado("error")
+      setMensaje("Escribe tu ciudad y elige tu estado.")
+      return
+    }
     const password = String(fd.get("password") || "")
     if (password.length < 8) {
       setEstado("error")
@@ -280,7 +286,7 @@ export default function FormRegistroTaller() {
   }
 
   // Registro rápido (dic 2026): a la vista sólo lo indispensable (nombre del
-  // taller, servicios, WhatsApp y correo). Lo demás va en «Más datos» y es
+  // taller, servicios, WhatsApp, correo, ciudad y estado). Lo demás va en «Más datos» y es
   // opcional: también se puede completar después en el panel del taller.
   return (
     <form ref={formRef} onSubmit={enviar} className="grid gap-5 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
@@ -343,6 +349,21 @@ export default function FormRegistroTaller() {
           <label className={ETIQUETA} htmlFor="email"><T>Correo *</T></label>
           <input id="email" name="email" type="email" inputMode="email" required className={CAMPO} autoComplete="email" autoCapitalize="none" placeholder="tucorreo@ejemplo.com" />
         </div>
+        {/* Obligatorios (24 dic 2026): sin ellos el taller no sale en el mapa ni al buscar por estado */}
+        <div>
+          <label className={ETIQUETA} htmlFor="ciudad"><T>Ciudad *</T></label>
+          <input id="ciudad" name="ciudad" required maxLength={120} className={CAMPO} autoComplete="address-level2" />
+        </div>
+        <div>
+          <label className={ETIQUETA} htmlFor="estado_mx"><T>Estado *</T></label>
+          <select id="estado_mx" name="estado_mx" required className={CAMPO} defaultValue="">
+            <option value="">{tr("Selecciona")}</option>
+            {ESTADOS.map((x) => (
+              <option key={x} value={x}>{x}</option>
+            ))}
+          </select>
+        </div>
+        <p className="-mt-2 text-xs text-[#6B675C] sm:col-span-2"><T>Con tu ciudad y estado sales en el mapa y cuando un cliente busca por estado. Tu dirección y teléfono no se publican.</T></p>
       </div>
 
       <div>
@@ -355,7 +376,7 @@ export default function FormRegistroTaller() {
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-[#142033]">
           <span>
             <T>Agregar más datos (opcional)</T>
-            <span className="block text-xs font-normal text-[#6B675C]"><T>Ciudad, materiales, máquinas y fotos: con esto te llegan más trabajos. También puedes llenarlo después.</T></span>
+            <span className="block text-xs font-normal text-[#6B675C]"><T>Materiales, máquinas y fotos: con esto te llegan más trabajos. También puedes llenarlo después.</T></span>
           </span>
           <span className="text-lg text-[#C2560A] transition group-open:rotate-45">+</span>
         </summary>
@@ -364,19 +385,6 @@ export default function FormRegistroTaller() {
             <div>
               <label className={ETIQUETA} htmlFor="contacto"><T>Tu nombre</T></label>
               <input id="contacto" name="contacto" maxLength={120} className={CAMPO} autoComplete="name" />
-            </div>
-            <div>
-              <label className={ETIQUETA} htmlFor="ciudad"><T>Ciudad</T></label>
-              <input id="ciudad" name="ciudad" className={CAMPO} autoComplete="address-level2" />
-            </div>
-            <div>
-              <label className={ETIQUETA} htmlFor="estado_mx"><T>Estado</T></label>
-              <select id="estado_mx" name="estado_mx" className={CAMPO} defaultValue="">
-                <option value="">{tr("Selecciona")}</option>
-                {ESTADOS.map((x) => (
-                  <option key={x} value={x}>{x}</option>
-                ))}
-              </select>
             </div>
             <div>
               <label className={ETIQUETA} htmlFor="capacidad"><T>¿Cuánto puedes producir?</T></label>

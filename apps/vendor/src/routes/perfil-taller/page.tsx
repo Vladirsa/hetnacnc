@@ -355,6 +355,13 @@ export default function PerfilTallerPage() {
       .finally(() => setCargando(false))
   }, [])
 
+  // La liga del correo (perfil-taller#ubicacion) abre directo en «Ubicación»
+  useEffect(() => {
+    if (cargando || window.location.hash !== "#ubicacion") return
+    const t = setTimeout(() => document.getElementById("ubicacion")?.scrollIntoView({ block: "start" }), 150)
+    return () => clearTimeout(t)
+  }, [cargando])
+
   const guardar = async () => {
     setGuardando(true)
     setMsg(null)
@@ -505,7 +512,7 @@ export default function PerfilTallerPage() {
         <p style={S.hint}><T>Fotos de piezas terminadas, tu taller y tus máquinas. No pongas teléfonos ni datos de contacto en las imágenes. Recuerda guardar.</T></p>
       </section>
 
-      <section style={S.card}>
+      <section id="ubicacion" style={{ ...S.card, scrollMarginTop: 80 }}>
         <h2 style={S.h2}><T>Ubicación</T></h2>
         <div style={S.grid}>
           <div>
