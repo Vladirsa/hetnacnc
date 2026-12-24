@@ -216,6 +216,12 @@ async function genTop3(tl,st,opt={}){
     await progressYield(ps,0.05+0.35*j/ny,'Leyendo la superficie…');}
   if(dos){
     if(dos.calle<tl.D+1)throw new Error(`Dos caras: la calle alrededor de la pieza (${nf(dos.calle,1)} mm) debe medir al menos el diámetro de la fresa más 1 mm (${nf(tl.D+1,1)} mm).`);
+    /* ¿El plano de unión deja material? Una superficie que mira hacia arriba y queda más abajo de donde llega esta cara
+       no la alcanza nadie: la otra cara la ve por debajo, tapada. Se mide el área y se propone un plano mejor. */
+    {let n=0,zmin=Infinity;for(let c=0;c<H.length;c++)if(H[c]<floor-0.15){n++;if(H[c]<zmin)zmin=H[c];}
+      const area=n*res*res,hP=di.top-M.bmin[2];di.falta=null;
+      if(area>4&&hP>0){const dMejor=clamp((di.top-zmin)/hP*100,0,100),pct=dos.lado==='A'?dMejor:100-dMejor;
+        di.falta={area,hondo:floor-zmin,pct:Math.round(pct*2)/2};}}
     /* Orilla fina: en el plano de unión la pared de la pieza es vertical y un error de una celda se vuelve una mordida de lado.
        Las celdas vacías pegadas a la pieza se vuelven a medir en 8 puntos alrededor de su centro. */
     {const hay=new Uint8Array(nx*ny);for(let c=0;c<H.length;c++)hay[c]=H[c]>floor+1e-6?1:0;const o=res*0.35,pts=[[o,0],[-o,0],[0,o],[0,-o],[o,o],[o,-o],[-o,o],[-o,-o]];

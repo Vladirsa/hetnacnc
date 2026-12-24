@@ -303,6 +303,8 @@ async function compute(){
         const rd=await gen(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
         rd.passes.forEach(p=>{p.tid=dt.id;if(rd.linkOK)p.lk=rd.linkOK;p.detail=true;});
         res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null};}}
+    if(st.kind==='top3'&&S.dosInfo&&S.dosInfo.falta){const f=S.dosInfo.falta;toast(`Dos caras: el plano de unión deja ${nf(f.area/100,1)} cm² sin maquinar. Prueba con ${nf(f.pct,1)} %.`);}
+    if(typeof syncExtrasUI==='function')try{syncExtrasUI();}catch(e){}
     // dos caras: los barrenos de registro van primero y sólo en la cara A
     {const dos=st.kind==='top3'?dosOf(st):null;S.registro=null;if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};S.registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}}
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
