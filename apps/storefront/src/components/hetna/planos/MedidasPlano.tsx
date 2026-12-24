@@ -55,7 +55,8 @@ export default function MedidasPlano({ original, actual, ajustado = false }: { o
               inputMode="numeric"
               min={Math.round(original[k] * LIMITE.min)}
               max={Math.round(original[k] * LIMITE.max)}
-              step={10}
+              // "any": con pasos de 10 desde el mínimo, el navegador rechazaba hasta la medida original (750 con mínimo 375)
+              step="any"
               value={v[k]}
               onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })}
               className={campo}

@@ -128,6 +128,12 @@ function FichaTrabajo({ t, sinTitulo }) {
   )
 }
 
+// Comisión real del taller, la que fija el servidor (cobro_taller.comision_pct, lib/comision-promo.ts)
+const avisoComision = (pct) =>
+  Number(pct) > 0
+    ? `HETNA cobra ${pct}% de comisión, y la pasarela de pago descuenta su cargo aparte.`
+    : "HETNA no cobra comisión."
+
 const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const MOTIVOS = [
@@ -1328,8 +1334,9 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       </div>
       <p style={{ color: "#6B675C", fontSize: 12, margin: "6px 0 0" }}>
         <T>{directo
-          ? `Si ganas, el cliente te paga directo a tu ${cobroTaller.mercadopago ? "Mercado Pago" : "PayPal"}. HETNA no cobra comisión.`
-          : `Sin Mercado Pago ni PayPal conectados, el cliente paga el 100% a HETNA y te lo transferimos completo al confirmar la entrega. Conéctalos en la app para pedir anticipo y cobrar directo.`}</T>
+          ? `Si ganas, el cliente te paga directo a tu ${cobroTaller.mercadopago ? "Mercado Pago" : "PayPal"}.`
+          : `Sin Mercado Pago ni PayPal conectados, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalos en la app para pedir anticipo y cobrar directo.`}</T>{" "}
+        <T>{avisoComision(cobroTaller?.comision_pct)}</T>
       </p>
       <DesglosePropuesta f={f} set={set} pidio={pidioPartes} />
       <p style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 700, color: "#142033" }}>
@@ -1584,12 +1591,12 @@ export default function SolicitudesPage() {
           {cobroTaller.mercadopago || cobroTaller.paypal ? (
             <>
               <T>✓ Cobras directo a tu</T> <T>{[cobroTaller.mercadopago && "Mercado Pago", cobroTaller.paypal && "PayPal"].filter(Boolean).join(" y ")}</T><T>. Puedes pedir anticipo.</T>
-              <strong><T>Sin comisión de HETNA</T></strong><T>: el pago es completo para ti.</T>
+              {" "}<strong><T>{avisoComision(cobroTaller.comision_pct)}</T></strong>
             </>
           ) : (
             <>
               <T>Conecta tu</T> <strong><T>Mercado Pago o PayPal</T></strong> <T>en la app HETNA CNC para talleres (Configuración → Cobros en línea) y cobra directo,
-              con anticipo. Mientras, el cliente paga a HETNA y te transferimos el pago completo al entregar.</T> <strong><T>Sin comisión.</T></strong>
+              con anticipo. Mientras, el cliente paga a HETNA y te transferimos el pago al entregar.</T> <strong><T>{avisoComision(cobroTaller.comision_pct)}</T></strong>
             </>
           )}
         </div>
