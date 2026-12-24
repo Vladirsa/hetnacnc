@@ -726,6 +726,15 @@ label.c input{width:17px;height:17px}
           <button type="button" class="btn" id="pl_aplicar">Aplicar la plantilla</button>
           <p class="hint">Crea o actualiza las dos fresas con sus avances, elige «4 ejes · simultáneo» en espiral, activa el desbaste previo y deja 12 mm de material de sobra en cada extremo, para que la bola de 12 mm no llegue al plato ni al contrapunto. Si tu pieza no trae espigas de agarre, actívalas en «Material». Después puedes cambiar cualquier valor.</p>
         </details>
+        <details class="group" id="misPlantillas">
+          <summary><b>Mis plantillas</b> · guarda los ajustes de esta estrategia y vuelve a usarlos en otra pieza</summary>
+          <div class="row">
+            <label class="f">Nombre<input id="mp_nombre" type="text" maxlength="40" placeholder="ej. Relieve en cedro, bola de 3"></label>
+            <button type="button" class="btn" id="mp_guardar">Guardar los ajustes de ahora</button>
+          </div>
+          <div id="mp_lista"></div>
+          <p class="hint">Se guarda la estrategia completa (patrón, pasos, desbaste, dos caras…) y qué fresas usa. No guarda la pieza ni el material. Quedan en este navegador.</p>
+        </details>
         <div class="cards" id="stratCards">
           <button class="card" data-kind="top3"><b>3 ejes · paralelo</b><span>Relieves y superficies vistas desde arriba</span></button>
           <button class="card" data-kind="rot4"><b>4 ejes · simultáneo</b><span>La pieza gira mientras la fresa corta: columnas, patas, esculturas</span></button>
