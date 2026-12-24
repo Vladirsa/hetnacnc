@@ -5,6 +5,7 @@ import { sendEmail } from "./resend"
 import { pushATalleres } from "./push"
 import { avisarTalleresSolicitudWhatsapp } from "./aviso-solicitud-whatsapp"
 import { cambiarEtapa } from "./seguimiento"
+import { avisarPrimeraSinTarjeta, textoPrimeraSinTarjeta } from "./primera-propuesta"
 import { invitadosDe, materialClaro, modalidadDe, resumenRedes, trabajoParaTaller } from "./licitacion-privacidad"
 import { puntajePosicion, tallerVerificado } from "./confianza"
 import { acabadosPedidos, haceAcabados } from "./acabados"
@@ -184,7 +185,7 @@ export async function difundirSolicitud(
     taller = (await knex("seller").where({ id: s.taller_id }).first("id", "name", "email").catch(() => null)) || null
   }
 
-  const avisoTaller = (nombreTaller?: string) =>
+  const avisoTaller = (nombreTaller?: string, sinTarjeta?: string) =>
     marco(
       extra ? extra.titulo : nombreTaller ? `${nombreTaller}: un cliente quiere tu cotización` : suministro ? "Nueva solicitud de suministro" : "Nueva solicitud de fabricación",
       (extra ? `<p style="margin:0 0 12px;color:#40403A;background:#FFF8EE;padding:10px 12px;border-radius:8px">${esc(extra.intro)}</p>` : "") +
@@ -192,6 +193,7 @@ export async function difundirSolicitud(
         `Manda tu precio y tiempo de entrega desde tu panel de HETNA. El cliente compara propuestas y elige; ` +
         `el pago y el envío se hacen dentro de la plataforma.</p>` +
         tablaTrabajo(trabajoTaller) +
+        (sinTarjeta ? `<p style="margin:14px 0 0;color:#1E5B2E;background:#EAF6EC;padding:10px 12px;border-radius:8px">✅ ${esc(sinTarjeta)}</p>` : "") +
         boton("Enviar mi propuesta", ligaCotizarTaller(s.id))
     )
 
@@ -240,11 +242,13 @@ export async function difundirSolicitud(
     { whatsapp: false }
   )
   void avisarTalleresSolicitudWhatsapp(knex, s.id, destinos.map((d) => d.id), { intro: extra ? extra.titulo : undefined }, logger)
+  const primeras = await avisarPrimeraSinTarjeta(knex, destinos.map((d) => d.id))
   for (const d of destinos) {
+    const primera = d.id ? primeras.get(d.id) : undefined
     const r = await sendEmail({
       to: d.email,
       subject: extra ? `[${folio}] ${extra.titulo}` : `[${folio}] Nueva solicitud de ${suministro ? "suministro" : "fabricación"} en ${SITIO}`,
-      html: avisoTaller(d.nombre),
+      html: avisoTaller(d.nombre, primera && textoPrimeraSinTarjeta(primera)),
     })
     if (!r.sent) logger.info(`[licitacion] aviso a taller no enviado: ${r.reason}`)
     await pausa(600)

@@ -1,5 +1,5 @@
 import { vendorAltaMiddlewares } from "../../api/vendor/hetna-alta/middlewares"
-import { primeraPropuestaLibre, puedeCotizar } from "../primera-propuesta"
+import { avisarPrimeraSinTarjeta, primeraPropuestaLibre, puedeCotizar, textoPrimeraSinTarjeta } from "../primera-propuesta"
 import { TERMINOS_VERSION } from "../requisitos-vendedor"
 
 /** Base de mentiras: las propuestas que ya mandó el taller, por solicitud. */
@@ -69,5 +69,40 @@ describe("la primera propuesta no pide tarjeta", () => {
     expect(puedeCotizar({ metadata: terminos }, false)).toBe(false)
     expect(puedeCotizar({ metadata: {} }, true)).toBe(false)
     expect(puedeCotizar({ metadata: conTarjeta }, false)).toBe(true)
+  })
+})
+
+describe("a quién se le dice que su primera propuesta no pide tarjeta", () => {
+  const talleres = [
+    { id: "nuevo", email: "a@x.mx", metadata: terminos },
+    { id: "sin_terminos", email: "b@x.mx", metadata: {} },
+    { id: "con_tarjeta", email: "c@x.mx", metadata: conTarjeta },
+    { id: "ya_propuso", email: "d@x.mx", metadata: terminos },
+    { id: "exento", email: "e@x.mx", metadata: { requisitos_exento: true } },
+  ]
+  const base = (falla = false) => (tabla: string) => {
+    const q: any = {
+      join: () => q,
+      whereRaw: () => q,
+      whereIn: () => q,
+      distinct: async () => {
+        if (falla) throw new Error("sin base")
+        return [{ seller_id: "ya_propuso" }]
+      },
+      select: async () => (tabla === "seller" ? talleres : []),
+    }
+    return q
+  }
+  const ids = talleres.map((t) => t.id)
+
+  it("sólo al que no tiene tarjeta ni ha propuesto", async () => {
+    const r = await avisarPrimeraSinTarjeta(base(), [...ids, null, undefined])
+    expect([...r.keys()]).toEqual(["nuevo", "sin_terminos"])
+    expect(textoPrimeraSinTarjeta(r.get("nuevo")!)).toBe("Tu primera propuesta no pide tarjeta: manda tu precio hoy y la verificas después.")
+    expect(textoPrimeraSinTarjeta(r.get("sin_terminos")!)).toContain("aceptar los Términos")
+  })
+  it("si no se puede revisar, no promete nada", async () => {
+    expect((await avisarPrimeraSinTarjeta(base(true), ids)).size).toBe(0)
+    expect((await avisarPrimeraSinTarjeta(base(), [])).size).toBe(0)
   })
 })

@@ -22,6 +22,9 @@ export type TrabajoPublico = {
   ciudad: string
   estado_mx: string
   acepta_envio: string
+  /** Lo que se leyó del archivo del cliente, y cuántos mandó (los archivos sólo se ven desde el panel) */
+  medidas_archivo?: string
+  archivos?: number
   descripcion: string
   // Licitaciones 3.0: lo que el cliente decidió mostrar
   descripcion_restringida?: boolean
