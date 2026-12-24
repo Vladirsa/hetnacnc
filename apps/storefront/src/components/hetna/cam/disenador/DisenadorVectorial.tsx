@@ -13,6 +13,7 @@
 // La geometría vive en lib/disenador/geometria.ts (con pruebas). Al terminar, el
 // diseño va al CAM 2D con una operación por capa, o directo a cotizar con talleres.
 // Se guarda solo en este navegador mientras se dibuja.
+import { MAX_HOJAS, agregarHoja, borrarHoja, cambiarHoja, duplicarHoja, figurasPorHoja, hojasDe, renombrarHoja } from "@/lib/disenador/hojas"
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
@@ -1985,6 +1986,19 @@ export function DisenadorVectorial() {
     agregar([f])
     setHerr("seleccionar")
   }
+  // varias hojas: el dibujo de la hoja activa es doc.formas; las demás esperan en doc.hojas (ver lib/disenador/hojas.ts)
+  const hojas = useMemo(() => hojasDe(doc), [doc])
+  const figurasHoja = useMemo(() => figurasPorHoja(doc), [doc])
+  const irAHoja = (k: number) => {
+    if (k === hojas.activa) return
+    cambiar((d) => cambiarHoja(d, k))
+    setSel([])
+    setTimeout(() => ajustarVista(), 30)
+  }
+  const renombrarLaHoja = (k: number) => {
+    const nombre = window.prompt(t("Nombre de la hoja"), hojas.lista[k].nombre)
+    if (nombre) cambiar((d) => renombrarHoja(d, k, nombre))
+  }
   // archivos: guardar y abrir el diseño (.hetna), y copias con nombre en este navegador
   const LLAVE_GUARDADOS = "hetna_disenador_guardados_v1"
   const leerGuardados = (): Record<string, { fecha: string; doc: Documento }> => {
@@ -3032,6 +3046,19 @@ export function DisenadorVectorial() {
         {n}
       </button>
     ))}
+  </div>
+  {/* hojas del diseño: cada una con su dibujo; comparten material y capas */}
+  <div role="tablist" aria-label={t("Hojas del diseño")} data-testid="hojas" className="mr-1 flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[#0B0F15] p-0.5">
+    {hojas.lista.map((h, k) => (
+      <button key={h.id} type="button" role="tab" aria-selected={k === hojas.activa} data-testid={`hoja-${k}`} onClick={() => irAHoja(k)} onDoubleClick={() => renombrarLaHoja(k)} title={`${h.nombre} · ${figurasHoja[k] ?? 0} ${t("figuras")}. ${t("Doble clic para cambiarle el nombre")}`} className={`h-7 max-w-[120px] shrink-0 truncate rounded-[6px] px-2 text-[12px] font-semibold ${k === hojas.activa ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-[#1C2431]"}`}>
+        {h.nombre}
+      </button>
+    ))}
+    <button type="button" data-testid="hoja-nueva" onClick={() => { cambiar(agregarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Agregar una hoja vacía")} className="h-7 w-7 shrink-0 rounded-[6px] text-[15px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">+</button>
+    <button type="button" data-testid="hoja-duplicar" onClick={() => { cambiar(duplicarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Duplicar esta hoja con su dibujo")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">⧉</button>
+    {hojas.lista.length > 1 && (
+      <button type="button" data-testid="hoja-borrar" onClick={() => { if (window.confirm(`${t("¿Borrar la hoja")} «${hojas.lista[hojas.activa].nombre}» ${t("con todo su dibujo? Se puede deshacer con Ctrl+Z.")}`)) { cambiar((d) => borrarHoja(d, hojasDe(d).activa)); setSel([]) } }} title={t("Borrar esta hoja")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#3A1D1D]">✕</button>
+    )}
   </div>
   <button type="button" data-testid="pantalla-completa" aria-pressed={completa} onClick={alternarCompleta} title={t(completa ? "Salir de pantalla completa (Ctrl+Mayús+F)" : "Pantalla completa: esconde las barras de arriba y deja todo el espacio al dibujo (Ctrl+Mayús+F)")} aria-label={t(completa ? "Salir de pantalla completa" : "Pantalla completa")} className={`mr-1 h-7 min-w-7 shrink-0 rounded-[7px] px-1.5 text-[15px] font-bold ${completa ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
     {completa ? "⤡" : "⛶"}

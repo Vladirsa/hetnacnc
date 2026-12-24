@@ -59,7 +59,7 @@ export const limpiarCota = (c: Cota): Cota => {
 export type Guia = { id: string; eje: "x" | "y"; pos: number }
 /** a manda, b la sigue (ver restricciones.ts). */
 export type Restriccion = { id: string; tipo: "igualAncho" | "igualAlto" | "igualTamano" | "centrar" | "alinear"; a: string[]; b: string[]; modo?: Alineacion }
-export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[]; parametros?: Record<string, number>; restricciones?: Restriccion[] }
+export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; /** varias hojas: ver hojas.ts (el dibujo de la hoja activa es `formas`) */ hojas?: { activa: number; lista: ({ id: string; nombre: string } & Partial<Pick<Documento, "formas" | "relieve" | "cotas" | "guias" | "restricciones">>)[] }; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[]; parametros?: Record<string, number>; restricciones?: Restriccion[] }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
 
 export const TOL = 0.02
@@ -1006,15 +1006,29 @@ export function documentoValido(x: unknown): Documento | null {
   if (!d || d.version !== 1 || !Array.isArray(d.formas) || !Array.isArray(d.capas) || !d.hoja) return null
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v)
   const pt = (p: unknown) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1])
-  const formas = d.formas.filter(
-    (f) => f && typeof f.id === "string" && typeof f.capa === "string" && Array.isArray(f.nodos) && f.nodos.length && f.nodos.every((n) => n && pt(n.p) && (!n.a || pt(n.a)) && (!n.b || pt(n.b)))
-  )
+  const formaBuena = (f: Forma) => f && typeof f.id === "string" && typeof f.capa === "string" && Array.isArray(f.nodos) && f.nodos.length && f.nodos.every((n) => n && pt(n.p) && (!n.a || pt(n.a)) && (!n.b || pt(n.b)))
+  const formas = d.formas.filter(formaBuena)
+  // varias hojas: de cada hoja guardada se revisa el dibujo; lo demás (relieve, cotas, guías) pasa por la misma revisión al activarla
+  const hojasCrudas = d.hojas && Array.isArray(d.hojas.lista) ? d.hojas.lista.filter((h) => h && typeof h.id === "string" && typeof h.nombre === "string").slice(0, 12) : []
+  const hojas = hojasCrudas.length > 1
+    ? {
+        activa: num(d.hojas!.activa) ? Math.min(Math.max(0, Math.round(d.hojas!.activa)), hojasCrudas.length - 1) : 0,
+        lista: hojasCrudas.map((h) => ({
+          id: h.id.slice(0, 12), nombre: h.nombre.slice(0, 40),
+          ...(Array.isArray(h.formas) ? { formas: h.formas.filter(formaBuena) } : {}),
+          ...(relieveValido(h.relieve) ? { relieve: relieveValido(h.relieve)! } : {}),
+          ...(Array.isArray(h.cotas) ? { cotas: h.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)).map(limpiarCota) } : {}),
+          ...(Array.isArray(h.guias) ? { guias: h.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
+        })),
+      }
+    : null
   const capas = d.capas.filter((c) => c && typeof c.id === "string" && typeof c.nombre === "string")
   if (!capas.length) return null
   return {
     version: 1,
     nombre: typeof d.nombre === "string" ? d.nombre.slice(0, 80) : "Diseño",
     formas,
+    ...(hojas ? { hojas } : {}),
     capas,
     hoja: { ancho: num(d.hoja.ancho) ? d.hoja.ancho : 600, alto: num(d.hoja.alto) ? d.hoja.alto : 400, espesor: num(d.hoja.espesor) ? d.hoja.espesor : 18 },
     unidades: d.unidades === "in" ? "in" : "mm",
