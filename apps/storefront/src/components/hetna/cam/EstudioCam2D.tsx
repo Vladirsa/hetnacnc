@@ -47,6 +47,7 @@ import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
+import { type HojaLote, limpiarHojas, nombrePrograma, opsDeHoja } from "@/lib/cam/lote-hojas"
 import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
@@ -335,6 +336,10 @@ export function EstudioCam2D() {
   const [archivo, setArchivo] = useState<File | null>(null)
   // La pieza tal como viene en el archivo, y lo que se corta: sus copias acomodadas en la hoja
   const [pieza, setDibujo] = useState<Dibujo | null>(null)
+  // Las demás hojas del diseño (llegan de Diseñar): se baja un programa por hoja con esta misma configuración
+  const [lote, setLote] = useState<HojaLote[]>([])
+  const [filasLote, setFilasLote] = useState<{ archivo: string; nota: string; minutos?: number; avisos: string[] }[]>([])
+  const [avisoLote, setAvisoLote] = useState("")
   // Otras piezas distintas que se cortan en la misma hoja
   const [extras, setExtras] = useState<{ id: string; nombre: string; dibujo: Dibujo; copias: string }[]>([])
   const [hoja, setHoja] = useState({ copias: "1", ancho: "1220", largo: "2440", separacion: "8" })
@@ -583,11 +588,19 @@ export function EstudioCam2D() {
     setGcode(null)
   }, [maquina.tipo, espesor])
 
-  const capas = useMemo(() => (dibujo ? [...new Set(dibujo.trazos.filter((t) => t.capa !== CAPA_REGISTRO).map((t) => t.capa || "0"))].sort() : []), [dibujo])
+  const capas = useMemo(() => {
+    if (!dibujo) return []
+    // con varias hojas, la lista de capas junta las de todas
+    const trazos = [...dibujo.trazos, ...lote.flatMap((h) => leerDXF(h.dxf).trazos)]
+    return [...new Set(trazos.filter((t) => t.capa !== CAPA_REGISTRO).map((t) => t.capa || "0"))].sort()
+  }, [dibujo, lote])
 
   const abrir = async (f?: File | null) => {
     if (!f) return
     setArchivo(f)
+    setLote([])
+    setFilasLote([])
+    setAvisoLote("")
     setPlan(null)
     setGcode(null)
     setError(null)
@@ -637,10 +650,11 @@ export function EstudioCam2D() {
       if (p.extra?.espesor) setEspesor(esp)
       else setGrosorPorConfirmar(true)
       if (p.extra?.porCapas && maquina.tipo === "router") {
-        const enDibujo = new Set(leerDXF(p.dxf).trazos.map((t) => t.capa))
+        const enDibujo = new Set([p.dxf, ...(p.extra.hojas ?? []).map((h) => h.dxf)].flatMap((d) => leerDXF(d).trazos.map((t) => t.capa)))
         const sugeridas = OPS_POR_CAPA.filter(([capa]) => enDibujo.has(capa)).map(([capa, tipo]) => ({ ...nuevaOp(tipo, esp), capa }))
         if (sugeridas.length) setOps(sugeridas)
       }
+      setLote(p.extra?.hojas ?? [])
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -677,6 +691,9 @@ export function EstudioCam2D() {
       }
     }
     setExtras(otras)
+    setLote(limpiarHojas(d.lote))
+    setFilasLote([])
+    setAvisoLote("")
     // cada operación parte de la de fábrica de su tipo: lo que falte o venga raro no rompe la pantalla
     const tipos = [...OPS_ROUTER, ...OPS_LASER].map((o) => o.id)
     setOps(
@@ -720,28 +737,12 @@ export function EstudioCam2D() {
       return c
     })
 
-  const generar = async () => {
-    if (!archivo || !dibujo) return setError({ mensaje: "Falta el archivo.", remedio: "Sube el DXF o SVG que quieres cortar." })
-    if (!opsCara.length) return setError(dobleCara && ops.length ? { mensaje: `No hay operaciones para la cara ${cara}.`, remedio: "En cada operación elige en qué cara va, o cambia de cara arriba de la lista." } : { mensaje: "No hay operaciones.", remedio: "Agrega al menos una." })
-    if (grosorPorConfirmar) return setError({ mensaje: `Confirma el grosor del material (${espesor} mm).`, remedio: "El archivo llegó de un generador sin grosor: si no coincide con tu hoja, el G-code cortaría a otra profundidad." })
-    setTrabajando(true)
-    setError(null)
-    setPlan(null)
-    setGcode(null)
-    // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
-    // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
-    const cuerpo = esSVG || origen || variasCopias || cara === "B" || registroOn ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
-    // material de tu biblioteca: su tabla de corte viaja con la petición
-    const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
-    if (esMaterialPropio(material) && !propio) {
-      setTrabajando(false)
-      return setError({ mensaje: "No encuentro ese material en tu biblioteca.", remedio: "Elige otro material o vuelve a darlo de alta." })
-    }
-    const config = {
+  // lo que se le pide al motor: la misma configuración para la pieza en pantalla y para cada hoja del lote
+  const configMotor = (propio: (typeof mias.materiales)[number] | undefined, lista: Op[], abs: [number, number] | undefined) => {
+    return {
       ...(propio ? { material_propio: paraElMotor(propio) } : {}),
       cero_z: ceroZ,
-      origen_xy: !absoluta && referencia[0] === 0 && referencia[1] === 0 ? "bi" : origenXY,
+      origen_xy: !abs && referencia[0] === 0 && referencia[1] === 0 ? "bi" : origenXY,
       maquina: {
         tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc,
         // alturas de traslado y qué hace la máquina al terminar (ficha de la máquina)
@@ -755,7 +756,7 @@ export function EstudioCam2D() {
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
       arcos,
       orden_corte: ordenOptimo ? "optimo" : "archivo",
-      operaciones: opsCara.map((o) => ({
+      operaciones: lista.map((o) => ({
         tipo: o.tipo,
         capa: o.capa || null,
         diametro: numero(o.diametro) || 6,
@@ -805,6 +806,27 @@ export function EstudioCam2D() {
           : {}),
       })),
     }
+  }
+
+  const generar = async () => {
+    if (!archivo || !dibujo) return setError({ mensaje: "Falta el archivo.", remedio: "Sube el DXF o SVG que quieres cortar." })
+    if (!opsCara.length) return setError(dobleCara && ops.length ? { mensaje: `No hay operaciones para la cara ${cara}.`, remedio: "En cada operación elige en qué cara va, o cambia de cara arriba de la lista." } : { mensaje: "No hay operaciones.", remedio: "Agrega al menos una." })
+    if (grosorPorConfirmar) return setError({ mensaje: `Confirma el grosor del material (${espesor} mm).`, remedio: "El archivo llegó de un generador sin grosor: si no coincide con tu hoja, el G-code cortaría a otra profundidad." })
+    setTrabajando(true)
+    setError(null)
+    setPlan(null)
+    setGcode(null)
+    // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
+    // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
+    const cuerpo = esSVG || origen || variasCopias || cara === "B" || registroOn ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
+    // material de tu biblioteca: su tabla de corte viaja con la petición
+    const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
+    if (esMaterialPropio(material) && !propio) {
+      setTrabajando(false)
+      return setError({ mensaje: "No encuentro ese material en tu biblioteca.", remedio: "Elige otro material o vuelve a darlo de alta." })
+    }
+    const config = configMotor(propio, opsCara, absoluta)
     const form = new FormData()
     form.append("dxf", cuerpo, "pieza.dxf")
     form.append("material", propio ? "propio" : material)
@@ -846,7 +868,7 @@ export function EstudioCam2D() {
     try {
       const p = proyectoActual()
       if (typeof p === "string") return
-      const txt = JSON.stringify(p)
+      const txt = JSON.stringify(lote.length ? { ...p, lote } : p)
       if (txt.length < 1_000_000) sessionStorage.setItem(CLAVE_TEMPORAL, txt)
       else sessionStorage.removeItem(CLAVE_TEMPORAL)
     } catch {}
@@ -871,7 +893,7 @@ export function EstudioCam2D() {
     if (!restaurado.current || !pieza) return
     const t = setTimeout(guardarTemporal, 800)
     return () => clearTimeout(t)
-  }, [pieza, material, espesor, maquinaId, origen, ops, hoja, anidarHojas, extras, origenXY, ceroZ]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pieza, material, espesor, maquinaId, origen, ops, hoja, anidarHojas, extras, lote, origenXY, ceroZ]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const descargar = async () => {
     if (!pedido.current || bajando) return
@@ -905,6 +927,73 @@ export function EstudioCam2D() {
     setBajado(true)
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  // Un programa por hoja, en un .zip. Las fresas, la máquina y el material son los de esta pantalla.
+  const bajarLote = async () => {
+    if (bajando) return
+    setBajando(true)
+    setNegado(null)
+    setAvisoLote("")
+    setFilasLote([])
+    const filas: typeof filasLote = []
+    const programas: Record<string, Uint8Array> = {}
+    try {
+      const { strToU8, zipSync } = await import("fflate")
+      const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
+      if (esMaterialPropio(material) && !propio) throw new Error("No encuentro ese material en tu biblioteca.")
+      const hojasListas = lote.map((h) => {
+        const d = sinRotulo(leerDXF(h.dxf))
+        const { ops: deLaHoja, sinOperacion } = opsDeHoja(ops, [...new Set(d.trazos.map((t) => t.capa || "0"))])
+        return { nombre: h.nombre, d, deLaHoja, sinOperacion }
+      })
+      // antes de bajar nada: ninguna hoja puede salir a medio maquinar
+      const incompleta = hojasListas.find((h) => h.d.trazos.length && h.sinOperacion.length)
+      if (incompleta) throw new Error(`${incompleta.nombre}: la capa ${incompleta.sinOperacion.join(", ")} no tiene operación. Agrégala en la lista de operaciones.`)
+      for (let k = 0; k < hojasListas.length; k++) {
+        const { nombre: nombreHoja, d, deLaHoja } = hojasListas[k]
+        if (!d.trazos.length) {
+          filas.push({ archivo: nombreHoja, nota: "Vacía: no lleva programa", avisos: [] })
+          continue
+        }
+        const caja = cajaDe(d)
+        const abs: [number, number] | undefined = sobreTablero && caja ? referenciaAbsoluta(caja, proyecto) : undefined
+        const form = new FormData()
+        form.append("dxf", new Blob([origen ? dibujoDXF(d, undefined, referencia, abs) : lote[k].dxf], { type: "application/dxf" }), "pieza.dxf")
+        form.append("material", propio ? "propio" : material)
+        form.append("espesor", espesor)
+        form.append("config", JSON.stringify(configMotor(propio, conFondoV(deLaHoja), abs)))
+        if (window.location.pathname.startsWith("/us")) form.append("idioma", "en")
+        form.append("descargar", "1")
+        const r = await (await fetch("/api/cam/gcode", { method: "POST", body: form })).json()
+        if (r.candado) {
+          setNegado(r)
+          throw new Error("No se bajó el .zip. Las hojas que ya se contaron no vuelven a gastar cupo si las bajas igual.")
+        }
+        if (!r.ok || !r.gcode) throw new Error(`${nombreHoja}: ${[r.mensaje, r.remedio].filter(Boolean).join(" ") || "no se pudo generar."}`)
+        const archivoHoja = nombrePrograma(k, nombreHoja, EXTENSION[maquina.post])
+        programas[archivoHoja] = strToU8(r.gcode)
+        filas.push({ archivo: archivoHoja, nota: "", minutos: Number(r.plan?.tiempo_estimado_min) || 0, avisos: Array.isArray(r.plan?.advertencias) ? r.plan.advertencias : [] })
+        setFilasLote([...filas])
+      }
+      if (!Object.keys(programas).length) throw new Error("Todas las hojas están vacías.")
+      const leeme = filas.map((f) => [`${f.archivo}${f.minutos === undefined ? ` - ${f.nota}` : ` - ${f.minutos.toFixed(1)} min`}`, ...f.avisos.map((a) => `   AVISO: ${a}`)].join("\r\n")).join("\r\n")
+      programas["LEEME.txt"] = strToU8(`${nombreDeMaterial(material)} de ${espesor} mm - ${maquina.nombre}\r\nPon el cero en el mismo punto en cada tablero y prueba primero en el aire.\r\n\r\n${leeme}\r\n`)
+      const url = URL.createObjectURL(new Blob([zipSync(programas) as BlobPart], { type: "application/zip" }))
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${(archivo?.name || "trabajo").replace(/\.(dxf|svg)$/i, "")}_hojas.zip`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setFilasLote([...filas])
+    } catch (e) {
+      setFilasLote([...filas])
+      setAvisoLote(e instanceof Error && e.message ? e.message : "Se cortó la conexión. Vuelve a intentarlo.")
+    }
+    setBajando(false)
+    setVersionCupo((v) => v + 1)
   }
 
   // Guarda el dibujo y el programa en la HetNa Cloud del taller (si el cliente tiene taller)
@@ -1918,6 +2007,31 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
         {plan?.advertencias.map((a) => (
           <Aviso key={a}><T>{a}</T></Aviso>
         ))}
+        {lote.length > 1 && (
+          <Seccion titulo="Trabajo de varias hojas" nota="Las fresas, la máquina y el material de esta pantalla se aplican a todas las hojas.">
+            <div data-testid="lote-hojas" className="flex flex-col gap-2 text-[12.5px]">
+              {dobleCara || anidarHojas || extras.length > 0 || variasCopias ? (
+                <span className="text-[#F6C79B]"><T>Para bajar todas las hojas, quita copias, anidado, piezas extra y doble cara.</T></span>
+              ) : !gcode ? (
+                <span className="text-[#F6C79B]"><T>Primero pulsa «Calcular» y revisa las fresas en la hoja que ves.</T></span>
+              ) : sesionLista && !sesion ? (
+                <span className="text-[#F6C79B]"><T>Entra a tu cuenta (botón de descarga) para bajar todas las hojas.</T></span>
+              ) : (
+                <Boton tipo="primario" onClick={bajarLote}>
+                  {bajando ? tr("Preparando…") : tr("Descargar todas las hojas (.zip)")}
+                </Boton>
+              )}
+              <span className="text-[11.5px] text-[#8A97AB]">{lote.length} <T>hojas. Cada hoja cuenta como una descarga de tu cupo.</T></span>
+              {avisoLote && <span role="alert" className="text-[#F6B8AE]"><T>{avisoLote}</T></span>}
+              {filasLote.map((f) => (
+                <div key={f.archivo} data-testid="lote-fila" className="rounded-[6px] bg-[#1C2431] px-2 py-1">
+                  <div className="flex justify-between gap-2"><span className="min-w-0 truncate">{f.archivo}</span><span className="shrink-0 font-mono">{f.minutos === undefined ? <T>{f.nota}</T> : `${f.minutos.toFixed(1)} min`}</span></div>
+                  {f.avisos.map((a) => <div key={a} className="text-[11.5px] text-[#F28A3C]"><T>{a}</T></div>)}
+                </div>
+              ))}
+            </div>
+          </Seccion>
+        )}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
             {!laser && !plasma && (
