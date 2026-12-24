@@ -186,7 +186,8 @@ function dosGuardarOArmar(B){
   const nx=G.nx,ny=G.ny,n=nx*ny,zT=S.stock.max[2],zB=S.stock.min[2],ejeY=dos.eje==='y';
   const top=new Float32Array(n),bot=new Float32Array(n),hay=new Uint8Array(n);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,ca=ejeY?j*nx+(nx-1-i):(ny-1-j)*nx+i;
-    let t=G.H[c],b=zT+zB-A.H[ca];if(t>b+0.05)hay[c]=1;else t=b=(t+b)/2; // donde las dos caras se encontraron no queda material: las dos pieles se juntan ahí
+    let t=Math.min(zT,Math.max(zB,G.H[c])),b=Math.min(zT,Math.max(zB,zT+zB-A.H[ca])); // los barrenos de registro pasan del material hacia la cama: aquí sólo cuenta lo que queda dentro del bloque
+    if(t>b+0.05)hay[c]=1;else t=b=(t+b)/2; // donde las dos caras se encontraron no queda material: las dos pieles se juntan ahí
     top[c]=t;bot[c]=b;}
   const pos=new Float32Array(n*6),idx=[];
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,x=G.x0+(i+0.5)*G.cell,y=G.y0+(j+0.5)*G.cell;
