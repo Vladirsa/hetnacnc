@@ -9,7 +9,7 @@ import { retrieveCustomer } from "@/lib/data/customer"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
-import { FICHA_RESERVADA, ideaPublica, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
+import { FICHA_RESERVADA, conDatosParaCotizar, ideaPublica, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
 
 // Con sesión (5 dic 2026): el detalle depende de quién lo ve, ya no se guarda en caché
 // Ronda 20 (gaby): el marcador interno no se muestra tal cual
@@ -19,11 +19,17 @@ export const dynamic = "force-dynamic"
 
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
-/** ¿Hay sesión de cliente o de taller? (Vlado, 5 dic 2026: sin sesión no se ven los detalles). */
-async function haySesion(): Promise<boolean> {
-  const cliente = await retrieveCustomer().catch(() => null)
-  if (cliente) return true
-  // Taller: la sesión del panel vive en la cookie del mismo dominio; se pregunta al backend
+/**
+ * ¿Quién lo ve? (Vlado, 5 dic 2026: sin sesión no se ven los detalles; 24 dic: las
+ * medidas y la cantidad sí). Al taller con sesión, además, el botón lo lleva a su panel.
+ */
+async function sesion(): Promise<{ cliente: boolean; taller: boolean }> {
+  const [cliente, taller] = await Promise.all([retrieveCustomer().then(Boolean, () => false), sesionTaller()])
+  return { cliente, taller }
+}
+
+// La sesión del panel vive en la cookie del mismo dominio; se pregunta al backend
+async function sesionTaller(): Promise<boolean> {
   try {
     const galletas = (await cookies()).getAll().map((c) => `${c.name}=${c.value}`).join("; ")
     if (!galletas) return false
@@ -58,8 +64,6 @@ const EXTRA: [keyof TrabajoPublico, string][] = [
   ["frecuencia", "Frecuencia"],
   ["acepta_envio", "Envío por paquetería"],
 ]
-// Sin cuenta sólo se ve qué es y en qué material; lo demás, con cuenta gratis
-const RESERVADO_SIN_CUENTA = new Set([...FICHA_RESERVADA, "Lo necesita para", "Frecuencia"])
 
 const fechaCorta = (x: string) => new Date(x).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
 
@@ -68,27 +72,32 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
   const t = await trabajoPorFolio(folio)
   if (!t) notFound()
 
-  const conSesion = await haySesion()
+  const { cliente, taller } = await sesion()
+  const conSesion = cliente || taller
   const dias = diasRestantes(t)
   const lugar = lugarTrabajo(t)
   const abierta = t.estado === "abierta"
   const d = partirDescripcion(sinMarcas(t.descripcion || ""))
-  // Sin cuenta, las medidas y la cantidad siguen reservadas aunque el cliente las haya escrito en su texto
   const idea = conSesion ? d.idea : ideaPublica(d.idea)
 
   // Ficha: lo que contestó el cliente en el asistente o, si escribió a mano, los campos del formulario
-  const ficha: FichaFila[] = d.ficha.length
+  const base: FichaFila[] = d.ficha.length
     ? [...d.ficha]
     : ([
         ["Servicio", t.servicio],
         ["Material", t.material],
-        ["Medidas", t.medidas],
-        ["Cantidad", t.cantidad],
       ] as [string, string][])
         .filter(([, v]) => v)
         .map(([etiqueta, valor]) => ({ etiqueta, valor }))
+  const ficha: (FichaFila & { falta?: boolean })[] = conDatosParaCotizar(base, t, d.idea)
   for (const [k, etiqueta] of EXTRA) if (t[k]) ficha.push({ etiqueta, valor: String(t[k]) })
   const maquina = d.ficha.find((f) => f.etiqueta === "Máquina")?.valor
+  // Si el cliente reservó su descripción (o pidió confidencialidad), sus medidas y cantidad tampoco se enseñan sin cuenta
+  const reservado = (etiqueta: string) =>
+    !conSesion && (FICHA_RESERVADA.has(etiqueta) || (!!t.descripcion_restringida && (etiqueta === "Medidas" || etiqueta === "Cantidad")))
+  // Quien ya tiene cuenta entra directo al formulario de este trabajo; los demás se registran y llegan ahí al terminar
+  const ligaPanel = abierta ? `/seller/solicitudes?cotizar=${encodeURIComponent(t.folio)}` : "/seller/solicitudes"
+  const ligaRegistro = abierta ? `/talleres/unete?trabajo=${encodeURIComponent(t.folio)}` : "/talleres/unete"
   // El servicio ya va en el título; aquí la máquina y si acepta envío
   const etiquetas = [maquina, t.acepta_envio && /s[ií]/i.test(t.acepta_envio) ? "Acepta envío" : ""]
     .filter((x): x is string => !!x)
@@ -131,6 +140,29 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
                 <li key={e} className="rounded-lg border border-white/20 bg-white/5 px-3 py-1 text-sm font-semibold"><TS>{e}</TS></li>
               ))}
             </ul>
+          )}
+
+          {/* En celular la columna del taller queda hasta abajo: el botón va aquí, a la vista */}
+          {abierta && (
+            <div className="mt-5 lg:hidden" data-testid="cotizar-arriba">
+              {taller ? (
+                <a href={ligaPanel} className="block rounded-xl bg-[#C2560A] px-5 py-3.5 text-center text-lg font-bold text-white" data-evento="clic_cotizar_trabajo">
+                  <TS>Cotizar este trabajo</TS>
+                </a>
+              ) : (
+                <>
+                  <LocalizedClientLink href={ligaRegistro} className="block rounded-xl bg-[#C2560A] px-5 py-3.5 text-center text-lg font-bold text-white" data-evento="clic_cotizar_trabajo">
+                    <TS>Cotizar este trabajo</TS>
+                  </LocalizedClientLink>
+                  <p className="mt-2 text-center text-sm text-white/80">
+                    <TS>Registro gratis. Tu primera propuesta no pide tarjeta.</TS>
+                  </p>
+                  <a href={ligaPanel} className="block py-2 text-center text-sm font-semibold text-white underline">
+                    <TS>Ya tengo cuenta de taller</TS>
+                  </a>
+                </>
+              )}
+            </div>
           )}
         </div>
 
@@ -184,11 +216,11 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Ficha del trabajo</TS></h2>
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {ficha.map((f) => {
-                  const oculto = !conSesion && RESERVADO_SIN_CUENTA.has(f.etiqueta)
+                  const oculto = reservado(f.etiqueta)
                   return (
                     <div key={f.etiqueta} className="rounded-2xl border border-[#EFEDE6] bg-[#FBFAF6] p-4">
                       <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#6B675C]"><TS>{f.etiqueta}</TS></dt>
-                      <dd className={`mt-1 font-bold leading-snug ${oculto ? "text-[#9B978C]" : "text-[#142033]"}`}>
+                      <dd className={`mt-1 font-bold leading-snug ${oculto || f.falta ? "text-[#6B675C]" : "text-[#142033]"}`}>
                         <TS>{oculto ? "🔒 Con cuenta gratis" : f.valor}</TS>
                       </dd>
                     </div>
@@ -249,17 +281,17 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
 
           {!conSesion && (
             <section className="rounded-3xl border-2 border-dashed border-[#E7E4DC] bg-[#FBFAF6] p-6">
-              <p className="font-extrabold text-[#142033]"><TS>🔒 Medidas, archivos y contacto: con cuenta gratis</TS></p>
+              <p className="font-extrabold text-[#142033]"><TS>🔒 Archivos, preguntas y fechas: con cuenta de taller</TS></p>
               <p className="mt-1 text-sm text-[#44433D]">
-                <TS>Las medidas, la cantidad, los planos y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
+                <TS>Los planos, las preguntas y para cuándo lo necesita los ves desde tu panel. Registrar tu taller es gratis.</TS>
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <LocalizedClientLink href="/user" className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
-                  <TS>Entrar o crear mi cuenta</TS>
+                <LocalizedClientLink href={ligaRegistro} className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
+                  <TS>Registrar mi taller</TS>
                 </LocalizedClientLink>
                 {/* El panel del taller no vive bajo /mx */}
-                <a href="/seller/solicitudes" className="rounded-xl border-2 border-[#C2560A] px-5 py-2 text-sm font-semibold text-[#C2560A] hover:bg-[#FFF3EC]">
-                  <TS>Soy taller: entrar a mi panel</TS>
+                <a href={ligaPanel} className="rounded-xl border-2 border-[#C2560A] px-5 py-2 text-sm font-semibold text-[#C2560A] hover:bg-[#FFF3EC]">
+                  <TS>Ya tengo cuenta de taller</TS>
                 </a>
               </div>
             </section>
@@ -279,18 +311,26 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
               <ul className="grid gap-2 text-sm text-[#2B2A26]">
                 <li><TS>✓ Pones tu precio y tu tiempo de entrega</TS></li>
                 <li><TS>✓ Si te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas)</TS></li>
-                <li><TS>✓ Registro gratis</TS></li>
+                <li><TS>✓ Registro gratis; tu primera propuesta no pide tarjeta</TS></li>
               </ul>
+              {taller ? (
+                <a href={ligaPanel} className="mt-5 block rounded-xl bg-[#C2560A] px-5 py-3 text-center font-semibold text-white hover:brightness-110" data-evento="clic_cotizar_trabajo">
+                  <TS>{abierta ? "Cotizar este trabajo" : "Ver trabajos en mi panel"}</TS>
+                </a>
+              ) : (
+              <>
               <LocalizedClientLink
-                href={abierta ? `/talleres/unete?trabajo=${encodeURIComponent(t.folio)}` : "/talleres/unete"}
+                href={ligaRegistro}
                 className="mt-5 block rounded-xl bg-[#C2560A] px-5 py-3 text-center font-semibold text-white hover:brightness-110"
                 data-evento="clic_cotizar_trabajo"
               >
                 <TS>{abierta ? "Regístrate gratis y cotiza" : "Regístrate gratis"}</TS>
               </LocalizedClientLink>
-              <a href="/seller/solicitudes" className="mt-3 block text-center text-sm font-semibold text-[#142033] underline">
+              <a href={ligaPanel} className="mt-3 block text-center text-sm font-semibold text-[#142033] underline">
                 <TS>{abierta ? "¿Ya tienes cuenta? Cotizar este trabajo" : "¿Ya tienes cuenta? Ver trabajos en mi panel"}</TS>
               </a>
+              </>
+              )}
             </div>
           </section>
 

@@ -206,7 +206,7 @@ Para recrear el flujo: `python3 n8n/directorio/generar_flujo.py` → `n8n/direct
 
 ## Aviso de clic (Telegram)
 
-Las ligas de los correos llevan `&e=<id de la fila>` (se agrega en el nodo «Enviar
+Las ligas de los correos y las de los WhatsApp de «Invitar talleres con un trabajo real» llevan `&e=<id de la fila>` (se agrega en el nodo «Enviar
 correo» del flujo de la campaña, sin tocar las plantillas). Cuando alguien abre una
 liga, la tienda (`apps/storefront/src/components/hetna/RastreoCorreo.tsx` →
 `/api/app/clic-correo`) avisa al webhook `hetna-prospecto-clic` del flujo
@@ -214,7 +214,7 @@ liga, la tienda (`apps/storefront/src/components/hetna/RastreoCorreo.tsx` →
 
 - Te llega a Telegram «👀 Empresa abrió tu correo y está viendo …» con su teléfono
   y correo, para llamarle mientras tiene la página abierta.
-- Queda anotado en `notas` («Abrió una liga del correo el …»). Un aviso por empresa al día.
+- Queda anotado en `notas` («Abrió una liga del correo el …» o «Abrió una liga de WhatsApp el …»). Un aviso por empresa, canal y día.
 - No cuentan los robots de antivirus que abren ligas (sólo navegadores reales).
 
 Si regeneras el flujo de la campaña con `generar_flujo.py`, vuelve a agregar en

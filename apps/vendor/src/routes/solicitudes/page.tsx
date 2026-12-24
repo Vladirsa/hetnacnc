@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
 import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
+import { GARANTIAS, PAGO_POR_HETNA, condicionesConAnticipo, opcionesPago } from "../../lib/opciones-propuesta"
 import { leerRequisitos } from "../../lib/requisitos"
 import { borrarBorrador, guardarBorrador, guardarTrabajo, leerBorrador, marcarLlevado, olvidarTrabajo } from "../../lib/trabajo-pendiente"
 import { useEffect, useId, useState } from "react"
@@ -1288,8 +1289,26 @@ function FaltaParaCotizar({ sol }) {
   )
 }
 
+// Botones que llenan un campo con una respuesta ya escrita (lib/opciones-propuesta.ts)
+function Opciones({ opciones, valor, alElegir, nombre }) {
+  return (
+    <div role="group" aria-label={traducir(nombre)} style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "0 0 6px" }}>
+      {opciones.map((o) => {
+        const puesta = valor === o[1]
+        return (
+          <button key={o[0]} type="button" aria-pressed={puesta} onClick={() => alElegir(o)}
+            style={{ ...S.btn2, padding: "8px 12px", fontSize: 13, minHeight: 40, ...(puesta ? { background: "#142033", color: "#fff", borderColor: "#142033" } : {}) }}>
+            <T>{o[0]}</T>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
+  const directo = Boolean(cobroTaller && (cobroTaller.mercadopago || cobroTaller.paypal))
   const base = p ? null : leerBase()
   const materialPedido = sol.trabajo?.material ? `${sol.trabajo.material} (el que pidió el cliente)` : ""
   const [f, setF] = useState({
@@ -1298,13 +1317,15 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     anticipo_pct: p?.anticipo_pct ?? base?.anticipo_pct ?? 50,
     // Licitaciones 3.0 (Fase 2): propuesta formal
     moneda: p?.moneda ?? base?.moneda ?? "MXN", materiales: p?.materiales ?? materialPedido, operaciones: p?.operaciones ?? "",
-    fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: p?.condiciones_pago ?? base?.condiciones_pago ?? "", garantia: p?.garantia ?? base?.garantia ?? "",
+    fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: p?.condiciones_pago ?? base?.condiciones_pago ?? (cobroTaller && !directo ? PAGO_POR_HETNA : ""), garantia: p?.garantia ?? base?.garantia ?? "",
     observaciones: p?.observaciones ?? "",
     motivo_cambio: "",
     desglose: p?.desglose ?? {},
     // Lo que ya había escrito antes de ir a activar su cuenta (lib/trabajo-pendiente.ts)
     ...(p ? {} : leerBorrador(sol.id) || {}),
   })
+  // Lo opcional empieza cerrado, salvo que ya haya escrito algo ahí
+  const [conDetalles] = useState(Boolean(f.operaciones || f.observaciones || f.condiciones))
   const [tocado, setTocado] = useState(false)
   useEffect(() => {
     if (!p && tocado) guardarBorrador(sol.id, f)
@@ -1339,7 +1360,6 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     const d = await r.json().catch(() => ({}))
     if (r.ok) setAdjuntos(d.adjuntos || [])
   }
-  const directo = cobroTaller && (cobroTaller.mercadopago || cobroTaller.paypal)
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const set = (k, v) => { setTocado(true); setF((x) => ({ ...x, [k]: v })) }
@@ -1413,7 +1433,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         </div>
         <div>
           <label style={S.label}><T>Anticipo para empezar</T></label>
-          <select style={S.input} value={f.anticipo_pct} onChange={(e) => set("anticipo_pct", Number(e.target.value))} disabled={!directo}>
+          <select style={S.input} value={f.anticipo_pct} onChange={(e) => { const pct = Number(e.target.value); setTocado(true); setF((x) => ({ ...x, anticipo_pct: pct, condiciones_pago: condicionesConAnticipo(x.condiciones_pago, pct) })) }} disabled={!directo}>
             <option value={100}>Pago completo al elegir</option>
             <option value={70}>70% y el resto antes de entregar</option>
             <option value={50}>50% y el resto antes de entregar</option>
@@ -1442,23 +1462,29 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
           <label style={S.label}><T>Material y especificaciones *</T></label>
           <textarea style={S.area} value={f.materiales} onChange={(e) => set("materiales", e.target.value)} placeholder={traducir("Ej. Acero A36 cal. 14, pintura electrostática negra")} />
         </div>
-        <div>
-          <label style={S.label}><T>Operaciones / procesos</T></label>
-          <textarea style={S.area} value={f.operaciones} onChange={(e) => set("operaciones", e.target.value)} placeholder={traducir("Ej. Corte plasma, doblez, soldadura MIG, pintura")} />
-        </div>
-        <div>
+        <div style={{ gridColumn: "1 / -1" }}>
           <label style={S.label}><T>Condiciones de pago *</T></label>
+          <Opciones nombre="Condiciones de pago" opciones={opcionesPago(directo)} valor={f.condiciones_pago}
+            alElegir={([, texto, pct]) => { setTocado(true); setF((x) => ({ ...x, condiciones_pago: texto, ...(directo ? { anticipo_pct: pct } : {}) })) }} />
           <textarea style={S.area} value={f.condiciones_pago} onChange={(e) => set("condiciones_pago", e.target.value)} placeholder={traducir("Ej. 50% para empezar y 50% contra entrega; factura CFDI")} />
         </div>
-        <div>
+        <div style={{ gridColumn: "1 / -1" }}>
           <label style={S.label}><T>Garantía *</T></label>
-          <textarea style={S.area} value={f.garantia} onChange={(e) => set("garantia", e.target.value)} placeholder={traducir("Ej. Reposición sin costo por defecto de fabricación en 30 días")} />
+          <Opciones nombre="Garantía" opciones={GARANTIAS} valor={f.garantia} alElegir={([, texto]) => set("garantia", texto)} />
+          <textarea style={S.area} value={f.garantia} onChange={(e) => set("garantia", e.target.value)} placeholder={traducir("Ej. Reposición sin costo por defecto de fabricación en 90 días")} />
         </div>
       </div>
+      <details open={conDetalles} style={{ marginTop: 12, border: "1px solid #E7E4DC", borderRadius: 10, padding: "10px 12px" }}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: 13, color: "#142033", minHeight: 24 }}>
+        <T>Agregar más detalles</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>(opcional)</T></span>
+      </summary>
+      <label style={{ ...S.label, marginTop: 10 }}><T>Operaciones / procesos</T></label>
+      <textarea style={S.area} value={f.operaciones} onChange={(e) => set("operaciones", e.target.value)} placeholder={traducir("Ej. Corte plasma, doblez, soldadura MIG, pintura")} />
       <label style={{ ...S.label, marginTop: 10 }}><T>Observaciones técnicas</T></label>
       <textarea style={S.area} value={f.observaciones} onChange={(e) => set("observaciones", e.target.value)} placeholder={traducir("Ej. Tolerancia ±0.2 mm; recomendamos radio de 1 mm en esquinas")} />
       <label style={{ ...S.label, marginTop: 10 }}><T>Condiciones (material incluido, acabado, tolerancias…)</T></label>
       <textarea style={S.area} value={f.condiciones} onChange={(e) => set("condiciones", e.target.value)} placeholder={traducir("Ej. Incluye material MDF 6 mm y lijado.")} />
+      </details>
       <div style={{ marginTop: 10, fontSize: 13 }}>
         <strong><T>Archivos adjuntos</T></strong> <span style={{ color: "#6B675C" }}><T>(tu cotización en PDF, planos o fotos de trabajos parecidos; máx. 5)</T></span>
         {!p && <div style={{ color: "#6B675C", marginTop: 4 }}><T>Primero envía tu propuesta; después podrás adjuntar archivos.</T></div>}

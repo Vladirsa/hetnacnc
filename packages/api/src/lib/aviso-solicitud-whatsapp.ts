@@ -9,6 +9,7 @@
 import { ligaArchivo } from "./archivo-acceso"
 import { T_SOLICITUD, folioTexto, ligaCotizarTaller } from "./licitacion"
 import { esFoto, modalidadDe, puedeDescargarAhora, trabajoParaTaller } from "./licitacion-privacidad"
+import { avisarPrimeraSinTarjeta, textoPrimeraSinTarjeta } from "./primera-propuesta"
 import { T_WA, asegurarWhatsapp, enviarMedia, enviarTexto, whatsappListo } from "./whatsapp"
 
 // Del texto que arma el asistente (lib/cotizador/asistente.ts de la tienda) se
@@ -45,7 +46,7 @@ type TrabajoTaller = {
 
 /** Texto del WhatsApp para el taller. Pura. */
 export function textoSolicitudTaller(
-  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean },
+  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean; sinTarjeta?: string },
   t: TrabajoTaller
 ): string {
   const lugar = [t.ciudad, t.estado_mx].filter(Boolean).join(", ")
@@ -69,6 +70,7 @@ export function textoSolicitudTaller(
     "",
     "Revisa tus solicitudes en el portal y manda tu propuesta (precio y tiempo de entrega):",
     o.liga,
+    ...(o.sinTarjeta ? ["", `✅ ${o.sinTarjeta}`] : []),
     ...(o.suministro ? [] : ["", `También puedes cotizar contestando aquí: ${folioTexto(o.folio)} 1500, 3 días`]),
   ].join("\n")
 }
@@ -100,12 +102,14 @@ export async function avisarTalleresSolicitudWhatsapp(
     const rel = { invitado: modalidadDe(s) === "privada", acceso: "ninguno" as const, propuso: false, elegido: false }
     const vista = trabajoParaTaller(s, rel) as TrabajoTaller & { archivos?: { nombre: string }[] }
     const foto = ((s.trabajo?.archivos || []) as { clave: string; nombre: string }[]).find((a) => esFoto(a.nombre) && puedeDescargarAhora(s, rel, a.nombre))
-    const texto = textoSolicitudTaller(
-      { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto },
-      vista
-    )
+    const primeras = await avisarPrimeraSinTarjeta(knex, filas.map((f) => f.seller_id))
     let n = 0
     for (const f of filas) {
+      const primera = primeras.get(f.seller_id)
+      const texto = textoSolicitudTaller(
+        { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto, sinTarjeta: primera && textoPrimeraSinTarjeta(primera) },
+        vista
+      )
       try {
         // Liga de una hora, hecha justo antes de mandar. La abre el servidor de WhatsApp, no el taller.
         const url = foto ? ligaArchivo({ s: s.id, k: foto.clave, a: "hetna", i: "whatsapp-aviso" }, true) : null

@@ -77,12 +77,43 @@ export function partirDescripcion(texto: string | null | undefined): Descripcion
   return partes
 }
 
-/** Etiquetas de la ficha que sólo ven clientes y talleres con cuenta */
-export const FICHA_RESERVADA = new Set(["Medidas", "Cantidad"])
+/** Etiquetas de la ficha que sólo ven clientes y talleres con cuenta. Las medidas y la
+ *  cantidad se ven sin cuenta (24 dic 2026: sin ellas ningún taller sabe si le conviene). */
+export const FICHA_RESERVADA = new Set(["Lo necesita para", "Frecuencia"])
 
 /** El texto del cliente para quien no tiene cuenta: sin los renglones donde escribió los datos reservados */
 export const ideaPublica = (idea: string) =>
-  idea.split("\n").filter((l) => !/^\s*(medidas?|cantidad|lo necesita para|frecuencia)\b[^:]{0,20}:/i.test(l)).join("\n").trim()
+  idea.split("\n").filter((l) => !/^\s*(lo necesita para|frecuencia)\b[^:]{0,20}:/i.test(l)).join("\n").trim()
+
+const NO_SABE = /^\s*(no (lo |las? )?s[eé](?![a-z])|por definir|pendiente|n\/?a$|[-?.]+$)/i
+// Datos que el cliente pudo escribir dentro de su texto: «73 × 13.2 cm», «10 piezas»
+const EN_TEXTO: Record<string, RegExp> = {
+  Medidas: /\bmedidas?\b[^:\n]{0,20}:|\d\s*(?:x|×|por)\s*\d|\d\s*(?:mm|cm|mts?|metros?|m|pulgadas?|in)\b/i,
+  Cantidad: /\bcantidad\b[^:\n]{0,20}:|\d\s*(?:piezas?|pzas?|unidades|juegos?)\b/i,
+}
+
+/**
+ * Medidas y cantidad, lo primero que un taller busca para poner precio. Si el
+ * asistente no las trae pero el formulario sí, se agregan; si el cliente no las
+ * dio en ningún lado, se dice (antes salía un candado como si existieran).
+ */
+export function conDatosParaCotizar(
+  ficha: FichaFila[],
+  t: { medidas?: string; cantidad?: string; medidas_archivo?: string; archivos?: number },
+  idea: string
+): (FichaFila & { falta?: boolean })[] {
+  const salida: (FichaFila & { falta?: boolean })[] = ficha.filter((f) => !(f.etiqueta in EN_TEXTO && NO_SABE.test(f.valor)))
+  const campos: [string, string | undefined, string][] = [
+    ["Medidas", t.medidas || t.medidas_archivo, t.archivos ? "No las escribió, pero mandó archivo" : "El cliente todavía no las da"],
+    ["Cantidad", t.cantidad, "El cliente todavía no la da"],
+  ]
+  for (const [etiqueta, valor, aviso] of campos) {
+    if (salida.some((f) => f.etiqueta === etiqueta)) continue
+    if (valor && !NO_SABE.test(valor)) salida.push({ etiqueta, valor })
+    else if (!EN_TEXTO[etiqueta].test(idea)) salida.push({ etiqueta, valor: aviso, falta: true })
+  }
+  return salida
+}
 
 /** Ficha para la liga del cliente: lo del asistente y los campos del formulario, sin repetir. */
 export function fichaCliente(descripcion: string | undefined, campos: FichaFila[]): { idea: string; ficha: (FichaFila & { nota?: string })[] } {

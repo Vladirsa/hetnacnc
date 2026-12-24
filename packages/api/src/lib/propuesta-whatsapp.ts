@@ -84,7 +84,7 @@ async function asegurar(knex: any) {
 // Primera propuesta por WhatsApp: dos preguntas antes de confirmar
 export const PREGUNTA_GARANTIA =
   "Es tu primera propuesta por aquí. Dos preguntas que guardo para las siguientes (ya no te las vuelvo a hacer):\n\n" +
-  "1/2 ¿Qué garantía das? Ej.: Reposición sin costo por defecto de fabricación en 30 días.\n\nEscribe NO para cancelar."
+  "1/2 ¿Qué garantía das? Ej.: Reposición sin costo por defecto de fabricación en 90 días.\n\nEscribe NO para cancelar."
 export const PREGUNTA_PAGO =
   "2/2 ¿Cómo se paga? Ej.: Pago completo dentro de HETNA al confirmar el pedido; factura CFDI."
 
