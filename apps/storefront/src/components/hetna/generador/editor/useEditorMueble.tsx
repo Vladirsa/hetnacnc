@@ -28,7 +28,7 @@ import { type Eje, type TipoNuevo, agregar, duplicar, ejeDelgado, mover, quitar 
 import { type Jalon, deltaDeMedida, despuesDeJalar, medidaJalada } from "@/lib/generador/jalon"
 import { lugarDeGrupo, tiposDePiezas } from "@/lib/generador/tiposModelo"
 import { pegar, textoPegado } from "@/lib/generador/imanes"
-import { empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
+import { cuantasSiguen, empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
 import { claveDiseno, piezasTendidas, reducirImagen } from "../GeneradorEnsamble"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "../PanelCuenta"
@@ -358,7 +358,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     const p = pegar(ts, i, eje, lado, delta, iman, v.map((x) => x.i))
     const d = p ? p.delta : delta
     const real = lleva ? limitar(ts, i, d, v) : d
-    return { delta: real, siguen: v.length, pegada: p && real === d ? textoPegado(p) : undefined }
+    return { delta: real, siguen: cuantasSiguen(ts, i, v), pegada: p && real === d ? textoPegado(p) : undefined }
   }
   useEffect(() => {
     const n = nombreMovido.current

@@ -46,6 +46,50 @@ describe("las piezas vecinas siguen", () => {
       expect(de(n, `Cajón ${c}: frente`).x1).toBe(659)
     }
   })
+  it("subir el techo de una cajonera reparte el alto entre todos los cajones", () => {
+    const a = modelo("cajonera-3"), n = empujarConVecinas(a, busca(a, "Travesaño del frente"), 60)
+    const alto = (ts: TableroC[], x: string) => de(ts, x).z1 - de(ts, x).z0
+    for (let c = 1; c <= 3; c++) {
+      expect(alto(n, `Cajón ${c}: frente`)).toBeCloseTo(224, 1)
+      expect(alto(n, `Cajón ${c}: lado derecho`) - alto(a, `Cajón ${c}: lado derecho`)).toBeCloseTo(20, 0)
+      expect(alto(n, `Cajón ${c}: fondo`)).toBeCloseTo(3, 1)
+      // el fondo sigue pegado a su caja
+      expect(de(n, `Cajón ${c}: fondo`).z1).toBeCloseTo(de(n, `Cajón ${c}: trasera`).z0, 1)
+      if (c > 1) expect(de(n, `Cajón ${c}: frente`).z0 - de(n, `Cajón ${c - 1}: frente`).z1).toBeCloseTo(3, 1)
+    }
+    expect([de(n, "Cajón 1: frente").z0, de(n, "Cajón 3: frente").z1]).toEqual([101, 779])
+  })
+  it("subir el piso de una cajonera también encoge parejo, sin mover la orilla de arriba", () => {
+    const a = modelo("cajonera-4"), n = empujarConVecinas(a, busca(a, "Piso"), 40)
+    const altos = [1, 2, 3, 4].map((c) => de(n, `Cajón ${c}: frente`)).map((t) => t.z1 - t.z0)
+    expect(Math.max(...altos) - Math.min(...altos)).toBeLessThanOrEqual(0.2)
+    expect(altos.reduce((x, y) => x + y, 0)).toBeCloseTo(4 * 152.25 - 40, 0)
+    expect(de(n, "Cajón 4: frente").z1).toBe(719)
+  })
+  it("al bajar mucho el techo se encogen todos y ninguna caja baja de 40 mm", () => {
+    const a = modelo("cajonera-3"), n = empujarConVecinas(a, busca(a, "Travesaño del frente"), -900)
+    const cajas = [1, 2, 3].map((c) => de(n, `Cajón ${c}: trasera`)).map((t) => t.z1 - t.z0)
+    for (const h of cajas) expect(h).toBeCloseTo(40, 0)
+  })
+  it("los cajones de distinto alto conservan su diferencia", () => {
+    const a = modelo("cajonera-3").map((t) => ({ ...t }))
+    // el de arriba 60 mm más bajo y el de en medio 60 más alto
+    for (const t of a) {
+      if (t.nombre.startsWith("Cajón 2") && !t.nombre.endsWith("fondo")) t.z1 += 60
+      if (t.nombre.startsWith("Cajón 3")) { t.z0 += 60; if (t.nombre.endsWith("fondo")) t.z1 += 60 }
+    }
+    const n = empujarConVecinas(a, busca(a, "Travesaño del frente"), 30)
+    for (let c = 1; c <= 3; c++) {
+      const x = `Cajón ${c}: frente`
+      expect(de(n, x).z1 - de(n, x).z0 - (de(a, x).z1 - de(a, x).z0)).toBeCloseTo(10, 1)
+    }
+  })
+  it("con un entrepaño entre dos cajones sólo cambia el del hueco que se mueve", () => {
+    const a = [...modelo("cajonera-3"), { nombre: "Entrepaño", plano: "horizontal", rol: "estructura", x0: 18, x1: 582, y0: 0, y1: 540, z0: 504, z1: 522 } as TableroC]
+    const n = empujarConVecinas(a, busca(a, "Travesaño del frente"), 60)
+    expect(de(n, "Cajón 1: frente")).toEqual(de(a, "Cajón 1: frente"))
+    expect(de(n, "Cajón 3: frente").z1).toBe(779)
+  })
   it("la calza de los cajones interiores se lleva sus cajones con la misma holgura", () => {
     const a = modelo("closet-cajones-int"), n = empujarConVecinas(a, busca(a, "Costado izquierdo"), 50)
     const aire = (ts: TableroC[]) => de(ts, "Cajón interior 1: lado izquierdo").x0 - de(ts, "Calza izquierda de cajones").x1
