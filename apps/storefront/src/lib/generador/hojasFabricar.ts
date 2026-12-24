@@ -5,16 +5,18 @@
 // Antes se mandaba un solo DXF con todas las piezas en una tira (una cocina
 // salía de 3 × 28 m) y la revisión del archivo lo marcaba como "enorme, puede
 // que esté en otra unidad", y el estimado se calculaba sobre esa tira.
-import { HOJAS_TABLERO, type Veta, acomodarEnTablero } from "./acomodoHojas"
-import { type PiezaMueble, materialDe, textoCantoPieza } from "./componentes"
+import { HOJAS_TABLERO, type Veta } from "./acomodoHojas"
+import { type PiezaMueble, ladosPieza, materialDe, textoCantoPieza } from "./componentes"
+import { piezaSinCanto } from "./descuentoCanto"
 import { type Trazo, dibujo } from "./geo2d"
 import { piezasTendidas } from "./piezasTendidas"
 import { dibujoDXF } from "./vectores"
 import { type GrupoMueble, MATERIALES as MATERIALES_REF, type MaterialRef, estimarMueble } from "@/lib/cotizador/estimador"
+import { acomodarConVeta, bloquesDeVeta } from "@/lib/muebles/vetaContinua"
 
 export type ArchivoHoja = { nombre: string; contenido: string }
 /** Una pieza de la lista de corte: su número es el que va dibujado en el DXF y en su etiqueta. */
-export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string; canto: string /* "1L (frente)": orillas largas y cortas con canto y dónde; "" sin canto */ }
+export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string; canto: string /* "1L (frente)": orillas largas y cortas con canto y dónde; "" sin canto */; /** medida a la que va en el archivo, si se le descontó el canto (largo y ancho son siempre la medida final) */ corte?: { largo: number; ancho: number } }
 export type HojasProyecto = {
   archivos: ArchivoHoja[]
   // por material: cuántas hojas y de qué
@@ -24,6 +26,8 @@ export type HojasProyecto = {
   sinEstimar: string[] // materiales sin precio de referencia (madera maciza): no entran al estimado
   estimado: { min: number; max: number } | null
   lista: FilaCorte[] // en orden de número
+  canto: number // mm descontados en cada orilla con canto (0: archivos a medida final)
+  vetaContinua: number // grupos de frentes que se cortan juntos para que la veta siga de uno a otro
 }
 
 const SEP_HOJAS = 150 // separación entre hojas en el dibujo de acomodarEnTablero
@@ -62,7 +66,7 @@ export function separarHojas(trazos: Trazo[], nHojas: number, anchoHoja: number)
 }
 
 export function hojasParaFabricar(
-  piezas: PiezaMueble[],
+  finales: PiezaMueble[],
   o: {
     proyecto: string
     largo?: number // la hoja (sin dato: la de cada material)
@@ -72,10 +76,15 @@ export function hojasParaFabricar(
     copias?: number
     conVeta?: boolean | ((material: string) => boolean) // respetar la veta (todo, o por material)
     vetaDe?: (nombrePieza: string) => Veta
+    canto?: number // mm que se descuentan en cada orilla con canto (sin dato: no se descuenta)
     numeros?: boolean // número de cada pieza dibujado en el DXF, capa ETIQUETA (sin dato: no)
   },
 ): HojasProyecto {
   const copias = Math.max(1, Math.round(o.copias || 1))
+  // a los archivos van a su medida de corte; en la lista, la final
+  const canto = o.canto && o.canto > 0 ? o.canto : 0
+  const piezas = finales.map((p) => piezaSinCanto(p, canto))
+  let vetaContinua = 0
   const grupos = new Map<string, { nombre: string; grosor: number; idx: number[] }>()
   piezas.forEach((p, i) => {
     const g = Math.round(p.grosor * 10) / 10
@@ -97,14 +106,23 @@ export function hojasParaFabricar(
     const hojaRef = /melamina/i.test(g.nombre) ? HOJAS_TABLERO[1] : HOJAS_TABLERO[0]
     const largo = o.largo || hojaRef.largo
     const ancho = o.ancho || hojaRef.ancho
-    const r = acomodarEnTablero(
+    const separacion = o.separacion ?? 8, margen = o.margen ?? 10
+    const conVeta = typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta
+    // los índices del bloque son los de esta lista: los de otro material no estorban
+    const bloques = conVeta && copias === 1 ? bloquesDeVeta({ piezas }, separacion, o.vetaDe, { largo: largo - 2 * margen, ancho: ancho - 2 * margen }) : []
+    const { r, juntas } = acomodarConVeta(
       g.idx.map((i) => ({ id: `p${i}`, nombre: piezas[i].nombre, trazos: piezasTendidas([piezas[i]], { caraArriba: true }), veta: o.vetaDe ? o.vetaDe(piezas[i].nombre) : ("largo" as const), cantidad: copias })),
-      { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: !!o.numeros, desde },
+      bloques,
+      { largo, ancho, separacion, margen, conVeta, etiquetas: !!o.numeros, desde },
     )
+    vetaContinua += juntas
     // la lista de corte con los mismos números que acomodarEnTablero dibujó
     for (const x of r.numeradas) {
-      const p = piezas[Number(x.id.slice(1))]
-      lista.push({ n: x.n, canto: textoCantoPieza(p), nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
+      const p = finales[Number(x.id.slice(1))]
+      const redondo = (a: number, b: number) => ({ largo: Math.round(Math.max(a, b)), ancho: Math.round(Math.min(a, b)) })
+      const corte = redondo(x.w, x.h), f = ladosPieza(p), final = canto ? redondo(f.a, f.b) : corte
+      const cambia = corte.largo !== final.largo || corte.ancho !== final.ancho
+      lista.push({ n: x.n, canto: textoCantoPieza(p), nombre: p.nombre, material: g.nombre, ...final, ...(cambia ? { corte } : {}), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
       desde = Math.max(desde, x.n)
     }
     // lo que no cabe en una hoja va en su propio archivo (no se pierde)
@@ -146,12 +164,16 @@ export function hojasParaFabricar(
     sinEstimar,
     estimado: e && e.max > 0 ? { min: e.min, max: e.max } : null,
     lista,
+    canto,
+    vetaContinua,
   }
 }
 
 /** Para la nota del taller: lo que no cabe y lo que no entra al estimado. */
 export const avisosHojas = (h: HojasProyecto) =>
   [
+    h.canto && h.lista.some((x) => x.corte) ? `Las piezas ya van ${h.canto} mm más chicas en cada orilla con canto: con el canto pegado quedan a su medida final.` : "",
+    h.vetaContinua ? "Los frentes con veta van juntos y en su orden: no los separes, para que el dibujo siga de uno a otro." : "",
     h.noCaben.length ? `No caben en una hoja (van en su propio archivo): ${h.noCaben.slice(0, 6).join(", ")}.` : "",
     h.sinEstimar.length ? `Sin estimar (cotízalo aparte): ${h.sinEstimar.join(", ")}.` : "",
   ].filter(Boolean).join(" ")

@@ -79,7 +79,7 @@ function precioHoja(material: string, grosor: number) {
 /** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
 export type EntradaMueble = { n: number; item: ItemEscena }
 
-export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: { modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
   const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
@@ -502,7 +502,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
   const [avisoMaquila, setAvisoMaquila] = useState("")
   const [armandoArchivos, setArmandoArchivos] = useState(false)
   // con veta (encino, nogal…) las piezas no se giran contra la veta
-  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, conVeta: (mat) => materialDe(mat).veta })
+  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, conVeta: (mat) => materialDe(mat).veta, canto: gruesoCanto })
   const nombreArchivo = (fin: string) => `${slugArchivo(nombre, "proyecto")}-${fin}`
   const enviando = useRef(false) // un solo envío aunque le den doble clic
   // lista de corte y etiquetas con QR (el número de cada pieza es el que va en el DXF)
@@ -825,6 +825,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
             alClave={setClaveCobroPaso2}
             enfoque="cocina"
             sinBiblioteca
+            gruesoCanto={gruesoCanto}
             inicial={inicialPaso2!}
             cabecera={
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
@@ -957,7 +958,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades precio={precio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
