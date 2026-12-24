@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Cambiaste los datos de tu máquina: toca «Calcular trayectoria» para ver el tiempo real.": "You changed your machine data: press “Calculate toolpath” to see the real time.",
   "Tiempo real estimado": "Estimated real time",
   "Sólo distancia ÷ avance:": "Distance ÷ feed only:",
   "Velocidad y aceleración de tu máquina (para el tiempo real)": "Speed and acceleration of your machine (for real time)",

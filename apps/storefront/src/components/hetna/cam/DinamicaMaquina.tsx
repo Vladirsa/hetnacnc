@@ -53,7 +53,7 @@ export default function DinamicaMaquina({ din, onCambio, minutosSinAjuste, girat
     <details data-testid="dinamica-maquina" className={oscuro ? "rounded-[10px] border border-[#2B3648] bg-[#111722] p-3" : "rounded-[10px] border border-[#E4DFD3] bg-[#FBFAF7] p-3"}>
       <summary className={`cursor-pointer text-[13px] font-bold ${oscuro ? "text-white" : "text-[#1B1B18]"}`}><T>Velocidad y aceleración de tu máquina (para el tiempo real)</T></summary>
       <p className={`mt-2 text-[12px] leading-snug ${oscuro ? "text-[#8A97AB]" : "text-[#6B6A63]"}`}><T>Cópialas de tu control. En Mach3: Config → Motor Tuning, un eje a la vez («Velocity» y «Acceleration»). Con estos datos el tiempo considera que la máquina acelera y frena.</T></p>
-      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-3">
+      <div className={`mt-2 grid grid-cols-2 gap-2 ${oscuro ? "" : "md:grid-cols-3"}`}>
         {CAMPOS.filter((c) => giratorio || (c.k !== "va" && c.k !== "aa")).map((c) => (
           <label key={c.k} className={rot}>
             <T>{c.n}</T>
