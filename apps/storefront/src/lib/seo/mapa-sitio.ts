@@ -68,6 +68,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/cotizar/suministro", "weekly", 0.7], // faltaba en el mapa (auditoría 25 nov 2026)
   ["/fabricacion", "weekly", 0.9],
   ["/herramientas-cnc", "weekly", 0.9],
+  ["/muebles-para-carpinteros", "monthly", 0.8],
   // Estaban fuera del mapa aunque se indexan (revisión del 25 nov 2026)
   ["/calculadora-cnc", "weekly", 0.9],
   ["/tienda", "daily", 0.8],
