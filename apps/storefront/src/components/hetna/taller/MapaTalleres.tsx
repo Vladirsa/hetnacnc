@@ -231,6 +231,14 @@ export default function MapaTalleres({
     () => Object.fromEntries(TIPOS.map((t) => [t.id, [...datos[t.id].values()].reduce((a, g) => a + g.total, 0)])) as Record<Tipo, number>,
     [datos]
   )
+  // Registrados de cada tipo, tengan o no ubicación: la simbología decía «Talleres
+  // fundadores (8)» con 19 registrados, porque 11 no han puesto su ciudad y estado
+  const registrados = useMemo(() => {
+    const n: Partial<Record<Tipo, number>> = {}
+    for (const t of talleres) n[tipoDeTaller(t)] = (n[tipoDeTaller(t)] || 0) + 1
+    return n
+  }, [talleres])
+  const enMapa = totales.verificado + totales.fundador + totales.comunidad
   const conTalleres = useMemo(() => agruparPorEstado(talleres), [talleres])
   const enPaises = useMemo(() => paises.filter((p) => CENTROS_PAIS[sinAcentos(p.pais)] && p.total > 0), [paises])
   const totalPaises = enPaises.reduce((a, p) => a + p.total, 0)
@@ -562,8 +570,13 @@ export default function MapaTalleres({
         </p>
       ) : (
       <p className="mt-3 text-center text-[14.5px] text-[#142033]" data-testid="conteo-red">
-        {/* Ronda 17: decía «activos 3» junto a «5 talleres» del directorio; el mapa sólo cuenta los que tienen ubicación */}
-        <strong><T>Talleres con ubicación en el mapa:</T> {totales.verificado + totales.fundador + totales.comunidad}</strong>
+        {/* El mismo total que el directorio, y aparte cuántos tienen ubicación para salir en el mapa */}
+        <strong><T>Talleres registrados:</T> {talleres.length}</strong>
+        {talleres.length > enMapa && (
+          <span>
+            <T>{" "}</T><T>· Con ubicación en el mapa:</T> {enMapa} <T>· Sin ubicación todavía:</T> {talleres.length - enMapa}
+          </span>
+        )}
         {totales.por_unirse > 0 && (
           <span className="text-[#6B675C]"> <T>· Empresas por unirse (todavía sin cuenta):</T> {totales.por_unirse}</span>
         )}
@@ -606,7 +619,13 @@ export default function MapaTalleres({
                 style={{ background: t.color }}
                 dangerouslySetInnerHTML={{ __html: svgIcono(t, 15) }}
               />
-              <T>{t.nombre}</T> <span className="text-[#6B675C]">({totales[t.id] + (t.id === "licitacion" ? totalLicPaises : 0)})</span>
+              <T>{t.nombre}</T> <span className="text-[#6B675C]">
+                {(registrados[t.id] || 0) > totales[t.id] ? (
+                  <>({totales[t.id]} <T>de</T> {registrados[t.id]} <T>en el mapa</T>)</>
+                ) : (
+                  <>({totales[t.id] + (t.id === "licitacion" ? totalLicPaises : 0)})</>
+                )}
+              </span>
             </button>
           )
         })}
