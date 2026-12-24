@@ -17,6 +17,8 @@
 //     revisa su contraseña; si es la suya, su misma cuenta queda también como
 //     taller. Si no, "clave_distinta" (no se crea nada).
 
+import { FUERA_DE_MEXICO } from "./estado-mx"
+
 export type ResultadoCuenta =
   | { estado: "creada"; seller_id: string }
   | { estado: "existente" }
@@ -72,7 +74,9 @@ export function claveValida(p: unknown): p is string {
 export function perfilInicial(d: DatosCuenta) {
   const perfil: Record<string, unknown> = { tipo_cuenta: tipoCuenta(d.tipo_cuenta) }
   if (d.ciudad) perfil.ciudad = d.ciudad
-  if (d.estado_mx) perfil.estado = d.estado_mx
+  // Fuera de México: marca aparte, para que «estado» sólo traiga estados de México
+  if (d.estado_mx === FUERA_DE_MEXICO) perfil.fuera_mx = true
+  else if (d.estado_mx) perfil.estado = d.estado_mx
   if (d.servicios?.length) perfil.servicios = d.servicios
   if (d.materiales?.length) perfil.materiales = d.materiales
   if (d.vende?.length) perfil.vende = d.vende

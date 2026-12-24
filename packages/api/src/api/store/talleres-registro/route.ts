@@ -14,6 +14,7 @@ import { MercurModules } from "@mercurjs/types"
 
 import { T_SUBIDA, asegurarSubidas } from "../../../lib/archivo-seguro"
 import { getSignedDownloadUrls } from "../../../lib/backblaze"
+import { ubicacionRegistro } from "../../../lib/estado-mx"
 import { VENDOR_URL, boton, esClaveDeTaller, esc, fila, marco, nuevoId } from "../../../lib/licitacion"
 import { sendEmail } from "../../../lib/resend"
 import { ipCliente } from "../../../lib/ip-cliente"
@@ -77,6 +78,10 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   if (whatsapp.replace(/\D/g, "").length < 10) {
     return res.status(400).json({ message: "Escribe tu WhatsApp a 10 dígitos para que podamos contactarte." })
   }
+  // Ciudad y estado obligatorios (24 dic 2026): sin ellos el taller no sale en el
+  // mapa ni en las búsquedas por estado
+  const lugar = ubicacionRegistro(b)
+  if ("error" in lugar) return res.status(400).json({ message: lugar.error })
   // Sin contraseña (formulario viejo en caché): se registra como antes y el
   // taller crea su cuenta en /seller
   const password = typeof b.password === "string" ? b.password : ""
@@ -114,8 +119,8 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     contacto: corto(b.contacto, 120),
     email,
     whatsapp,
-    ciudad: corto(b.ciudad, 120),
-    estado_mx: corto(b.estado_mx, 60),
+    ciudad: lugar.ciudad,
+    estado_mx: lugar.estado_mx,
     tipo_cuenta: tipoCuenta(b.tipo_cuenta),
     servicios: lista(b.servicios, 15),
     vende: lista(b.vende, 10),
