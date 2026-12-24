@@ -38,10 +38,11 @@ for i, v in enumerate(ORDEN):
     vid, liga, f = d["video"], f"https://hetnacnc.com/mx/{d['ruta']}", fecha(i)
     dia = f"{('lun', 'mié', 'vie')[i % 3]} {f.day} {MESES[f.month - 1]}"
     assert len(vid["titulo"]) <= 100, v
+    n = f"{i + 1:02}-{v}"  # nombre del archivo que se entrega
     caps = (DIR / "sal" / f"{v}.capitulos.txt").read_text().strip()
     ejemplo = "\nLos datos que se ven en pantalla son de ejemplo." if d.get("ejemplo") else ""
-    tabla.append(f"| {i + 1} | {dia} | {' '.join(d['mini']['texto']).replace('- ', '')} | {vid['para']} | `{v}.mp4` |")
-    partes.append(f"""## {i + 1}. {dia} · `{v}.mp4`
+    tabla.append(f"| {i + 1} | {dia} | {' '.join(d['mini']['texto']).replace('- ', '')} | {vid['para']} | `{n}.mp4` |")
+    partes.append(f"""## {i + 1}. {dia} · `{n}.mp4`
 
 **Título:** {vid['titulo']}
 
@@ -60,7 +61,7 @@ Para: {vid['para']}.{ejemplo}
 
 **Etiquetas:** {vid['etiquetas']}
 
-**Miniatura:** `{v}.jpg` · **Subtítulos:** `{v}.srt`
+**Miniatura:** `{n}.jpg` · **Subtítulos:** `{n}.srt`
 """)
 SALIDA.write_text("# Textos de YouTube, listos para copiar\n\n| # | Día | Miniatura | Para quién | Archivo |\n|---|---|---|---|---|\n" + "\n".join(tabla) + "\n\n" + "\n".join(partes))
 print(len(ORDEN), "videos;", fecha(0), "a", fecha(len(ORDEN) - 1))
