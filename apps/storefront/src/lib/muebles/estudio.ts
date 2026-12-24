@@ -422,17 +422,22 @@ export const llevaFrentes = (e: EstadoMueble) => {
 
 export type MuebleArmado = { mueble: MuebleCompleto; avisos: string[]; escena?: Escena }
 
+const AVISO_SIN_ESPIGA = "Esta cama no se arma con caja y espiga: las espigas chocan con los frentes de los cajones. Se calculó con confirmat."
+
 /** Estado → mueble completo (piezas con uniones, barrenos, canto, herrajes y compras). */
 export function armar(e: EstadoMueble): MuebleArmado {
   // todo se calcula con el grosor medido del tablero (si lo hay), no con el nominal
   const grosor = grosorDe(e)
+  // en la cama con cajones las espigas pasadas salen al frente y chocan con los cajones: va con confirmat
+  const sinEspiga = e.plantilla === "cama-cajones" && e.union === "espiga"
+  const union: TipoUnion = sinEspiga ? "confirmat" : e.union
   // las reglas del taller (holguras y orilla de la cazoleta) valen mientras se arma este mueble
   const { g, mueble } = conReglas(e.reglas, () => {
     const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
     // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
-    return { g, mueble: muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios }) }
+    return { g, mueble: muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios }) }
   })
-  return { mueble, avisos: [...new Set([...g.avisos, ...mueble.avisos])], escena: g.escena }
+  return { mueble, avisos: [...new Set([...(sinEspiga ? [AVISO_SIN_ESPIGA] : []), ...g.avisos, ...mueble.avisos])], escena: g.escena }
 }
 
 // ---------------------------------------------------------------------
