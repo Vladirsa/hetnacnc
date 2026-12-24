@@ -856,6 +856,75 @@ function CortosVideo({ inicial }: { inicial: any }) {
   )
 }
 
+const GANCHOS: Record<string, string> = { error: "Error que cuesta dinero", pregunta: "Pregunta directa", resultado: "Resultado primero", contradiccion: "Contradicción", numero: "Número concreto", suspenso: "Suspenso", error_caro: "Error caro", peligro: "Peligro", dinero: "Dinero", rescate: "Rescate", reto: "Reto", polemica: "Polémica" }
+const TEMAS: [string, string][] = [["falla", "Falla"], ["principiante", "Principiante"], ["negocio", "Negocio"], ["consejo", "Consejo"], ["antes-despues", "Antes y después"], ["taller", "Taller"]]
+
+/** Las 10 ideas de la semana: qué grabar, con qué gancho y de dónde salió cada una. */
+function IdeasSemana({ inicial, google, api, avisar }: { inicial: any; google: any; api: (c?: unknown, consulta?: string) => Promise<any>; avisar: (n: { ok: boolean; t: string }) => void }) {
+  const [x, setX] = useState<any>(inicial || null)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { if (inicial) setX(inicial) }, [inicial])
+  const generando = !!x?.generando
+  useEffect(() => {
+    if (!generando) return
+    const t = setInterval(() => { api(undefined, "?ideas=1").then((r) => setX(r.ideas)).catch(() => {}) }, 4000)
+    return () => clearInterval(t)
+  }, [generando])
+  if (!x) return null
+  const correr = async (cuerpo: any, ok: string) => {
+    setOcupado(true)
+    try {
+      const r = await api(cuerpo)
+      if (cuerpo.accion === "google") { if (r.url) window.open(r.url, "_blank", "noopener") } else setX(r.ideas)
+      avisar({ ok: true, t: ok })
+    } catch (e) { avisar({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
+  }
+  const chico = { ...boton("normal"), padding: "2px 8px", fontSize: 12 }
+  return (
+    <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <b>💡 Ideas de la semana</b>
+        <span style={{ color: C.tenue }}>{x.generada ? `Semana del ${x.generada}` : "Todavía no hay ideas"}. Cada semana llegan 10 nuevas.</span>
+        <span style={{ flex: 1 }} />
+        <button type="button" style={boton(x.ideas.length ? "normal" : "primario")} disabled={ocupado || generando || !x.quedan || !x.lista_ia} title={!x.lista_ia ? "Falta la IA en el servidor" : `Cada vez hace una llamada de IA. Te quedan ${x.quedan} esta semana.`} onClick={() => void correr({ accion: "ideas_generar" }, "Generando ideas: tarda hasta un minuto…")}>{generando ? "Generando…" : `Generar ideas (quedan ${x.quedan})`}</button>
+      </div>
+      {!google?.conectado && (
+        <div style={{ color: C.tenue, fontSize: 12, marginTop: 4 }}>
+          YouTube no está conectado: sin tendencias nuevas, las ideas son propias.{" "}
+          {google?.configurado
+            ? <button type="button" style={chico} disabled={ocupado} onClick={() => void correr({ accion: "google" }, "Se abrió Google: entra con la cuenta del canal de YouTube y acepta. Luego aprieta Actualizar.")}>Conectar Google (YouTube)</button>
+            : "Falta configurar Google en el servidor (abajo, en Datos)."}
+        </div>
+      )}
+      {x.error && <div style={{ color: C.rojo, fontSize: 12, marginTop: 4 }}>No se pudieron generar: {x.error}</div>}
+      <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        {x.ideas.map((i: any) => (
+          <div key={i.id} style={{ borderTop: `1px solid ${C.borde}`, paddingTop: 6, fontSize: 12 }}>
+            <div><b style={{ fontSize: 13 }}>{i.titulo}</b>{" "}
+              {i.estado === "elegida" && <span style={{ color: C.verde, fontWeight: 600 }}>· Va en el próximo video</span>}
+              {i.estado === "en_uso" && <span style={{ color: C.verde, fontWeight: 600 }}>· Haciendo el video…</span>}
+              {i.estado === "grabada" && <span style={{ color: C.verde, fontWeight: 600 }}>· Grabada</span>}
+            </div>
+            <div>🪝 <b>{GANCHOS[i.tipo_gancho] || i.tipo_gancho}</b> · «{i.gancho}»</div>
+            <div>📱 Qué grabar: {i.que_grabar.map((q: string, k: number) => `${k + 1}) ${q}`).join(" ")}</div>
+            <div style={{ color: C.tenue }}>{i.por_que} · {i.origen === "tendencia" && i.tendencia ? <>📈 Tendencia: <a href={i.tendencia.url} target="_blank" rel="noreferrer">{i.tendencia.titulo}</a></> : "Idea propia"}</div>
+            {i.nota && <div style={{ color: C.rojo }}>{i.nota}</div>}
+            {i.estado !== "en_uso" && (
+              <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                {i.estado === "elegida"
+                  ? <button type="button" style={chico} disabled={ocupado} onClick={() => void correr({ accion: "idea_soltar", id: i.id }, "La idea volvió a la lista.")}>Ya no usarla</button>
+                  : <button type="button" style={chico} disabled={ocupado} title="El siguiente video con clips reales sale con esta idea, una sola vez" onClick={() => void correr({ accion: "idea_usar", id: i.id }, "✓ El próximo video sale con esta idea. Sube antes tus tomas al banco de clips.")}>Usar en el próximo video</button>}
+                {i.estado !== "grabada" && <button type="button" style={chico} disabled={ocupado} onClick={() => void correr({ accion: "idea_grabada", id: i.id }, `✓ Marcada como grabada. Sube las tomas al banco con el tema «${TEMAS.find(([k]) => k === i.tema)?.[1] || i.tema}».`)}>Ya la grabé</button>}
+                <button type="button" style={chico} disabled={ocupado} onClick={() => void correr({ accion: "idea_descartar", id: i.id }, "Idea descartada.")}>Descartar</button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function EstudioDiario() {
   const [d, setD] = useState<any>(null)
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
@@ -864,8 +933,8 @@ export function EstudioDiario() {
   const [temaExp, setTemaExp] = useState("")
   const [temaClip, setTemaClip] = useState("consejo")
   const [subiendoClip, setSubiendoClip] = useState(false)
-  const api = async (cuerpo?: unknown) => {
-    const r = await fetch("/admin/hetna-fabrica/estudio", { credentials: "include", ...(cuerpo === undefined ? { headers: cabeceras() } : { method: "POST", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify(cuerpo) }) })
+  const api = async (cuerpo?: unknown, consulta = "") => {
+    const r = await fetch(`/admin/hetna-fabrica/estudio${consulta}`, { credentials: "include", ...(cuerpo === undefined ? { headers: cabeceras() } : { method: "POST", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify(cuerpo) }) })
     const x = await r.json().catch(() => ({}))
     if (r.status === 401) throw new Error(MSG_SESION)
     if (!r.ok) throw new Error(x?.message || `Error ${r.status}`)
@@ -891,8 +960,6 @@ export function EstudioDiario() {
     } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
   }
   const banco = d.banco || { total: 0, minimo: 3, listo: false, aviso: null, por_tema: {}, clips: [] }
-  const GANCHOS: Record<string, string> = { error: "Error que cuesta dinero", pregunta: "Pregunta directa", resultado: "Resultado primero", contradiccion: "Contradicción", numero: "Número concreto", suspenso: "Suspenso" }
-  const TEMAS: [string, string][] = [["falla", "Falla"], ["principiante", "Principiante"], ["negocio", "Negocio"], ["consejo", "Consejo"], ["antes-despues", "Antes y después"], ["taller", "Taller"]]
   const subirClip = async (a: File) => {
     if (a.size > 95 * 1024 * 1024) return setNota({ ok: false, t: "✗ El clip pesa más de 95 MB: recórtalo o bájale la calidad." })
     setSubiendoClip(true)
@@ -944,6 +1011,9 @@ export function EstudioDiario() {
         <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El mismo video sale con tres aperturas distintas (una por red) y el sistema aprende cuál retiene y trae más. Sólo graba de más dos frases cortas de voz.">
           <input type="checkbox" checked={d.tres_ganchos !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ tres_ganchos: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Tres ganchos por video
         </label>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El video del día abre con un error caro, un peligro, una pregunta de dinero, un rescate, un reto o una polémica; cuenta un solo problema, guarda la respuesta para el final y cierra con una pregunta. Apagado, usa los ganchos de siempre.">
+          <input type="checkbox" checked={d.modo_curiosidad !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ modo_curiosidad: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Curiosidad y problemas
+        </label>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El video del día sale con la plantilla de la marca: gancho animado, transiciones entre clips, la palabra que se dice en amarillo, barra de avance y cierre con el logo. Si el diseño falla, el video se arma con el formato de antes y aquí se avisa por qué.">
           <input type="checkbox" checked={d.motor_diseno !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ motor_diseno: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Motor de diseño{d.plantillas?.[0] ? ` («${d.plantillas[0].nombre}»)` : ""}
         </label>
@@ -954,6 +1024,7 @@ export function EstudioDiario() {
         <button type="button" style={boton("normal")} disabled={ocupado} title="Hace una imagen pro de muestra (cuesta ~0.06 USD)" onClick={async () => { setOcupado(true); setNota({ ok: true, t: "Haciendo la imagen de prueba (unos 30 segundos)…" }); try { const r = await api({ accion: "imagen_prueba" }); window.open(r.url, "_blank", "noopener"); setNota({ ok: true, t: `✓ Imagen de prueba lista: «${r.idea.linea1} ${r.idea.linea2}». Se abrió en otra pestaña.` }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🖼️ Imagen pro de prueba</button>
         <button type="button" style={boton("normal")} disabled={ocupado} title="Busca en el servidor los videos que se hicieron pero no se guardaron por un error" onClick={async () => { setOcupado(true); try { const r = await api({ accion: "recuperar" }); setNota({ ok: true, t: r.recuperados ? `✓ Recuperé ${r.recuperados} videos: ábrelos con "Ver video" y publícalos si te gustan.` : "No encontré videos perdidos." }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Recuperar videos</button>
       </div>
+      <IdeasSemana inicial={d.ideas} google={d.datos?.google} api={api} avisar={setNota} />
       <CortosVideo inicial={d.cortos} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 8, borderTop: `1px solid ${C.borde}`, paddingTop: 8 }}>
         <b>📐 Carrusel (láminas)</b>
@@ -1013,6 +1084,7 @@ export function EstudioDiario() {
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
               {v.plantilla && <span style={{ color: C.tenue }}>🎨 Plantilla: {v.plantilla}</span>}
               {v.plantilla_motivo && <span style={{ color: C.rojo, width: "100%" }}>🎨 {v.plantilla_motivo}</span>}
+              {v.revision_gancho && <span style={{ color: C.rojo, width: "100%" }}>🪝 {v.revision_gancho}</span>}
               {v.ligas && (
                 <span style={{ color: C.tenue, width: "100%" }}>
                   {v.medicion?.publicado
@@ -1074,6 +1146,16 @@ export function EstudioDiario() {
             )
           })}
           <div style={{ color: C.tenue, marginTop: 4 }}>Cada gancho se compara contra lo normal de su red, y cambia de red cada día. Los videos siguientes usan los mejores y siempre prueban al menos uno distinto.</div>
+        </div>
+      )}
+      {d.aprendizaje_curiosidad && d.modo_curiosidad !== false && (
+        <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: C.suave, fontSize: 12 }}>
+          <b>🔥 Curiosidad y problemas: cuál trae más</b>
+          {d.aprendizaje_curiosidad.resumen
+            ? d.aprendizaje_curiosidad.resumen.estilos.map((t: any, k: number) => (
+              <div key={t.clave} style={{ marginTop: 4 }}>{k + 1}. <b>{GANCHOS[t.clave] || t.clave}</b> · {t.videos} {t.videos === 1 ? "publicación" : "publicaciones"} · vistas (Instagram): {t.vistas == null ? "sin datos" : t.vistas} · {t.cotizaciones} cotizaciones · {t.visitas} visitas</div>
+            ))
+            : <div style={{ color: C.tenue, marginTop: 4 }}>{d.aprendizaje_curiosidad.muestra < d.aprendizaje_curiosidad.minimo ? `Todavía no hay datos suficientes: van ${d.aprendizaje_curiosidad.muestra} de ${d.aprendizaje_curiosidad.minimo} publicaciones medidas. Mientras, los ganchos se turnan.` : "Aún no hay diferencia clara entre los ganchos. Se siguen turnando."}</div>}
         </div>
       )}
       {d.datos && <EstudioDatos datos={d.datos} api={api} alCambiar={cargar} avisar={setNota} />}

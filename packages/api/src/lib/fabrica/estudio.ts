@@ -34,6 +34,7 @@ import { carpetaFuentes } from "./render"
 import { assKaraoke, correr, ffmpegDisponible } from "./video"
 import { paraVoz } from "./hyperframes"
 import { fal } from "./fal"
+import { INSTRUCCION_CURIOSIDAD, candidatosCuriosidad, reglasCuriosidad, revisarCuriosidad } from "./estudio-curiosidad"
 import { calificarVideo, escenaHiggsfield, motorHiggsfield } from "./higgsfield"
 
 export const T_ESTUDIO = "hetna_estudio"
@@ -204,13 +205,28 @@ export function conRotulos<T extends { rotulo?: unknown }>(escenas: T[]): T[] {
   return escenas.map((e, i) => { const { rotulo, ...x } = e as any; return (r[i] ? { ...x, rotulo: r[i] } : x) as T })
 }
 
+/** Lo que se le pide al guionista con cada tipo de gancho, por clave (los de siempre y los de curiosidad). */
+export function instruccionGancho(clave: string): string {
+  const i = require("./estudio-aprendizaje").GANCHOS.indexOf(clave)
+  return i >= 0 ? FORMULAS.ganchos[i] : INSTRUCCION_CURIOSIDAD[clave] || ""
+}
+
 let ia: Anthropic | null = null
-export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean; variantes?: number } = {}) {
+export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean; variantes?: number; curiosidad?: boolean; por_tema?: Record<string, number>; idea?: any } = {}) {
   ia ??= new Anthropic()
   // Tema y tipo de gancho del día según lo que ha funcionado (estudio-aprendizaje.ts); la novela sigue su historia
   const A = require("./estudio-aprendizaje")
   const nVar = Math.max(1, Math.min(A.MAX_VARIANTES, Number(o.variantes) || 1))
-  const hoy = tipo === "novela" ? null : await A.temaDelDia(knex, undefined, nVar).catch(() => null)
+  // Modo «Curiosidad y problemas» (estudio-curiosidad.ts): sólo clips reales; la idea que eligió el dueño trae su tema y su gancho
+  const curiosidad = !!o.real && tipo !== "novela" && (!!o.curiosidad || !!o.idea)
+  let hoy = tipo === "novela" ? null : await A.temaDelDia(knex, undefined, nVar, { curiosidad, por_tema: o.por_tema }).catch(() => null)
+  if (curiosidad && o.idea) {
+    const validos = candidatosCuriosidad(o.idea.tema, o.por_tema)
+    // Si ya no hay clips para su gancho (rescate), se cuenta con otro
+    const suyo = validos.includes(o.idea.tipo_gancho) ? o.idea.tipo_gancho : validos[0]
+    const otros = [...(hoy?.ganchos || []), ...validos].filter((x, i, xs) => x !== suyo && validos.includes(x) && xs.indexOf(x) === i)
+    hoy = { tema: o.idea.tema, gancho: suyo, modo: "idea", ganchos: [suyo, ...otros].slice(0, nVar) }
+  }
   // Tres ganchos por video: las aperturas alternativas salen en la MISMA llamada que el guion
   const extra: string[] = (hoy?.ganchos || []).slice(1, nVar)
   const esquema = extra.length
@@ -243,7 +259,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     "REGLA DE ORO: el primer segundo atrapa. La escena 1 abre con el gancho (sin saludos, sin «hola», sin «en este video»). Cada escena deja una pregunta abierta para que sigan viendo.\n" +
     "Enseña algo útil y verdadero de CNC, corte láser, router, plasma, impresión 3D, materiales, costos o cómo cobrar en un taller. Nunca inventes datos técnicos dudosos, precios, clientes ni testimonios.\n" +
     "MARKETING: cada video vende UNA oferta concreta de HETNA que se conecte con el tema (la de hoy: " + ofertaDelDia() + "). Presenta el problema, enseña algo útil y muestra cómo esa oferta lo resuelve con su beneficio real. La última escena es la llamada a la acción a esa oferta (con hetnacnc.com). Nada de anuncio aburrido: que se sienta como un consejo de un experto que además tiene la herramienta.\n\n" +
-    `Estructuras: ${FORMULAS.estructuras.join(" | ")}\nFórmulas de títulos: ${FORMULAS.titulares.join(" | ")}\nTipos de gancho: ${FORMULAS.ganchos.join(" | ")}\nIdeas de CTA: ${FORMULAS.cta.join(" | ")}\n\n` +
+    `Estructuras: ${FORMULAS.estructuras.join(" | ")}\nFórmulas de títulos: ${FORMULAS.titulares.join(" | ")}\nTipos de gancho: ${(curiosidad ? Object.values(INSTRUCCION_CURIOSIDAD) : FORMULAS.ganchos).join(" | ")}\nIdeas de CTA: ${FORMULAS.cta.join(" | ")}\n\n` +
     (o.real
       ? "Tomas (campo toma, en español): el video se arma con clips REALES grabados en talleres (máquinas cortando, piezas terminadas); describe en pocas palabras qué clip va mejor en cada escena. " +
         (tipo === "novela" ? "Hoy NO es novela con personajes: usa un tono de historia corta de taller, sin nombres de personajes. " : "")
@@ -253,7 +269,8 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
         PERSONAJES.map((p) => `${p.nombre} (${p.rol})`).join("; ") +
         ". Narra como historia (narrador en tercera persona, puedes citar una frase corta de un personaje). Cada capítulo: conflicto del día a día del taller (un cliente difícil, un error de corte, una cotización mal hecha, una máquina que falla) y una ENSEÑANZA real de CNC o del negocio. Termina con suspenso para el siguiente capítulo." +
         (capitulos.length ? ` Capítulos anteriores (continúa la historia): ${capitulos.join(" / ")}` : " Es el capítulo 1: presenta el taller y a los personajes.")
-      : "\n\nHOY ES EDUCATIVO: un tip, error común, comparación o mito de CNC/fabricación. Puedes usar personajes del taller en las tomas, pero no es novela.")
+      : "\n\nHOY ES EDUCATIVO: un tip, error común, comparación o mito de CNC/fabricación. Puedes usar personajes del taller en las tomas, pero no es novela.") +
+    (curiosidad ? `\n\n${reglasCuriosidad(o.por_tema)}` : "")
   const usuario = [
     temas.length ? `No repitas estos temas recientes: ${temas.join("; ")}` : "",
     tomas.length ? `No repitas estas tomas recientes: ${tomas.slice(0, 40).join(" | ")}` : "",
@@ -262,10 +279,13 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     ideas.tendencias.length ? `Videos que están pegando en YouTube (toma el ángulo o la idea, NO copies): ${ideas.tendencias.join("; ")}` : "",
     ideas.referencias.length ? `Videos que le gustan al dueño (inspírate en su estilo y ritmo): ${ideas.referencias.join("; ")}` : "",
     hoy?.tema ? `El video de hoy trata de: ${A.TEMA_GUION[hoy.tema]}.` : "",
-    hoy?.gancho ? `Tipo de gancho de hoy: ${FORMULAS.ganchos[A.GANCHOS.indexOf(hoy.gancho)]}` : "",
+    hoy?.gancho ? `Tipo de gancho de hoy: ${instruccionGancho(hoy.gancho)}` : "",
+    curiosidad && o.idea
+      ? `El dueño eligió esta idea para el video de hoy: «${o.idea.titulo}». Gancho propuesto: «${o.idea.gancho}» (mejóralo si hace falta, sin prometer más). Tomas sugeridas: ${(o.idea.que_grabar || []).join("; ")}. Esas tomas pueden no estar en el banco: no afirmes que se ven.`
+      : "",
     o.real ? REGLAS_ROTULO : "",
     extra.length
-      ? `Además, en «aperturas», escribe ${extra.length} ${extra.length > 1 ? "aperturas alternativas" : "apertura alternativa"} para la escena 1 del MISMO video, una por cada tipo de gancho: ${extra.map((e) => `${e} (${FORMULAS.ganchos[A.GANCHOS.indexOf(e)]})`).join("; ")}. ` +
+      ? `Además, en «aperturas», escribe ${extra.length} ${extra.length > 1 ? "aperturas alternativas" : "apertura alternativa"} para la escena 1 del MISMO video, una por cada tipo de gancho: ${extra.map((e) => `${e} (${instruccionGancho(e)})`).join("; ")}. ` +
         "Cada apertura sustituye sólo a la escena 1: debe anunciar lo mismo que enseña el video y encadenar con la escena 2 tal como está escrita. No agregues cifras, precios, ofertas ni promesas que no estén en el resto del guion."
       : "",
     "Escribe el guion de hoy.",
@@ -292,6 +312,11 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
   g.escenas = conRotulos(g.escenas)
   if (hoy?.tema) Object.assign(g, { tema_clip: hoy.tema, gancho_estilo: hoy.gancho, eleccion: hoy.modo })
   g.aperturas = extra.length ? A.limpiarAperturas(g.aperturas, extra, g) : undefined
+  if (curiosidad) {
+    g.modo = "curiosidad"
+    if (o.idea) g.idea = o.idea.id
+    revisarCuriosidad(g, o.por_tema)
+  }
   return g
 }
 
@@ -767,6 +792,10 @@ export async function resumenEstudio(knex: any) {
   return {
     aprendizaje: A.resumenAprendizaje(medidos),
     aprendizaje_ganchos: A.resumenGanchos(pubs),
+    // Los seis ganchos de curiosidad: cuál trae más, o cuántas publicaciones faltan para saberlo
+    aprendizaje_curiosidad: A.resumenCuriosidad(pubs),
+    // Modo «Curiosidad y problemas» (clips reales): prendido salvo que se apague
+    modo_curiosidad: (await leerEstudioCfg(knex)).modo_curiosidad !== false,
     // Tres ganchos por video (clips reales): prendido salvo que se apague
     tres_ganchos: (await leerEstudioCfg(knex)).tres_ganchos !== false,
     // Motor de diseño del video del día (plantilla con animaciones): prendido salvo que se apague
@@ -794,7 +823,7 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,

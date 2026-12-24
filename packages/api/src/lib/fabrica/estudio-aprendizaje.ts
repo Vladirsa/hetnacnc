@@ -17,6 +17,7 @@
 import { STORE_URL } from "../licitacion"
 import { limpiarOrigen } from "../origen-visita"
 import { TEMAS_CLIP, temaClipDe } from "./clips-reales"
+import { GANCHOS_CURIOSIDAD, candidatosCuriosidad } from "./estudio-curiosidad"
 
 export const CAMPANA_ESTUDIO = "estudio"
 export const DIAS_APRENDIZAJE = 30
@@ -28,6 +29,8 @@ const REDES_CON_VISTAS = ["instagram"]
 
 /** Tipos de gancho, en el mismo orden que FORMULAS.ganchos (estudio.ts). */
 export const GANCHOS = ["error", "pregunta", "resultado", "contradiccion", "numero", "suspenso"] as const
+/** Los de siempre y los del modo curiosidad: todo lo que se sabe medir (lo ya publicado sigue contando). */
+export const TODOS_GANCHOS: readonly string[] = [...GANCHOS, ...GANCHOS_CURIOSIDAD]
 
 export const TEMA_GUION: Record<string, string> = {
   falla: "una falla o error común (de máquina, corte o material) y cómo resolverlo",
@@ -118,7 +121,7 @@ export function medirVideos(
     return {
       id: v.id,
       tema: temaDeVideo(v.guion),
-      gancho: GANCHOS.includes(v.guion?.gancho_estilo) ? v.guion.gancho_estilo : null,
+      gancho: TODOS_GANCHOS.includes(v.guion?.gancho_estilo) ? v.guion.gancho_estilo : null,
       publicado,
       vistas: conVistas.length ? conVistas.reduce((s, e) => s + num(e.vistas), 0) : null,
       retencion: final != null && Number.isFinite(Number(final)) ? Number(final) : null,
@@ -347,7 +350,7 @@ export function medirVariantes(
   for (const v of videos) {
     const g = v.guion || {}
     const propias: Variante[] = Array.isArray(g.variantes) ? g.variantes.filter((x: any) => x?.redes?.length) : []
-    const vs: Variante[] = propias.length ? propias : GANCHOS.includes(g.gancho_estilo) ? [{ id: "a", estilo: g.gancho_estilo, redes: [...REDES_VIDEO] }] : []
+    const vs: Variante[] = propias.length ? propias : TODOS_GANCHOS.includes(g.gancho_estilo) ? [{ id: "a", estilo: g.gancho_estilo, redes: [...REDES_VIDEO] }] : []
     const post = v.post_id ? (d.posts || []).find((p) => p.id === v.post_id) : null
     for (const va of vs) {
       for (const red of va.redes) {
@@ -358,7 +361,7 @@ export function medirVariantes(
         const est = REDES_CON_VISTAS.includes(red) ? post?.estadisticas?.[red] : null
         const final = red === "youtube" ? v.retencion?.al_final : null
         out.push({
-          video: v.id, variante: va.id, estilo: GANCHOS.includes(va.estilo as any) ? va.estilo : null, red, publicado,
+          video: v.id, variante: va.id, estilo: TODOS_GANCHOS.includes(va.estilo as any) ? va.estilo : null, red, publicado,
           vistas: est && est.vistas != null ? num(est.vistas) : null,
           retencion: final != null && Number.isFinite(Number(final)) ? Number(final) : null,
           visitas: publicado ? ligas.reduce((s, l) => s + num(l.clics), 0) : null,
@@ -384,12 +387,13 @@ export function puntajeGanchos(pubs: MedicionPub[]) {
     r.s += puntosVideo(p)
     r.n++
   }
-  const m: Record<string, { clave: string; videos: number; puntos: number; visitas: number; cotizaciones: number; registros: number }> = {}
+  const m: Record<string, { clave: string; videos: number; puntos: number; vistas: number | null; visitas: number; cotizaciones: number; registros: number }> = {}
   for (const p of ok) {
     const media = red[p.red].s / red[p.red].n
-    const e = (m[p.estilo!] ??= { clave: p.estilo!, videos: 0, puntos: 0, visitas: 0, cotizaciones: 0, registros: 0 })
+    const e = (m[p.estilo!] ??= { clave: p.estilo!, videos: 0, puntos: 0, vistas: null, visitas: 0, cotizaciones: 0, registros: 0 })
     e.videos++
     e.puntos += media > 0 ? puntosVideo(p) / media : 0
+    if (p.vistas != null) e.vistas = num(e.vistas) + num(p.vistas) // null = sin datos, no cero
     e.visitas += num(p.visitas)
     e.cotizaciones += num(p.cotizaciones)
     e.registros += num(p.registros)
@@ -437,6 +441,12 @@ export function resumenGanchos(pubs: MedicionPub[], minimo = MIN_MEDIDOS) {
   const estilos = puntajeGanchos(ok)
   if (estilos.length < 2 || estilos[0].puntos <= estilos[estilos.length - 1].puntos) return null
   return { dias: DIAS_APRENDIZAJE, muestra: ok.length, mejor: estilos[0], peor: estilos[estilos.length - 1], estilos }
+}
+
+/** Cuál de los seis ganchos del modo curiosidad trae más; `resumen` es null mientras haya pocos datos. */
+export function resumenCuriosidad(pubs: MedicionPub[], minimo = MIN_MEDIDOS) {
+  const suyas = pubs.filter((p) => p.publicado && GANCHOS_CURIOSIDAD.includes(p.estilo as any))
+  return { muestra: suyas.length, minimo, resumen: resumenGanchos(suyas, minimo) }
 }
 
 /** Para el panel: cada variante de un video con lo que ha traído (suma de sus redes; null = sin datos). */
@@ -503,21 +513,30 @@ export async function medicionCompleta(knex: any, dias = DIAS_APRENDIZAJE): Prom
 }
 
 /**
+ * Ganchos de hoy (pura): los de siempre o, en modo curiosidad, los seis nuevos. Sólo
+ * cuenta lo medido de los candidatos: un modo recién prendido empieza rotando parejo.
+ */
+export function ganchosDelDia(o: { medidos: MedicionVideo[]; pubs: MedicionPub[]; tema?: string | null; ultimo?: string | null; semilla: string; n?: number; curiosidad?: boolean; por_tema?: Record<string, number> }): { gancho: string | null; ganchos?: string[] } {
+  const candidatos: readonly string[] = o.curiosidad ? candidatosCuriosidad(o.tema, o.por_tema) : GANCHOS
+  if ((o.n || 1) > 1) {
+    const ok = o.pubs.filter((p) => p.publicado && p.estilo)
+    const ganchos = elegirGanchos({ candidatos, puntajes: puntajeGanchos(ok), medidos: ok.filter((p) => candidatos.includes(p.estilo!)).length, ultimo: o.ultimo, semilla: `ganchos-${o.semilla}`, n: o.n })
+    return { gancho: ganchos[0]?.clave || null, ganchos: ganchos.map((g) => g.clave) }
+  }
+  const gancho = elegirConAprendizaje({ candidatos, puntajes: puntajePor(o.medidos, "gancho"), medidos: o.medidos.filter((v) => candidatos.includes(v.gancho as any)).length, ultimo: o.ultimo, semilla: `gancho-${o.semilla}` })
+  return { gancho: gancho?.clave || null }
+}
+
+/**
  * Tema y tipo de gancho para el video de hoy, según lo que ha funcionado. Con
  * `nGanchos` > 1 regresa además los estilos de las variantes (el primero es el principal).
  */
-export async function temaDelDia(knex: any, semilla?: string, nGanchos = 1) {
+export async function temaDelDia(knex: any, semilla?: string, nGanchos = 1, o: { curiosidad?: boolean; por_tema?: Record<string, number> } = {}) {
   const E = require("./estudio")
   const { videos, pubs } = await medicionCompleta(knex)
   const medidos = videos.filter((v) => v.publicado)
   const ultimo = await knex(E.T_ESTUDIO).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).whereIn("estado", ["listo", "haciendo"]).whereNotNull("guion").orderBy("created_at", "desc").first("guion")
   const s = semilla || E.diaMx()
   const tema = elegirConAprendizaje({ candidatos: TEMAS_CLIP, puntajes: puntajePor(medidos, "tema"), medidos: medidos.filter((v) => v.tema).length, ultimo: temaDeVideo(ultimo?.guion), semilla: `tema-${s}` })
-  if (nGanchos > 1) {
-    const ok = pubs.filter((p) => p.publicado && p.estilo)
-    const ganchos = elegirGanchos({ candidatos: GANCHOS, puntajes: puntajeGanchos(ok), medidos: ok.length, ultimo: ultimo?.guion?.gancho_estilo || null, semilla: `ganchos-${s}`, n: nGanchos })
-    return { tema: tema?.clave || null, gancho: ganchos[0]?.clave || null, modo: tema?.modo || null, ganchos: ganchos.map((g) => g.clave) }
-  }
-  const gancho = elegirConAprendizaje({ candidatos: GANCHOS, puntajes: puntajePor(medidos, "gancho"), medidos: medidos.filter((v) => v.gancho).length, ultimo: ultimo?.guion?.gancho_estilo || null, semilla: `gancho-${s}` })
-  return { tema: tema?.clave || null, gancho: gancho?.clave || null, modo: tema?.modo || null }
+  return { tema: tema?.clave || null, modo: tema?.modo || null, ...ganchosDelDia({ medidos, pubs, tema: tema?.clave, ultimo: ultimo?.guion?.gancho_estilo || null, semilla: s, n: nGanchos, ...o }) }
 }

@@ -11,6 +11,8 @@
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
+//                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
+//                                   | { accion: "ideas_generar" } (en segundo plano; máximo 2 por semana) | { accion: "idea_usar" | "idea_soltar" | "idea_grabada" | "idea_descartar", id }
 // Estudio diario: guion → voz → escenas con IA de video → publicación (lib/fabrica/estudio).
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -23,7 +25,9 @@ import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../li
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
 import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, quitarFuente, rehacerCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
+import { accionIdea, generarIdeas, resumenIdeas } from "../../../../lib/fabrica/estudio-ideas"
 import { vistaPlantilla } from "../../../../lib/fabrica/motor-diseno"
+import { motivoSinIa } from "../../../../lib/social-hub"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
@@ -32,7 +36,9 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   // ?cortos=1: sólo los cortos (el panel lo pide seguido mientras se arman)
   if (req.query?.cortos) return res.json({ cortos: await resumenCortos(knex) })
-  res.json({ ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null), cortos: await resumenCortos(knex).catch(() => null) })
+  // ?ideas=1: sólo las ideas (el panel pregunta mientras se generan)
+  if (req.query?.ideas) return res.json({ ideas: await resumenIdeas(knex) })
+  res.json({ ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null), cortos: await resumenCortos(knex).catch(() => null), ideas: await resumenIdeas(knex).catch(() => null) })
 }
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -53,6 +59,19 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "clip_quitar") {
       await quitarClip(knex, String(b.id || ""))
       return res.json({ ok: true, banco: await resumenBanco(knex) })
+    }
+    if (b.accion === "ideas_generar") {
+      const antes = await resumenIdeas(knex)
+      if (!antes.lista_ia) return res.status(400).json({ message: motivoSinIa() })
+      if (!antes.quedan) return res.status(400).json({ message: "Ya usaste las veces de esta semana. El lunes hay ideas nuevas." })
+      // Tarda hasta un minuto: sigue en segundo plano y el panel va preguntando
+      generarIdeas(knex, logger, { manual: true }).catch((e) => logger.warn(`[estudio-ideas] ${(e as Error).message}`))
+      return res.json({ ok: true, ideas: { ...antes, generando: true, error: null } })
+    }
+    const deIdea = /^idea_(usar|soltar|grabada|descartar)$/.exec(String(b.accion || ""))
+    if (deIdea) {
+      await accionIdea(knex, String(b.id || ""), deIdea[1] as any)
+      return res.json({ ok: true, ideas: await resumenIdeas(knex) })
     }
     if (typeof b.accion === "string" && b.accion.startsWith("corto_")) {
       const fuente = String(b.fuente || ""), corto = String(b.corto || "")
@@ -105,6 +124,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     }
     if (typeof b.tres_ganchos === "boolean") {
       await guardarEstudioCfg(knex, { tres_ganchos: b.tres_ganchos })
+      return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
+    }
+    if (typeof b.modo_curiosidad === "boolean") {
+      await guardarEstudioCfg(knex, { modo_curiosidad: b.modo_curiosidad })
       return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
     }
     if (typeof b.motor_diseno === "boolean") {
