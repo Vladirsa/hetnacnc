@@ -37,6 +37,7 @@ const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string)
 ]
 
 type Props = {
+  gruesoCanto: number
   precio: { total: number; tableros: number; herrajes: number; hojas: number; aparte: string[] }
   nMuebles: number
   alDescargar: () => void
@@ -85,7 +86,7 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, nMuebles, alDescargar }: Props) {
+export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, nMuebles, alDescargar, gruesoCanto }: Props) {
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
   const idSel = sel?.id
@@ -470,6 +471,13 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
           </div>
           <p className="mt-1 text-[11px] text-[#8A97AB]">{materialDe(material).nombre}</p>
         </div>
+        )}
+        {(materialDe(material).canto || materialDe(material).veta) && (
+          <div className="space-y-1 rounded-[8px] border border-[#2A3546] p-2 text-[11.5px] leading-snug text-[#8A97AB]" data-testid="corte-cuarto">
+            <span className={SUBTITULO}>Al cortar</span>
+            {materialDe(material).canto && <p className="m-0">{gruesoCanto > 0 ? `Canto: las piezas se cortan ${gruesoCanto} mm más chicas en cada orilla con canto (regla de tu taller).` : "Canto: los archivos van a medida final. Si usas canto de 1 o 2 mm, pon «Descontar el grueso del canto» en Un mueble → Reglas de mi taller."}</p>}
+            {materialDe(material).veta && <p className="m-0">Veta: las piezas no se giran, y las puertas y cajones vecinos se cortan juntos para que el dibujo siga de uno a otro (si no cuesta otra hoja).</p>}
+          </div>
         )}
         {!materialDe(material).canto && <p className="text-[11px] leading-snug text-[#8A97AB]">{materialDe(material).nombre}: sin canto de PVC. Las orillas se lijan y se pintan o barnizan.</p>}
         <div>
