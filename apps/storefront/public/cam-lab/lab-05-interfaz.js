@@ -52,6 +52,19 @@ function renderRotTest(){
   host.querySelectorAll('[data-rot-inv]').forEach(b=>b.addEventListener('click',()=>{const q=+b.dataset.rotInv;m.inv[q]=!m.inv[q];$(q?'#m_r2inv':'#m_r1inv').checked=m.inv[q];refreshPostIfAny();renderRotTest();toast(`Listo: «Invertir» quedó ${m.inv[q]?'marcado':'desmarcado'} en ese eje. Descarga la prueba otra vez y confirma que ya gira bien.`);}));
 }
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
+/* Velocidad y aceleración de la máquina del usuario: se guardan en su navegador (son de su máquina, no del proyecto). */
+function syncDinUI(){const d=S.din||(S.din=dinLeer());for(const k of ['vxy','vz','va','axy','az','aa','tol'])$('#d_'+k).value=d[k];$('#d_k').value=+d.k.toFixed(3);$('#d_cv').value=d.cv?'1':'0';
+  const js=S.jobStats;$('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:''):'Calcula una trayectoria para ver el tiempo.';}
+function initDinUI(){
+  const cambio=()=>{dinGuardar(S.din);refreshPostIfAny();syncDinUI();};
+  for(const k of ['vxy','vz','va','axy','az','aa','tol','k'])$('#d_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)&&v>0)S.din[k]=v;dinGuardar(S.din);S.din=dinLeer();cambio();});
+  $('#d_cv').addEventListener('change',e=>{S.din.cv=e.target.value==='1';cambio();});
+  $('#d_calibrar').addEventListener('click',()=>{const real=parseFloat($('#d_real').value),js=S.jobStats;
+    if(!js||!(js.totalSinAjuste>0)){toast('Primero calcula la trayectoria del programa que cronometraste');return;}
+    if(!Number.isFinite(real)||real<=0){toast('Escribe cuántos minutos tardó de verdad');return;}
+    const k=real/js.totalSinAjuste;if(k<0.2||k>5){toast('Ese tiempo queda muy lejos del cálculo: revisa primero las velocidades y aceleraciones');return;}
+    S.din.k=+k.toFixed(3);cambio();toast(`Ajuste guardado: ×${nf(S.din.k,2)}. Se aplicará a todos tus tiempos en esta máquina.`);});
+  syncDinUI();}
 /* herramientas */
 function renderToolList(){
   // por grupo, en orden alfabético; las que no tienen grupo al final
@@ -354,7 +367,7 @@ async function parseSTEP(buf,ext='step'){
   const out=[];for(const mesh of res.meshes){const p=mesh.attributes.position.array,ix=mesh.index.array;for(let i=0;i<ix.length;i++){out.push(p[ix[i]*3],p[ix[i]*3+1],p[ix[i]*3+2]);}}
   return new Float32Array(out);
 }
-async function loadFile(file){
+async function loadFile(file,pre){
   if(S.busy)return;const ext=file.name.split('.').pop().toLowerCase();
   setBusy(`Leyendo ${file.name}…`,0.02);
   try{
@@ -370,8 +383,10 @@ async function loadFile(file){
     else throw new Error('Formato no soportado. Usa STL, OBJ o STEP.');
     if(!pos||pos.length<9)throw new Error('El archivo no contiene triángulos.');
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
+    // orientación y tamaño elegidos al importar desde «Nuevo trabajo»: el modelo ya viene en mm
+    const preOk=pre&&(pre.giros||pre.escala);if(preOk){S.rotSeq=Array.isArray(pre.giros)?pre.giros.filter(r=>r==='x'||r==='y'||r==='z').slice(0,12):[];const e=Number(pre.escala);if(Number.isFinite(e)&&e>=0.001&&e<=1000){S.scale=e;$('#p_scale').value=+e.toFixed(4);}}
     const sz=[0,1,2].map(c=>{let a=Infinity,b=-Infinity;for(let i=c;i<pos.length;i+=3){if(pos[i]<a)a=pos[i];if(pos[i]>b)b=pos[i];}return b-a;});
-    if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
+    if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
     setBusy(null);await compute();
   }catch(e){console.error(e);setBusy(null);S.busy=false;renderIssues([{sev:'err',title:'No se pudo abrir el archivo',cause:e.message,fix:''}]);toast('No se pudo abrir el archivo');}
@@ -433,6 +448,28 @@ function initOrderUI(){
   });
 }
 
+/* «Nuevo trabajo» del Diseñador: el modelo 3D llega con el tipo de trabajo y las medidas del material.
+   Plano = 3 ejes con el bloque capturado; giratorio = 4.º eje con la barra (diámetro y largo) capturada. */
+function aplicarTrabajo(w){
+  if(!w||typeof w!=='object')return;
+  const n=(v,max)=>{v=Number(v);return Number.isFinite(v)&&v>0&&v<=max?v:0;};
+  if(w.tipo==='giratorio'){
+    S.strat.kind='rot4';if(!['xyza','ab_mixed'].includes(S.machine.kin))applyPreset('r4');
+    const sd=n(w.diametro,2000);S.stk=Object.assign(STK_DEF(),sd?{mode:'manual',sd,sl:n(w.largo,6000),bar:w.cuadrado?'square':'round'}:{});
+    toast(sd?`Trabajo giratorio: barra de ${nf(sd,1)} mm`+(n(w.largo,6000)?` × ${nf(n(w.largo,6000),0)} mm`:''):'Trabajo giratorio (4.º eje)');
+  }else if(w.tipo==='plano'){
+    S.strat.kind='top3';if(S.machine.kin!=='xyz')applyPreset('r3');
+    if(S.strat.dos)S.strat.dos.on=!!w.dosCaras;if(w.dosCaras&&S.strat.dos){S.strat.dos.lado='A';toast('Trabajo de frente y reverso: empieza por la cara A');}
+    const sx=n(w.ancho,6000),sy=n(w.alto,6000),sz=n(w.espesor,1000);
+    S.stk=Object.assign(STK_DEF(),sx&&sy&&sz?{mode:'manual',sx,sy,sz}:{});
+    // el bloque es el del usuario: sin margen superior extra, para que un modelo ajustado al espesor quepa
+    if(sx&&sy&&sz)$('#stk_top').value=0;
+    if(sx&&sy&&sz)toast(`Placa de ${nf(sx,0)} × ${nf(sy,0)} × ${nf(sz,1)} mm`);
+  }else return;
+  S.partDirty=true;
+  try{syncStratUI();if(typeof syncExtrasUI==='function')syncExtrasUI();}catch(e){console.error(e);}
+}
+
 /* ---------------- Pieza que manda otra herramienta del sitio (molduras, tallados…) ---------------- */
 function initPiezaExterna(){
   if(window.parent===window)return;
@@ -441,7 +478,7 @@ function initPiezaExterna(){
     if(d.type!=='hetna-cam:load-file'||!d.datos||!d.nombre)return;
     const file=new File([d.datos],String(d.nombre).slice(0,120),{type:'application/octet-stream'});
     // espera a que termine de cargar la pieza de muestra
-    let intentos=0;const t=setInterval(()=>{if(!S.busy||++intentos>80){clearInterval(t);loadFile(file);}},250);
+    let intentos=0;const t=setInterval(()=>{if(!S.busy||++intentos>80){clearInterval(t);aplicarTrabajo(d.trabajo);loadFile(file,d.trabajo);}},250);
   });
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
@@ -515,7 +552,7 @@ function asegurar3y4(){
 /* ---------------- Arranque ---------------- */
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
-  libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
+  libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
   initPlantillas();initPartes();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza

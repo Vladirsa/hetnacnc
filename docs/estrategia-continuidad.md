@@ -55,6 +55,8 @@ Reglas para todos los mensajes:
 
 - **Cobra en el chat.** Arma el carrito con los productos de la tienda que pidió y manda la liga para pagar. Si es empresa, manda también la cotización en PDF con folio y 7 días de vigencia. Solo productos de la tienda.
 - **Fotos y planos.** Reconoce productos por foto (por ejemplo un inserto con su código). De un plano en foto o PDF lee medidas y material, y de un DXF mide tamaño, corte y perforaciones. Con eso busca en la tienda o da el precio aproximado. `WHATSAPP_VER_ARCHIVOS=off` lo apaga.
+- **Publicar productos.** Un taller con WhatsApp verificado escribe VENDER (o manda la foto) y el chat le pide lo que falta, redacta el texto y publica con su SÍ (`lib/producto-whatsapp.ts`). `PRODUCTO_WHATSAPP=0` lo apaga; `PRODUCTO_WHATSAPP_TOPE` (10) son los productos al día por taller.
+- **Aviso a talleres.** Desde el 28 dic 2026, un correo por taller aprobado (30 al día) explica cómo publicar por WhatsApp (`lib/aviso-vender-whatsapp.ts`). `AVISO_VENDER_WHATSAPP=off` lo apaga.
 - **Avísame cuando haya.** Si lo que quiere está agotado, le avisa por WhatsApp cuando vuelva a haber.
 - **Dónde va su pedido.** Le dice el estado, la guía y el rastreo. Solo de la cuenta ligada a su número verificado.
 - **Precios del taller.** Le pregunta máquina, costo, horas, sueldo, margen y materiales, y te los manda por Telegram para cargarlos en su Cotizador.

@@ -6,12 +6,13 @@ import { duplicar, empujar, quitar } from "@/lib/generador/editorTableros"
 import { Visor3D } from "../Visor3D"
 
 import { Mueble3D, cajaVista, VISTAS, BTN_ATAJO } from "./base"
+import { MedidaJalada } from "./MedidaJalada"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function VisorEditor({ g }: { g: EditorMueble }) {
-  const { agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
+  const { setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
   return (
-    <Visor3D oscuro alto="h-full min-h-[260px]">
+    <Visor3D oscuro fijo alto="h-full min-h-0 lg:min-h-[260px]">
       {m.piezas.length ? (
         <Mueble3D
           piezas={piezas3D}
@@ -30,8 +31,10 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
           alSeleccionar={(i, p) => {
             setSel(i)
             setPunto(p)
+            if (i !== null) setPestanaCel("editar") // celular: ahí están sus botones
           }}
-          alEmpujar={(i, eje, lado, delta) => aplicar((ts) => empujar(ts, i, eje, lado, delta))}
+          alEmpujar={jalar}
+          alJalar={alJalar}
           cajaDe={(i) => (m.tablerosFinales[i] ? cajaVista(m.tablerosFinales[i]) : null)}
         />
       ) : (
@@ -75,6 +78,7 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
         {m.sueltos.length > 0 && <span className="text-[#FF9A9A]">En rojo: tableros que no tocan al mueble</span>}
       </div>
       )}
+      {jalado && !enHabitacion && <MedidaJalada key={jalado.vez} cuadro={cuadroMedida} jalado={jalado} corregir={corregirJalon} cerrar={cerrarJalon} />}
       {/* Barra de atajos (dic 2026): agregar, mover, duplicar y quitar sin bajar al panel,
           como la barra de herramientas de un programa de dibujo. Sólo en computadora. */}
       {m.piezas.length > 0 && !enHabitacion && <span ref={marca3D} hidden />}
@@ -87,6 +91,9 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
             </div>
             <button type="button" aria-expanded={menuAgregar} onClick={() => setMenuAgregar((x) => !x)} title="Agregar repisa, puerta, cajón…" className={`rounded-[8px] px-1 py-1.5 font-semibold ${menuAgregar ? "bg-[#C2560A] text-white" : "bg-[#243045] text-white hover:bg-[#2C3A52]"}`}>
               ＋ Agregar
+            </button>
+            <button type="button" role="switch" aria-checked={siguen} data-testid="vecinas-siguen" onClick={() => setSiguen(!siguen)} title={siguen ? "Al mover un tablero, las piezas que llegan a él lo siguen. Toca para mover sólo la pieza." : "Se mueve sólo la pieza. Toca para que las vecinas la sigan."} className={`rounded-[8px] px-1 py-1.5 text-[11px] font-semibold leading-tight ${siguen ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}>
+              {siguen ? "🔗 Vecinas siguen" : "Sólo la pieza"}
             </button>
             <span className="mt-1 px-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A97AB]">Mover</span>
             {sel === null ? (

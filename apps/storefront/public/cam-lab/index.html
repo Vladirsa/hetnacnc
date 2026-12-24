@@ -591,6 +591,30 @@ label.c input{width:17px;height:17px}
           </div>
           <p class="hint">Sin TCP, el posprocesador convierte cada punto a coordenadas de máquina con el pivote y el centro de giro. Mide esos valores en tu máquina: un error aquí se traslada directo a la pieza.</p>
         </div></div>
+        <div class="group" id="w_din">
+          <h2>Velocidad y aceleración de tu máquina (para el tiempo real)</h2>
+          <p class="hint">Cópialas de tu control. En Mach3: Config → Motor Tuning, un eje a la vez («Velocity» y «Acceleration»). Con estos datos el tiempo considera que la máquina acelera y frena.</p>
+          <div class="row3">
+            <label class="f">X y Y: velocidad (mm/min)<input id="d_vxy" type="number" step="100" min="100"></label>
+            <label class="f">Z: velocidad (mm/min)<input id="d_vz" type="number" step="100" min="50"></label>
+            <label class="f">Eje giratorio: velocidad (°/min)<input id="d_va" type="number" step="100" min="50"></label>
+          </div>
+          <div class="row3">
+            <label class="f">X y Y: aceleración (mm/s²)<input id="d_axy" type="number" step="10" min="5"></label>
+            <label class="f">Z: aceleración (mm/s²)<input id="d_az" type="number" step="10" min="5"></label>
+            <label class="f">Eje giratorio: aceleración (°/s²)<input id="d_aa" type="number" step="10" min="5"></label>
+          </div>
+          <div class="row3">
+            <label class="f">Esquinas<select id="d_cv"><option value="1">Velocidad constante (G64)</option><option value="0">Parada exacta (G61)</option></select></label>
+            <label class="f">Redondeo de esquina (mm)<input id="d_tol" type="number" step="0.01" min="0.001"></label>
+            <label class="f">Ajuste con cronómetro (×)<input id="d_k" type="number" step="0.01" min="0.2" max="5"></label>
+          </div>
+          <div class="row">
+            <label class="f">¿Cronometraste este programa? Minutos reales<input id="d_real" type="number" step="0.1" min="0" placeholder="ej. 42.5"></label>
+            <button class="btn" id="d_calibrar" type="button">Ajustar con este tiempo</button>
+          </div>
+          <p class="hint" id="o_din"></p>
+        </div>
         <div class="group adv">
           <h2>Husillo y avances</h2>
           <div class="row3">
@@ -753,6 +777,33 @@ label.c input{width:17px;height:17px}
           <label class="c"><input type="checkbox" id="s_skip">Omitir del G-code los puntos que siguen en colisión</label>
           <label class="f">Holgura de seguridad del portaherramienta (mm)<input id="s_clear" type="number" step="0.5" min="0"></label>
         </div></div>
+        <div class="group" id="w_dos">
+          <h2>Dos caras (frente y reverso)</h2>
+          <label class="c"><input type="checkbox" id="s_dos">Maquinar la pieza por las dos caras, volteando el material</label>
+          <div id="w_dos_in">
+            <label class="f">Cara que se va a maquinar ahora<select id="s_dos_lado"><option value="A">Cara A: frente (primero)</option><option value="B">Cara B: reverso (después de voltear)</option></select></label>
+            <label class="f">Cómo se voltea el material<select id="s_dos_eje"><option value="x">Sobre el eje X: lo de adelante pasa atrás</option><option value="y">Sobre el eje Y: lo de la izquierda pasa a la derecha</option></select></label>
+            <div class="row3">
+              <label class="f">Plano de unión (% desde arriba de la cara A)<input id="s_dos_plano" type="number" step="5" min="0" max="100"></label>
+              <label class="f">Traslape pasando el plano (mm)<input id="s_dos_pasa" type="number" step="0.5" min="0"></label>
+              <label class="f">Puentes<select id="s_dos_n"><option value="4">4</option><option value="2">2</option><option value="0">Ninguno</option></select></label>
+            </div>
+            <div class="row3">
+              <label class="f">Ancho del puente (mm)<input id="s_dos_pa" type="number" step="1" min="1"></label>
+              <label class="f">Grosor del puente (mm)<input id="s_dos_pg" type="number" step="0.5" min="0.5"></label>
+              <label class="f">Calle alrededor (mm)<input id="s_dos_calle" type="number" step="1" min="1"></label>
+            </div>
+            <label class="f">Marco mínimo que sobra por lado (mm)<input id="s_dos_marco" type="number" step="1" min="2"></label>
+            <label class="c"><input type="checkbox" id="s_dos_reg">Barrenos de registro para pernos guía (se hacen en la cara A)</label>
+            <div class="row3" id="w_dos_reg">
+              <label class="f">Diámetro del perno (mm)<input id="s_dos_rd" type="number" step="0.5" min="2"></label>
+              <label class="f">Entra a la cama (mm)<input id="s_dos_rp" type="number" step="1" min="0"></label>
+              <label class="f">Fresa para barrenar<select id="s_dos_rt"></select></label>
+            </div>
+            <p class="hint" id="o_dos_reg"></p>
+            <p class="hint" id="o_dos"></p>
+          </div>
+        </div>
         <div class="group" id="w_detail">
           <h2>Repaso de restos</h2>
           <label class="c"><input type="checkbox" id="s_detail">Repasar con una fresa más chica donde la del acabado no cupo</label>

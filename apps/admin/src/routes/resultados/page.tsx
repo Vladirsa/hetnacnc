@@ -88,19 +88,20 @@ type FilaHerramienta = {
   descarga: number; cotizar: number; fabricar: number; correo: number; solicitudes: number
 }
 type PasoAsistente = { paso: string; nombre: string; n: number }
-type Asistente = { total: Embudo; pasos: PasoAsistente[]; por_origen: { origen: string; abrieron: number; datos: number; enviadas: number }[] }
+type Asistente = { total: Embudo; pasos: PasoAsistente[]; por_origen: { origen: string; vieron: number; empezaron: number; datos: number; enviadas: number }[]; desde?: string }
 type Talleres = {
   pasos: { id: string; nombre: string; n: number }[]
   atorados: { id: string; nombre: string; n: number }[]
   perdida: { de: string; a: string; pct: number } | null
   periodo: { solicitudes: number; sin_propuesta: number; propuestas: number; talleres_app_avisados: number; avisos: number }
   suspendidos: number
+  app?: { talleres: number; con_estado: number; problema: string | null }
 }
 type DatosCompra = {
   dias: number
   asistente?: Asistente | null
   talleres?: Talleres | null
-  herramientas: { total: Embudo; por_herramienta: FilaHerramienta[] } | null
+  herramientas: { total: Embudo; por_herramienta: FilaHerramienta[]; desde?: string } | null
   tienda: Embudo | null
 }
 
@@ -132,6 +133,13 @@ export function EmbudoTalleres({ t }: { t: Talleres }) {
           <strong>{p.solicitudes}</strong> solicitudes llegaron; <strong style={{ color: p.sin_propuesta ? C.rojo : C.verde }}>{p.sin_propuesta}</strong> siguen sin ninguna propuesta.
           Se mandaron <strong>{p.propuestas}</strong> propuestas. A <strong>{p.talleres_app_avisados}</strong> talleres de la app se les avisó ({p.avisos} avisos).
         </p>
+        {t.app && (
+          <p style={{ margin: "8px 0 0", fontSize: 13, color: t.app.problema ? C.rojo : C.texto }}>
+            {t.app.problema
+              ? `No se puede avisar a los talleres de la app: ${t.app.problema}`
+              : `En la app hay ${t.app.talleres} talleres a los que se les puede avisar; de ${t.app.con_estado} se sabe el estado (a los demás se les avisa sólo si faltan talleres cerca).`}
+          </p>
+        )}
       </div>
     </div>
   )
@@ -166,12 +174,15 @@ function Barras({ e, nota }: { e: Embudo; nota?: string }) {
   )
 }
 
-const PREGUNTAS = new Set(["que", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos", "enviada"])
+/** Aviso si el conteo nuevo (sólo personas) empezó a la mitad del periodo. */
+const desdeNota = (desde?: string) => (desde ? ` Cuenta desde el ${desde.split("-").reverse().join("/")}: a finales de dic 2026 cambió para no contar robots ni a quien sólo pasa por la página, y lo de antes no se suma.` : "")
+
+const PREGUNTAS = new Set(["visto", "empezo", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos", "enviada"])
 
 /** Cotizador de /cotizar: a qué pregunta llega la gente y cuántos mandan la solicitud. */
 export function EmbudoAsistente({ a }: { a: Asistente }) {
   const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
-  const abrieron = a.pasos.find((p) => p.paso === "que")?.n || 0
+  const empezaron = a.pasos.find((p) => p.paso === "empezo")?.n || 0
   const preguntas = a.pasos.filter((p) => PREGUNTAS.has(p.paso) && (p.n > 0 || p.paso === "enviada"))
   const extras = a.pasos.filter((p) => !PREGUNTAS.has(p.paso))
   return (
@@ -179,7 +190,7 @@ export function EmbudoAsistente({ a }: { a: Asistente }) {
       <div style={caja}>
         <p style={h2}>Cotizador (personas)</p>
         <Barras e={a.total}
-          nota="Se cuenta una vez por persona, paso y página de entrada en cada visita. «Abrieron» = vieron la primera pregunta. Lo que pasa después de mandar la solicitud está en Licitaciones, abajo." />
+          nota={`Se cuenta una vez por persona, paso y página de entrada en cada visita. «Vieron» = lo tuvieron en pantalla; «empezaron» = lo tocaron. Lo que pasa después de mandar la solicitud está en Licitaciones, abajo.${desdeNota(a.desde)}`} />
       </div>
       <div style={caja}>
         <p style={h2}>Paso por paso</p>
@@ -189,7 +200,7 @@ export function EmbudoAsistente({ a }: { a: Asistente }) {
               <tr key={p.paso} style={{ borderTop: `1px solid ${C.borde}` }}>
                 <td style={{ ...celda, textAlign: "left" }}>{p.nombre}</td>
                 <td style={{ ...celda, fontWeight: 700 }}>{p.n}</td>
-                <td style={{ ...celda, ...tenue }}>{p.paso === "que" ? "" : pct(p.n, abrieron)}</td>
+                <td style={{ ...celda, ...tenue }}>{p.paso === "visto" || p.paso === "empezo" ? "" : pct(p.n, empezaron)}</td>
               </tr>
             ))}
             {extras.map((p) => (
@@ -201,7 +212,7 @@ export function EmbudoAsistente({ a }: { a: Asistente }) {
             ))}
           </tbody>
         </table>
-        <p style={{ ...tenue, margin: "8px 0 0" }}>Forma, lugar, material, grosor y tamaño sólo salen según lo que elige la persona; el % es sobre quienes abrieron.</p>
+        <p style={{ ...tenue, margin: "8px 0 0" }}>Forma, lugar, material, grosor y tamaño sólo salen según lo que elige la persona; el % es sobre quienes empezaron.</p>
       </div>
       {a.por_origen.length > 0 && (
         <div style={{ ...caja, overflowX: "auto", gridColumn: "1 / -1" }}>
@@ -209,16 +220,17 @@ export function EmbudoAsistente({ a }: { a: Asistente }) {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ color: C.tenue }}>
-                <th style={{ ...celda, textAlign: "left" }}>Página</th><th style={celda}>Abren</th><th style={celda}>Llegan a datos</th><th style={celda}>Mandan</th>
+                <th style={{ ...celda, textAlign: "left" }}>Página</th><th style={celda}>Lo ven</th><th style={celda}>Empiezan</th><th style={celda}>Llegan a datos</th><th style={celda}>Mandan</th>
               </tr>
             </thead>
             <tbody>
               {a.por_origen.map((o) => (
                 <tr key={o.origen} style={{ borderTop: `1px solid ${C.borde}` }}>
                   <td style={{ ...celda, textAlign: "left", fontWeight: 600 }}>{o.origen === "general" ? "/cotizar (general)" : o.origen}</td>
-                  <td style={celda}>{o.abrieron}</td>
+                  <td style={celda}>{o.vieron}</td>
+                  <td style={celda}>{o.empezaron}</td>
                   <td style={celda}>{o.datos}</td>
-                  <td style={{ ...celda, fontWeight: 700, color: o.enviadas ? C.verde : C.texto }}>{o.enviadas} <span style={tenue}>{pct(o.enviadas, o.abrieron)}</span></td>
+                  <td style={{ ...celda, fontWeight: 700, color: o.enviadas ? C.verde : C.texto }}>{o.enviadas} <span style={tenue}>{pct(o.enviadas, o.empezaron)}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -241,7 +253,7 @@ export function EmbudoCompra({ d }: { d: DatosCompra }) {
           <p style={h2}>Herramientas del Estudio (personas)</p>
           {d.herramientas ? (
             <Barras e={d.herramientas.total}
-              nota="Se cuenta una vez por persona y herramienta en cada visita. «Vieron el precio» sólo existe en las herramientas que muestran precio, y «diseñaron» empezó a contarse con esta versión." />
+              nota={`Se cuenta una vez por persona y herramienta en cada visita. «Vieron el precio» sólo existe en las herramientas que muestran precio.${desdeNota(d.herramientas.desde)}`} />
           ) : <p style={tenue}>No se pudo leer el uso de herramientas.</p>}
         </div>
         <div style={caja}>

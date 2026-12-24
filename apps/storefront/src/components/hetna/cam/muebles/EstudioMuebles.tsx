@@ -96,6 +96,8 @@ const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), 
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
 const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorConPrecios").then((x) => x.GeneradorConPrecios), { ssr: false })
 
+// el editor: en computadora rueda por dentro; en celular rueda la página, si no el 3D no se queda fijo
+const RUEDA_LIBRE = "min-h-0 flex-1 [--tope-visor:104px] sm:[--tope-visor:3.5rem] lg:overflow-y-auto"
 const LLAVE = "hetna_estudio_muebles_v1"
 const NAR = "#F07A1A"
 type Espacio = "diseno" | "despiece" | "hojas"
@@ -643,18 +645,18 @@ export function EstudioMuebles() {
 
       {modo === "foto" ? (
         // Foto, plano o catálogo de caja y espiga (antes vivía en el 2D Studio, /disenar/muebles-desde-imagen)
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={RUEDA_LIBRE}>
           <GeneradorTableros key="foto" enfoque="imagen" />
         </div>
       ) : modo === "libre" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/70" data-testid="guia-libre">
+        <div className={RUEDA_LIBRE}>
+          <div className="hidden border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/70 lg:block" data-testid="guia-libre">
             <T>Diseño libre: arrastra para girar el mueble. Toca una pieza y jala sus caras para cambiarle la medida, o usa «+ Agregar» para poner repisas, divisiones, puertas y cajones. El despiece de cada tablero está en «Piezas 2D».</T>
           </div>
-          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} />
+          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} bibliotecaPrimero />
         </div>
       ) : modo === "avanzado" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={RUEDA_LIBRE}>
           <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/65">
             <button type="button" onClick={() => setModo("guiado")} className="rounded-[8px] border border-white/15 px-2.5 py-1 font-semibold text-white/85 hover:border-white/40">
               ← <T>Volver al mueble</T>

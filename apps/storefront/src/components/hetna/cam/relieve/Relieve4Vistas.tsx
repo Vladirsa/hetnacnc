@@ -3,6 +3,7 @@
 // Vista del relieve en 4 ventanas, como en los programas de CAD: Superior,
 // Frontal, Derecha (ortogonales) y Perspectiva (se gira con el ratón). Con
 // "una vista" sólo la perspectiva, a pantalla completa. Ejes: X ancho, Y fondo, Z alto.
+import { enrollar, type Cilindro3D } from "@/lib/disenador/enrollar"
 import type { Solido } from "@/lib/disenador/solidos"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
@@ -83,7 +84,7 @@ function encuadrar(s: Estado3D, ancho: number, alto: number, altoPieza: number, 
 export type Trazo3D = { pts: [number, number][]; cerrada: boolean; color: string }
 type Mirada = "iso" | "superior" | "frontal" | "derecha" | "atras" | "abajo"
 
-export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, solidos, nota }: { malla: Malla | null; espesor: number; cuatro: boolean; /** sin relieve: se ve la hoja de material con los vectores encima */ hoja?: { ancho: number; alto: number }; trazos?: Trazo3D[]; /** las piezas con cuerpo que salen del dibujo (cortes, cajeados y barrenos) */ solidos?: Solido[]; /** renglón de resumen bajo los botones */ nota?: string }) {
+export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, solidos, nota, cilindro }: { cilindro?: Cilindro3D | null; malla: Malla | null; espesor: number; cuatro: boolean; /** sin relieve: se ve la hoja de material con los vectores encima */ hoja?: { ancho: number; alto: number }; trazos?: Trazo3D[]; /** las piezas con cuerpo que salen del dibujo (cortes, cajeados y barrenos) */ solidos?: Solido[]; /** renglón de resumen bajo los botones */ nota?: string }) {
   const [verSobrante, setVerSobrante] = useState(true)
   const haySobrante = !malla && !!solidos?.some((x) => x.tipo === "sobrante")
   const ref = useRef<HTMLDivElement>(null)
@@ -208,6 +209,17 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
     if (!malla) {
       if (hoja) {
         // sólo vectores: la hoja de material tal cual, para girarla y ver el dibujo encima
+        if (cilindro) {
+          const largo = cilindro.eje === "Y" ? hoja.alto : hoja.ancho
+          const barra = new THREE.Mesh(new THREE.CylinderGeometry(cilindro.radio, cilindro.radio, largo, 72), new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.7 }))
+          if (cilindro.eje === "X") barra.rotation.z = Math.PI / 2
+          barra.position.set(hoja.ancho / 2, hoja.alto / 2, cilindro.radio)
+          s.bloque = barra
+          s.escena.add(barra)
+          encuadrar(s, hoja.ancho, hoja.alto, cilindro.radio * 2, cilindro.radio)
+          s.sucio = true
+          return
+        }
         if (solidos?.length) {
           s.cuerpos = cuerposDe(solidos, verSobrante)
           s.escena.add(s.cuerpos)
@@ -249,7 +261,7 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
     for (let i = 0; i < malla.z.length; i++) if (malla.z[i] > zmax) zmax = malla.z[i]
     encuadrar(s, malla.ancho, malla.alto, espesor + zmax, espesor)
     s.sucio = true
-  }, [malla, espesor, hoja?.ancho, hoja?.alto, solidos, verSobrante])
+  }, [malla, espesor, hoja?.ancho, hoja?.alto, solidos, verSobrante, cilindro?.radio, cilindro?.eje])
 
   // los vectores del dibujo, pintados sobre la cara de arriba del material
   useEffect(() => {
@@ -266,20 +278,32 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
       for (const tr of trazos) {
         if (tr.pts.length < 2) continue
         const v: number[] = []
-        for (const [x, y] of tr.pts) v.push(x, y, 0)
+        if (cilindro && hoja) {
+          // enrollado: los tramos rectos se parten para que sigan la curva del cilindro
+          const paso = Math.max(0.2, cilindro.radio * 0.12), sep = Math.max(0.05, cilindro.radio * 0.004)
+          const pts = tr.cerrada ? [...tr.pts, tr.pts[0]] : tr.pts
+          for (let i = 0; i < pts.length; i++) {
+            const [x, y] = pts[i]
+            if (i > 0) {
+              const [x0, y0] = pts[i - 1], n = Math.min(400, Math.ceil(Math.hypot(x - x0, y - y0) / paso))
+              for (let k = 1; k < n; k++) v.push(...enrollar(x0 + ((x - x0) * k) / n, y0 + ((y - y0) * k) / n, hoja, cilindro, sep))
+            }
+            v.push(...enrollar(x, y, hoja, cilindro, sep))
+          }
+        } else for (const [x, y] of tr.pts) v.push(x, y, 0)
         const geo = new THREE.BufferGeometry()
         geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3))
         let m = mats.get(tr.color)
         if (!m) mats.set(tr.color, (m = new THREE.LineBasicMaterial({ color: new THREE.Color(tr.color) })))
-        g.add(tr.cerrada ? new THREE.LineLoop(geo, m) : new THREE.Line(geo, m))
+        g.add(tr.cerrada && !cilindro ? new THREE.LineLoop(geo, m) : new THREE.Line(geo, m))
       }
       // un pelo arriba de la cara para que la línea no se pelee con el material
-      g.position.z = espesor + Math.max(0.05, s.caja.L * 0.0006)
+      g.position.z = cilindro ? 0 : espesor + Math.max(0.05, s.caja.L * 0.0006)
       s.lineas = g
       s.escena.add(g)
     }
     s.sucio = true
-  }, [trazos, malla, espesor])
+  }, [trazos, malla, espesor, cilindro?.radio, cilindro?.eje, hoja?.ancho, hoja?.alto])
 
   const mirar = (m: Mirada) => {
     const s = st.current

@@ -20,6 +20,11 @@ describe("activar el taller desde la app", () => {
     expect(estadoDeCuenta(listo, "u1")).toBe("listo")
     expect(estadoDeCuenta(con({ terminos_version: "0.1" }), "u1")).toBe("falta_terminos")
     expect(estadoDeCuenta(con({ tarjeta_verificada_en: null }), "u1")).toBe("falta_tarjeta")
+    // La primera propuesta no pide tarjeta; los términos y la aprobación, sí
+    expect(estadoDeCuenta(con({ tarjeta_verificada_en: null }), "u1", true)).toBe("listo")
+    expect(estadoDeCuenta(con({ terminos_version: "0.1", tarjeta_verificada_en: null }), "u1", true)).toBe("falta_terminos")
+    expect(estadoDeCuenta(con({ tarjeta_verificada_en: null }, { status: "pending_approval" }), "u1", true)).toBe("en_revision")
+    expect(estadoDeCuenta(con({ tarjeta_verificada_en: null }), "otro", true)).toBe("por_vincular")
     expect(estadoDeCuenta(con({}, { status: "pending_approval" }), "u1")).toBe("en_revision")
     expect(estadoDeCuenta(con({ correo_confirmado: false }, { status: "pending_approval" }), "u1")).toBe("falta_correo")
     expect(estadoDeCuenta(con({}, { status: "suspended" }), "u1")).toBe("suspendido")

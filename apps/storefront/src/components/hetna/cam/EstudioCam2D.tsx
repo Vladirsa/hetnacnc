@@ -13,6 +13,7 @@
 // El cálculo vive en el servidor (POST /api/cam/gcode con "config" → motor
 // infra/cam/bridges/cam2d.py). Las máquinas y fresas se guardan en la cuenta
 // del cliente (lib/data/cam-maquinas) o, sin sesión, en este navegador.
+import { AL_TERMINAR, alturaSeguridad, alturaTransicion, alturasYFinParaMotor } from "@/lib/cam/alturas-fin"
 import { useParams } from "next/navigation"
 import { useTipoCambio } from "@/lib/moneda/useTipoCambio"
 import { soloUsd } from "@/lib/moneda/formato"
@@ -46,6 +47,9 @@ import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCot
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
+import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
+import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
+import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { avisosDobleCara, cajaDe, ceroZDeCara, opsDeCara, proyectoDeCaraB, reflejarDibujo, NOMBRE_VOLTEO, avisosRegistro, barrenosDeRegistro, conRegistro, CAPA_REGISTRO, type Cara } from "@/lib/cam/doble-cara"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
@@ -109,7 +113,7 @@ const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
   tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "prisma" | "puntos_v" | "foto_v" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -125,6 +129,9 @@ const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "incrustacion_macho", nombre: "Incrustación: pieza", nota: "Corta la pieza que embona en la caja, con holgura" },
   { id: "planeado", nombre: "Planeado (rectificar la cara)", nota: "Pasadas paralelas sobre toda el área: cama de sacrificio o tablón" },
   { id: "chaflan", nombre: "Chaflán", nota: "Bisel en la orilla con fresa en V, del ancho que pidas" },
+  { id: "prisma", nombre: "Prisma (letras con lomo)", nota: "Letras y figuras en relieve con lomo afilado, talladas con fresa en V" },
+  { id: "puntos_v", nombre: "Semitono: puntos con V", nota: "Un piquete de fresa en V por cada círculo; baja lo que pide su diámetro" },
+  { id: "foto_v", nombre: "Foto en V: líneas de ancho variable", nota: "La V sigue el centro de cada línea y baja más donde es ancha" },
 ]
 const OPS_LASER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "laser_corte", nombre: "Corte", nota: "Corta los contornos cerrados" },
@@ -146,6 +153,8 @@ type Op = {
   pestanas: boolean
   // pestañas (puentes): cuántas, cuánto material queda en cada una (mm) y qué alto (mm)
   numPestanas: string
+  /** piel de cebolla en piezas chicas (mm; vacío o 0 = apagada) */
+  piel?: string
   largoPestana: string
   altoPestana: string
   potencia: string
@@ -180,6 +189,11 @@ type Op = {
   cara?: "A" | "B"
   // barrenos de registro de la doble cara: los pone el programa y pueden entrar en la cama
   registro?: boolean
+  // grabado en V: vaciar antes el fondo plano con una fresa recta de este diámetro
+  vFondo?: boolean
+  diamFondo?: string
+  // prisma: bajar lo justo para que el lomo cierre afilado (apagado = la profundidad capturada)
+  prismaCompleto?: boolean
   // roscado
   paso: string
   roscaIzq: boolean
@@ -203,6 +217,8 @@ type Op = {
 // Capas del diseñador de vectores → operación (en este orden: el corte al final)
 const OPS_POR_CAPA: [string, TipoOp][] = [
   ["barrenos", "barrenado"],
+  ["semitono", "puntos_v"],
+  ["foto", "foto_v"],
   ["grabado", "grabado_v"],
   ["cajeado", "cajeado"],
   ["corte", "corte"],
@@ -211,7 +227,7 @@ const CON_ACABADO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustac
 const CON_PESTANAS: TipoOp[] = ["corte", "fuera", "incrustacion_macho"]
 const CON_ALIVIO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra"]
 /** Operaciones que trabajan con fresa en V */
-const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan"
+const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan" || t === "prisma" || t === "puntos_v" || t === "foto_v"
 const sinCero = (v?: number) => (v && v > 0 ? String(v) : "")
 
 /** Quita el rótulo de material (se lee, no se maquina). Devuelve el mismo dibujo si no lo trae. */
@@ -222,11 +238,12 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   id: `op${++contador}`,
   tipo,
   capa: "",
-  diametro: esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
+  diametro: tipo === "prisma" ? "20" : esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
   angulo: "90",
-  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
+  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" || tipo === "prisma" || tipo === "puntos_v" || tipo === "foto_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
   numPestanas: "4",
+  piel: "",
   largoPestana: "6",
   altoPestana: "1.5",
   potencia: tipo === "laser_corte" ? "90" : tipo === "laser_linea" ? "25" : "40",
@@ -263,9 +280,12 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   anchoChaflan: "2",
   puntaAfuera: "0",
   cara: "A",
+  vFondo: false,
+  diamFondo: "6",
+  prismaCompleto: true,
 })
 
-type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number }
+type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number; prisma?: { profundidad: number; trazo_mm: number } }
 type Plan = {
   operaciones: OpPlan[]
   largo_corte_mm: number
@@ -358,6 +378,24 @@ export function EstudioCam2D() {
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
   useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
   // Origen X/Y (9 puntos) y cero Z del proyecto («Configuración del material»)
+  // Pantalla completa del CAM: sin barra arriba; «Sólo la vista» (F9) esconde además los dos paneles
+  const completa = usePantallaCompleta()
+  const activaCam = useHerramientaActiva()
+  const [soloVista, setSoloVista] = useState(false)
+  useEffect(() => {
+    if (!completa) setSoloVista(false)
+  }, [completa])
+  useEffect(() => {
+    if (!completa || !activaCam) return
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== "F9" || e.ctrlKey || e.metaKey || e.altKey) return
+      e.preventDefault()
+      setSoloVista((v) => !v)
+    }
+    window.addEventListener("keydown", alTeclear)
+    return () => window.removeEventListener("keydown", alTeclear)
+  }, [completa, activaCam])
+  const sinPaneles = completa && soloVista
   const proyectoBase = useProyectoCam()
   // Doble cara: se elige qué cara se va a maquinar. En la B el dibujo sale reflejado según el volteo, la
   // pieza cambia de orilla sobre el tablero y sólo entran las operaciones anotadas para esa cara.
@@ -660,7 +698,14 @@ export function EstudioCam2D() {
   const opRegistro: Op | null = registroOn && cara === "A"
     ? { ...nuevaOp("barrenado", espesor), id: "registro", capa: CAPA_REGISTRO, diametro: String(diamRegistro), profundidad: String((numero(espesor) || 0) + Math.min(25, Math.max(3, numero(registro.cama) || 10))), registro: true }
     : null
-  const opsCara = dobleCara ? [...(opRegistro ? [opRegistro] : []), ...opsDeCara(ops, cara)] : ops
+  // un grabado en V con «vaciar el fondo» son dos trabajos: primero la fresa recta, luego la V
+  const conFondoV = (lista: Op[]): Op[] =>
+    lista.flatMap((o) =>
+      o.tipo === "grabado_v" && o.vFondo
+        ? [{ ...nuevaOp("cajeado", espesor), tipo: "v_fondo" as TipoOp, id: `${o.id}-fondo`, capa: o.capa, cara: o.cara, diametro: String(Math.min(30, Math.max(1, numero(o.diamFondo ?? "6") || 6))), angulo: o.angulo, profundidad: o.profundidad }, o]
+        : [o]
+    )
+  const opsCara = conFondoV(dobleCara ? [...(opRegistro ? [opRegistro] : []), ...opsDeCara(ops, cara)] : ops)
   const cambiarOp = (i: number, cambio: Partial<Op>) => setOps((l) => l.map((o, j) => (j === i ? { ...o, ...cambio } : o)))
   const moverOp = (i: number, d: number) =>
     setOps((l) => {
@@ -694,7 +739,9 @@ export function EstudioCam2D() {
       cero_z: ceroZ,
       origen_xy: !absoluta && referencia[0] === 0 && referencia[1] === 0 ? "bi" : origenXY,
       maquina: {
-        tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5,
+        tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc,
+        // alturas de traslado y qué hace la máquina al terminar (ficha de la máquina)
+        ...alturasYFinParaMotor(maquina),
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
         ejes: maquina.ejes || 3, mesa_x: maquina.mesaX || 0, mesa_y: maquina.mesaY || 0, mesa_z: maquina.mesaZ || 0,
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
@@ -714,6 +761,7 @@ export function EstudioCam2D() {
         largo_pestana: Math.min(50, Math.max(1, numero(o.largoPestana) || 6)),
         alto_pestana: Math.max(0.2, numero(o.altoPestana) || 1.5),
         con_pestanas: o.pestanas,
+        ...(CON_PESTANAS.includes(o.tipo) && numero(o.piel ?? "") > 0 ? { piel: Math.min(2, numero(o.piel ?? "")) } : {}),
         potencia: numero(o.potencia) || 50,
         velocidad: numero(o.velocidad) || 1000,
         pasadas: Math.max(1, Math.round(numero(o.pasadas) || 1)),
@@ -730,6 +778,8 @@ export function EstudioCam2D() {
         ...(o.tipo === "planeado" ? { angulo_pasadas: numero(o.anguloPasadas ?? "0") || 0, pasar_borde: o.pasarBorde !== false } : {}),
         ...(o.tipo === "chaflan" ? { ancho_chaflan: numero(o.anchoChaflan ?? "2") || 2, punta_afuera: Math.max(0, numero(o.puntaAfuera ?? "0") || 0) } : {}),
         ...(o.registro ? { registro: true } : {}),
+        ...(o.tipo === "prisma" ? { prisma_completo: o.prismaCompleto !== false } : {}),
+        ...(o.tipo === "grabado_v" && o.vFondo ? { fresa_desbaste: Math.min(30, Math.max(1, numero(o.diamFondo ?? "6") || 6)) } : {}),
         ...(o.tipo === "roscado" ? { paso: numero(o.paso) || 0, rosca_izquierda: o.roscaIzq, rosca_exterior: o.roscaExt } : {}),
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
@@ -1025,7 +1075,9 @@ export function EstudioCam2D() {
     }).join("")
     const revisiones = revisarContraMaquina(plan.medidas as [number, number], maquina, ops.map((o) => ({ rpm: o.rpm, avance: o.avance })), enIngles)
     const avisosHoja = [...plan.advertencias.map((a) => tr(a)), ...avisosDelTablero.map((a) => tr(a)), ...revisiones, ...(anidarHojas ? avisosAnidado : [])]
-    const seguridadHoja = plasma ? 20 : 5
+    const seguridadHoja = alturaSeguridad(maquina)
+    const transicionHoja = alturaTransicion(maquina)
+    const finHoja = AL_TERMINAR.find((o) => o.id === (maquina.alTerminar ?? "origen"))?.nombre ?? ""
     const hojaAnidada = anidarHojas && anidado ? `${anidado.totalPiezas} ${tr("piezas en")} ${anidado.hojas.length} ${tr(anidado.hojas.length === 1 ? "hoja" : "hojas")} ${tr("de")} ${numero(hoja.ancho) || 1220} × ${numero(hoja.largo) || 2440} mm · ${tr("aprovechamiento")} ${Math.round(anidado.aprovechamiento * 100)}%${Math.abs(anidado.aprovechamientoReal - anidado.aprovechamiento) >= 0.01 ? ` · ${tr("material real")} ${Math.round(anidado.aprovechamientoReal * 100)}%` : ""}${anidado.hojas.length > 1 ? ` · ${tr("hoja")} ${hojaActual + 1}` : ""}` : ""
     // cambios de herramienta en orden
     const cambios: string[] = []
@@ -1042,7 +1094,7 @@ svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.bar
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}${dobleCara ? `<br><b>${tr("Cara de este programa:")}</b> ${cara} · ${tr("volteo")}: ${esc(tr(NOMBRE_VOLTEO[volteo]))} · ${tr("cero Z en")} ${tr(ceroZ === "cama" ? "cama de la máquina" : "superficie del material")}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? (sobreTablero ? `${NOMBRE_ORIGEN_XY[origenXY]} del tablero` : origenXY === "ai" ? "esquina de abajo a la izquierda del dibujo" : NOMBRE_ORIGEN_XY[origenXY]) : "el del archivo")} · <b>Z0</b> ${tr(!laser && !plasma && ceroZ === "cama" ? "en la cama de la máquina" : "en la cara del material")}</div></div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${transicionHoja ? `<br><b>${tr("Altura de transición:")}</b> ${transicionHoja} mm` : ""}<br><b>${tr("Al terminar:")}</b> ${esc(tr(finHoja))}${maquina.alTerminar === "estacion" ? ` (X${maquina.estacionX ?? 0} Y${maquina.estacionY ?? 0})` : ""}${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
 <div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
@@ -1078,9 +1130,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
   const catalogo = laser ? OPS_LASER : plasma ? OPS_PLASMA : OPS_ROUTER
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
+    <div className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "min-h-[100dvh]" : "min-h-[calc(100dvh-3.5rem)]"}`}>
       {/* Ajustes */}
-      <aside className="flex w-full flex-col gap-4 border-b border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:w-[330px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+      <aside className={`${sinPaneles ? "lg:hidden" : ""} ${completa ? "lg:top-0 lg:max-h-[100dvh]" : "lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]"} flex w-full flex-col gap-4 border-b border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:w-[330px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r`}>
         <div>
           <h1 className="m-0 text-[16px] font-bold">
             <T>CAM</T> <span className="text-[#F28A3C]">2D</span>
@@ -1473,13 +1525,45 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                     </Select>
                     <div className="grid grid-cols-2 gap-2">
                       <CampoNum etiqueta={esV(o.tipo) ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
-                      {o.tipo !== "chaflan" && <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
+                      {o.tipo !== "chaflan" && !(o.tipo === "prisma" && o.prismaCompleto !== false) && <CampoNum etiqueta={o.tipo === "grabado_v" || o.tipo === "puntos_v" || o.tipo === "foto_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
                       {esV(o.tipo) && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
                     </div>
                     {!esV(o.tipo) && o.largoCorte > 0 && numero(o.profundidad) > o.largoCorte && (
                       <span className="rounded-[8px] bg-[#2a1a0c] px-2.5 py-1.5 text-[12px] leading-snug text-[#F6C79B]">
                         <T>La profundidad es mayor que el largo de corte de esta fresa (</T><T>{o.largoCorte}</T> <T>mm): el zanco rozaría el material.</T>
                       </span>
+                    )}
+                    {o.tipo === "foto_v" && (
+                      <span data-testid="nota-foto-v" className="text-[11.5px] leading-snug text-[#8A97AB]">
+                        <T>La V recorre el centro de cada línea y sube o baja para que el surco mida lo que la línea en cada punto. Las líneas se generan en Diseñar → Crear → Foto tallada. Si giras el dibujo, se tallan igual.</T>
+                      </span>
+                    )}
+                    {o.tipo === "puntos_v" && (
+                      <span data-testid="nota-semitono" className="text-[11.5px] leading-snug text-[#8A97AB]">
+                        <T>Cada círculo del dibujo es un piquete: la V baja justo lo necesario para que el punto mida lo que el círculo. Si un punto pide más que la profundidad máxima o que el ancho de la V, sale más chico y te lo aviso. Los puntos se generan en Diseñar → Crear → Foto tallada.</T>
+                      </span>
+                    )}
+                    {o.tipo === "grabado_v" && (
+                      <>
+                        <Interruptor etiqueta="Vaciar el fondo con fresa recta" activo={!!o.vFondo} cambiar={(v) => cambiarOp(i, { vFondo: v })} />
+                        {o.vFondo && <CampoNum etiqueta="Ø de la fresa recta" valor={o.diamFondo ?? "6"} cambiar={(v) => cambiarOp(i, { diamFondo: v })} />}
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                          <T>{o.vFondo
+                            ? "Primero la fresa recta vacía el centro hasta la profundidad máxima; después la V hace las paredes y los rincones donde la recta no cupo. Son dos herramientas: el programa pide el cambio."
+                            : "En letras y figuras anchas la V sola deja surcos en el fondo. Enciéndelo para que el fondo quede plano."}</T>
+                        </span>
+                      </>
+                    )}
+                    {o.tipo === "prisma" && (
+                      <>
+                        <Interruptor etiqueta="Prisma completo (lomo afilado)" activo={o.prismaCompleto !== false} cambiar={(v) => cambiarOp(i, { prismaCompleto: v })} />
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                          <T>{o.prismaCompleto !== false
+                            ? "El programa mide el trazo más ancho de tus letras y baja la V lo justo para que los dos biseles se encuentren en una cresta. La profundidad sale en el resultado."
+                            : "La V baja lo que captures. Si es menos de lo necesario, los trazos anchos quedan con la cima plana."}</T>{" "}
+                          <T>La punta de la V sigue la orilla de cada letra: el material de alrededor se rebaja aparte, con un cajeado.</T>
+                        </span>
+                      </>
                     )}
                     {o.tipo === "planeado" && (
                       <>
@@ -1543,6 +1627,12 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                         <CampoNum etiqueta="Largo de cada pestaña" valor={o.largoPestana} cambiar={(v) => cambiarOp(i, { largoPestana: v })} />
                         <CampoNum etiqueta="Alto de cada pestaña" valor={o.altoPestana} cambiar={(v) => cambiarOp(i, { altoPestana: v })} />
                       </>
+                    )}
+                    {CON_PESTANAS.includes(o.tipo) && o.tipo !== "incrustacion_macho" && (
+                      <div data-testid="piel-cebolla" className="flex flex-col gap-1">
+                        <CampoNum etiqueta="Piel de cebolla en piezas chicas" valor={o.piel ?? ""} cambiar={(v) => cambiarOp(i, { piel: v })} />
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>A las piezas de menos de 0.12 m² se les deja esta lámina (0.4 mm es lo usual) y se sueltan en la última pasada, sin pestañas. Vacío o 0 = apagada.</T></span>
+                      </div>
                     )}
                     {CON_ALIVIO.includes(o.tipo) && maquina.tipo !== "laser" && (
                       <div className="flex flex-col gap-1">
@@ -1671,6 +1761,11 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
               ))}
             </span>
           )}
+          {completa && (
+            <button type="button" data-testid="solo-vista" aria-pressed={soloVista} onClick={() => setSoloVista((v) => !v)} title={tr(soloVista ? "Mostrar los ajustes y el resultado (F9)" : "Sólo la vista: esconde los ajustes y el resultado para ver la pieza en grande (F9)")} className={`ml-2 hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold lg:block ${soloVista ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+              <T>{soloVista ? "Mostrar paneles" : "Sólo la vista"}</T>
+            </button>
+          )}
           {plan && (
             <span className="ml-auto flex flex-wrap gap-1.5 whitespace-nowrap">
               <span className="rounded-full border border-[#1F5A3A] px-2 py-0.5 text-[11px] text-[#9BE3B8]">
@@ -1739,7 +1834,8 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
               </span>
             </div>
           )}
-        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
+          <ResumenProyecto />
           {lienzo && (
             <span>
               <T>Pieza:</T> <b className="text-white">{Math.round(lienzo.pieza?.[0] ?? lienzo.ancho)} × {Math.round(lienzo.pieza?.[1] ?? lienzo.alto)} <T>mm</T></b>
@@ -1759,7 +1855,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
       </section>
 
       {/* Resultado */}
-      <aside className="flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+      <aside className={`${sinPaneles ? "lg:hidden" : ""} ${completa ? "lg:top-0 lg:max-h-[100dvh]" : "lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]"} flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0`}>
         <Seccion titulo="Resultado">
           {plan ? (
             <>
@@ -1791,6 +1887,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                       <b>{i + 1}.</b> {NOMBRE_OP[o.tipo] || o.nombre}
                       {o.capa && <span className="text-[#8A97AB]"> · <T>{o.capa}</T></span>}
                       <span className="block text-[11px] text-[#8A97AB]"><T>{o.figuras}</T> <T>figura(s)</T></span>
+                      {o.prisma && <span data-testid="nota-prisma" className="block text-[11px] text-[#F7B27A]"><T>la V baja</T> {o.prisma.profundidad} mm · <T>trazo más ancho</T> {o.prisma.trazo_mm} mm</span>}
                     </span>
                     <span className="shrink-0 tabular-nums text-[#C9D2E0]">{reloj(o.minutos)}</span>
                   </li>

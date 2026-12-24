@@ -18,7 +18,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
+import { PRESUPUESTO_GUARDADO, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { permisoPresupuesto } from "@/lib/muebles/acciones"
+import { ventaPdf } from "@/lib/muebles/precioCliente"
 
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -678,6 +680,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
           ["Cubierta", escena.cubiertas.length ? "Madera de encino 28 mm" : "Sin cubierta"],
           ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
         ],
+        venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), precio.total),
         resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: [...avisosGrosor, ...escena.avisos],
@@ -814,7 +817,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
     <div className={`flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
       {inicialPaso2 && (
-        <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
+        <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
             key={clavePaso2}
             alPagar={alPagarPaso2}
@@ -954,7 +957,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades precio={precio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}

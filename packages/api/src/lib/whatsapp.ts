@@ -108,6 +108,9 @@ function recordarPropio(id: string) {
 }
 export const esPropio = (id?: string | null) => !!id && propios.has(id)
 
+/** Cuántos mensajes quedan hoy antes del tope que cuida el número. */
+export const enviosQueQuedanHoy = () => TOPE_DIA() - (enviadosHoy.dia === new Date().toISOString().slice(0, 10) ? enviadosHoy.n : 0)
+
 function enCola<T>(fn: () => Promise<T>): Promise<T> {
   const turno = cola.then(async () => {
     const hoy = new Date().toISOString().slice(0, 10)
@@ -269,7 +272,7 @@ export async function estadoDe(knex: any, d: { seller_id?: string | null; custom
   else if (d.customer_id) q.where({ customer_id: d.customer_id })
   else return { verificado: false }
   const f = await q.whereNotNull("verificado_en").orderBy("verificado_en", "desc").first()
-  return f ? { verificado: true, numero: f.numero, avisos: f.avisos !== false, fotos: f.fotos || 0 } : { verificado: false, numero_hetna: numeroHetna() || null }
+  return f ? { verificado: true, numero: f.numero, avisos: f.avisos !== false, fotos: f.fotos || 0, numero_hetna: numeroHetna() || null } : { verificado: false, numero_hetna: numeroHetna() || null }
 }
 
 // ---------------------------------------------------------------------
@@ -433,7 +436,7 @@ export async function resumenWhatsapp(knex: any) {
       conexion = `sin respuesta (${(e as Error).message.slice(0, 60)})`
     }
   }
-  return { configurado: whatsappListo(), numero_hetna: numeroHetna() || null, conexion, verificados: Number(r.verificados), talleres: Number(r.talleres), clientes: Number(r.clientes), bajas: Number(r.bajas), tope_dia: TOPE_DIA() }
+  return { configurado: whatsappListo(), numero_hetna: numeroHetna() || null, conexion, verificados: Number(r.verificados), talleres: Number(r.talleres), clientes: Number(r.clientes), bajas: Number(r.bajas), tope_dia: TOPE_DIA(), enviados_hoy: TOPE_DIA() - enviosQueQuedanHoy() }
 }
 
 // ---------------------------------------------------------------------

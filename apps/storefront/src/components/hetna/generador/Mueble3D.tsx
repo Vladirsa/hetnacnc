@@ -21,6 +21,7 @@ import { hexValido } from "@/lib/generador/accesorios"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
+import { ALCANCE_IMAN } from "@/lib/generador/imanes"
 import { aMueble, type PiezaEnsamble } from "@/lib/generador/ensamble"
 
 type Eje = 0 | 1 | 2
@@ -97,6 +98,7 @@ function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE
 
 const COLOR: Record<string, number> = { lateral: 0xd6b48a, horizontal: 0xe8cfa6, frontal: 0xc7a175 }
 const SELECCION = 0xff8a3d
+const PEGADA = 0x1fa971 // quedó pegada, al ras o al centro
 const TINTE_SELECCION = new THREE.Color(SELECCION)
 export type ModoArrastre = "mover" | "inicio" | "fin"
 /** Una pieza que se mueve con la mano (repisa, división): se toma de su orilla, que se pinta en naranja. */
@@ -315,6 +317,7 @@ export default function Mueble3D({
   arrastreMueble,
   tirable = null,
   alEmpujar,
+  alJalar,
   cajaDe,
   resaltar,
   capturar,
@@ -341,6 +344,8 @@ export default function Mueble3D({
   arrastreMueble?: ArrastreMueble | null // con un mueble resaltado: arrastrarlo lo mueve por su pared o lo estira de una orilla
   tirable?: PiezaTirable | null // la pieza elegida, si se puede mover de su orilla
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
+  /** mientras se jala: cuánto se mueve de verdad (iman: mm a los que se pega), cuántas piezas van con ella y a qué se pegó */
+  alJalar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number, iman: number) => { delta: number; siguen: number; pegada?: string }
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
   capturar?: { current: ((opc?: OpcionCaptura) => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF) o, con opciones, como PNG grande y limpio (render)
@@ -382,8 +387,8 @@ export default function Mueble3D({
   }, [propio, piezas, accesorios])
   const aperturas = propio ? aperturasPropias : aperturasDeFuera
   const abrir = propio ? (abiertoPropio ? 1 : 0) : abrirDeFuera || 0
-  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable })
-  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, alJalar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, alJalar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -513,6 +518,12 @@ export default function Mueble3D({
       fantasma.scale.set(Math.max(1, Math.abs(b.x - a.x)), Math.max(1, Math.abs(b.y - a.y)), Math.max(1, Math.abs(b.z - a.z)))
       fantasma.visible = true
       if (st.current) st.current.sucio = 3
+    }
+    // verde cuando quedó pegada, al ras o al centro
+    const pintarFantasma = (pegada: boolean) => {
+      const color = pegada ? PEGADA : SELECCION
+      ;(fantasma.material as THREE.MeshBasicMaterial).color.set(color)
+      ;((fantasma.children[0] as THREE.LineSegments).material as THREE.LineBasicMaterial).color.set(color)
     }
     // arrastre del mueble resaltado (todas sus piezas): mover por su pared o estirar de una orilla
     let grupoArr: { modo: ModoArrastre; dir3: THREE.Vector3; dirPx: THREE.Vector2; mmPorPx: number; mallas: THREE.Mesh[]; caja: THREE.Box3; ds: number; movio: boolean } | null = null
@@ -680,7 +691,10 @@ export default function Mueble3D({
       if (!arrastre || !inicio) return
       const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
       const paso = e.shiftKey ? 1 : 5
-      const delta = Math.round((m.dot(arrastre.dir) * arrastre.mmPorPx) / paso) * paso
+      const pide = Math.round((m.dot(arrastre.dir) * arrastre.mmPorPx) / paso) * paso
+      // el imán alcanza unos 8 pixeles, sin pasar de 12 mm; con Shift no jala
+      const j = props.current.alJalar?.(arrastre.indice, arrastre.eje, arrastre.lado, pide, e.shiftKey ? 0 : Math.min(ALCANCE_IMAN, 8 * arrastre.mmPorPx))
+      const delta = j ? j.delta : pide
       arrastre.delta = delta
       const c: CajaVista = { lo: [...arrastre.base.lo] as Pt, hi: [...arrastre.base.hi] as Pt }
       if (arrastre.delgada) {
@@ -689,9 +703,10 @@ export default function Mueble3D({
       } else if (arrastre.lado === 1) c.hi[arrastre.eje] = Math.max(c.lo[arrastre.eje] + 20, c.hi[arrastre.eje] + delta)
       else c.lo[arrastre.eje] = Math.min(c.hi[arrastre.eje] - 20, c.lo[arrastre.eje] + delta)
       ponerFantasma(c)
+      pintarFantasma(!!j?.pegada)
       const r = renderer.domElement.getBoundingClientRect()
       const ejeTxt = ["ancho", "fondo", "alto"][arrastre.eje]
-      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: `${arrastre.delgada ? "Mover" : "Estirar"} ${delta > 0 ? "+" : ""}${delta} mm (${ejeTxt})${arrastre.delgada ? "" : ` · ${Math.round(c.hi[arrastre.eje] - c.lo[arrastre.eje])} mm`}` })
+      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: `${arrastre.delgada ? "Mover" : "Estirar"} ${delta > 0 ? "+" : ""}${delta} mm (${ejeTxt})${arrastre.delgada ? (j?.siguen ? ` · ${j.siguen} ${j.siguen === 1 ? "pieza sigue" : "piezas siguen"}` : "") : ` · ${Math.round(c.hi[arrastre.eje] - c.lo[arrastre.eje])} mm`}${j?.pegada ? ` · ${j.pegada}` : ""}` })
     }
     const arriba = (e: PointerEvent) => {
       const movido = inicio ? Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) : 0
@@ -708,6 +723,7 @@ export default function Mueble3D({
         arrastre = null
         controls.enabled = true
         fantasma.visible = false
+        pintarFantasma(false)
         if (st.current) st.current.sucio = 3
         setEtiqueta(null)
         if (a.delta) props.current.alEmpujar?.(a.indice, a.eje, a.lado, a.delta)
@@ -1242,7 +1258,7 @@ export default function Mueble3D({
 
   return (
     <div className="relative h-full w-full">
-      <div ref={ref} className="h-full min-h-[260px] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
+      <div ref={ref} className="h-full min-h-[var(--min-visor,260px)] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
       {propio && aperturasPropias && explotar === 0 && (
         <button type="button" onClick={() => setAbiertoPropio((v) => !v)} aria-pressed={abiertoPropio} data-testid="abrir-3d" className={`absolute bottom-3 left-3 min-h-[36px] rounded-full border px-3.5 text-[12px] font-semibold backdrop-blur transition ${abiertoPropio ? "border-[#F07A1A] bg-[#F07A1A] text-white" : "border-white/25 bg-black/55 text-white hover:border-white/60"}`}>
           <T>{abiertoPropio ? "Cerrar puertas" : "Abrir puertas"}</T>

@@ -18,12 +18,25 @@ const abrir = () =>
     r.onerror = () => mal(r.error)
   })
 
-export async function mandarALaboratorio(nombre: string, stl: ArrayBuffer, locale: string): Promise<boolean> {
+/** Cómo debe abrir el laboratorio la pieza: tipo de trabajo y medidas del material (mm). */
+export type TrabajoLab = { tipo: "plano" | "giratorio"; ancho?: number; alto?: number; espesor?: number; diametro?: number; largo?: number; cuadrado?: boolean; /** placa que se maquina por las dos caras (frente y reverso) */ dosCaras?: boolean; /** cuartos de vuelta para orientar el modelo y escala pareja (1 = tamaño original en mm) */ giros?: ("x" | "y" | "z")[]; escala?: number }
+
+/** De «Mi proyecto» (Nuevo trabajo) a lo que entiende el laboratorio. */
+export function trabajoLabDe(p: { tipoTrabajo?: string; ancho?: unknown; alto?: unknown; espesor?: unknown; diametro?: unknown; largoCilindro?: unknown; tocho?: unknown; tochoLado?: unknown }): TrabajoLab {
+  const n = (v: unknown) => (Number(v) > 0 ? Number(v) : undefined)
+  if (p.tipoTrabajo === "giratorio") {
+    const cuadrado = p.tocho === "cuadrado" || p.tocho === "rectangular"
+    return { tipo: "giratorio", diametro: cuadrado ? n(p.tochoLado) ?? n(p.diametro) : n(p.diametro), largo: n(p.largoCilindro), cuadrado }
+  }
+  return { tipo: "plano", ancho: n(p.ancho), alto: n(p.alto), espesor: n(p.espesor), ...(p.tipoTrabajo === "doble_cara" ? { dosCaras: true } : {}) }
+}
+
+export async function mandarALaboratorio(nombre: string, stl: ArrayBuffer, locale: string, trabajo?: TrabajoLab): Promise<boolean> {
   try {
     const db = await abrir()
     await new Promise<void>((ok, mal) => {
       const tx = db.transaction(ALMACEN, "readwrite")
-      tx.objectStore(ALMACEN).put({ nombre, datos: stl, t: Date.now() }, "pendiente")
+      tx.objectStore(ALMACEN).put({ nombre, datos: stl, t: Date.now(), ...(trabajo ? { trabajo } : {}) }, "pendiente")
       tx.oncomplete = () => ok()
       tx.onerror = () => mal(tx.error)
     })
@@ -37,10 +50,10 @@ export async function mandarALaboratorio(nombre: string, stl: ArrayBuffer, local
 }
 
 /** La pieza que dejó un generador, si sigue vigente (y se borra). */
-export async function tomarPiezaParaLaboratorio(): Promise<{ nombre: string; datos: ArrayBuffer } | null> {
+export async function tomarPiezaParaLaboratorio(): Promise<{ nombre: string; datos: ArrayBuffer; trabajo?: TrabajoLab } | null> {
   try {
     const db = await abrir()
-    const fila = await new Promise<{ nombre: string; datos: ArrayBuffer; t: number } | undefined>((ok, mal) => {
+    const fila = await new Promise<{ nombre: string; datos: ArrayBuffer; t: number; trabajo?: TrabajoLab } | undefined>((ok, mal) => {
       const tx = db.transaction(ALMACEN, "readwrite")
       const st = tx.objectStore(ALMACEN)
       const r = st.get("pendiente")
@@ -52,7 +65,7 @@ export async function tomarPiezaParaLaboratorio(): Promise<{ nombre: string; dat
     })
     db.close()
     if (!fila || Date.now() - fila.t > VIGENCIA) return null
-    return { nombre: fila.nombre, datos: fila.datos }
+    return { nombre: fila.nombre, datos: fila.datos, trabajo: fila.trabajo }
   } catch {
     return null
   }

@@ -43,17 +43,23 @@ rojo()  { printf '\033[31m%s\033[0m\n' "$*"; }
 verde() { printf '\033[32m%s\033[0m\n' "$*"; }
 paso()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
+# Con qué código se sale al abortar. scripts/auto-desplegar.sh lo usa para saber
+# si vale la pena reintentar el mismo commit:
+#   75  otro despliegue tiene el candado: ni empezó, se reintenta
+#   78  el servidor no está listo (otra rama, cambios sin guardar…): ni empezó
+#   1   falló ya construyendo o publicando: el mismo commit volvería a fallar
+CODIGO_ABORTO=78
 abortar() {
   rojo "✗ $1"
   [ $# -gt 1 ] && printf '\n  %s\n' "$2"
-  exit 1
+  exit "$CODIGO_ABORTO"
 }
 
 # Un solo despliegue a la vez. El 11 de noviembre dos despliegues se pisaron:
 # uno construía en la carpeta que el otro ya estaba sirviendo y el sitio quedó
 # sin sus archivos JavaScript. El candado se suelta solo al terminar el guion.
 exec 9>/tmp/hetna-desplegar.lock
-flock -n 9 || abortar "Ya hay otro despliegue corriendo." \
+flock -n 9 || CODIGO_ABORTO=75 abortar "Ya hay otro despliegue corriendo." \
   "Espera a que termine; para verlo: ps aux | grep desplegar | grep -v grep"
 
 # --- Que el sitio no se aliente mientras se construye ---
@@ -259,6 +265,8 @@ if [ "$antes" != "$despues" ] && [ -z "${HETNA_REARRANQUE:-}" ] \
 fi
 
 # --- 3. Construir. Si truena, aquí se acaba. ---
+
+CODIGO_ABORTO=1
 
 prioridad_sesion 15
 # Si las fotos del despliegue anterior siguen optimizándose, se dejan: éste las
@@ -741,6 +749,10 @@ if [ "$fallas" -gt 0 ]; then
   echo "    git reset --hard $antes && bash scripts/desplegar.sh"
   exit 1
 fi
+
+# Qué commit quedó publicado de verdad. HEAD no sirve para saberlo: un `git pull`
+# a mano, o un despliegue que se paró a la mitad, lo mueven sin publicar nada.
+echo "$despues" > "$(git rev-parse --git-dir)/hetna-desplegado" || rojo "   ⚠ No se pudo anotar el commit publicado"
 
 # --- 7. Calentar la caché de productos y categorías ---
 #

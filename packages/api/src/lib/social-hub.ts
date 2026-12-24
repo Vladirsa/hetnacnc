@@ -424,8 +424,9 @@ export async function registrarClic(knex: any, codigo: string) {
   if (u.origin === new URL(STORE_URL).origin) {
     u.searchParams.set("utm_source", l.red)
     u.searchParams.set("utm_medium", "social")
-    u.searchParams.set("utm_campaign", l.post_id || "hetna")
-    if (l.grupo) u.searchParams.set("utm_content", l.grupo.slice(0, 60))
+    // Si el destino ya trae su campaña (p. ej. los videos del Estudio: utm_content = id del video), se respeta
+    if (!u.searchParams.get("utm_campaign")) u.searchParams.set("utm_campaign", l.post_id || "hetna")
+    if (l.grupo && !u.searchParams.get("utm_content")) u.searchParams.set("utm_content", l.grupo.slice(0, 60))
   }
   return { destino: u.toString(), red: l.red }
 }
@@ -556,7 +557,8 @@ export function urlN8nSocial() {
   return u ? u.replace(/redes-contenido-nuevo\/?$/, "social-hub-publicar") : null
 }
 
-export async function enviarAN8n(cuerpo: any) {
+/** `topeMs`: espera máxima (subir un video largo a YouTube tarda minutos). Si n8n no alcanza a contestar, `sin_respuesta` avisa que la publicación pudo haber salido. */
+export async function enviarAN8n(cuerpo: any, o: { topeMs?: number } = {}) {
   const url = urlN8nSocial()
   if (!url) return { ok: false, error: "Falta N8N_REDES_URL o N8N_SOCIAL_URL en el servidor." }
   try {
@@ -564,16 +566,17 @@ export async function enviarAN8n(cuerpo: any) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-hetna-token": process.env.N8N_REDES_TOKEN || "" },
       body: JSON.stringify(cuerpo),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(o.topeMs || 45_000),
     })
     const d = await r.json().catch(() => ({}))
-    if (!r.ok) return { ok: false, error: d?.error || d?.message || `n8n respondió ${r.status}` }
+    // 502/504/524: el proxy se cansó de esperar, pero n8n pudo seguir trabajando
+    if (!r.ok) return { ok: false, error: d?.error || d?.message || `n8n respondió ${r.status}`, ...([502, 504, 524].includes(r.status) ? { sin_respuesta: true } : {}) }
     if (d?.pendiente) return { ok: false, pendiente: true, contenedor: String(d.contenedor || ""), error: null }
     // "Bad request" de Meta casi siempre es el token vencido o sin permiso
     if (d?.ok === false && /bad request/i.test(String(d?.error || ""))) d.error = `${d.error}. Suele ser el token de Facebook vencido: pon uno nuevo en n8n (credencial "Facebook Graph account 2").`
     return { ok: d?.ok !== false, url: d?.url || null, id: d?.id ? String(d.id) : null, datos: d?.datos || null, usuario: d?.usuario || null, canal: d?.canal || null, suscriptores: d?.suscriptores ?? null, error: d?.ok === false ? d?.error || "La red rechazó la publicación" : null }
   } catch (e) {
-    return { ok: false, error: (e as Error).message }
+    return { ok: false, error: (e as Error).message, sin_respuesta: true }
   }
 }
 
@@ -615,10 +618,15 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
   const esAuto = (r: string) => (r === "youtube" ? cfgPub.youtube_auto : r === "threads" ? threadsListo() : r === "tiktok" ? tiktok : r === "pinterest" ? pinterest : !!REDES[r]?.auto)
   for (const red of (p.redes as Red[]).filter((r) => !soloRedes || soloRedes.includes(r))) {
     if (resultado[red]?.ok) continue
+    // Videos con variantes (Estudio, tres ganchos): un medio puede traer las redes donde sale
+    const medioRed = esVideo ? (p.medios || []).find((m: any) => Array.isArray(m?.redes) && m.redes.includes(red) && m.url) || medio : medio
+    const videoRed = medioRed && esVideo ? medioRed.url : ""
     const codigo = await ligaPara(knex, p.id, red, p.url_destino)
     const liga = urlCorta(codigo)
     const crudo = String(p.textos?.[red] || adaptarSinIa(p.texto_base, red))
     let texto = limpiarTextoRed(crudo).split(LIGA_MARCA).join(liga)
+    // Cortos sacados de un video largo: si el largo ya está en YouTube, la descripción lo enlaza
+    if (red === "youtube" && p.fuente === "estudio") texto = await require("./fabrica/cortos-video").textoConLargo(knex, p.id, texto).catch(() => texto)
     // Instagram y TikTok: las ligas no se pueden tocar en el texto
     if (["instagram", "instagram_historia", "tiktok"].includes(red)) texto = sinLigasCrudas(texto)
     // Si todavía trae instrucciones internas, no sale (mejor no publicar que publicar mal)
@@ -630,7 +638,7 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       resultado[red] = { ok: true, manual: true, en: new Date().toISOString() }
       continue
     }
-    if (REDES[red].imagen === "requerida" && !imagen && !video) {
+    if (REDES[red].imagen === "requerida" && !imagen && !videoRed) {
       resultado[red] = { ok: false, error: "Esta red necesita una imagen.", en: new Date().toISOString() }
       continue
     }
@@ -642,23 +650,23 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
     }
     let r: any =
       red === "threads"
-        ? await publicarThreads(knex, { texto, imagen, video, imagenes })
+        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes })
         : red === "tiktok"
-        ? await borradorTikTok(knex, video)
+        ? await borradorTikTok(knex, videoRed)
         : red === "pinterest"
         ? await publicarPinterest(knex, { texto, titulo: p.titulo, imagen: imagen || imagenes[0], liga })
         : red === "youtube"
-        ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, video, { largo: medio?.formato === "horizontal" }), mercado: p.mercado || "mx" })
+        ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, videoRed, { largo: medioRed?.formato === "horizontal" }), mercado: p.mercado || "mx" })
         : red === "instagram_historia"
-        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: video ? "" : imagen || imagenes[0] || "", video, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
-        : await enviarAN8n({ red, texto, imagen, video, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
+        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: videoRed ? "" : imagen || imagenes[0] || "", video: videoRed, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
+        : await enviarAN8n({ red, texto, imagen, video: videoRed, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
     if (esIg && r.pendiente && r.contenedor) {
       // Instagram procesa el archivo: fotos en segundos, reels hasta unos minutos.
       // Se espera un poco aquí; si no termina, el job lo publica después.
       const creado = new Date().toISOString()
       r = { ...r, creado }
-      for (let i = 0; i < (video ? 4 : 3); i++) {
-        await new Promise((ok) => setTimeout(ok, video ? 15_000 : 5_000))
+      for (let i = 0; i < (videoRed ? 4 : 3); i++) {
+        await new Promise((ok) => setTimeout(ok, videoRed ? 15_000 : 5_000))
         const t = await terminarContenedorIg(r.contenedor, creado)
         r = t
         if (!t.pendiente) break

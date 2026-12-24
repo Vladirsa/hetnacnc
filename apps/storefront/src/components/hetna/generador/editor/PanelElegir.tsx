@@ -3,36 +3,29 @@
 // Panel izquierdo, primera parte: de dónde sale el mueble (foto, catálogo, biblioteca, habitación, cocina o gabinete).
 // Todo el estado viene de useEditorMueble.
 import Link from "next/link"
+import { useState } from "react"
 import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { GRUPOS_MODELO } from "@/lib/generador/bibliotecaCocina"
 import { type Abertura, COCINA_INICIO, MODULOS, type TipoModulo, cocina, habitacion, proponerModulos } from "@/lib/generador/cocina"
 import { GABINETE_INICIO, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
+import { LUGARES_MODELO, type TipoModelo, lugarDeGrupo, paraBuscar, tiposDeModelo, tiposEn } from "@/lib/generador/tiposModelo"
+import { FiltroCatalogo } from "./FiltroCatalogo"
+import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelElegir({ g }: { g: EditorMueble }) {
-  const { abrirModelo, alturaAltos, aplicar, buscarBib, campoGab, catalogo, conAltos, conColumna, conCubierta, costo, enfoque, foto, gab, grupoBib, hab, habTxt, interruptorMovibles, lectura, leyendo, locale, m, medModelo, modeloActual, modeloSel, modelos, modulos, movibles, numHab, opciones, panelCuenta, pared, pesos, setAb, setAjustar, setAlturaAltos, setBuscarBib, setConAltos, setConColumna, setConCubierta, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setLectura, setMaterial, setMedModelo, setModeloSel, setModulos, setNombre, setPared, setPunto, setUnion, setVarios, setVerHab, setVista, sinBiblioteca, subirImagen, sumaModulos, union } = g
+  const { abrirModelo, alturaAltos, aplicar, buscarBib, campoGab, catalogo, conAltos, conColumna, conCubierta, enfoque, foto, gab, grupoBib, hab, habTxt, interruptorMovibles, lectura, leyendo, locale, m, medModelo, modeloActual, modeloSel, modelos, modulos, movibles, numHab, opciones, panelCuenta, pared, setAb, setAjustar, setAlturaAltos, setBuscarBib, setConAltos, setConColumna, setConCubierta, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setLectura, setMaterial, setMedModelo, setModeloSel, setModulos, setNombre, setPared, setPunto, setUnion, setVarios, setVerHab, setVista, sinBiblioteca, subirImagen, sumaModulos, union } = g
+  // los mismos dos filtros de Cuarto completo: el cuarto y cómo es el mueble
+  const [tipoBib, setTipoBib] = useState<TipoModelo | null>(null)
+  const qBib = paraBuscar(buscarBib)
+  const delLugar = modelos.filter((x) => grupoBib === "todos" || lugarDeGrupo(x.grupo) === grupoBib)
+  const tiposBib = tiposEn(delLugar)
+  // al escribir se busca en toda la biblioteca
+  const modelosBib = qBib ? modelos.filter((x) => paraBuscar(x.nombre).includes(qBib)) : delLugar.filter((x) => !tipoBib || tiposDeModelo(x).includes(tipoBib))
   return (
-    <>
-      {/* Ronda 8 (Héctor): la página mide ~8,500 px y Descargar quedaba al fondo */}
-      {/* Ronda 9 (Héctor): el costo quedaba a ~6,000 px de arriba */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => document.getElementById("costo-mueble")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#2A3546] hover:bg-[#243045]"
-          data-testid="ver-costo-mueble"
-        >
-          Ver costo{m.piezas.length ? `: ${pesos(costo.total)}` : ""} ↓
-        </button>
-        <button
-          type="button"
-          onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]"
-        >
-          Ir a descargar ↓
-        </button>
-      </div>
-      {panelCuenta}
+    <EnCelular g={g} en="muebles">
+      {/* los créditos van al final; primero lo que se vino a escoger */}
+      <div className="order-last flex flex-col gap-4">{panelCuenta}</div>
       {enfoque === "imagen" && (
         <>
       <Seccion titulo="Sube la imagen de tu mueble">
@@ -58,8 +51,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
       </Seccion>
 
       <Seccion titulo="Catálogo de muebles">
-        <div className="grid grid-cols-3 gap-1.5">
-          {catalogo.map((c) => (
+        <FiltroCatalogo catalogo={catalogo}>
+          {(c) => (
             <button
               key={c.id}
               type="button"
@@ -81,8 +74,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
               <span className="text-[11px] font-semibold leading-tight text-white">{c.nombre}</span>
               <span className="text-[10px] leading-tight text-[#8A97AB]">{c.nota}</span>
             </button>
-          ))}
-        </div>
+          )}
+        </FiltroCatalogo>
         <span className="text-[11.5px] text-[#8A97AB]">Elige uno y modifícalo: medidas totales, material, uniones, puertas, cajones, repisas y huecos. Reemplaza el mueble actual (puedes deshacer).</span>
       </Seccion>
 
@@ -92,19 +85,22 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
       {enfoque === "cocina" && !sinBiblioteca && (
         <>
       <Seccion titulo="Biblioteca de cocina y muebles">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
-          {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (
-            <button
-              key={g}
-              type="button"
-              aria-pressed={grupoBib === g}
-              onClick={() => setGrupoBib(g)}
-              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold capitalize ${grupoBib === g ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
-            >
-              {et}
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Tipo de cuarto" data-testid="bib-lugar">
+          {[{ id: "todos", nombre: "Todos" }, ...LUGARES_MODELO].map((l) => (
+            <button key={l.id} type="button" role="tab" aria-selected={grupoBib === l.id} onClick={() => { setGrupoBib(l.id); setTipoBib(null) }} className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${grupoBib === l.id ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}>
+              {l.nombre}
             </button>
           ))}
         </div>
+        {!qBib && tiposBib.length > 1 && (
+          <div className="flex flex-wrap gap-1 border-t border-[#1F2937] pt-2" role="group" aria-label="Filtrar por tipo" data-testid="bib-tipo">
+            {[{ id: null, nombre: "Todos" }, ...tiposBib].map((x) => (
+              <button key={x.id || "todos"} type="button" aria-pressed={tipoBib === x.id} onClick={() => setTipoBib(x.id)} className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold ${tipoBib === x.id ? "border-[#C2560A] bg-[#C2560A]/20 text-white" : "border-[#2A3546] text-[#C9D2E0] hover:text-white"}`}>
+                {x.nombre}
+              </button>
+            ))}
+          </div>
+        )}
         <input
           type="search"
           value={buscarBib}
@@ -113,9 +109,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
           aria-label="Buscar en la biblioteca"
           className="w-full rounded-[8px] border border-[#2A3546] bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-white placeholder:text-[#5B6880] focus:border-[#C2560A] focus:outline-none"
         />
-        {GRUPOS_MODELO.filter(([g]) => buscarBib.trim() || grupoBib === "todos" || grupoBib === g).map(([g, etiqueta]) => {
-          const q = buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-          const lista = modelos.filter((x) => x.grupo === g && (!q || x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)))
+        {GRUPOS_MODELO.map(([g, etiqueta]) => {
+          const lista = modelosBib.filter((x) => x.grupo === g)
           if (!lista.length) return null
           return (
           <div key={g} className="flex flex-col gap-1">
@@ -128,7 +123,6 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
                   aria-pressed={modeloSel === x.id}
                   onClick={() => {
                     setModeloSel(x.id)
-                    setGrupoBib(x.grupo)
                     setMedModelo({ ancho: String(x.medidas.ancho), alto: String(x.medidas.alto), fondo: String(x.medidas.fondo) })
                     // Ronda 4 (dic 2026): el panel de medidas salía ~900 px abajo, fuera de la vista
                     window.setTimeout(() => document.getElementById("panel-modelo-elegido")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)
@@ -144,9 +138,7 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
           </div>
           )
         })}
-        {buscarBib.trim() && !modelos.some((x) => x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) && (
-          <span className="text-[12px] text-[#8A97AB]">No hay muebles con ese nombre. Prueba «cajón», «puerta» o «librero».</span>
-        )}
+        {!modelosBib.length && <span className="text-[12px] text-[#F6D58E]">{qBib ? "No hay muebles con ese nombre. Prueba «cajón», «puerta» o «librero»." : "Ningún mueble cumple esos filtros. Quita uno."}</span>}
         {modeloActual && (
           <div id="panel-modelo-elegido" className="flex scroll-mt-24 flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
             <b className="text-[13px] text-white">{modeloActual.nombre}</b>
@@ -391,6 +383,6 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
 
         </>
       )}
-    </>
+    </EnCelular>
   )
 }

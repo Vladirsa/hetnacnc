@@ -10,7 +10,9 @@ import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
 
+import { aDibujo, documentoValido } from "@/lib/disenador/geometria"
 import { leerDXF, leerSTL, leerSVG } from "@/lib/generador/vectores"
+import { envolverDibujo } from "@/lib/torno/envolver"
 import type { Grabado, Relieve } from "@/lib/torno/pieza"
 
 const campo = "w-full rounded-[8px] border border-[#E7E4DC] bg-white px-3 py-2 text-[14px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
@@ -122,6 +124,26 @@ export function GrabadoTorno({ grabado, relieve, cambiarGrabado, cambiarRelieve,
       setAviso({ que: "grabado", texto: e instanceof Error ? e.message : "No pude leer el archivo. Sube un DXF o un SVG." })
     }
   }
+  // El dibujo de Diseñar, a su medida real: X = a lo largo de la pieza, Y = alrededor (lienzo desplegado)
+  const [envuelto, setEnvuelto] = useState<{ ancho: number; alto: number; vuelta: number; arco: number; avisos: string[] } | null>(null)
+  const usarDisenar = () => {
+    setAviso(null)
+    setEnvuelto(null)
+    let trazos: { pts: [number, number][]; cerrado?: boolean }[] = []
+    try {
+      const d = documentoValido(JSON.parse(localStorage.getItem("hetna_disenador_v1") || "null"))
+      if (d) trazos = aDibujo(d).trazos.map((t) => ({ pts: t.pts as [number, number][], cerrado: t.cerrado }))
+    } catch {
+      trazos = []
+    }
+    const xs = trazos.flatMap((t) => t.pts.map((q) => q[0]))
+    const medio = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0
+    const r = envolverDibujo(trazos, radioEnY(Math.min(largoPieza, Math.max(0, medio))), largoPieza)
+    if (!r.ok) return setAviso({ que: "grabado", texto: r.error })
+    setPropGrabado(r.alto / Math.max(r.ancho, 1e-6))
+    cambiarGrabado({ ...r.zona })
+    setEnvuelto({ ancho: r.ancho, alto: r.alto, vuelta: r.circunferencia, arco: r.zona.arco, avisos: r.avisos })
+  }
   const subirModelo = async (f: File | undefined) => {
     if (!f) return
     setAviso(null)
@@ -161,7 +183,21 @@ export function GrabadoTorno({ grabado, relieve, cambiarGrabado, cambiarRelieve,
             <p className="mt-2 text-[12.5px] leading-snug text-[#6B6A63]">
               <T>El dibujo se enrolla sobre la pieza terminada: su ancho va a lo largo y su alto alrededor. La fresa sigue las líneas a la profundidad que indiques; para letras y adornos usa fresa en V o de bola delgada.</T>
             </p>
-            <ElegirArchivo className="mt-2" accept=".dxf,.svg" onChange={(e) => subirDibujo(e.target.files?.[0])} />
+            <ElegirArchivo className="mt-2" accept=".dxf,.svg" onChange={(e) => { setEnvuelto(null); subirDibujo(e.target.files?.[0]) }} />
+            <div data-testid="envolver-disenar" className="mt-2 flex flex-col gap-1.5 rounded-[8px] bg-[#FBFAF7] p-2.5">
+              <button type="button" data-testid="usar-dibujo-disenar" onClick={usarDisenar} className="self-start rounded-[8px] border border-[#C2560A] px-3 py-2 text-[13px] font-semibold text-[#B34D07] hover:bg-[#FDEEE1]">
+                <T>Usar el dibujo de Diseñar a su medida real</T>
+              </button>
+              <span className="text-[12px] leading-snug text-[#6B6A63]">
+                <T>En Diseñar, con el trabajo en «Giratorio», dibuja sobre el lienzo desplegado: de izquierda a derecha es el largo de la pieza y de abajo hacia arriba es la vuelta. Aquí se enrolla sin estirarse: 10 mm dibujados son 10 mm sobre la pieza.</T>
+              </span>
+              {envuelto && (
+                <span data-testid="envuelto-info" className="rounded-[6px] bg-[#EEF7EE] px-2 py-1 text-[12.5px] leading-snug text-[#1F5C2E]">
+                  <T>Dibujo envuelto a su medida</T>: {envuelto.ancho.toFixed(1)} × {envuelto.alto.toFixed(1)} mm · <T>la vuelta de la pieza mide</T> {envuelto.vuelta.toFixed(1)} mm · <T>abarca</T> {envuelto.arco.toFixed(1)}°
+                  {envuelto.avisos.map((a) => <span key={a} className="block text-[#8A5A00]"><T>{a}</T></span>)}
+                </span>
+              )}
+            </div>
             {grabado.trazos.length > 0 && (
               <div className="mt-2 flex items-center gap-3">
                 <svg viewBox="-0.03 -0.03 1.06 1.06" preserveAspectRatio="none" className="h-20 w-40 rounded-[8px] border border-[#E7E4DC] bg-[#FFFFFF]" aria-label="Dibujo que se va a grabar">

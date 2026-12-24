@@ -1,4 +1,5 @@
 import { correoRequisitos, ligaWhatsapp, pasoAtorado, tocaConfirmar, tocaRequisitos } from "../alta-recordatorios"
+import { TERMINOS_VERSION } from "../requisitos-vendedor"
 
 const base = { id: "sel_1", name: "CORTA.MX", email: "contacto@corta.mx", status: "pending_approval", created_at: "2026-11-16T15:00:00Z", metadata: {} }
 
@@ -19,7 +20,11 @@ describe("recordatorios del alta de talleres", () => {
     expect(pasoAtorado(base, false)).toBe("no ha confirmado su correo")
     expect(pasoAtorado({ ...base, metadata: { correo_confirmado: true } }, false)).toBe("espera tu aprobación")
     expect(pasoAtorado({ ...base, status: "open", metadata: { correo_confirmado: true } }, false)).toBe("aprobado, sin productos")
-    expect(pasoAtorado({ ...base, status: "open", metadata: { correo_confirmado: true } }, true)).toBe("sin activar su cuenta (términos o tarjeta)")
+    expect(pasoAtorado({ ...base, status: "open", metadata: { correo_confirmado: true } }, true)).toBe("sin aceptar los términos")
+    const conTerminos = { ...base, status: "open", metadata: { correo_confirmado: true, terminos_version: TERMINOS_VERSION } }
+    expect(pasoAtorado(conTerminos, true)).toBe("puede mandar su primera propuesta sin tarjeta")
+    expect(pasoAtorado(conTerminos, true, true)).toBe("ya cotizó, falta su tarjeta para la siguiente")
+    expect(pasoAtorado({ ...conTerminos, metadata: { ...conTerminos.metadata, tarjeta_verificada_en: "2026-12-20" } }, true, true)).toBeNull()
     expect(pasoAtorado({ ...base, status: "open", metadata: { correo_confirmado: true, requisitos_exento: true } }, true)).toBeNull()
   })
   it("arma la liga de WhatsApp con lada de México", () => {
@@ -45,7 +50,18 @@ describe("recordatorios del alta de talleres", () => {
       expect(tocaRequisitos({ ...aprobado, metadata: { ...aprobado.metadata, requisitos_exento: true } }, ya)).toBeNull()
     })
     it("el correo dice exactamente qué falta", () => {
-      expect(correoRequisitos(aprobado, 0)).toContain("Términos para vendedores y verificar una tarjeta")
+      // Sin términos: sólo eso, la primera propuesta no pide tarjeta
+      expect(correoRequisitos(aprobado, 0).html).toContain("aceptar los Términos para vendedores.")
+      expect(correoRequisitos(aprobado, 0).html).toContain("su primera propuesta no pide tarjeta")
+      // Con términos: se le invita a cotizar
+      const conTerminos = { ...aprobado, metadata: { ...aprobado.metadata, terminos_version: TERMINOS_VERSION } }
+      expect(correoRequisitos(conTerminos, 0).asunto).toContain("ya pueden mandar su primera cotización")
+      expect(correoRequisitos(conTerminos, 0).html).toContain("/solicitudes")
+      expect(correoRequisitos(conTerminos, 0).html).not.toContain("verificar una tarjeta")
+      // Ya cotizó: la tarjeta, para la siguiente
+      expect(correoRequisitos(conTerminos, 0, true).asunto).toContain("seguir cotizando")
+      expect(correoRequisitos(conTerminos, 0, true).html).toContain("les falta verificar una tarjeta de débito o crédito.")
+      expect(correoRequisitos(aprobado, 0, true).html).toContain("Términos para vendedores y verificar una tarjeta")
     })
   })
 })

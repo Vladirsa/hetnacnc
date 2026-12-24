@@ -24,7 +24,11 @@ import { type Abertura, COCINA_INICIO, HABITACION_INICIO, type Modulo, type Opci
 import { GABINETE_INICIO, type OpcionesGabinete, gabinete } from "@/lib/generador/gabinete"
 import { type DisenoFrente, type Tirador, type TableroC, type TipoComponente, agregarComponente, esEstructura, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import { disenarTablerosDesdeImagen, mandarAlCotizador, permisoPresupuesto } from "@/lib/muebles/acciones"
-import { type TipoNuevo, agregar, duplicar, mover, quitar } from "@/lib/generador/editorTableros"
+import { type Eje, type TipoNuevo, agregar, duplicar, ejeDelgado, mover, quitar } from "@/lib/generador/editorTableros"
+import { type Jalon, deltaDeMedida, despuesDeJalar, medidaJalada } from "@/lib/generador/jalon"
+import { lugarDeGrupo, tiposDePiezas } from "@/lib/generador/tiposModelo"
+import { pegar, textoPegado } from "@/lib/generador/imanes"
+import { cuantasSiguen, empujarConVecinas, limitar, vecinas } from "@/lib/generador/vecinas"
 import { claveDiseno, piezasTendidas, reducirImagen } from "../GeneradorEnsamble"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "../PanelCuenta"
@@ -34,15 +38,16 @@ import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import type { AmbienteVista, ColocacionVista, VistaEstandar } from "../Mueble3D"
 import { useFresas } from "../SelectorFresa"
 
+import type { PestanaCel } from "./Celular"
 import { type DisenoInicial, EJEMPLO, type Pt, TABLERO, bajarArchivo, nombreArchivo, useGuardado } from "./base"
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
 // claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
-export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }
+export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }
 
-export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar, claveAlias, alClave }: PropsEditor) {
+export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave }: PropsEditor) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -120,13 +125,13 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const [modeloSel, setModeloSel] = useState<string | null>(null)
   // Filtros de la biblioteca (dic 2026, Vlado: "ese costado está muy extenso"):
   // un grupo a la vez (o todos) y búsqueda por nombre
-  const [grupoBib, setGrupoBib] = useState<string>("Bajos")
+  const [grupoBib, setGrupoBib] = useState<string>("cocina")
   const [buscarBib, setBuscarBib] = useState("")
   const [medModelo, setMedModelo] = useState({ ancho: "", alto: "", fondo: "" })
   const modelos = useMemo(() => (enfoque === "cocina" ? MODELOS_COCINA.map((x) => ({ ...x, svg: miniaturaSVG(gabinete(opcionesModelo(x, x.medidas, 18)).tableros, 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })) : []), [enfoque])
   const modeloActual = MODELOS_COCINA.find((x) => x.id === modeloSel) || null
   // miniaturas del catálogo (una vez)
-  const catalogo = useMemo(() => CATALOGO.filter((c) => c.categoria !== "Cocina").map((c) => ({ ...c, svg: miniaturaSVG(c.generar(18), 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })), [])
+  const catalogo = useMemo(() => CATALOGO.filter((c) => c.categoria !== "Cocina").map((c) => ({ ...c, tipos: tiposDePiezas(c.generar(18)), svg: miniaturaSVG(c.generar(18), 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })), [])
   const [gab, setGab] = useState<Omit<OpcionesGabinete, "grosor" | "gFrente">>(GABINETE_INICIO.bajo)
   const [gabTxt, setGabTxt] = useState<Record<string, string>>({})
   const campoGab = (k: "ancho" | "alto" | "fondo" | "zoclo" | "zocloRemetido" | "repisas" | "cajones") => ({
@@ -297,14 +302,64 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   // mover la pieza elegida sobre un eje (0 = izq/der, 1 = frente/atrás, 2 = arriba/abajo)
   // la pieza se sigue por su nombre: si al moverla queda suelta, la lista cambia de orden
   const nombreMovido = useRef<string | null>(null)
+  // celular: qué pestaña se ve debajo del 3D (Celular.tsx)
+  const [pestanaCel, setPestanaCel] = useState<PestanaCel>(sinBiblioteca ? "fabricar" : enfoque === "imagen" && !inicial ? "muebles" : "editar")
+  // computadora: se empieza por escoger el mueble (en el celular, por editar el que ya está a la vista)
+  useEffect(() => {
+    if (!sinBiblioteca && (bibliotecaPrimero || !inicial) && window.matchMedia("(min-width: 1024px)").matches) setPestanaCel("muebles")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const [siguenG, setSiguenG] = useGuardado<{ on: boolean }>("hetna-muebles-vecinas", { on: true })
+  const siguen = siguenG.on !== false
+  const setSiguen = (v: boolean) => setSiguenG(() => ({ on: v }))
   const moverSel = useCallback(
     (eje: number, d: number, juntar = false) => {
       if (sel === null) return
       nombreMovido.current = m.tablerosFinales[sel]?.nombre ?? null
-      aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]), undefined, juntar)
+      const t = m.tablerosFinales[sel]
+      if (siguen && t && ejeDelgado(t) === eje) aplicar((ts) => empujarConVecinas(ts, sel, d), undefined, juntar)
+      else aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]), undefined, juntar)
     },
-    [sel, aplicar, m],
+    [sel, aplicar, m, siguen],
   )
+  const [jalon, setJalon] = useState<(Jalon & { tras: TableroC[]; vez: number }) | null>(null)
+  // jalar una cara en el 3D: la cara grande mueve el tablero (con lo que le llega), la orilla lo estira
+  const jalar = (i: number, eje: Eje, lado: 0 | 1, delta: number) => {
+    const t = m.tablerosFinales[i]
+    if (!t) return
+    nombreMovido.current = t.nombre
+    const j: Jalon = { antes: base(), i, eje, lado, completa: ejeDelgado(t) === eje, siguen }
+    const tras = despuesDeJalar(j, delta)
+    aplicar(() => tras)
+    setJalon(tras === j.antes ? null : { ...j, tras, vez: (jalon?.vez || 0) + 1 })
+  }
+  // recién jalada, se puede escribir la medida exacta: se rehace desde antes del jalón, en el mismo
+  // paso de «Deshacer». Si ya cambió otra cosa, el cuadro se quita.
+  const jalado = jalon && jalon.tras === tableros ? { ...medidaJalada(jalon, jalon.tras), completa: jalon.completa, eje: jalon.eje, vez: jalon.vez } : null
+  const corregirJalon = (texto: string): boolean => {
+    if (!jalon || jalon.tras !== tableros) return false
+    const delta = deltaDeMedida(jalon, texto)
+    if (delta === null) return false
+    const tras = despuesDeJalar(jalon, delta)
+    if (tras === jalon.antes) return false
+    nombreMovido.current = tras[jalon.i]?.nombre ?? null
+    aplicar(() => tras, undefined, true)
+    setJalon({ ...jalon, tras, vez: jalon.vez + 1 })
+    return true
+  }
+  const cerrarJalon = () => setJalon(null)
+  const cuadroMedida = useRef<HTMLInputElement>(null)
+  // mientras se jala: si queda casi pegada, al ras o al centro se acomoda sola (iman = mm de alcance,
+  // 0 sin imán); luego, cuánto se puede de verdad y cuántas piezas van con ella
+  const alJalar = (i: number, eje: Eje, lado: 0 | 1, delta: number, iman: number) => {
+    const ts = m.tablerosFinales, t = ts[i]
+    const lleva = siguen && !!t && ejeDelgado(t) === eje
+    const v = lleva ? vecinas(ts, i) : []
+    const p = pegar(ts, i, eje, lado, delta, iman, v.map((x) => x.i))
+    const d = p ? p.delta : delta
+    const real = lleva ? limitar(ts, i, d, v) : d
+    return { delta: real, siguen: cuantasSiguen(ts, i, v), pegada: p && real === d ? textoPegado(p) : undefined }
+  }
   useEffect(() => {
     const n = nombreMovido.current
     if (n === null) return
@@ -331,6 +386,12 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
       // las flechas vuelven a mover la página. Y sólo si el foco está en el visor (o en ningún lado).
       const visor = marca3D.current?.parentElement
       const enVisor = !!visor && (!t || t === document.body || visor.contains(t))
+      // recién jalada una pieza: escribir un número va directo al cuadro de medida
+      if (/^[\d.-]$/.test(e.key) && enVisor && cuadroMedida.current && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        cuadroMedida.current.focus()
+        cuadroMedida.current.select()
+        return // la tecla cae en el cuadro, que ya tiene el foco
+      }
       // flechas: mover la pieza elegida 10 mm (Shift = 1 mm); Alt + ↑/↓ = hacia atrás / al frente
       const flecha = ({ ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [e.altKey ? 1 : 2, 1], ArrowDown: [e.altKey ? 1 : 2, -1] } as Record<string, number[]>)[e.key]
       const altLado = e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") // Alt+← es «atrás» del navegador
@@ -778,12 +839,12 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     const m = MODELOS_COCINA.find((x) => x.id === id)
     if (!m) return
     setModeloSel(m.id)
-    setGrupoBib(m.grupo)
+    setGrupoBib(lugarDeGrupo(m.grupo))
     setMedModelo({ ancho: String(m.medidas.ancho), alto: String(m.medidas.alto), fondo: String(m.medidas.fondo) })
     abrirModelo(m, m.medidas)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enfoque])
 
-  return { abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, revisandoPresu, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, verPresupuesto, vetaDe, vista, vistaInicial, whatsCliente }
+  return { pestanaCel, setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, revisandoPresu, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, verPresupuesto, vetaDe, vista, vistaInicial, whatsCliente }
 }
 export type EditorMueble = ReturnType<typeof useEditorMueble>

@@ -11,6 +11,8 @@
 //
 // Sin los dos, el taller no puede publicar productos, ofertas, cursos, libros
 // ni mandar propuestas de licitación (api/vendor/hetna-alta/middlewares.ts).
+// Excepciones: publicar productos sólo pide los términos, y la primera
+// propuesta de cada taller no pide tarjeta (lib/primera-propuesta.ts).
 // Las cuentas de la casa (HETNA) y las que el administrador marque con
 // metadata.requisitos_exento = true no los necesitan.
 //

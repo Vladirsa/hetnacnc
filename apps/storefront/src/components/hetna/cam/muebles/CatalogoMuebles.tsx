@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { materialDe } from "@/lib/generador/componentes"
+import { TIPOS_MODELO } from "@/lib/generador/tiposModelo"
 import { type Entrada, type Filtro, filtrar, filtroPara } from "@/lib/muebles/catalogo"
 import { CATEGORIAS, PLANTILLAS, plantillaDe } from "@/lib/muebles/estudio"
 
@@ -32,6 +33,11 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
   const buscando = !!texto.trim()
   const lista = useMemo(() => filtrar({ ...filtro, texto }, t), [filtro, texto, t])
   const tipos = filtro.lugar ? PLANTILLAS.filter((p) => p.categoria === filtro.lugar) : []
+  // los filtros de forma que sí tienen muebles en ese lugar
+  const formas = useMemo(() => {
+    const hay = new Set(filtrar({ lugar: filtro.lugar, tipo: null }).flatMap((x) => x.formas))
+    return TIPOS_MODELO.filter((x) => hay.has(x.id))
+  }, [filtro.lugar])
   const cual = (x: Entrada) => plantilla === x.plantilla && nombre === x.nombre
   const fila = "-mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
   return (
@@ -48,7 +54,7 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
         <>
           <div role="tablist" aria-label={t("Categorías")} className={fila}>
             {[{ id: null, nombre: "Todos" }, ...CATEGORIAS].map((c) => (
-              <button key={c.id || "todos"} type="button" role="tab" aria-selected={filtro.lugar === c.id} onClick={() => setFiltro({ lugar: c.id, tipo: null })} className={`${ficha(filtro.lugar === c.id)} rounded-full`}>
+              <button key={c.id || "todos"} type="button" role="tab" aria-selected={filtro.lugar === c.id} onClick={() => setFiltro({ lugar: c.id, tipo: null, forma: null })} className={`${ficha(filtro.lugar === c.id)} rounded-full`}>
                 <T>{c.nombre}</T>
               </button>
             ))}
@@ -58,11 +64,20 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
               {tipos.map((p) => {
                 const activo = filtro.tipo === p.id
                 return (
-                  <button key={p.id} type="button" aria-pressed={activo} onClick={() => setFiltro((f) => ({ ...f, tipo: activo ? null : p.id }))} className={`${ficha(activo)} rounded-[7px]`}>
+                  <button key={p.id} type="button" aria-pressed={activo} onClick={() => setFiltro((f) => ({ ...f, tipo: activo ? null : p.id, forma: null }))} className={`${ficha(activo)} rounded-[7px]`}>
                     <T>{p.nombre}</T>
                   </button>
                 )
               })}
+            </div>
+          )}
+          {formas.length > 1 && (
+            <div role="group" aria-label={t("Cómo es el mueble")} data-testid="filtro-forma" className={`${fila} border-t border-white/[0.08] pt-2`}>
+              {[{ id: null, nombre: "Todos" }, ...formas].map((x) => (
+                <button key={x.id || "todos"} type="button" aria-pressed={(filtro.forma ?? null) === x.id} onClick={() => setFiltro((f) => ({ ...f, tipo: x.id ? null : f.tipo, forma: x.id }))} className={`${ficha((filtro.forma ?? null) === x.id)} rounded-full`}>
+                  <T>{x.nombre}</T>
+                </button>
+              ))}
             </div>
           )}
         </>
@@ -97,7 +112,7 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
         </div>
       ) : (
         <p className="m-0 text-[12px] leading-snug text-white/55">
-          <T>No hay un mueble con ese nombre. Prueba con otra palabra o descríbelo en «Diseña con IA».</T>
+          <T>{buscando ? "No hay un mueble con ese nombre. Prueba con otra palabra o descríbelo en «Diseña con IA»." : "Ningún mueble cumple esos filtros. Quita uno."}</T>
         </p>
       )}
     </section>

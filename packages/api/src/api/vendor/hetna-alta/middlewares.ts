@@ -7,11 +7,15 @@ import type {
   MiddlewareRoute,
 } from "@medusajs/framework/http"
 
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
 import { motivoParaNoPublicar, servicioTalleres } from "../../../lib/alta-taller"
+import { primeraPropuestaLibre } from "../../../lib/primera-propuesta"
 import { motivoRequisitos } from "../../../lib/requisitos-vendedor"
 
 // Para publicar productos sólo se piden los términos; la tarjeta, para cotizar
-// licitaciones y para cobrar (admin/hetna-saldos/pagar).
+// licitaciones desde la segunda propuesta (lib/primera-propuesta.ts) y para
+// cobrar (admin/hetna-saldos/pagar).
 const exigirTallerAprobado = (opc: { tarjeta: boolean }) => async (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
   const r = req as unknown as { seller_context?: { seller_id?: string }; session?: { seller_id?: string } }
   const sellerId = r.seller_context?.seller_id || req.get("x-seller-id") || r.session?.seller_id
@@ -25,7 +29,14 @@ const exigirTallerAprobado = (opc: { tarjeta: boolean }) => async (req: MedusaRe
   const mensaje = motivoParaNoPublicar(taller)
   if (mensaje) return res.status(403).json({ type: "not_allowed", message: mensaje, codigo: "taller_no_aprobado" })
   // Requisitos (4 nov 2026): términos vigentes y, según la ruta, tarjeta verificada
-  const falta = motivoRequisitos(taller, { tarjeta: opc.tarjeta })
+  let falta = motivoRequisitos(taller, opc.tarjeta ? { para: "mandar otra propuesta" } : { tarjeta: false })
+  if (falta && opc.tarjeta) {
+    const solicitud = /\/hetna-solicitudes\/([^/?#]+)\/propuesta/.exec(req.originalUrl || "")?.[1]
+    const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    if (await primeraPropuestaLibre(knex, sellerId, solicitud)) {
+      falta = motivoRequisitos(taller, { tarjeta: false, para: "mandar tu propuesta" })
+    }
+  }
   if (falta) return res.status(403).json({ type: "not_allowed", message: falta, codigo: "requisitos_pendientes" })
   next()
 }

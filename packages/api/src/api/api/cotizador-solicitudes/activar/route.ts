@@ -10,7 +10,7 @@ import { createSellerAccountWorkflow } from "@mercurjs/core/workflows"
 import { MercurModules } from "@mercurjs/types"
 
 import { mandarConfirmacion } from "../../../../lib/alta-taller"
-import { cuentaDe, datosAlta, mandarVincular, usuarioLigado } from "../../../../lib/cotizador-activar"
+import { cuentaDe, cuentaParaCotizar, datosAlta, mandarVincular, usuarioLigado } from "../../../../lib/cotizador-activar"
 import { ErrorSuscripcion } from "../../../../lib/cotizador-suscripciones"
 import { LIGA_ALTA_TALLER, sellerDeCorreos, tallerApp } from "../../../../lib/cotizador-solicitudes"
 import { crearCuentaTaller } from "../../../../lib/cuenta-taller"
@@ -83,5 +83,5 @@ export const POST = (req: MedusaRequest, res: MedusaResponse) =>
       })
       seller = (await sellerDeCorreos(knex, [correo])) || seller
     }
-    return { cuenta: cuentaDe(seller, usuarioId, correo) }
+    return { cuenta: await cuentaParaCotizar(knex, seller, usuarioId, correo) }
   })

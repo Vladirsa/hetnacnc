@@ -11,6 +11,7 @@ import { registrarTaller } from "@/lib/talleres/registro"
 import { nuevoEventoRegistro, trackRegistroTaller } from "@/lib/analytics/events"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { leerOrigen } from "@/lib/hetna/origen-visita"
+import { folioValido, panelConTrabajo } from "@/lib/trabajos/folio"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 
 // Registro para unirse a la red de talleres. No es la cuenta del panel (ésa se
@@ -124,8 +125,11 @@ export default function FormRegistroTaller() {
   // se llena lo que ya sabemos de la empresa, sin pisar lo que la persona escribió.
   // Va después de useFormularioDomGuardado para correr cuando ya restauró lo guardado.
   const [reclamo, setReclamo] = useState("")
+  // Viene de la ficha de un trabajo abierto (?trabajo=HET-000NN): al terminar se le lleva a cotizarlo
+  const [folioTrabajo, setFolioTrabajo] = useState("")
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
+    setFolioTrabajo(folioValido(q.get("trabajo")))
     if (!q.get("perfil")) return
     const f = formRef.current
     const poner = (campo: string, valor: string | null) => {
@@ -211,11 +215,17 @@ export default function FormRegistroTaller() {
       sitio_web: v("sitio_web"),
       // Reclamar un perfil del directorio da 14 días del plan Pro (lib/prueba-reclamo.ts del backend)
       perfil: new URLSearchParams(window.location.search).get("perfil") || undefined,
+      trabajo: folioTrabajo || undefined,
+      acepta_terminos: fd.get("acepta_terminos") === "on",
     })
     if (r.ok) {
       guardadoElegidos.borrar()
       guardadoDom.borrar()
       if (rastreo) trackRegistroTaller(eventoId, fabrica ? servicios : vende)
+      if (r.terminos) {
+        // La entrada del panel (mismo dominio) trae la casilla ya marcada: es la misma aceptación
+        try { localStorage.setItem("hetna_terminos_aceptados", r.terminos) } catch { /* sin almacenamiento: la marca allá */ }
+      }
       setPanel(r.panel)
       setCuenta(r.cuenta)
       setCorreo(v("email").toLowerCase())
@@ -251,7 +261,12 @@ export default function FormRegistroTaller() {
             panel de talleres con el mismo correo y completa tu perfil. Con eso empiezas a recibir solicitudes.</T>
           </p>
         )}
-        <a href={panel} className="mt-5 inline-flex rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110">
+        {folioTrabajo && fabrica && (
+          <p className="mx-auto mt-4 max-w-md rounded-xl border border-[#C2560A] bg-[#FDEEE1] px-4 py-3 text-sm text-[#40403A]">
+            <T>El trabajo que viste te espera en «Solicitudes» de tu panel:</T> <b className="text-[#142033]">{folioTrabajo}</b>
+          </p>
+        )}
+        <a href={folioTrabajo && fabrica ? panelConTrabajo(panel, folioTrabajo) : panel} className="mt-5 inline-flex rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110">
           <T>{lista ? "Entrar a mi panel" : "Crear mi cuenta de taller"}</T>
         </a>
         <p className="mt-3 text-xs text-[#6B675C]">

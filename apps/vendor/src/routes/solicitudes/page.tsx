@@ -1,7 +1,10 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
 import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
+import { leerRequisitos } from "../../lib/requisitos"
+import { borrarBorrador, guardarBorrador, guardarTrabajo, leerBorrador, marcarLlevado, olvidarTrabajo } from "../../lib/trabajo-pendiente"
 import { useEffect, useId, useState } from "react"
+import { Link } from "react-router-dom"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 const Icono = (props) => (
@@ -1202,6 +1205,78 @@ function DesglosePropuesta({ f, set, pidio }) {
   )
 }
 
+// Lo que le falta al taller para que su propuesta salga (correo, términos y
+// tarjeta). Se dice ANTES de que escriba; antes sólo salía un error al enviar.
+function FaltaParaCotizar({ sol }) {
+  const [falta, setFalta] = useState(null)
+  const [nota, setNota] = useState("")
+  const [enviando, setEnviando] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    Promise.all([
+      fetch("/vendor/hetna-alta", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      leerRequisitos().catch(() => null),
+    ]).then(([alta, req]) => {
+      if (!vivo) return
+      // Ya puede cotizar: la próxima vez que entre no hay que traerlo aquí
+      if (alta?.puede_publicar && req?.puede_cotizar) olvidarTrabajo()
+      setFalta({
+        correo: Boolean(alta && !alta.puede_publicar && !alta.correo_confirmado),
+        revision: Boolean(alta && !alta.puede_publicar && alta.correo_confirmado),
+        cual: alta?.correo || "",
+        terminos: Boolean(req && !req.exento && !req.terminos.ok),
+        // La primera propuesta no pide tarjeta (packages/api/src/lib/primera-propuesta.ts)
+        tarjeta: Boolean(req && !req.exento && !req.tarjeta.ok && !req.primera_propuesta),
+        primera: Boolean(req && !req.exento && !req.tarjeta.ok && req.primera_propuesta),
+        sinCosto: Boolean(req?.metodos?.stripe),
+      })
+    })
+    return () => {
+      vivo = false
+    }
+  }, [])
+  if (!falta) return null
+  const primera = falta.primera && <T>Tu primera propuesta no pide tarjeta. La verificas después, para mandar la siguiente.</T>
+  if (!(falta.correo || falta.revision || falta.terminos || falta.tarjeta))
+    return primera ? <p role="status" style={{ background: "#EAF6EC", borderRadius: 12, padding: "10px 14px", margin: "0 0 14px", fontSize: 13.5, color: "#1E5B2E" }}>✅ {primera}</p> : null
+
+  const reenviar = async () => {
+    setEnviando(true)
+    try {
+      const r = await fetch("/vendor/hetna-alta/reenviar", { method: "POST", credentials: "include" })
+      const d = await r.json().catch(() => ({}))
+      setNota(!r.ok ? d.message || "No se pudo mandar el correo." : d.ya ? "Tu correo ya está confirmado. Recarga la página." : "Listo, te mandamos otra liga. Revisa también spam.")
+    } catch {
+      setNota("No se pudo mandar el correo.")
+    } finally {
+      setEnviando(false)
+    }
+  }
+  const punto = { margin: "8px 0 0", fontSize: 13.5, lineHeight: 1.45, color: "#40403A" }
+  return (
+    <div role="status" style={{ background: "#FFF6DB", border: "1px solid #F0D58A", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
+      <p style={{ margin: 0, fontSize: 14, fontWeight: 800, color: "#8A5A00" }}><T>Antes de enviar tu precio falta:</T></p>
+      {falta.correo && (
+        <div style={punto}>
+          ✉️ <T>Confirmar tu correo con la liga que te mandamos a</T> <b style={{ overflowWrap: "anywhere" }}>{falta.cual}</b>.{" "}
+          <button type="button" style={{ ...S.btn2, padding: "4px 10px", fontSize: 12 }} disabled={enviando} onClick={reenviar}><T>{enviando ? "Enviando..." : "Reenviar la liga"}</T></button>
+          {nota && <span style={{ display: "block", marginTop: 4 }}><T>{nota}</T></span>}
+        </div>
+      )}
+      {falta.revision && <p style={punto}>🕒 <T>Que HETNA apruebe tu tienda. Te avisamos por correo.</T></p>}
+      {(falta.terminos || falta.tarjeta) && (
+        <div style={punto}>
+          {falta.tarjeta ? "💳" : "📄"} <T>{falta.terminos && falta.tarjeta ? "Aceptar los términos y verificar una tarjeta" : falta.terminos ? "Aceptar los términos" : "Verificar una tarjeta"}</T>
+          {falta.tarjeta && <> <T>{falta.sinCosto ? "(sin costo)" : "(cargo de $10 que se devuelve)"}</T></>}.{" "}
+          <Link to="/requisitos" onClick={() => guardarTrabajo(sol.folio || sol.id)} style={{ ...S.btn2, display: "inline-block", padding: "4px 10px", fontSize: 12, textDecoration: "none" }}><T>Hacerlo ahora</T></Link>
+        </div>
+      )}
+      {primera && <p style={punto}>✅ {primera}</p>}
+      <p style={{ margin: "10px 0 0", fontSize: 12.5, color: "#6B675C" }}><T>Puedes ir llenando tu propuesta: lo que escribas se guarda aquí y al terminar te regresamos a este trabajo.</T></p>
+    </div>
+  )
+}
+
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
   const base = p ? null : leerBase()
@@ -1216,7 +1291,13 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     observaciones: p?.observaciones ?? "",
     motivo_cambio: "",
     desglose: p?.desglose ?? {},
+    // Lo que ya había escrito antes de ir a activar su cuenta (lib/trabajo-pendiente.ts)
+    ...(p ? {} : leerBorrador(sol.id) || {}),
   })
+  const [tocado, setTocado] = useState(false)
+  useEffect(() => {
+    if (!p && tocado) guardarBorrador(sol.id, f)
+  }, [f, tocado])
   const pidioPartes = /Cotízame también/i.test(sol.trabajo?.descripcion || "")
   const [adjuntos, setAdjuntos] = useState(p?.adjuntos || [])
   const [subiendo, setSubiendo] = useState(false)
@@ -1250,10 +1331,10 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const directo = cobroTaller && (cobroTaller.mercadopago || cobroTaller.paypal)
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+  const set = (k, v) => { setTocado(true); setF((x) => ({ ...x, [k]: v })) }
   // Al escribir los días, la fecha de entrega se calcula sola (si no la cambió a mano)
   const [fechaAMano, setFechaAMano] = useState(Boolean(p?.fecha_entrega))
-  const setDias = (v) => setF((x) => ({ ...x, dias: v, ...(fechaAMano ? {} : { fecha_entrega: fechaDesdeDias(v) }) }))
+  const setDias = (v) => { setTocado(true); setF((x) => ({ ...x, dias: v, ...(fechaAMano ? {} : { fecha_entrega: fechaDesdeDias(v) }) })) }
 
   const enviar = async () => {
     setEnviando(true)
@@ -1267,12 +1348,14 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         body: JSON.stringify({ ...f, anticipo_pct: directo ? f.anticipo_pct : 100, desglose: sumaDesglose(f.desglose) > 0 ? f.desglose : null }),
       })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(d.message || String(r.status))
+      if (!r.ok) throw Object.assign(new Error(d.message || String(r.status)), { activar: d.codigo === "requisitos_pendientes" })
       guardarBase(f)
+      borrarBorrador(sol.id)
+      olvidarTrabajo()
       setMsg({ ok: true, t: d.actualizada ? "Propuesta actualizada." : "Propuesta enviada. Le avisamos al cliente." })
       alGuardar()
     } catch (e) {
-      setMsg({ ok: false, t: e.message })
+      setMsg({ ok: false, t: e.message, activar: e.activar })
     } finally {
       setEnviando(false)
     }
@@ -1280,6 +1363,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
 
   return (
     <div style={{ marginTop: 14, borderTop: "1px solid #E7E4DC", paddingTop: 14 }}>
+      {!p && <FaltaParaCotizar sol={sol} />}
       {base && (base.garantia || base.condiciones_pago) && (
         <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "#17633A", background: "#EEF7F0", padding: "8px 10px", borderRadius: 8 }}>
           <T>Pusimos tu garantía y condiciones de pago de tu última propuesta. Sólo escribe precio y días; revisa lo demás.</T>
@@ -1392,6 +1476,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
           <T>{enviando ? "Enviando..." : p ? "Actualizar propuesta" : "Enviar propuesta"}</T>
         </button>
         {msg && <span style={{ fontSize: 14, color: msg.ok ? "#1E7B3A" : "#B3261E" }}><T>{msg.t}</T></span>}
+        {msg?.activar && <Link to="/requisitos" onClick={() => guardarTrabajo(sol.folio || sol.id)} style={{ ...S.btn2, textDecoration: "none" }}><T>Activar mi cuenta</T></Link>}
       </div>
     </div>
   )
@@ -1502,7 +1587,11 @@ export default function SolicitudesPage() {
       const u = new URL(window.location.href)
       const id = u.searchParams.get("cotizar")
       if (!id) return
-      if (lista.some((s) => s.id === id && s.estado === "abierta")) setAbierta(id)
+      // También por folio (HET-000NN): así llega quien se registró desde la ficha pública del trabajo
+      const sol = lista.find((s) => (s.id === id || s.folio === id) && s.estado === "abierta")
+      if (sol) setAbierta(sol.id)
+      else olvidarTrabajo() // ya cerró o no es para este taller: no insistir
+      marcarLlevado()
       u.searchParams.delete("cotizar")
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash)
     } catch {
@@ -1741,7 +1830,7 @@ export default function SolicitudesPage() {
 
             {s.estado === "abierta" && !descartada(s) && (
               noPuedo === s.id ? (
-                <FormNoPuedo sol={s} alGuardar={() => { cargar(); setNoPuedo(null) }} alCancelar={() => setNoPuedo(null)} />
+                <FormNoPuedo sol={s} alGuardar={() => { olvidarTrabajo(); cargar(); setNoPuedo(null) }} alCancelar={() => setNoPuedo(null)} />
               ) : (
                 <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
                   <button type="button" style={p ? S.btn2 : S.btn} onClick={() => { setNoPuedo(null); setAbierta(s.id) }}>

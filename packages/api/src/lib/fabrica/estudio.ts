@@ -47,7 +47,7 @@ const MODELO_IMAGEN = () => process.env.ESTUDIO_MODELO_IMAGEN || "fal-ai/flux-pr
 // H3 Max completo (23 nov 2026): más detalle en humo, chispas y metal que Turbo, al doble de precio por segundo (US$0.0375 vs 0.01875)
 const MODELO_VIDEO = () => process.env.ESTUDIO_MODELO_VIDEO || "minimax/h3-max/image-to-video"
 const USD_IMAGEN = 0.04
-const USD_VIDEO_SEG = 0.0375 // H3 Max (Turbo era 0.01875)
+const USD_VIDEO_SEG = 0.05 // H3 Max: tarifa base de fal por segundo (23 dic 2026)
 
 // ---------------------------------------------------------------------
 // Fórmulas (de las guías de copywriting que dio el dueño)
@@ -178,11 +178,12 @@ const ESQUEMA = {
     escenas: {
       type: "array",
       items: {
-        type: "object", additionalProperties: false, required: ["narracion", "toma", "personajes"],
+        type: "object", additionalProperties: false, required: ["narracion", "toma", "personajes", "rotulo"],
         properties: {
           narracion: S("lo que dice la voz en esta escena: 5 a 12 palabras, una sola idea, frase corta y hablada"),
           toma: S("descripción VISUAL de la toma en inglés para la IA de video: qué se ve, acción, encuadre. Sin texto ni letreros en pantalla."),
           personajes: { type: "array", items: S("nombre exacto del personaje que aparece") },
+          rotulo: S("Casi siempre cadena vacía \"\": etiqueta de 1 a 3 palabras si esta escena abre una parte de la historia (El problema, La causa, La solución, Paso 1, El resultado, Consejo)"),
         },
       },
     },
@@ -191,9 +192,42 @@ const ESQUEMA = {
   },
 }
 
+// Rótulos del motor de diseño: los escribe el guionista en la misma llamada y se revisan al recibirlos
+export const REGLAS_ROTULO =
+  "Rótulos (campo «rotulo» de cada escena, opcional): una etiqueta de 1 a 3 palabras que se ve en pantalla cuando la escena ABRE una parte de la historia, por ejemplo «El problema», «La causa», «La solución», «Paso 1», «El resultado» o «Consejo». " +
+  "La mayoría de las escenas NO llevan rótulo: déjalo vacío. Máximo 3 rótulos por video. Nunca en la escena 1 (el gancho) ni en la última (la llamada a la acción). " +
+  "El rótulo debe corresponder a lo que dice esa escena. Sin precios, cifras, porcentajes, promesas, ofertas ni nombres de marca; el único número permitido es el del paso («Paso 1», «Paso 2»)."
+
+/** Deja en cada escena sólo el rótulo que pasa la revisión (motor-diseno.ts); sin rótulo, quita el campo. */
+export function conRotulos<T extends { rotulo?: unknown }>(escenas: T[]): T[] {
+  const r: string[] = require("./motor-diseno").limpiarRotulos(escenas)
+  return escenas.map((e, i) => { const { rotulo, ...x } = e as any; return (r[i] ? { ...x, rotulo: r[i] } : x) as T })
+}
+
 let ia: Anthropic | null = null
-export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean } = {}) {
+export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean; variantes?: number } = {}) {
   ia ??= new Anthropic()
+  // Tema y tipo de gancho del día según lo que ha funcionado (estudio-aprendizaje.ts); la novela sigue su historia
+  const A = require("./estudio-aprendizaje")
+  const nVar = Math.max(1, Math.min(A.MAX_VARIANTES, Number(o.variantes) || 1))
+  const hoy = tipo === "novela" ? null : await A.temaDelDia(knex, undefined, nVar).catch(() => null)
+  // Tres ganchos por video: las aperturas alternativas salen en la MISMA llamada que el guion
+  const extra: string[] = (hoy?.ganchos || []).slice(1, nVar)
+  const esquema = extra.length
+    ? {
+        ...ESQUEMA, required: [...ESQUEMA.required, "aperturas"],
+        properties: {
+          ...ESQUEMA.properties,
+          aperturas: {
+            type: "array",
+            items: {
+              type: "object", additionalProperties: false, required: ["estilo", "narracion", "pantalla"],
+              properties: { estilo: { type: "string", enum: extra }, narracion: S("lo que dice la voz en vez de la escena 1: 5 a 12 palabras, máximo 3 segundos"), pantalla: S("texto grande del primer segundo para esta apertura, máximo 6 palabras") },
+            },
+          },
+        },
+      }
+    : ESQUEMA
   const recientes = await knex(T_ESTUDIO).whereIn("estado", ["listo", "haciendo"]).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(30).select("tipo", "guion")
   const temas = recientes.map((r: any) => r.guion?.tema).filter(Boolean)
   const tomas = recientes.flatMap((r: any) => (r.guion?.escenas || []).map((e: any) => e.toma)).slice(0, 60)
@@ -227,6 +261,13 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     notas.length ? `Notas del analista de retención (aplícalas): ${notas.join(" | ")}` : "",
     ideas.tendencias.length ? `Videos que están pegando en YouTube (toma el ángulo o la idea, NO copies): ${ideas.tendencias.join("; ")}` : "",
     ideas.referencias.length ? `Videos que le gustan al dueño (inspírate en su estilo y ritmo): ${ideas.referencias.join("; ")}` : "",
+    hoy?.tema ? `El video de hoy trata de: ${A.TEMA_GUION[hoy.tema]}.` : "",
+    hoy?.gancho ? `Tipo de gancho de hoy: ${FORMULAS.ganchos[A.GANCHOS.indexOf(hoy.gancho)]}` : "",
+    o.real ? REGLAS_ROTULO : "",
+    extra.length
+      ? `Además, en «aperturas», escribe ${extra.length} ${extra.length > 1 ? "aperturas alternativas" : "apertura alternativa"} para la escena 1 del MISMO video, una por cada tipo de gancho: ${extra.map((e) => `${e} (${FORMULAS.ganchos[A.GANCHOS.indexOf(e)]})`).join("; ")}. ` +
+        "Cada apertura sustituye sólo a la escena 1: debe anunciar lo mismo que enseña el video y encadenar con la escena 2 tal como está escrita. No agregues cifras, precios, ofertas ni promesas que no estén en el resto del guion."
+      : "",
     "Escribe el guion de hoy.",
   ].filter(Boolean).join("\n")
   let g: any = null
@@ -234,7 +275,7 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
     const resp = await ia.beta.messages.create({
       ...modeloIA(process.env.IA_MODELO_ESTUDIO || undefined),
       max_tokens: 10000,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: esquema } },
       system: sistema,
       messages: [{ role: "user", content: usuario }],
     } as any)
@@ -248,6 +289,9 @@ export async function guionista(knex: any, tipo: "educativo" | "novela", o: { re
   if (!g) throw new Error("La IA entregó el guion incompleto dos veces.")
   g.escenas = (g.escenas || []).filter((e: any) => e.narracion && e.toma).slice(0, 7)
   if (g.escenas.length < 3) throw new Error("El guion salió con muy pocas escenas.")
+  g.escenas = conRotulos(g.escenas)
+  if (hoy?.tema) Object.assign(g, { tema_clip: hoy.tema, gancho_estilo: hoy.gancho, eleccion: hoy.modo })
+  g.aperturas = extra.length ? A.limpiarAperturas(g.aperturas, extra, g) : undefined
   return g
 }
 
@@ -348,32 +392,34 @@ export function cortesDe(d: number) {
   return Array.from({ length: n }, (_, k) => ({ desde: k * paso, hasta: k === n - 1 ? d : (k + 1) * paso }))
 }
 
-export async function armar(clips: string[], durs: number[], voz: string | string[] | null, musica: string | null, ass: string, dir: string) {
-  const fps = 30
+/** Logo de la marca (PNG) para la tarjeta final; null si no está en el servidor. */
+export function logoMarca() {
+  const f = path.resolve(carpetaFuentes(), "..", "marca", "logo-hetna.png")
+  if (!fs.existsSync(f)) return null
+  const b = fs.readFileSync(f)
+  const ancho = b.readUInt32BE(16), alto = b.readUInt32BE(20)
+  return ancho > 0 && alto > 0 ? { archivo: f, ancho, alto } : null
+}
+
+/** Filtro que pone el logo (sobre una tarjeta blanca) arriba de la CTA mientras dura la última escena. */
+export function filtroLogo(entrada: number, logo: { ancho: number; alto: number }, desde: number, hasta: number) {
+  const w = 620, h = Math.round((w * logo.alto) / logo.ancho / 2) * 2
+  return [
+    `color=c=white:s=${w + 80}x${h + 60}:r=30[lgf]`,
+    `[${entrada}:v]scale=${w}:${h},format=rgba[lgi]`,
+    `[lgf][lgi]overlay=40:30:shortest=1[lg]`,
+    `[va][lg]overlay=(W-w)/2:440:enable='between(t,${desde.toFixed(2)},${hasta.toFixed(2)})'[vout]`,
+  ]
+}
+
+/**
+ * Audio del video del Estudio: una pista de voz por escena (o una sola), y la música
+ * por debajo, que baja cuando hay voz. `idx` = número de la primera entrada de audio.
+ * Lo comparten el armado de siempre y el motor de diseño.
+ */
+export function audioArmado(voz: string | string[] | null, musica: string | null, durs: number[], idx: number) {
   const entradas: string[] = []
-  const filtros: string[] = []
-  // Ritmo de Short: cada escena se parte en cortes de ~2 s con encuadres distintos
-  // (plano, acercamiento fuerte, medio), como haría un editor; sin cuadros congelados.
-  const etiquetas: string[] = []
-  clips.forEach((c, i) => {
-    entradas.push("-i", c)
-    const tramos = cortesDe(durs[i])
-    filtros.push(`[${i}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=${fps},setsar=1,tpad=stop_mode=clone:stop_duration=6,format=yuv420p,split=${tramos.length}${tramos.map((_, k) => `[s${i}_${k}]`).join("")}`)
-    tramos.forEach((tr, k) => {
-      const z = ZOOMS[(i + k) % ZOOMS.length]
-      const w = Math.round(1080 * z), h = Math.round(1920 * z)
-      const x = Math.round((w - 1080) * (k % 2 ? 0.62 : 0.4)), y = Math.round((h - 1920) * 0.45)
-      filtros.push(`[s${i}_${k}]trim=${tr.desde.toFixed(2)}:${tr.hasta.toFixed(2)},setpts=PTS-STARTPTS,scale=${w}:${h}:flags=lanczos,crop=1080:1920:${x}:${y},setsar=1[c${i}_${k}]`)
-      etiquetas.push(`[c${i}_${k}]`)
-    })
-  })
-  filtros.push(`${etiquetas.join("")}concat=n=${etiquetas.length}:v=1:a=0[vb]`)
-  const assArchivo = path.join(dir, "subs.ass")
-  fs.writeFileSync(assArchivo, ass)
-  const esc = (x: string) => x.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")
-  filtros.push(`[vb]ass='${esc(assArchivo)}':fontsdir='${esc(carpetaFuentes())}'[vout]`)
   const total = durs.reduce((a, b) => a + b, 0)
-  let idx = clips.length
   const audio: string[] = []
   if (musica) {
     entradas.push("-stream_loop", "-1", "-i", musica)
@@ -397,10 +443,49 @@ export async function armar(clips: string[], durs: number[], voz: string | strin
   let mapa: string[] = []
   const hayVoz = Array.isArray(voz) ? voz.length > 0 : !!voz
   if (musica && hayVoz) {
-    audio.push(`[mus][voz]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musb]`, `[musb][voz]amix=inputs=2:duration=first:dropout_transition=0[aout]`)
+    // La voz se usa dos veces (para bajar la música y en la mezcla): hay que duplicarla,
+    // FFmpeg no deja conectar la misma salida a dos filtros
+    audio.push(`[voz]asplit=2[vzA][vzB]`, `[mus][vzA]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musb]`, `[musb][vzB]amix=inputs=2:duration=first:dropout_transition=0[aout]`)
     mapa = ["-map", "[aout]"]
   } else if (musica) mapa = ["-map", "[mus]"]
   else if (hayVoz) mapa = ["-map", "[voz]"]
+  return { entradas, filtros: audio, mapa }
+}
+
+export async function armar(clips: string[], durs: number[], voz: string | string[] | null, musica: string | null, ass: string, dir: string, tarjeta?: { desde: number; hasta: number } | null) {
+  const fps = 30
+  const entradas: string[] = []
+  const filtros: string[] = []
+  // Ritmo de Short: cada escena se parte en cortes de ~2 s con encuadres distintos
+  // (plano, acercamiento fuerte, medio), como haría un editor; sin cuadros congelados.
+  const etiquetas: string[] = []
+  clips.forEach((c, i) => {
+    entradas.push("-i", c)
+    const tramos = cortesDe(durs[i])
+    filtros.push(`[${i}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=${fps},setsar=1,tpad=stop_mode=clone:stop_duration=6,format=yuv420p,split=${tramos.length}${tramos.map((_, k) => `[s${i}_${k}]`).join("")}`)
+    tramos.forEach((tr, k) => {
+      const z = ZOOMS[(i + k) % ZOOMS.length]
+      const w = Math.round(1080 * z), h = Math.round(1920 * z)
+      const x = Math.round((w - 1080) * (k % 2 ? 0.62 : 0.4)), y = Math.round((h - 1920) * 0.45)
+      filtros.push(`[s${i}_${k}]trim=${tr.desde.toFixed(2)}:${tr.hasta.toFixed(2)},setpts=PTS-STARTPTS,scale=${w}:${h}:flags=lanczos,crop=1080:1920:${x}:${y},setsar=1[c${i}_${k}]`)
+      etiquetas.push(`[c${i}_${k}]`)
+    })
+  })
+  filtros.push(`${etiquetas.join("")}concat=n=${etiquetas.length}:v=1:a=0[vb]`)
+  const assArchivo = path.join(dir, "subs.ass")
+  fs.writeFileSync(assArchivo, ass)
+  const esc = (x: string) => x.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")
+  const logo = tarjeta ? logoMarca() : null
+  filtros.push(`[vb]ass='${esc(assArchivo)}':fontsdir='${esc(carpetaFuentes())}'[${logo ? "va" : "vout"}]`)
+  const total = durs.reduce((a, b) => a + b, 0)
+  let idx = clips.length
+  if (logo) {
+    entradas.push("-loop", "1", "-i", logo.archivo)
+    filtros.push(...filtroLogo(idx, logo, tarjeta!.desde, tarjeta!.hasta))
+    idx++
+  }
+  const { entradas: entAudio, filtros: audio, mapa } = audioArmado(voz, musica, durs, idx)
+  entradas.push(...entAudio)
   const salida = path.join(dir, "estudio.mp4")
   await correr([
     ...entradas, "-filter_complex", [...filtros, ...audio].join(";"), "-map", "[vout]", ...mapa,
@@ -421,7 +506,7 @@ export async function mejorHora(knex: any) {
   return h.length ? Number(h[0].hora) : 19
 }
 
-async function cuandoPublicar(knex: any) {
+export async function cuandoPublicar(knex: any) {
   const cfg = await leerConfig(knex)
   const hora = await mejorHora(knex)
   const zona = zonaDe("mx")
@@ -441,16 +526,33 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   const c = await cuandoPublicar(knex)
   const etiqueta = f.tipo === "novela" ? "\n\n(Historia ficticia: personajes y situaciones inventados para enseñar.)" : ""
   const tags = (g.hashtags || []).slice(0, 5).map((h: string) => `#${String(h).replace(/^#/, "").replace(/\s+/g, "")}`).join(" ")
+  // «Comenta GUIA y te la mando»: sólo en Instagram y Facebook, donde el lector de comentarios puede cumplirlo
+  const pide = await require("../social-palabras").ctaDeHoy(knex).catch(() => null)
+  const comenta = pide ? `\n\n💬 ${pide}` : ""
+  // Tres ganchos: cada red sale con el video de su variante y su gancho como primera línea.
+  // YouTube conserva el título SEO al inicio (esa primera línea es el título del video).
+  const A = require("./estudio-aprendizaje")
+  const variantes: any[] = (Array.isArray(g.variantes) ? g.variantes : []).filter((v: any) => v?.video_url && v.redes?.length)
+  const conVariantes = variantes.length > 1
+  const abre = (red: string) => {
+    const l = conVariantes ? String(A.varianteDeRed(variantes, red)?.linea || "").trim() : ""
+    return l ? `${l}\n\n` : ""
+  }
   const textos = {
     youtube: `${g.titulo_seo}\n${g.descripcion}${etiqueta}\n\n${tags}`,
-    facebook: `${g.titulo_seo}\n\n${g.descripcion}${etiqueta}`,
-    instagram: `${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}\n\n${tags}`,
+    facebook: `${abre("facebook")}${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
+    instagram: `${abre("instagram")}${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
-    tiktok: `${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
+    tiktok: `${abre("tiktok").trim() ? `${abre("tiktok").trim()} ` : ""}${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
+  // El primer medio es el video principal; los demás llevan las redes donde salen (social-hub.ts → publicar)
+  const medios = conVariantes
+    ? [{ url: f.video_url, tipo: "video" }, ...variantes.filter((v) => v.video_url !== f.video_url).map((v) => ({ url: v.video_url, tipo: "video", redes: v.redes }))]
+    : [{ url: f.video_url, tipo: "video" }]
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
-    textos, url: `${STORE_URL}/mx`, redes: ["youtube", "instagram", "tiktok", "facebook"], medios: [{ url: f.video_url, tipo: "video" }],
+    // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
+    textos, url: A.ligaVideo(f.id), redes: [...A.REDES_VIDEO], medios,
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })
@@ -570,7 +672,8 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
         const imagen = img?.images?.[0]?.url
         if (!imagen) throw new Error("La IA de imagen no regresó imagen")
         const seg = Math.min(10, Math.max(3, Math.ceil(durs[i] + 0.5)))
-        const r = await require("./video-wan").clipEscena(cfgVideo, { prompt: p.video, imagen }, async () => {
+        const W = require("./video-wan")
+        const r = await W.clipEscena(cfgVideo, { prompt: p.video, imagen }, async () => {
         let url: string | null = null
         if (motorHiggsfield()) {
           // Higgsfield (Seedance 2.5): se le pasa la imagen de arranque como archivo
@@ -578,13 +681,16 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
           await bajar(imagen, ini)
           url = await escenaHiggsfield(p.video, ini, Math.max(4, seg))
         } else {
-          const vid = await fal(MODELO_VIDEO(), { prompt: p.video, image_url: imagen, duration: seg, resolution: "1080P", prompt_expansion_mode: "balanced" }, 15)
+          const res = W.resolucionPara(MODELO_VIDEO())
+          const vid = await fal(MODELO_VIDEO(), { prompt: p.video, image_url: imagen, duration: seg, ...(res ? { resolution: res } : {}), prompt_expansion_mode: "balanced" }, 15)
           costo += seg * USD_VIDEO_SEG
           url = vid?.video?.url
         }
         return url
         }, logger)
         const url = r.url
+        // Lo que cobra fal por el clip de Wan también cuenta para el tope del día y del mes
+        if (r.modelo === "wan" && url) costo += W.usdClipWan()
         if (!url) throw new Error("La IA de video no regresó video")
         const archivo = path.join(dir, `c${i}.mp4`)
         await bajar(url, archivo)
@@ -599,7 +705,7 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
     const ultimo = t - durs[durs.length - 1]
     const ass = assEstudio(subs.slice(0, -1).concat([{ ...subs[subs.length - 1], fin: ultimo + 0.01 }]).filter((s) => s.fin > s.inicio), g.gancho_pantalla, { texto: g.cta, inicio: ultimo, fin: t })
     const musica = await musicaAlAzar(knex).catch(() => null)
-    const mp4 = await armar(clips, durs, vocesEscena.length ? vocesEscena : voz?.url || null, musica, ass, dir)
+    const mp4 = await armar(clips, durs, vocesEscena.length ? vocesEscena : voz?.url || null, musica, ass, dir, { desde: ultimo, hasta: t })
     const videoUrl = await subir(scope, `estudio-${id}.mp4`, "video/mp4", mp4)
     // Virality Predictor (si Higgsfield está activo): calificación antes de publicar
     if (motorHiggsfield()) {
@@ -655,7 +761,17 @@ export async function resumenEstudio(knex: any) {
   await asegurarEstudio(knex)
   const videos = await knex(T_ESTUDIO).orderBy("created_at", "desc").limit(10).select("id", "dia", "tipo", "estado", "costo_usd", "video_url", "post_id", "error", "guion")
   const mes = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).sum({ s: "costo_usd" }).first().catch(() => null)
+  // Medición por video y lo aprendido (estudio-aprendizaje.ts); si falla la lectura, el panel dice "sin datos"
+  const A = require("./estudio-aprendizaje")
+  const { videos: medidos, pubs } = await A.medicionCompleta(knex).catch(() => ({ videos: [], pubs: [] }))
   return {
+    aprendizaje: A.resumenAprendizaje(medidos),
+    aprendizaje_ganchos: A.resumenGanchos(pubs),
+    // Tres ganchos por video (clips reales): prendido salvo que se apague
+    tres_ganchos: (await leerEstudioCfg(knex)).tres_ganchos !== false,
+    // Motor de diseño del video del día (plantilla con animaciones): prendido salvo que se apague
+    motor_diseno: (await leerEstudioCfg(knex)).motor_diseno !== false,
+    plantillas: require("./motor-diseno").listaPlantillas(),
     listo: estudioRealListo(),
     especial_listo: estudioListo(),
     tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
@@ -678,6 +794,11 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo) })),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+      // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
+      ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
+      medicion: medidos.find((m: any) => m.id === v.id) || null,
+      variantes: A.variantesConMedicion(v.guion, pubs, v.id),
+    })),
   }
 }

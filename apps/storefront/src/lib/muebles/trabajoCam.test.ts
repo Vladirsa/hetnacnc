@@ -2,11 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { anchoDeRanura, operacionesDeCapas } from "@/lib/cam/operaciones-de-capas"
+import { anchoDeRanura, operacionesDeCapas, profundidadSegura } from "@/lib/cam/operaciones-de-capas"
 import { leerDXF } from "@/lib/generador/vectores"
 
 import { PLANTILLAS, acomodarMueble, armar, estadoDe } from "./estudio"
-import { MAX_OPS, fresaDeSeparacion, trabajoDeHoja } from "./trabajoCam"
+import { MAX_OPS, avisosDeHerrajes, fresaDeSeparacion, trabajoDeHoja } from "./trabajoCam"
 import { hojaParada, hojasDeDibujo, hojasParaCam, piezaParaCam } from "./hojasCam"
 
 const OP = { largo: 2440, ancho: 1220, separacion: 8.35, margen: 10, conVeta: false, etiquetas: true }
@@ -71,7 +71,12 @@ test("los barrenos pasados del confirmat van como barrenos, no como contornos co
 
 test("un dibujo cualquiera no se toca; una profundidad mayor que el tablero se topa", () => {
   assert.deepEqual(operacionesDeCapas(["corte", "0", "grabado"], 18).ops, [])
-  assert.equal(operacionesDeCapas(["BARRENO_D8_P30_ARRIBA"], 15).ops[0].profundidad, "15")
+  // un barreno CIEGO nunca traspasa: se queda a 2 mm del otro lado y avisa (P0 es el pasado a propósito)
+  const hondo = operacionesDeCapas(["BARRENO_D8_P30_ARRIBA"], 15)
+  assert.equal(hondo.ops[0].profundidad, "13")
+  assert.match(hondo.avisos[0], /traspasaría/)
+  assert.equal(operacionesDeCapas(["BARRENO_D7_P0_ARRIBA"], 15).ops[0].profundidad, "15")
+  assert.deepEqual(operacionesDeCapas(["BARRENO_D7_P0_ARRIBA"], 15).avisos, [])
   assert.equal(anchoDeRanura([{ capa: "RANURA_P8_ARRIBA", pts: [[0, 0], [500, 0], [500, 4], [0, 4]] }]), 4)
 })
 
@@ -100,4 +105,41 @@ test("del dibujo solo (Cuarto completo, Diseño libre) salen las mismas hojas qu
   }
   // sin acomodo no hay hojas que mandar
   assert.deepEqual(hojasDeDibujo([{ pts: [[0, 0], [10, 0], [10, 10]], cerrado: true, capa: "corte" }]), [])
+})
+
+test("revisión de herrajes: ningún barreno, cazoleta o ranura ciegos traspasa el tablero", () => {
+  assert.deepEqual(profundidadSegura(11, 18, "Barreno Ø8"), { profundidad: 11 })
+  assert.deepEqual(profundidadSegura(16, 18, "Barreno Ø8"), { profundidad: 16 }) // justo en el tope: quedan 2 mm
+  const fina = profundidadSegura(17, 18, "Barreno Ø8")
+  assert.equal(fina.profundidad, 16)
+  assert.match(fina.aviso!, /pared de 1 mm/)
+  // la cazoleta de 35 mm pide 12.5: en tablero de 12 traspasaría
+  const p = operacionesDeCapas(["corte", "BARRENO_D35_P12_5_ARRIBA", "RANURA_P8_ARRIBA", "BARRENO_D5_P12_ARRIBA"], 12, { deMueble: true })
+  const prof = Object.fromEntries(p.ops.map((o) => [o.capa, Number(o.profundidad)]))
+  assert.equal(prof["BARRENO_D35_P12_5_ARRIBA"], 10)
+  assert.equal(prof["BARRENO_D5_P12_ARRIBA"], 10)
+  assert.equal(prof["RANURA_P8_ARRIBA"], 8)
+  assert.equal(p.avisos.length, 2)
+  assert.ok(p.avisos.some((a) => a.startsWith("Cazoleta de bisagra Ø35")))
+  for (const o of p.ops) if (o.capa !== "corte") assert.ok(Number(o.profundidad) <= 12 - 2, o.capa)
+})
+
+test("en todos los muebles de catálogo, lo ciego deja al menos 2 mm de pared", () => {
+  for (const pl of PLANTILLAS) {
+    const { mueble, a } = de(pl.id)
+    for (const h of hojasParaCam(mueble, a)) {
+      const t = trabajoDeHoja(h, { nombre: "x", fresa: 6, parada: true })
+      for (const o of t.ops) {
+        const pasado = /_P0_/.test(o.capa) || o.capa === "corte"
+        if (!pasado) assert.ok(Number(o.profundidad) <= h.grosor - 2 + 1e-9, `${pl.id} · ${h.nombre} · ${o.capa}`)
+      }
+    }
+  }
+})
+
+test("el perfil de un mueble sale con piel de cebolla de 0.4 mm para las piezas chicas", () => {
+  const corte = operacionesDeCapas(["corte"], 18, { deMueble: true }).ops[0]
+  assert.equal(corte.piel, "0.4")
+  assert.equal(corte.pestanas, true) // las piezas grandes siguen con pestañas
+  assert.deepEqual(avisosDeHerrajes({ clave: "h1", nombre: "x", piezas: 1, largo: 2440, ancho: 1220, grosor: 12, trazos: [{ capa: "BARRENO_D35_P12_5_ARRIBA", pts: [[0, 0], [1, 1]], cerrado: true }] } as any).length, 1)
 })

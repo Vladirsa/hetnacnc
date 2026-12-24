@@ -5,13 +5,14 @@
 //   POST -> confirma (formulario de esta misma página)
 // La firma de la liga es la que autoriza; la API la valida en los dos pasos.
 import { eventoSocial } from "@/lib/hetna/social-evento"
+import { folioValido } from "@/lib/trabajos/folio"
 
 const API = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PANEL = (process.env.NEXT_PUBLIC_VENDOR_URL || "/seller").replace(/\/$/, "")
 
 export const dynamic = "force-dynamic"
 
-type Datos = { ok?: boolean; ya?: boolean; aprobado?: boolean }
+type Datos = { ok?: boolean; ya?: boolean; aprobado?: boolean; trabajo?: string | null }
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -45,18 +46,27 @@ ${alPanel}`,
 const sinServicio = () =>
   marco("Error", `<p style="margin:0;line-height:1.5">No pudimos confirmar tu correo en este momento. Intenta de nuevo en unos minutos.</p>`, 503)
 
-const listo = (aprobado: boolean) =>
-  marco(
+// Se registró por un trabajo que sigue abierto: directo a cotizarlo
+const alTrabajo = (folio: string) =>
+  `<a href="${esc(`${PANEL}/solicitudes?cotizar=${folio}`)}" style="${BOTON}">Cotizar el trabajo ${esc(folio)}</a>`
+
+const listo = (d: Datos) => {
+  const aprobado = Boolean(d.aprobado)
+  const trabajo = aprobado ? folioValido(d.trabajo) : ""
+  return marco(
     "Correo confirmado",
     `<p style="font-size:40px;margin:0 0 8px">✅</p>
 <p style="font-weight:700;font-size:20px;margin:0 0 8px">¡Listo, tu correo quedó confirmado!</p>
 <p style="margin:0 0 20px;line-height:1.5">${
-      aprobado
+      trabajo
+        ? `Tu taller ya está activo. El trabajo ${esc(trabajo)} sigue abierto y está esperando tu precio.`
+        : aprobado
         ? "Tu tienda ya está aprobada: ya puedes publicar tus productos."
         : "Ahora revisamos tu taller. Te avisamos por correo en cuanto lo aprobemos (normalmente en menos de un día hábil). Mientras tanto puedes completar tu perfil."
     }</p>
-${alPanel}`
+${trabajo ? alTrabajo(trabajo) : alPanel}`
   )
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
@@ -68,7 +78,7 @@ export async function GET(req: Request) {
   } catch {
     return sinServicio()
   }
-  if (d.ya) return listo(Boolean(d.aprobado))
+  if (d.ya) return listo(d)
   const s = url.searchParams
   return marco(
     "Confirma tu correo",
@@ -101,5 +111,5 @@ export async function POST(req: Request) {
   } catch {
     return sinServicio()
   }
-  return listo(Boolean(d.aprobado))
+  return listo(d)
 }

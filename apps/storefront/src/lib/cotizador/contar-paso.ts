@@ -2,7 +2,7 @@
 // persona (una vez por paso, página de entrada y sesión del navegador). Es un
 // conteo sin nada personal, como el uso de las herramientas del Estudio.
 export type PasoAsistente =
-  | "que" | "forma" | "lugar" | "material" | "grosor" | "tamano" | "cantidad" | "idea" | "datos"
+  | "visto" | "empezo" | "forma" | "lugar" | "material" | "grosor" | "tamano" | "cantidad" | "idea" | "datos"
   | "enviada" | "foto" | "foto_ia" | "foto_ia_usada" | "archivo" | "error_envio"
 
 export function contarPaso(paso: PasoAsistente, origen?: string) {

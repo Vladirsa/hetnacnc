@@ -11,12 +11,14 @@ import { DISENOS_FRENTE, TIRADORES, MATERIALES, materialDe } from "@/lib/generad
 import { SelectorFresa } from "../SelectorFresa"
 
 import { medidaTablero, PLANOS, tableroNuevo } from "./base"
+import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelCorte({ g }: { g: EditorMueble }) {
   const { abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hoja, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
   return (
     <>
+      <EnCelular g={g} en="fabricar">
       <Seccion titulo="Capas para tu CAM">
         <span className="text-[11.5px] text-[#8A97AB]">
           Cómo se llaman las capas en el DXF. {"{d}"} = diámetro, {"{p}"} = profundidad (0 = pasado), {"{cara}"} = ARRIBA o ABAJO.
@@ -126,6 +128,9 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
         )}
       </Seccion>
 
+      </EnCelular>
+
+      <EnCelular g={g} en="material">
       <Seccion titulo="Material y patas">
         <select value={material} onChange={(e) => { setMaterial(e.target.value); const g = materialDe(e.target.value).grosores; if (!g.includes(numero(v.grosor))) setV((x) => ({ ...x, grosor: String(g.includes(18) ? 18 : g[g.length - 1]) })) }} className="rounded-[8px] border border-[#2A3546] bg-[#0B0F15] px-2.5 py-2 text-[13px] text-white" aria-label="Material de la estructura">
           {MATERIALES.map((x) => (
@@ -255,6 +260,9 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
         )}
       </Seccion>
 
+      </EnCelular>
+
+      <EnCelular g={g} en="editar">
       <Seccion titulo={`Tableros (${tableros.length})`}>
         <div className="flex flex-col gap-1.5">
           {tableros.map((t, i) => {
@@ -309,6 +317,7 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
         </button>
         <span className="text-[12px] text-[#8A97AB]">Medidas en mm desde la esquina de abajo, al frente y a la izquierda del mueble. Las uniones se calculan solas.</span>
       </Seccion>
+      </EnCelular>
     </>
   )
 }

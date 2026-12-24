@@ -33,3 +33,16 @@ test("al abrir un mueble la pestaña lo sigue sólo si con el filtro de ahora no
   assert.deepEqual(filtroPara({ ...recamara, tipo: "ropero" }, "comoda"), { ...recamara, tipo: "comoda" })
   assert.deepEqual(filtroPara(recamara, "librero"), { lugar: "sala", tipo: "librero" })
 })
+
+test("el filtro de forma (puertas, cajones, abiertos) es el mismo de los otros modos y no esconde de más", () => {
+  // todo mueble tiene al menos una forma: ninguno desaparece al usar el filtro
+  assert.ok(CATALOGO.every((x) => x.formas.length > 0))
+  const cajones = filtrar({ lugar: "recamara", tipo: null, forma: "cajones" })
+  assert.ok(cajones.some((x) => x.id === "comoda") && cajones.every((x) => x.formas.includes("cajones")))
+  assert.ok(!cajones.some((x) => x.id === "cama"))
+  assert.ok(filtrar({ lugar: "recamara", tipo: null, forma: "abiertos" }).some((x) => x.id === "cama"))
+  // al escribir se busca en todo, sin importar la forma
+  assert.ok(filtrar({ lugar: "taller", tipo: null, forma: "cajones", texto: "cama" }).some((x) => x.id === "cama"))
+  // al abrir otro mueble, el filtro de forma se suelta para que se vea
+  assert.equal(filtroPara({ lugar: "sala", tipo: null, forma: "cajones" }, "ropero").forma, null)
+})

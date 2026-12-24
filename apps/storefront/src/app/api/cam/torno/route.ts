@@ -15,7 +15,8 @@ import { NextResponse } from "next/server"
 import { pistaSimulacion } from "@/lib/torno/pista"
 import { verificarPrograma } from "@/lib/torno/verificar"
 import { autorizarDescarga, huella } from "@/lib/cam/cupo-servidor"
-import { generarGCode, validarEntrada } from "@/lib/torno/gcode"
+import { limpiarDinamica, tiempoRealDeGcode } from "@/lib/cam/tiempo-real"
+import { generarGCode, validarEntrada, invertirGiroA, paraControl } from "@/lib/torno/gcode"
 
 export const dynamic = "force-dynamic"
 
@@ -47,10 +48,17 @@ export async function POST(req: Request) {
   }
 
   const descargar = (body as { descargar?: unknown })?.descargar === true
+  // Giro del eje A invertido: se aplica al programa que se entrega. La verificación y la simulación se
+  // hacen sobre el giro normal, que es el que la pieza debe ver.
+  const invertir = (body as { invertirGiro?: unknown })?.invertirGiro === true
+  // El formato del control (%, número de programa, fin de línea) se pone al final, sobre el programa ya revisado
+  const adaptado = (texto: string) => paraControl(texto, revisado.entrada.control)
+  const entregar = (texto: string) => adaptado(invertir ? `(Giro del eje A INVERTIDO: +A y -A intercambiados)\n${invertirGiroA(texto)}` : texto).gcode
   try {
-    const { gcode, ...datos } = generarGCode(revisado.entrada)
+    const { gcode, ...generado } = generarGCode(revisado.entrada)
+    const datos = { ...generado, avisos: [...generado.avisos, ...adaptado("").avisos] }
     if (!descargar) {
-      const lineas = gcode.split("\n")
+      const lineas = entregar(gcode).split(/\r?\n/)
       // Verificación: se corre el programa completo sobre el bloque (cortó de más, sobrante, rápidos).
       // Son sólo números; si la revisión falla por lo que sea, el programa se entrega igual.
       let verificacion = null
@@ -66,13 +74,29 @@ export async function POST(req: Request) {
       } catch {
         simulacion = null
       }
-      return NextResponse.json({ ...datos, verificacion, simulacion, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
+      // Tiempo real: con la velocidad y aceleración de la máquina del usuario (si las mandó)
+      let tiempoReal = null
+      try {
+        const din = (body as { dinamica?: unknown })?.dinamica
+        if (din && typeof din === "object") tiempoReal = tiempoRealDeGcode(gcode, limpiarDinamica(din), { radioMach3: revisado.entrada.radioMach3 })
+      } catch {
+        tiempoReal = null
+      }
+      // El eje giratorio tiene tope: si se piden más RPM de las que da, el control lo frena y el trabajo se alarga
+      try {
+        const din = (body as { dinamica?: unknown })?.dinamica
+        if (tiempoReal && din && typeof din === "object") {
+          const tope = limpiarDinamica(din).va / 360, pedidas = Math.max(...Object.values(revisado.entrada.rpm ?? {}).filter((v): v is number => typeof v === "number" && v > 0), 0)
+          if (pedidas > tope * 1.02) datos.avisos.push(`Pides hasta ${pedidas} RPM de la pieza, pero tu eje giratorio da como máximo ${tope.toFixed(1)} RPM (${Math.round(tope * 360)} °/min en tu control). La máquina irá más lento de lo pedido y el trabajo tardará lo que dice el tiempo real. Baja las RPM de la pieza o revisa la velocidad del eje A en tu control.`)
+        }
+      } catch {}
+      return NextResponse.json({ ...datos, tiempoReal, verificacion, simulacion, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
     }
     // Con grabado o relieve sobre la pieza se necesita el plan que los incluye
     const t = revisado.entrada.tallados
     const no = await autorizarDescarga(t?.grabado?.activo || t?.relieve?.activo ? "torno_grabado" : "torno", huella(gcode))
     if (no) return NextResponse.json(no.negado, { status: no.status })
-    return NextResponse.json({ ...datos, gcode })
+    return NextResponse.json({ ...datos, gcode: entregar(gcode) })
   } catch (err) {
     const mensaje = err instanceof Error ? err.message : "Error desconocido"
     return NextResponse.json({ error: `No se pudo generar el G-code: ${mensaje}` }, { status: 400 })

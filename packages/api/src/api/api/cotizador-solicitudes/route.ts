@@ -1,7 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { cuentaDe, datosAlta, mandarVincular, veSolicitudesDelPanel } from "../../../lib/cotizador-activar"
+import { cuentaParaCotizar, datosAlta, mandarVincular, veSolicitudesDelPanel } from "../../../lib/cotizador-activar"
 import { type EtapaTaller, NOMBRE_ETAPA_TALLER, etapasDe, siguienteEtapa } from "../../../lib/etapa-taller"
 import { sendEmail } from "../../../lib/resend"
 import { LIGA_ALTA_TALLER, comoTaller, lanzarSiError, solicitudesAvisadas, tallerApp } from "../../../lib/cotizador-solicitudes"
@@ -17,7 +17,7 @@ export const GET = (req: MedusaRequest, res: MedusaResponse) =>
   responderTaller(req, res, "solicitudes", async () => {
     const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
     const { negocio, correo, usuarioId, seller } = await tallerApp(knex, tokenDe(req))
-    const cuenta = cuentaDe(seller, usuarioId, correo)
+    const cuenta = await cuentaParaCotizar(knex, seller, usuarioId, correo)
     if (seller && cuenta.estado === "por_vincular") {
       // Ya tenía taller con ese correo: le llega la liga para usarlo desde la app
       // (una vez al día; también a quien tiene la app sin el botón "Activar")

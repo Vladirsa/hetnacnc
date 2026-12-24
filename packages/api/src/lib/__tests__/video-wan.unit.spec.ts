@@ -1,4 +1,4 @@
-import { clipEscena, escenaWan, modeloWan, normalizarVideo, proveedorVideo, FAL_WAN_POR_OMISION } from "../fabrica/video-wan"
+import { clipEscena, escenaWan, modeloWan, normalizarVideo, proveedorVideo, resolucionPara, usdClipWan, FAL_WAN_POR_OMISION, FAL_WAN_REEMPLAZO } from "../fabrica/video-wan"
 
 describe("modelo de video (Wan 2.2 con respaldo Seedance)", () => {
   const antes = { ...process.env }
@@ -29,9 +29,42 @@ describe("modelo de video (Wan 2.2 con respaldo Seedance)", () => {
 
   it("id del modelo configurable", () => {
     delete process.env.FAL_WAN_MODELO
-    expect(modeloWan()).toBe(FAL_WAN_POR_OMISION)
+    expect(modeloWan(new Date("2026-12-23T12:00:00Z"))).toBe(FAL_WAN_POR_OMISION)
     process.env.FAL_WAN_MODELO = "otro/modelo"
     expect(modeloWan()).toBe("otro/modelo")
+  })
+
+  it("desde el día del retiro de Wan usa el reemplazo, salvo que se configure otro", () => {
+    delete process.env.FAL_WAN_MODELO
+    expect(modeloWan(new Date("2027-01-03T23:00:00Z"))).toBe(FAL_WAN_POR_OMISION)
+    expect(modeloWan(new Date("2027-01-04T00:00:00Z"))).toBe(FAL_WAN_REEMPLAZO)
+    process.env.FAL_WAN_MODELO = "otro/modelo"
+    expect(modeloWan(new Date("2027-02-01T00:00:00Z"))).toBe("otro/modelo")
+  })
+
+  it("resolución: 480p por omisión, con la forma que acepta cada endpoint; si no se conoce, no se manda", () => {
+    delete process.env.ESTUDIO_RESOLUCION_VIDEO
+    expect(resolucionPara(FAL_WAN_POR_OMISION)).toBe("480p")
+    expect(resolucionPara(FAL_WAN_REEMPLAZO)).toBe("480P")
+    expect(resolucionPara("otro/modelo")).toBeNull()
+    process.env.ESTUDIO_RESOLUCION_VIDEO = "1080p"
+    expect(resolucionPara(FAL_WAN_REEMPLAZO)).toBe("1080P")
+    expect(resolucionPara(FAL_WAN_POR_OMISION)).toBeNull() // Wan 2.2 no tiene 1080p
+  })
+
+  it("escenaWan manda la resolución y el gasto del clip se puede contar", async () => {
+    process.env.FAL_KEY = "x"
+    delete process.env.FAL_WAN_MODELO
+    delete process.env.ESTUDIO_RESOLUCION_VIDEO
+    delete process.env.FAL_WAN_USD_SEG
+    let cuerpo: any = null
+    global.fetch = (async (_u: string, o: any) => { cuerpo = JSON.parse(o.body); return new Response("no", { status: 500 }) }) as any
+    await expect(escenaWan("p", "i")).rejects.toThrow()
+    expect(String(cuerpo.resolution).toLowerCase()).toBe("480p")
+    expect(usdClipWan(FAL_WAN_POR_OMISION)).toBe(0.4)
+    expect(usdClipWan(FAL_WAN_REEMPLAZO)).toBe(0.25)
+    process.env.FAL_WAN_USD_SEG = "0.1"
+    expect(usdClipWan()).toBe(0.5)
   })
 
   it("config vieja no toca Wan", async () => {
@@ -63,7 +96,7 @@ describe("modelo de video (Wan 2.2 con respaldo Seedance)", () => {
     const l = log()
     const r = await clipEscena("auto", { prompt: "p", imagen: "i" }, async () => "seed.mp4", l)
     expect(r.modelo).toBe("seedance")
-    expect(urls[0]).toContain(FAL_WAN_POR_OMISION)
+    expect(urls[0]).toContain(modeloWan())
     expect(l.m.length).toBe(1)
   })
 

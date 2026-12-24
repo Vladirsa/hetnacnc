@@ -14,6 +14,7 @@ import { ShieldCheck } from "@medusajs/icons"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 import { LLAVE_TERMINOS, aceptarTerminos, leerRequisitos } from "../../lib/requisitos"
+import { leerTrabajo } from "../../lib/trabajo-pendiente"
 
 export const config: RouteConfig = {
   label: "Activa tu cuenta",
@@ -96,15 +97,22 @@ export default function RequisitosPage() {
   if (error) return <Container className="p-6"><Text className="text-ui-fg-error"><T>{error}</T></Text></Container>
   if (!e) return <Container className="p-6"><Text><T>Cargando…</T></Text></Container>
 
+  // Venía de cotizar un trabajo: en cuanto termina, se le regresa a él
+  const trabajo = leerTrabajo()
   return (
     <div className="flex flex-col gap-3">
+      {e.puede_cotizar && trabajo && (
+        <Container className="flex flex-wrap items-center justify-between gap-3 p-6">
+          <Text weight="plus"><T>Listo: ya puedes enviar tu precio.</T></Text>
+          <Link to={`/solicitudes?cotizar=${encodeURIComponent(trabajo)}`}><Button><T>Volver al trabajo</T> {/^HET-/.test(trabajo) ? trabajo : ""}</Button></Link>
+        </Container>
+      )}
       <Container className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Heading><T>Activa tu cuenta</T></Heading>
             <Text className="mt-1 text-ui-fg-subtle">
-              <T>Para publicar productos, cursos y libros basta con aceptar los términos. La tarjeta se verifica para cotizar licitaciones y antes
-              de cobrar tus ventas. Así los clientes saben que tratan con negocios reales.</T>
+              <T>Para publicar y para mandar tu primera propuesta basta con aceptar los términos. La tarjeta se verifica desde tu segunda propuesta y antes de cobrar tus ventas. Así los clientes saben que tratan con negocios reales.</T>
             </Text>
           </div>
           <Badge color={e.completo ? "green" : "orange"}><T>{e.completo ? "Cuenta activa" : "Falta completar"}</T></Badge>
@@ -159,7 +167,7 @@ export default function RequisitosPage() {
       <Container className="p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <Heading level="h2"><T>2. Verifica tu tarjeta de débito o crédito (para cotizar y cobrar)</T></Heading>
+            <Heading level="h2"><T>2. Verifica tu tarjeta de débito o crédito (para seguir cotizando y cobrar)</T></Heading>
             <Text className="mt-1 text-ui-fg-subtle">
               {e.metodos.stripe ? (
                 <T>Sin costo: el banco confirma que la tarjeta es real y no se te cobra nada. HETNA no ve ni guarda el número de tu tarjeta.</T>

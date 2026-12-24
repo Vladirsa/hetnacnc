@@ -303,6 +303,8 @@ async function compute(){
         const rd=await gen(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
         rd.passes.forEach(p=>{p.tid=dt.id;if(rd.linkOK)p.lk=rd.linkOK;p.detail=true;});
         res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null};}}
+    // dos caras: los barrenos de registro van primero y sólo en la cara A
+    {const dos=st.kind==='top3'?dosOf(st):null;S.registro=null;if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};S.registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}}
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
@@ -326,7 +328,9 @@ function renderReport(){
   const s5=res.stats5;const axes=KIN_AXES[m.kin];const feedPts=S.moves.filter(x=>x.t==='F').length;
   const collPts=S.moves.filter(x=>x.t!=='R'&&x.st>=2).length+ (st.skip&&s5?s5.coll:0);
   const k=[];
-  k.push({l:'Tiempo estimado',v:fmtTime(js.total)});
+  if(typeof syncDinUI==='function')syncDinUI();
+  k.push({l:'Tiempo real estimado',v:fmtTime(js.total)});
+  if(js.totalPapel>0)k.push({l:'Distancia ÷ avance',v:fmtTime(js.totalPapel)});
   if(js.changes)k.push({l:'Cambios de fresa',v:String(js.changes)});
   k.push({l:'Corte',v:`${nf(js.lenCut/1000,1)} m`});
   k.push({l:'Puntos de corte',v:feedPts.toLocaleString('es-MX')});

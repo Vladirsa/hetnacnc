@@ -52,7 +52,7 @@ async function asegurarPendientes(knex: any) {
   tablaLista = true
 }
 
-async function solicitudAbierta(knex: any, numero: string) {
+export async function solicitudAbierta(knex: any, numero: string) {
   const filas = (await knex(T_SOLICITUD)
     .whereNotIn("estado", ["cerrada", "cancelada"])
     .where("created_at", ">=", knex.raw("now() - interval '30 days'"))

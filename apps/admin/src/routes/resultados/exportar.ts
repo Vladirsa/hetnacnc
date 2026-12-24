@@ -37,16 +37,19 @@ export function filasDeResultados(dias: number, compra: any | null, lic: any | n
         ["Talleres: periodo", "Avisos a la app", num(p.avisos)],
         ["Talleres", "Suspendidos (no cuentan)", num(t.suspendidos)]
       )
+      if (t.app) f.push(["Talleres", "Talleres en la app del Cotizador", t.app.talleres, t.app.problema || `se sabe el estado de ${t.app.con_estado}`])
     }
     const a = compra.asistente
     if (a) {
       f.push(...filasEmbudo("Cotizador", a.total))
+      if (a.desde) f.push(["Cotizador", "Cuenta desde", a.desde])
       for (const p of a.pasos || []) f.push(["Cotizador: paso por paso", p.nombre, p.n])
       for (const o of a.por_origen || [])
-        f.push(["Cotizador: página de entrada", o.origen, o.abrieron, `llegan a datos ${o.datos}; mandan ${o.enviadas}`])
+        f.push(["Cotizador: página de entrada", o.origen, o.vieron, `empiezan ${o.empezaron}; llegan a datos ${o.datos}; mandan ${o.enviadas}`])
     }
     if (compra.herramientas) {
       f.push(...filasEmbudo("Herramientas del Estudio", compra.herramientas.total))
+      if (compra.herramientas.desde) f.push(["Herramientas del Estudio", "Cuenta desde", compra.herramientas.desde])
       for (const h of compra.herramientas.por_herramienta || [])
         f.push([
           "Herramienta",

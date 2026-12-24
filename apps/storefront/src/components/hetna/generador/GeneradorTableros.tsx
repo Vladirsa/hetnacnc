@@ -15,6 +15,7 @@ import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { trackHerramienta } from "@/lib/analytics/events"
 
 import { TABLERO } from "./editor/base"
+import { PestanasCelular, PestanasEscritorio } from "./editor/Celular"
 import { PanelCorte } from "./editor/PanelCorte"
 import { PanelEditar } from "./editor/PanelEditar"
 import { PanelElegir } from "./editor/PanelElegir"
@@ -27,7 +28,7 @@ export function GeneradorTableros(p: PropsEditor) {
   const g = useEditorMueble(p)
   const { acomodo, acomodoReal, alPagar, areaM2, avisoCobro, avisos, bajarZip, cabecera, centinela, clave, cobrando, copias, costoCreditos, cotizarMueble, d, enfoque, etiquetas, fondoEscrito, fresaCorte, fresas, herrRanura, herrV, herramientaCobro, hoja, hojasEstimadas, incluidoPlan, laser, locale, m, materialTexto, medidasTxt, nombre, nombreUnion, opciones, pagados, renombrarCapa, setAvisoCobro, setCobrando, setPagados, setRecargaSaldo, vistaInicial } = g
   const panel = (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 max-lg:[&_button]:min-h-[42px] max-lg:[&_input:not([type=checkbox]):not([type=range])]:min-h-[42px] max-lg:[&_select]:min-h-[42px]">
       <PanelElegir g={g} />
       <PanelEditar g={g} />
       <PanelCorte g={g} />
@@ -53,10 +54,12 @@ export function GeneradorTableros(p: PropsEditor) {
       panel={
         <>
           {cabecera}
+          <PestanasEscritorio g={g} />
           {panel}
         </>
       }
       vista3D={vista3D}
+      celular={{ fila: <PestanasCelular g={g} />, exportar: g.pestanaCel === "fabricar" }}
       renombrarCapa={renombrarCapa}
       camBloqueado={pagados[claveDiseno(clave)] ? undefined : "Descarga el diseño y se activa el envío al CAM 2D."}
       sinAcomodo

@@ -1,0 +1,1075 @@
+// @ts-nocheck
+// «Cortos desde un video» del Estudio: el dueño sube UN video largo suyo (y, si
+// quiere, fotos) y de ahí salen varios cortos verticales para YouTube, armados
+// con FFmpeg en el servidor (sin fal ni IA de imagen):
+//   - encuadre vertical (si el video es horizontal, va sobre su propio fondo borroso)
+//   - acercamientos en los cortes, cuadros del mismo video y las fotos del dueño
+//     como tomas de apoyo con movimiento lento (entran con fundido o deslizándose)
+//   - gancho en los primeros 2 s, barra de avance y tarjeta final con el logo
+//   - subtítulos amarillos sólo si hay transcripción con tiempos; nunca se inventan
+//
+// Momentos: con transcripción (el Whisper de la Fábrica en RunPod, si está
+// configurado y el dueño lo pide) los elige la IA en UNA llamada; sin ella se
+// cortan por silencios y cambios de escena, y el título lo escribe el dueño.
+//
+// No se publica nada solo: cada corto queda «listo» en el panel y el dueño lo
+// programa (uno por día). Todo se guarda en la config del Social Hub
+// (clave estudio_cortos), sin tablas nuevas.
+import fs from "fs"
+import os from "os"
+import path from "path"
+import { spawn } from "child_process"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { nuevoId } from "../licitacion"
+import { T_CONFIG_S } from "../social-hub"
+import { carpetaFuentes } from "./render"
+import { MARCA, colorAss } from "./marca-video"
+import { ffmpegBin, ffmpegDisponible } from "./video"
+
+// ---------------------------------------------------------------------
+// Plantilla (colores, letra y tiempos). Para otra plantilla: otro objeto igual.
+// ---------------------------------------------------------------------
+
+export type Plantilla = {
+  id: string
+  fondo: string // tarjeta final
+  acento: string // subtítulos y barra (amarillo de la marca)
+  fuente: string
+  gancho_seg: number
+  cierre_seg: number
+  fundido_cierre: number
+  zoom_horizontal: number // cuánto se agranda un video horizontal sobre su fondo borroso
+  punch: number[] // acercamientos que se alternan en los cortes
+  tramo_seg: number // cada cuánto hay un corte con acercamiento
+  apoyo: { dura: number; cada: number; desde: number; min: number; max: number; max_fraccion: number }
+  barra_alto: number
+}
+export const PLANTILLA: Plantilla = {
+  id: "hetna",
+  // Colores, letra y cierre salen de la marca central (marca-video.ts)
+  fondo: MARCA.colores.fondo,
+  acento: MARCA.colores.acento,
+  fuente: MARCA.fuentes.titular,
+  gancho_seg: 2,
+  cierre_seg: MARCA.tiempos.cierre,
+  fundido_cierre: MARCA.tiempos.fundido_cierre,
+  zoom_horizontal: 1.3,
+  punch: [1, 1.1, 1.04, 1.12],
+  tramo_seg: 4.5,
+  apoyo: { dura: 2.2, cada: 8, desde: 4.5, min: 1.5, max: 3, max_fraccion: 0.35 },
+  barra_alto: MARCA.barra_alto,
+}
+const FPS = MARCA.fps
+export const CTA_CORTO = "Cotiza tu pieza gratis"
+
+export const MIN_SEG = 20
+export const MAX_SEG = 55
+export const maxCortos = () => {
+  const n = Number(process.env.ESTUDIO_CORTOS_N)
+  return Number.isFinite(n) && n >= 1 ? Math.min(10, Math.round(n)) : 5
+}
+export const maxMinutos = () => {
+  const n = Number(process.env.ESTUDIO_CORTOS_MAX_MIN)
+  return Number.isFinite(n) && n > 0 ? n : 60
+}
+export const MSG_PERMISO = "Marca «Este video es mío o tengo permiso de usarlo» para procesarlo."
+export const FALTA_TEXTO = "Falta el título"
+
+// ---------------------------------------------------------------------
+// Reglas puras (con pruebas)
+// ---------------------------------------------------------------------
+
+export type Tramo = { ini: number; fin: number }
+const r2 = (n: number) => +Number(n).toFixed(2)
+
+/** Silencios que reporta `silencedetect` en la salida de FFmpeg. */
+export function leerSilencios(salida: string, duracion = 0): Tramo[] {
+  const out: Tramo[] = []
+  let ini: number | null = null
+  for (const l of String(salida || "").split("\n")) {
+    const a = l.match(/silence_start:\s*(-?[\d.]+)/)
+    const b = l.match(/silence_end:\s*([\d.]+)/)
+    if (a) ini = Math.max(0, Number(a[1]))
+    else if (b && ini != null) { out.push({ ini, fin: Number(b[1]) }); ini = null }
+  }
+  if (ini != null && duracion > ini) out.push({ ini, fin: duracion })
+  return out.filter((s) => s.fin > s.ini)
+}
+
+/** Cambios de escena (segundos) que deja `showinfo` tras `select=gt(scene,…)`. */
+export function leerEscenas(salida: string): number[] {
+  const ts = [...String(salida || "").matchAll(/pts_time:\s*([\d.]+)/g)].map((m) => Number(m[1])).filter((n) => Number.isFinite(n))
+  return [...new Set(ts.map((t) => r2(t)))].sort((a, b) => a - b)
+}
+
+/** Lo que no es silencio. */
+export function tramosDeHabla(silencios: Tramo[], duracion: number): Tramo[] {
+  const s = [...(silencios || [])].sort((a, b) => a.ini - b.ini)
+  const out: Tramo[] = []
+  let t = 0
+  for (const x of s) {
+    if (x.ini > t + 0.05) out.push({ ini: t, fin: Math.min(x.ini, duracion) })
+    t = Math.max(t, x.fin)
+  }
+  if (duracion > t + 0.05) out.push({ ini: t, fin: duracion })
+  return out
+}
+
+const traslape = (a: Tramo, b: Tramo) => Math.max(0, Math.min(a.fin, b.fin) - Math.max(a.ini, b.ini))
+
+/**
+ * Momentos SIN transcripción: empiezan donde alguien retoma la palabra después
+ * de una pausa y terminan en la pausa más larga que haya entre los 20 y los
+ * 55 s (si no hay, en un cambio de escena, o a los 40 s). Se quedan los que más
+ * habla tienen, sin encimarse, y se devuelven en orden.
+ */
+export function segmentosSinTexto(silencios: Tramo[], escenas: number[], duracion: number, o: { n?: number; min?: number; max?: number } = {}): (Tramo & { actividad: number })[] {
+  const min = o.min ?? MIN_SEG, max = o.max ?? MAX_SEG, n = o.n ?? 5
+  if (!(duracion >= min)) return []
+  const habla = tramosDeHabla(silencios, duracion)
+  if (!habla.length) return []
+  const pausas = (silencios || []).filter((s) => s.fin - s.ini >= 0.4)
+  // Arranques: inicio de cada tramo de habla; si casi no hay pausas, cada 30 s
+  let arranques = habla.map((h) => h.ini)
+  if (arranques.length < 3) for (let t = 0; t + min <= duracion; t += 30) arranques.push(t)
+  arranques = [...new Set(arranques.map((t) => r2(t)))].sort((a, b) => a - b)
+  const cands: (Tramo & { actividad: number })[] = []
+  for (const ini of arranques) {
+    if (ini + min > duracion + 0.01) continue
+    const tope = Math.min(duracion, ini + max)
+    const enRango = pausas.filter((p) => p.ini >= ini + min && p.ini <= tope)
+    let fin: number
+    if (enRango.length) fin = [...enRango].sort((a, b) => b.fin - b.ini - (a.fin - a.ini) || a.ini - b.ini)[0].ini + 0.25
+    else {
+      const ideal = Math.min(tope, ini + 40)
+      const esc = (escenas || []).filter((e) => e >= ini + min && e <= tope).sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal))[0]
+      fin = esc != null && Math.abs(esc - ideal) <= 4 ? esc : ideal
+    }
+    fin = Math.min(tope, Math.max(ini + min, fin))
+    const seg = { ini: r2(ini), fin: r2(fin) }
+    const hablado = habla.reduce((s, h) => s + traslape(seg, h), 0)
+    const actividad = +(hablado / (seg.fin - seg.ini)).toFixed(3)
+    if (actividad >= 0.5) cands.push({ ...seg, actividad })
+  }
+  return sinEncimar(cands.sort((a, b) => b.actividad - a.actividad || a.ini - b.ini), n)
+}
+
+/** De una lista ya ordenada por preferencia, se queda con los primeros n que no se enciman. */
+export function sinEncimar<T extends Tramo>(ordenados: T[], n: number): T[] {
+  const ok: T[] = []
+  for (const c of ordenados) {
+    if (ok.length >= n) break
+    if (ok.every((x) => traslape(x, c) <= 0)) ok.push(c)
+  }
+  return ok.sort((a, b) => a.ini - b.ini)
+}
+
+/**
+ * Momentos que eligió la IA sobre la transcripción: se ajustan a 20–55 s (los
+ * cortos se alargan hacia adelante y, si no cabe, hacia atrás), se descartan
+ * los que no caben en el video y los que se enciman.
+ */
+export function normalizarCortes<T extends { inicio: number; fin: number }>(cortes: T[], duracion: number, o: { n?: number; min?: number; max?: number } = {}): (T & Tramo)[] {
+  const min = o.min ?? MIN_SEG, max = o.max ?? MAX_SEG, n = o.n ?? 5
+  const out: (T & Tramo)[] = []
+  for (const c of cortes || []) {
+    let ini = Math.max(0, Number(c?.inicio)), fin = Math.min(duracion, Number(c?.fin))
+    if (!Number.isFinite(ini) || !Number.isFinite(fin) || fin <= ini) continue
+    if (fin - ini > max) fin = ini + max
+    if (fin - ini < min) {
+      fin = Math.min(duracion, ini + min)
+      if (fin - ini < min) ini = Math.max(0, fin - min)
+    }
+    if (fin - ini < min - 0.01) continue
+    out.push({ ...c, ini: r2(ini), fin: r2(fin) })
+  }
+  return sinEncimar(out, n)
+}
+
+/** Subtítulos de un momento, con tiempos relativos a su inicio (sólo lo que dice la transcripción). */
+export function subsDeSegmento(segs: { inicio: number; fin: number; texto: string }[], ini: number, fin: number) {
+  return (segs || [])
+    .filter((s) => s && String(s.texto || "").trim() && s.fin > ini + 0.05 && s.inicio < fin - 0.05)
+    .map((s) => ({ texto: String(s.texto).trim(), inicio: r2(Math.max(0, s.inicio - ini)), fin: r2(Math.min(fin, s.fin) - ini) }))
+    .filter((s) => s.fin - s.inicio >= 0.2)
+}
+
+/** "cubrir" (el video ya es vertical) o "fondo_borroso" (horizontal o cuadrado sobre su propio fondo). */
+export function encuadre(ancho: number, alto: number): "cubrir" | "fondo_borroso" {
+  if (!(ancho > 0) || !(alto > 0)) return "fondo_borroso"
+  return ancho / alto <= 0.65 ? "cubrir" : "fondo_borroso"
+}
+
+/**
+ * Dónde van las tomas de apoyo (cuadros y fotos): después del gancho, separadas,
+ * nunca en los últimos 2 s y sin pasar de ~35 % del corto.
+ */
+export function colocarApoyos(dur: number, disponibles: number, p = PLANTILLA.apoyo) {
+  const d = Math.max(p.min, Math.min(p.max, p.dura))
+  const out: { desde: number; dura: number }[] = []
+  let t = p.desde
+  while (out.length < disponibles && t + d <= dur - 2 && (out.length + 1) * d <= dur * p.max_fraccion) {
+    out.push({ desde: r2(t), dura: r2(d) })
+    t += Math.max(p.cada, d + 1)
+  }
+  return out
+}
+
+/** Cortes con acercamiento: cada ~4.5 s, pegados a un cambio de escena si hay uno cerca. */
+export function tramosPunch(dur: number, escenas: number[] = [], p: { tramo_seg: number; punch: number[] } = PLANTILLA) {
+  const n = Math.max(1, Math.round(dur / p.tramo_seg))
+  const cortes: number[] = []
+  for (let k = 1; k < n; k++) {
+    const ideal = (k * dur) / n
+    const cerca = escenas.filter((e) => Math.abs(e - ideal) <= 1 && e > 1 && e < dur - 1).sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal))[0]
+    const t = r2(cerca ?? ideal)
+    if (!cortes.length || t - cortes[cortes.length - 1] >= 1.5) cortes.push(t)
+  }
+  const bordes = [0, ...cortes, r2(dur)]
+  return bordes.slice(0, -1).map((a, k) => ({ desde: a, hasta: bordes[k + 1], zoom: p.punch[k % p.punch.length] }))
+}
+
+/** Los mejores cuadros del video para apoyo: los más detallados, fuera del propio momento y separados entre sí. */
+export function elegirCuadros(cands: { t: number; peso: number }[], seg: Tramo, n: number, usados: number[] = []) {
+  const out: number[] = []
+  for (const c of [...(cands || [])].sort((a, b) => b.peso - a.peso || a.t - b.t)) {
+    if (out.length >= n) break
+    if (c.t >= seg.ini - 1 && c.t <= seg.fin + 1) continue
+    if ([...out, ...usados].some((u) => Math.abs(u - c.t) < 8)) continue
+    out.push(c.t)
+  }
+  return out
+}
+
+const tAss = (s: number) => { const cs = Math.max(0, Math.round(s * 100)); return `0:${String(Math.floor(cs / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}` }
+const limpio = (x: string) => String(x || "").replace(/[{}\\\n]/g, " ").replace(/\s+/g, " ").trim()
+export { colorAss }
+
+/**
+ * Textos quemados del corto: gancho arriba (primeros 2 s), subtítulos amarillos
+ * por bloques si hay transcripción —si no, una cintilla con el título—, y la
+ * llamada a la acción en la tarjeta final.
+ */
+export function assCorto(o: { subs?: { texto: string; inicio: number; fin: number }[]; gancho?: string; cintilla?: string; cta: string; dur: number; total: number; plantilla?: Plantilla }) {
+  const p = o.plantilla || PLANTILLA
+  const { bloquesSub } = require("./estudio")
+  const cab = [
+    "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1080", "PlayResY: 1920", "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    `Style: Sub,${p.fuente},112,${colorAss(p.acento)},&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,9,4,2,60,60,420,1`,
+    `Style: Gancho,${p.fuente},92,&H00141414,&H00141414,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,26,0,8,70,70,230,1`,
+    `Style: Cintilla,${p.fuente},58,&H00FFFFFF,&H00FFFFFF,${colorAss(p.fondo)},${colorAss(p.fondo)},-1,0,0,0,100,100,0,0,3,22,0,1,60,60,300,1`,
+    `Style: Cta,${p.fuente},104,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,80,80,0,1`,
+    "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  ]
+  const lineas: string[] = []
+  for (const sb of o.subs || []) {
+    for (const b of bloquesSub(sb.texto, sb.inicio, Math.min(sb.fin, o.dur))) {
+      // El gancho ocupa la parte de arriba; el subtítulo va abajo y no chocan
+      lineas.push(`Dialogue: 0,${tAss(b.inicio)},${tAss(b.fin)},Sub,,0,0,0,,{\\fscx90\\fscy90\\t(0,90,\\fscx100\\fscy100)}${limpio(b.texto)}`)
+    }
+  }
+  const g = limpio(o.gancho || "")
+  if (g) lineas.push(`Dialogue: 1,${tAss(0)},${tAss(p.gancho_seg + 0.4)},Gancho,,0,0,0,,{\\fad(0,180)\\fscx85\\fscy85\\t(0,140,\\fscx100\\fscy100)}${g.toUpperCase()}`)
+  const c = limpio(o.cintilla || "")
+  if (c && !(o.subs || []).length) lineas.push(`Dialogue: 1,${tAss(p.gancho_seg + 0.4)},${tAss(Math.min(o.dur - 1, p.gancho_seg + 5.4))},Cintilla,,0,0,0,,{\\fad(200,200)}${c}`)
+  lineas.push(`Dialogue: 2,${tAss(o.dur - 0.1)},${tAss(o.total)},Cta,,0,0,0,,{\\fad(250,0)\\pos(540,1080)}${limpio(o.cta)}\\N{\\fs76\\c${colorAss(p.acento)}}hetnacnc.com`)
+  return { ass: [...cab, ...lineas].join("\n") + "\n", subtitulos: lineas.filter((l) => l.includes(",Sub,")).length }
+}
+
+const escF = (x: string) => x.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'")
+
+export type PlanCorto = {
+  origen: string
+  ini: number
+  dur: number
+  ancho: number
+  alto: number
+  apoyos: { archivo: string; desde: number; dura: number }[]
+  tramos: { desde: number; hasta: number; zoom: number }[]
+  ass: string // archivo .ass
+  fuentes: string
+  logo?: { archivo: string; ancho: number; alto: number } | null
+  musica?: string | null
+  salida: string
+  plantilla?: Plantilla
+}
+
+/** Argumentos de FFmpeg para armar un corto en una sola pasada. */
+export function argsCorto(o: PlanCorto) {
+  const p = o.plantilla || PLANTILLA
+  const T = r2(o.dur)
+  const total = r2(T + p.cierre_seg - p.fundido_cierre)
+  const entradas: string[] = ["-ss", o.ini.toFixed(2), "-t", T.toFixed(2), "-i", o.origen]
+  const f: string[] = []
+  // 1. Encuadre vertical
+  if (encuadre(o.ancho, o.alto) === "cubrir") {
+    f.push(`[0:v]fps=${FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,format=yuv420p[b0]`)
+  } else {
+    const w = Math.round((1080 * p.zoom_horizontal) / 2) * 2
+    f.push(
+      `[0:v]fps=${FPS},split=2[o1][o2]`,
+      // El fondo se desenfoca en chico (barato) y se agranda
+      `[o1]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=6:2,scale=1080:1920,eq=brightness=-0.12[bg]`,
+      `[o2]scale=${w}:-2,crop=1080:'min(ih,1920)'[fg]`,
+      `[bg][fg]overlay=0:(H-h)/2,setsar=1,format=yuv420p[b0]`
+    )
+  }
+  // 2. Acercamientos en los cortes
+  let v = "b0"
+  if (o.tramos.length > 1) {
+    f.push(`[b0]split=${o.tramos.length}${o.tramos.map((_, k) => `[p${k}]`).join("")}`)
+    o.tramos.forEach((tr, k) => {
+      const w = Math.round((1080 * tr.zoom) / 2) * 2, h = Math.round((1920 * tr.zoom) / 2) * 2
+      const x = Math.round((w - 1080) * (k % 2 ? 0.6 : 0.4)), y = Math.round((h - 1920) * 0.45)
+      f.push(`[p${k}]trim=${tr.desde.toFixed(2)}:${tr.hasta.toFixed(2)},setpts=PTS-STARTPTS,scale=${w}:${h},crop=1080:1920:${x}:${y},setsar=1[q${k}]`)
+    })
+    f.push(`${o.tramos.map((_, k) => `[q${k}]`).join("")}concat=n=${o.tramos.length}:v=1:a=0[v1]`)
+    v = "v1"
+  }
+  // 3. Tomas de apoyo: imagen fija con movimiento lento; entra con fundido o deslizándose
+  let idx = 1
+  o.apoyos.forEach((a, j) => {
+    entradas.push("-i", a.archivo)
+    const cuadros = Math.round(a.dura * FPS)
+    const haciaDentro = j % 2 === 0
+    const z = haciaDentro ? `1+0.12*on/${cuadros}` : `1.12-0.12*on/${cuadros}`
+    const desliza = j % 2 === 1
+    f.push(
+      `[${idx}:v]scale=1620:2880,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${cuadros}:s=1080x1920:fps=${FPS},format=yuva420p,` +
+        `${desliza ? "" : "fade=t=in:st=0:d=0.25:alpha=1,"}fade=t=out:st=${(a.dura - 0.25).toFixed(2)}:d=0.25:alpha=1,setpts=PTS-STARTPTS+${a.desde.toFixed(2)}/TB[k${j}]`,
+      `[${v}][k${j}]overlay=x='${desliza ? `if(lt(t-${a.desde.toFixed(2)},0.3),W*(1-(t-${a.desde.toFixed(2)})/0.3),0)` : "0"}':y=0:enable='between(t,${a.desde.toFixed(2)},${(a.desde + a.dura).toFixed(2)})':eof_action=pass[a${j}]`
+    )
+    v = `a${j}`
+    idx++
+  })
+  // 4. Tarjeta final (fundido cruzado) con el logo
+  f.push(
+    `color=c=0x${p.fondo}:s=1080x1920:r=${FPS}:d=${p.cierre_seg.toFixed(2)},format=yuv420p,settb=AVTB[fin]`,
+    `[${v}]fps=${FPS},settb=AVTB[vm]`,
+    `[vm][fin]xfade=transition=fade:duration=${p.fundido_cierre.toFixed(2)}:offset=${(T - p.fundido_cierre).toFixed(2)}[vc]`
+  )
+  v = "vc"
+  if (o.logo) {
+    entradas.push("-loop", "1", "-i", o.logo.archivo)
+    const w = 620, h = Math.round((w * o.logo.alto) / o.logo.ancho / 2) * 2
+    f.push(
+      `color=c=white:s=${w + 80}x${h + 60}:r=${FPS}[lgf]`,
+      `[${idx}:v]scale=${w}:${h},format=rgba[lgi]`,
+      `[lgf][lgi]overlay=40:30:shortest=1[lg]`,
+      `[${v}][lg]overlay=(W-w)/2:560:enable='gte(t,${(T - 0.1).toFixed(2)})':shortest=1[vl]`
+    )
+    v = "vl"
+    idx++
+  }
+  // 5. Barra de avance y textos
+  f.push(
+    `color=c=0x${p.acento}:s=1080x${p.barra_alto}:r=${FPS}[bar]`,
+    `[${v}][bar]overlay=x='-W+W*t/${total.toFixed(2)}':y=H-${p.barra_alto}:shortest=1[vb]`,
+    `[vb]ass='${escF(o.ass)}':fontsdir='${escF(o.fuentes)}'[vout]`
+  )
+  // 6. Audio original; la música (si hay) baja cuando alguien habla
+  f.push(`[0:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.15,afade=t=out:st=${Math.max(0, T - 0.4).toFixed(2)}:d=0.4,apad=whole_dur=${total.toFixed(2)}[voz]`)
+  let mapaAudio = "[voz]"
+  if (o.musica) {
+    entradas.push("-stream_loop", "-1", "-i", o.musica)
+    f.push(
+      `[voz]asplit=2[vz1][vz2]`,
+      `[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(2)},asetpts=PTS-STARTPTS,volume=0.14,afade=t=out:st=${Math.max(0, total - 1.2).toFixed(2)}:d=1.2[mus]`,
+      `[mus][vz1]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musb]`,
+      `[vz2][musb]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]`
+    )
+    mapaAudio = "[aout]"
+    idx++
+  }
+  const args = [
+    ...entradas, "-filter_complex", f.join(";"), "-map", "[vout]", "-map", mapaAudio,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", String(FPS), "-maxrate", "10M", "-bufsize", "20M",
+    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-t", total.toFixed(2), o.salida,
+  ]
+  return { args, total, filtro: f.join(";") }
+}
+
+/** Revisión del corto antes de darlo por listo (vacío = está bien). */
+export function validarCorto(i: { duracion: number; video: boolean; audio: boolean; volumenMaxDb: number | null; ancho: number; alto: number }): string[] {
+  const fallas: string[] = []
+  if (!(i.duracion >= 15)) fallas.push(`dura ${Number(i.duracion || 0).toFixed(1)} s (mínimo 15 s)`)
+  if (!i.video) fallas.push("no tiene video")
+  else if (i.ancho !== 1080 || i.alto !== 1920) fallas.push(`mide ${i.ancho}×${i.alto} (debe ser 1080×1920)`)
+  if (!i.audio) fallas.push("no tiene audio")
+  else if (i.volumenMaxDb == null || i.volumenMaxDb < -40) fallas.push("el audio no se oye (silencio)")
+  return fallas
+}
+
+export const ESTADOS_CORTO = ["procesando", "listo", "error", "programado", "descartado"] as const
+export type EstadoCorto = (typeof ESTADOS_CORTO)[number]
+const PASOS: Record<string, Partial<Record<string, EstadoCorto>>> = {
+  procesando: { hecho: "listo", fallo: "error" },
+  listo: { programar: "programado", descartar: "descartado", rehacer: "procesando" },
+  error: { rehacer: "procesando", descartar: "descartado" },
+  programado: {},
+  descartado: {},
+}
+/** Siguiente estado de un corto, o null si ese paso no se puede dar. */
+export function siguienteEstado(estado: string, evento: "hecho" | "fallo" | "programar" | "descartar" | "rehacer"): EstadoCorto | null {
+  return PASOS[estado]?.[evento] || null
+}
+
+/** Qué le falta a un corto para poder programarse (null = nada). */
+export function faltaParaProgramar(c: { estado: string; titulo?: string; video_url?: string; falta_texto?: boolean }): string | null {
+  if (c.estado !== "listo") return c.estado === "programado" ? "Ese corto ya está programado." : "Ese corto todavía no está listo."
+  if (!c.video_url) return "Ese corto no tiene archivo."
+  if (c.falta_texto || !String(c.titulo || "").trim()) return "Escribe el título del corto antes de programarlo."
+  return null
+}
+
+const diaDe = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(d)
+/** Uno por día: si el día de `desde` ya tiene un corto, se recorre al siguiente día libre. */
+export function diaLibre(desde: Date, ocupados: (string | Date)[]) {
+  const dias = new Set((ocupados || []).filter(Boolean).map((x) => diaDe(new Date(x))))
+  let d = new Date(desde)
+  for (let i = 0; i < 60 && dias.has(diaDe(d)); i++) d = new Date(d.getTime() + 86_400_000)
+  return d
+}
+
+/** Título y descripción de YouTube a partir del texto que escribió la IA para esa red (1.ª línea = título). */
+export function tituloYDescripcion(textoYoutube: string, gancho = "") {
+  const lineas = String(textoYoutube || "").split("\n").map((l) => l.trim())
+  const titulo = (lineas.find(Boolean) || gancho || "").replace(/\{\{liga\}\}/g, "").trim().slice(0, 100)
+  const resto = lineas.slice(lineas.findIndex(Boolean) + 1).join("\n").trim()
+  return { titulo, descripcion: resto.slice(0, 1500) }
+}
+
+// ---------------------------------------------------------------------
+// FFmpeg con prioridad baja (el servidor también atiende la tienda)
+// ---------------------------------------------------------------------
+
+function ff(bin: string, args: string[], tope = 10 * 60_000): Promise<{ codigo: number; err: string; out: string }> {
+  return new Promise((ok, mal) => {
+    const p = spawn(bin, args)
+    try { if (p.pid) os.setPriority(p.pid, 15) } catch {}
+    let err = "", out = ""
+    p.stderr.on("data", (d) => { err += d.toString(); if (err.length > 4_000_000) err = err.slice(-2_000_000) })
+    p.stdout.on("data", (d) => { if (out.length < 1_000_000) out += d.toString() })
+    const t = setTimeout(() => p.kill("SIGKILL"), tope)
+    p.on("close", (c) => { clearTimeout(t); ok({ codigo: c ?? 1, err, out }) })
+    p.on("error", (e) => { clearTimeout(t); mal(e) })
+  })
+}
+const ffprobeBin = () => ffmpegBin().replace(/ffmpeg$/, "ffprobe")
+async function correrFf(args: string[], tope?: number) {
+  const r = await ff(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", ...args], tope)
+  if (r.codigo !== 0) throw new Error(`ffmpeg: ${r.err.slice(-400) || r.codigo}`)
+}
+
+export async function datosVideo(f: string) {
+  const r = await ff(ffprobeBin(), ["-v", "error", "-show_entries", "stream=codec_type,width,height:stream_side_data=rotation:stream_tags=rotate:format=duration", "-of", "json", f], 60_000)
+  let j: any = {}
+  try { j = JSON.parse(r.out) } catch {}
+  const v = (j.streams || []).find((s: any) => s.codec_type === "video")
+  const rot = Math.abs(Number(v?.side_data_list?.[0]?.rotation ?? v?.tags?.rotate ?? 0)) % 180 === 90
+  return {
+    duracion: Number(j.format?.duration) || 0,
+    video: !!v,
+    audio: (j.streams || []).some((s: any) => s.codec_type === "audio"),
+    // FFmpeg gira solo los videos del celular: aquí va el tamaño ya girado
+    ancho: Number(rot ? v?.height : v?.width) || 0,
+    alto: Number(rot ? v?.width : v?.height) || 0,
+  }
+}
+
+/** Una pasada por el video: silencios (audio) y cambios de escena (sólo cuadros clave, para que sea rápida). */
+export async function analizar(f: string, conAudio: boolean) {
+  const args = ["-hide_banner", "-nostats", "-skip_frame", "nokey", "-i", f, "-filter_complex",
+    `[0:v]scale=320:-2,select='gt(scene,0.3)',showinfo[v]${conAudio ? ";[0:a]silencedetect=noise=-32dB:d=0.5[a]" : ""}`,
+    "-map", "[v]", "-f", "null", "-", ...(conAudio ? ["-map", "[a]", "-f", "null", "-"] : [])]
+  const r = await ff(ffmpegBin(), args, 40 * 60_000)
+  if (r.codigo !== 0) throw new Error(`No pude analizar el video: ${r.err.slice(-300)}`)
+  return r.err
+}
+
+/** Imagen (foto o cuadro) lista para la toma de apoyo: vertical, sobre su propio fondo borroso si no llena. */
+export async function prepararImagen(origen: string, salida: string, enSegundo?: number) {
+  await correrFf([
+    ...(enSegundo != null ? ["-ss", enSegundo.toFixed(2)] : []), "-i", origen, "-filter_complex",
+    "[0:v]split=2[a][b];[a]scale=405:720:force_original_aspect_ratio=increase,crop=405:720,boxblur=8:2,scale=1620:2880,eq=brightness=-0.1[bg];" +
+      "[b]scale=1620:2880:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2",
+    "-frames:v", "1", salida,
+  ], 120_000)
+}
+
+/** Arma un corto y lo revisa. Devuelve el archivo y su información, o lanza con el motivo. */
+export async function renderCorto(o: Omit<PlanCorto, "ass" | "fuentes" | "tramos"> & { textos: { subs?: any[]; gancho?: string; cintilla?: string; cta?: string }; escenas?: number[]; dir: string }) {
+  const p = o.plantilla || PLANTILLA
+  const total = r2(o.dur + p.cierre_seg - p.fundido_cierre)
+  const { ass, subtitulos } = assCorto({ ...o.textos, cta: o.textos.cta || CTA_CORTO, dur: o.dur, total, plantilla: p })
+  const archivoAss = path.join(o.dir, `${path.basename(o.salida, ".mp4")}.ass`)
+  fs.writeFileSync(archivoAss, ass)
+  const { args } = argsCorto({ ...o, ass: archivoAss, fuentes: carpetaFuentes(), tramos: tramosPunch(o.dur, o.escenas || [], p) })
+  await correrFf(args, 20 * 60_000)
+  const d = await datosVideo(o.salida)
+  const { infoArchivo } = require("./clips-reales")
+  const vol = infoArchivo(o.salida, { subtitulos, clips: 0 }).volumenMaxDb
+  const info = { ...d, volumenMaxDb: vol, subtitulos }
+  const malas = validarCorto(info)
+  if (malas.length) throw new Error(`No pasó la revisión: ${malas.join("; ")}.`)
+  return info
+}
+
+// ---------------------------------------------------------------------
+// El video completo en YouTube («subes una vez»)
+// ---------------------------------------------------------------------
+
+export const VISIBILIDADES = ["unlisted", "public", "private"] as const
+export type Visibilidad = (typeof VISIBILIDADES)[number]
+export const NOMBRE_VISIBILIDAD: Record<Visibilidad, string> = { unlisted: "No listado", public: "Público", private: "Privado" }
+export const ESTADOS_LARGO = ["pendiente", "subiendo", "publicado", "error"] as const
+export type EstadoLargo = (typeof ESTADOS_LARGO)[number]
+/** Datos del video completo para YouTube. `dudoso`: n8n no alcanzó a contestar y el video pudo haberse subido. */
+export type Largo = { estado: EstadoLargo; titulo: string; descripcion: string; etiquetas: string; visibilidad: Visibilidad; id?: string | null; url?: string | null; error?: string | null; dudoso?: boolean; desde?: string | null; publicado_en?: string | null }
+
+/** Minutos que se espera a que n8n termine de subir el video completo. */
+export const topeLargoMin = () => {
+  const n = Number(process.env.ESTUDIO_LARGO_TOPE_MIN)
+  return Number.isFinite(n) && n > 0 ? Math.min(180, n) : 30
+}
+
+/** Valida lo que escribió el dueño. El título es obligatorio (YouTube: hasta 100 caracteres, sin < >). */
+export function datosLargo(d: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string }): Largo {
+  const titulo = String(d?.titulo || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim()
+  if (!titulo) throw new Error("Escribe el título del video para YouTube.")
+  if (titulo.length > 100) throw new Error("El título no puede pasar de 100 caracteres.")
+  // Etiquetas: separadas por coma, sin repetir; YouTube acepta 500 caracteres en total
+  const vistas = new Set<string>()
+  const etiquetas: string[] = []
+  for (const e of String(d?.etiquetas || "").split(/[,\n]/).map((x) => x.replace(/[<>#"]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    if (vistas.has(e.toLowerCase()) || [...etiquetas, e].join(",").length > 450) continue
+    vistas.add(e.toLowerCase())
+    etiquetas.push(e)
+  }
+  // Si no se dice, «no listado»: nada queda a la vista de todos por descuido
+  const visibilidad = (VISIBILIDADES as readonly string[]).includes(String(d?.visibilidad)) ? (d.visibilidad as Visibilidad) : "unlisted"
+  return { estado: "pendiente", titulo, descripcion: String(d?.descripcion || "").replace(/[<>]/g, "").trim().slice(0, 4800), etiquetas: etiquetas.join(","), visibilidad }
+}
+
+/** Lo que se manda a n8n para subir el video completo (video normal, no Short). */
+export function cuerpoLargo(l: Pick<Largo, "titulo" | "descripcion" | "etiquetas" | "visibilidad">, video: string) {
+  return { red: "youtube", video, titulo: l.titulo, texto: l.descripcion || l.titulo, largo: true, visibilidad: l.visibilidad, ...(l.etiquetas ? { etiquetas: l.etiquetas } : {}) }
+}
+
+/**
+ * pendiente → subiendo → publicado | error; de error se puede reintentar.
+ * Un video «subiendo» o «publicado» nunca se vuelve a mandar. «liga»: el dueño
+ * pega la liga de YouTube a mano (p. ej. si lo subió por su cuenta).
+ */
+export function siguienteLargo(estado: string, evento: "publicar" | "hecho" | "fallo" | "liga"): EstadoLargo | null {
+  if (evento === "publicar") return estado === "pendiente" || estado === "error" ? "subiendo" : null
+  if (evento === "hecho" || evento === "fallo") return estado === "subiendo" ? (evento === "hecho" ? "publicado" : "error") : null
+  if (evento === "liga") return estado === "pendiente" || estado === "error" ? "publicado" : null
+  return null
+}
+
+/** Id de un video de YouTube a partir de su id o de cualquiera de sus ligas; null si no lo es. */
+export function idYoutube(x: string): string | null {
+  const t = String(x || "").trim()
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t
+  const m = t.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/)
+  return m ? m[1] : null
+}
+export const urlYoutube = (id: string) => `https://www.youtube.com/watch?v=${id}`
+
+/** Cómo queda el video completo según lo que contestó n8n. */
+export function resultadoLargo(r: { ok?: boolean; id?: string | null; url?: string | null; error?: string | null; sin_respuesta?: boolean }): Partial<Largo> {
+  const id = idYoutube(String(r?.id || "")) || idYoutube(String(r?.url || ""))
+  if (r?.ok && id) return { estado: "publicado", id, url: urlYoutube(id), error: null, dudoso: false, publicado_en: new Date().toISOString() }
+  if (r?.ok) return { estado: "error", dudoso: true, error: "n8n dijo que se subió pero no devolvió el id del video. Búscalo en YouTube Studio y pega aquí su liga; no lo reintentes sin revisar." }
+  if (r?.sin_respuesta) return { estado: "error", dudoso: true, error: `No llegó respuesta de la subida (${String(r.error || "sin detalle").slice(0, 120)}). El video pudo haberse subido: revisa YouTube Studio antes de reintentar; si ya está, pega aquí su liga.` }
+  return { estado: "error", dudoso: false, error: String(r?.error || "YouTube rechazó el video.").slice(0, 300) }
+}
+
+const SOLO_HASHTAGS = /^\s*#[^\s#]+(\s+#[^\s#]+)*\s*$/
+const SOLO_LIGA = /^\s*(\{\{liga\}\}|https?:\/\/\S+)\s*$/
+export const LINEA_LARGO = "Video completo:"
+/**
+ * Agrega «Video completo: <liga>» a la descripción de un corto: después del
+ * texto del dueño y antes de los hashtags del final. La liga medida no se toca.
+ * Si ya trae la línea (o no hay liga), regresa el texto igual.
+ */
+export function conVideoCompleto(texto: string, url?: string | null) {
+  const t = String(texto || "")
+  if (!url || t.includes(LINEA_LARGO)) return t
+  const lineas = t.replace(/\s+$/, "").split("\n")
+  // Desde el final: se brincan renglones vacíos y la liga suelta; se busca el bloque de hashtags
+  let corte = lineas.length
+  for (let i = lineas.length - 1; i >= 0; i--) {
+    if (SOLO_HASHTAGS.test(lineas[i])) corte = i
+    else if (lineas[i].trim() && !SOLO_LIGA.test(lineas[i])) break
+  }
+  const linea = `${LINEA_LARGO} ${url}`
+  if (corte === lineas.length) return `${lineas.join("\n")}${lineas.join("").trim() ? "\n\n" : ""}${linea}`
+  const antes = lineas.slice(0, corte).join("\n").replace(/\s+$/, "")
+  return `${antes}${antes ? "\n\n" : ""}${linea}\n\n${lineas.slice(corte).join("\n")}`
+}
+
+// ---------------------------------------------------------------------
+// Estado (config del Social Hub, sin tablas nuevas)
+// ---------------------------------------------------------------------
+
+export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number }
+export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean }
+
+const CLAVE = "estudio_cortos"
+const MAX_FUENTES = 8
+export async function leerFuentes(knex: any): Promise<Fuente[]> {
+  const r = await knex(T_CONFIG_S).where({ clave: CLAVE }).first().catch(() => null)
+  return Array.isArray(r?.valor) ? r.valor : []
+}
+async function guardarFuentes(knex: any, fs_: Fuente[]) {
+  await knex.raw(`insert into ?? (clave, valor) values (?, ?::jsonb) on conflict (clave) do update set valor = excluded.valor`, [T_CONFIG_S, CLAVE, JSON.stringify(fs_.slice(0, MAX_FUENTES))])
+}
+/** Las escrituras van en fila: el armado de cortos y la subida a YouTube corren a la vez y guardan la misma lista. */
+let FILA: Promise<any> = Promise.resolve()
+function enFila<T>(fn: () => Promise<T>): Promise<T> {
+  const r = FILA.then(fn, fn)
+  FILA = r.catch(() => {})
+  return r
+}
+/** Lee, cambia una fuente y guarda. `fn` puede lanzar: entonces no se guarda nada. */
+async function cambiar(knex: any, id: string, fn: (f: Fuente) => void, o: { tocar?: boolean } = {}) {
+  return enFila(async () => {
+    const todas = await leerFuentes(knex)
+    const f = todas.find((x) => x.id === id)
+    if (!f) return null
+    fn(f)
+    // `tocar: false`: cambios del video completo, que no deben hacer ver «vivo» un armado de cortos colgado
+    if (o.tocar !== false) f.updated_at = new Date().toISOString()
+    await guardarFuentes(knex, todas)
+    return f
+  })
+}
+
+/** Un solo video largo a la vez en este proceso. */
+export const TRABAJO = { fuente: null as string | null }
+
+/** Ruta local del archivo si está en el almacenamiento del servidor; si no, null. */
+export function rutaLocal(url: string) {
+  const base = (process.env.FILE_BACKEND_URL || "http://localhost:9000/static").replace(/\/$/, "")
+  if (!String(url || "").startsWith(base + "/")) return null
+  const dir = path.resolve(process.env.FILE_UPLOAD_DIR || "static")
+  const f = path.resolve(dir, decodeURIComponent(url.slice(base.length + 1)))
+  return f.startsWith(dir + path.sep) && fs.existsSync(f) ? f : null
+}
+
+async function bajarADisco(url: string, archivo: string, topeMb = 2048) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15 * 60_000) })
+  if (!r.ok || !r.body) throw new Error(`No se pudo bajar ${url.slice(0, 60)} (${r.status})`)
+  const w = fs.createWriteStream(archivo)
+  let n = 0
+  for await (const trozo of r.body as any) {
+    n += trozo.length
+    if (n > topeMb * 1024 * 1024) { w.destroy(); throw new Error(`El archivo pesa más de ${topeMb} MB.`) }
+    if (!w.write(trozo)) await new Promise((ok) => w.once("drain", ok))
+  }
+  await new Promise((ok) => w.end(ok))
+}
+
+/** Registra el video y arranca el trabajo en segundo plano. */
+export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean; cortos?: boolean; largo?: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string } | null }, logger?: any) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (d.permiso !== true) throw new Error(MSG_PERMISO)
+  // Dos cosas independientes: sacar cortos (por omisión, sí) y publicar el video completo en YouTube
+  const sacar = d.cortos !== false
+  const largo = d.largo ? datosLargo(d.largo) : null
+  if (!sacar && !largo) throw new Error("Marca al menos una: publicar el video completo o sacar cortos.")
+  if (sacar && !ffmpegDisponible()) throw new Error("Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.")
+  const url = String(d.url || "").trim()
+  if (!/^https:\/\//.test(url) && !rutaLocal(url)) throw new Error("Falta el video: súbelo o pega la liga de un archivo que ya esté en el almacenamiento del sitio.")
+  // Sólo archivos del propio sitio (o de su almacenamiento): no se bajan videos de otras páginas
+  const base = (process.env.FILE_BACKEND_URL || "http://localhost:9000/static").replace(/\/$/, "")
+  if (!url.startsWith(base + "/")) throw new Error("Ese video no está en el almacenamiento del sitio. Súbelo desde aquí.")
+  if (sacar && (TRABAJO.fuente || (await leerFuentes(knex)).some((f) => f.estado === "procesando" && Date.now() - Date.parse(f.updated_at) < 15 * 60_000))) throw new Error("Ya se está procesando un video. Espera a que termine.")
+  if (largo && !rutaLocal(url)) throw new Error("No encontré ese video en el almacenamiento del sitio. Súbelo desde aquí.")
+  const fotos = (Array.isArray(d.fotos) ? d.fotos : []).map((x) => String(x || "").trim()).filter((x) => x.startsWith(base + "/")).slice(0, 12)
+  const ahora = new Date().toISOString()
+  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "procesando" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar }
+  await enFila(async () => {
+    const todas = await leerFuentes(knex)
+    // El mismo archivo no se registra dos veces si ya tiene (o va a tener) su video en YouTube: sería subirlo doble
+    if (largo && todas.some((x) => x.url === url && x.largo && x.largo.estado !== "error")) throw new Error("Ese video ya está en la lista con su publicación en YouTube.")
+    // La lista guarda 8: no se saca de ella un video que se está subiendo a YouTube
+    if (todas.length >= MAX_FUENTES && todas.slice(MAX_FUENTES - 1).some((x) => x.largo?.estado === "subiendo")) throw new Error("La lista está llena y el video más viejo se está subiendo a YouTube. Espera a que termine o quita uno.")
+    await guardarFuentes(knex, [f, ...todas])
+  })
+  // Las dos cosas corren aparte: si una falla, la otra sigue
+  if (sacar) procesarFuente(scope, f.id, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+  // El dueño ya confirmó título y visibilidad en el panel al apretar el botón
+  if (largo) await publicarLargo(scope, f.id, logger).catch((e) => cambiar(knex, f.id, (x) => { if (x.largo) x.largo.error = (e as Error).message.slice(0, 300) }, { tocar: false }))
+  return f
+}
+
+/** Subidas a YouTube en curso en este proceso. */
+export const LARGOS = new Set<string>()
+
+/**
+ * Manda el video completo a YouTube por n8n. Regresa en cuanto queda «subiendo»;
+ * la subida sigue en segundo plano (`fin` termina con ella). Nunca manda dos
+ * veces el mismo video: sólo sale de «pendiente» o de «error», y si el error fue
+ * por falta de respuesta (pudo haberse subido) pide `confirmado`.
+ * Cloudflare corta la espera a n8n cerca de los 100 s, así que un corte no cuenta
+ * como fallo: se queda «subiendo» hasta que n8n avise (avisoLargo) o venza el tope.
+ */
+export async function publicarLargo(scope: any, id: string, logger?: any, o: { confirmado?: boolean; enviar?: (cuerpo: any, o: { topeMs: number }) => Promise<any> } = {}) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (LARGOS.has(id)) throw new Error("Ese video ya se está subiendo a YouTube.")
+  LARGOS.add(id)
+  let cuerpo: any = null
+  try {
+    const f = await cambiar(knex, id, (x) => {
+      if (!x.largo) throw new Error("Ese video no tiene datos para YouTube.")
+      const s = siguienteLargo(x.largo.estado, "publicar")
+      if (!s) throw new Error(x.largo.estado === "publicado" ? "Ese video ya está en YouTube." : "Ese video ya se está subiendo a YouTube.")
+      if (x.largo.dudoso && o.confirmado !== true) throw new Error("La subida anterior pudo haber llegado a YouTube. Revisa YouTube Studio: si ya está, pega su liga; si no, confirma el reintento.")
+      if (!/^https:\/\//.test(x.url)) throw new Error("n8n sólo puede bajar el video por https (revisa FILE_BACKEND_URL en el servidor).")
+      Object.assign(x.largo, { estado: s, error: null, dudoso: false, desde: new Date().toISOString() })
+      cuerpo = { ...cuerpoLargo(x.largo, x.url), aviso: claveAviso(x.id, x.largo.desde) }
+    }, { tocar: false })
+    if (!f) throw new Error("No encontré ese video.")
+  } catch (e) {
+    LARGOS.delete(id)
+    throw e
+  }
+  const enviar = o.enviar || require("../social-hub").enviarAN8n
+  const fin = (async () => {
+    let r: any
+    try { r = await enviar(cuerpo, { topeMs: topeLargoMin() * 60_000 }) } catch (e) { r = { ok: false, sin_respuesta: true, error: (e as Error).message } }
+    if (r?.sin_respuesta) return { estado: "subiendo" as EstadoLargo }
+    const nuevo = resultadoLargo(r)
+    await cambiar(knex, id, (x) => { if (x.largo?.estado === "subiendo") Object.assign(x.largo, nuevo) }, { tocar: false }).catch((e) => logger?.warn?.(`[cortos] no pude guardar el resultado del video largo: ${(e as Error).message}`))
+    if (nuevo.estado !== "publicado") logger?.warn?.(`[cortos] video largo ${id}: ${nuevo.error}`)
+    return nuevo
+  })().finally(() => LARGOS.delete(id))
+  fin.catch(() => {})
+  return { estado: "subiendo" as EstadoLargo, fin }
+}
+
+/** Identifica un intento de subida: el video y la hora en que empezó. */
+export const claveAviso = (id: string, desde?: string | null) => `${id}.${Date.parse(String(desde || "")) || 0}`
+
+/**
+ * n8n avisa cómo terminó la subida (llega aunque se haya cortado la espera). Si
+ * se subió, cuenta siempre; un fallo sólo cuenta si es del intento en curso.
+ */
+export async function avisoLargo(knex: any, clave: string, r: { ok?: boolean; id?: string | null; url?: string | null; error?: string | null }) {
+  const id = String(clave || "").split(".")[0]
+  let aplicado = false
+  const f = await cambiar(knex, id, (x) => {
+    if (!x.largo || x.largo.estado === "publicado") return
+    const nuevo = resultadoLargo(r)
+    if (nuevo.estado !== "publicado" && (claveAviso(x.id, x.largo.desde) !== clave || (x.largo.estado !== "subiendo" && !x.largo.dudoso))) return
+    Object.assign(x.largo, nuevo)
+    aplicado = true
+  }, { tocar: false })
+  return !!f && aplicado
+}
+
+/** El dueño pega la liga de YouTube a mano (lo subió por su cuenta, o la subida se quedó sin respuesta). */
+export async function ligaLargo(knex: any, fuente: string, liga: string) {
+  const id = idYoutube(liga)
+  if (!id) throw new Error("Esa no parece una liga de un video de YouTube.")
+  const f = await cambiar(knex, fuente, (x) => {
+    if (!x.largo) x.largo = { estado: "pendiente", titulo: x.nombre || "Video", descripcion: "", etiquetas: "", visibilidad: "unlisted" }
+    const s = siguienteLargo(x.largo.estado, "liga")
+    if (!s) throw new Error(x.largo.estado === "publicado" ? "Ese video ya tiene su liga de YouTube." : "Ese video se está subiendo: espera a que termine.")
+    Object.assign(x.largo, { estado: s, id, url: urlYoutube(id), error: null, dudoso: false, publicado_en: new Date().toISOString() })
+  }, { tocar: false })
+  if (!f) throw new Error("No encontré ese video.")
+}
+
+/** Al publicar un corto: si salió de un video largo que ya está en YouTube, su descripción lo enlaza. */
+export async function textoConLargo(knex: any, postId: string, texto: string) {
+  const f = (await leerFuentes(knex)).find((x) => x.cortos.some((c) => c.post_id === postId))
+  return f?.largo?.estado === "publicado" ? conVideoCompleto(texto, f.largo.url) : texto
+}
+
+/** Transcripción con lo que ya existe (el Whisper de la Fábrica en RunPod). Null si no hay o falla; nunca se inventa. */
+async function transcribir(url: string, logger?: any): Promise<{ segmentos: any[] | null; nota: string | null }> {
+  const R = require("./runpod")
+  if (!R.runpodListo()) return { segmentos: null, nota: "Sin transcripción: falta configurar RunPod (RUNPOD_FABRICA_ENDPOINT_ID)." }
+  try {
+    const tx = await R.correr({ tarea: "transcribir", media_url: url, idioma: "es" }, { logger, topeMin: 30 })
+    const segs = (tx.segmentos || []).filter((s: any) => s && Number.isFinite(Number(s.inicio)) && Number.isFinite(Number(s.fin)) && String(s.texto || "").trim())
+    return segs.length ? { segmentos: segs, nota: null } : { segmentos: null, nota: "La transcripción no encontró voz en el video." }
+  } catch (e) {
+    return { segmentos: null, nota: `Sin transcripción: ${(e as Error).message}`.slice(0, 200) }
+  }
+}
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * El trabajo completo de un video largo. `solo` = rehacer un corto (con el
+ * título que escribió el dueño) sin volver a analizar.
+ */
+export async function procesarFuente(scope: any, id: string, logger?: any, o: { solo?: string } = {}) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (TRABAJO.fuente) throw new Error("Ya se está procesando un video. Espera a que termine.")
+  TRABAJO.fuente = id
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-cortos-"))
+  const paso = (t: string, avance?: number) => cambiar(knex, id, (f) => { f.paso = t; if (avance != null) f.avance = avance })
+  try {
+    let fuente = (await leerFuentes(knex)).find((f) => f.id === id)
+    if (!fuente) throw new Error("No encontré ese video.")
+    if (!ffmpegDisponible()) throw new Error("Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.")
+    await paso("Leyendo el video", 0.02)
+    let origen = rutaLocal(fuente.url)
+    if (!origen) { origen = path.join(dir, "origen.mp4"); await bajarADisco(fuente.url, origen) }
+    const dv = await datosVideo(origen)
+    if (!dv.video || !dv.duracion) throw new Error("No pude leer el video: súbelo en MP4 o MOV.")
+    if (!dv.audio) throw new Error("El video no tiene audio: los cortos se arman con el audio original.")
+    if (dv.duracion > maxMinutos() * 60) throw new Error(`El video dura ${Math.round(dv.duracion / 60)} min: el máximo es ${maxMinutos()} min.`)
+    if (dv.duracion < MIN_SEG) throw new Error(`El video dura ${Math.round(dv.duracion)} s: necesita al menos ${MIN_SEG} s.`)
+
+    if (!o.solo) {
+      // 1. Análisis: silencios y cambios de escena
+      await paso("Buscando pausas y cambios de escena", 0.08)
+      const salida = await analizar(origen, true)
+      const silencios = leerSilencios(salida, dv.duracion)
+      const escenas = leerEscenas(salida)
+      // 2. Transcripción (sólo si el dueño la pidió) y elección de momentos
+      let segs: any[] | null = null
+      let nota: string | null = null
+      if (fuente.transcribir) {
+        await paso("Transcribiendo", 0.15)
+        const t = await transcribir(fuente.url, logger)
+        segs = t.segmentos
+        nota = t.nota
+      }
+      let cortos: Corto[] = []
+      const nuevo = (ini: number, fin: number, x: Partial<Corto> = {}): Corto => ({ id: nuevoId("corto"), ini, fin, estado: "procesando", titulo: "", descripcion: "", gancho: "", falta_texto: true, subs: segs ? subsDeSegmento(segs, ini, fin) : [], ...x })
+      if (segs && require("../social-hub").iaSocial()) {
+        await paso("Eligiendo los mejores momentos", 0.25)
+        try {
+          // Una sola llamada: momentos, gancho y textos salen de la transcripción
+          const plan = await require("./index").elegirCortes(segs, { mercado: "mx", publico: "talleres y clientes" })
+          cortos = normalizarCortes(plan.cortes || [], dv.duracion, { n: maxCortos() }).map((c: any) => {
+            const td = tituloYDescripcion(c.textos?.youtube, c.gancho)
+            return nuevo(c.ini, c.fin, { gancho: String(c.gancho || "").slice(0, 60), titulo: td.titulo, descripcion: td.descripcion, falta_texto: !td.titulo })
+          })
+        } catch (e) {
+          nota = `La IA no pudo elegir los momentos (${(e as Error).message.slice(0, 120)}); se cortó por pausas.`
+        }
+      }
+      if (!cortos.length) cortos = segmentosSinTexto(silencios, escenas, dv.duracion, { n: maxCortos() }).map((s) => nuevo(s.ini, s.fin))
+      if (!cortos.length) throw new Error("No encontré momentos de 20 a 55 s con voz en el video.")
+      // 3. Candidatos a cuadro de apoyo: después de cada cambio de escena y repartidos en el video
+      await paso("Eligiendo cuadros del video", 0.3)
+      const tiempos = [...escenas.map((e) => e + 0.6), ...Array.from({ length: 12 }, (_, k) => ((k + 0.5) * dv.duracion) / 12)].filter((t) => t > 0.5 && t < dv.duracion - 0.5).sort((a, b) => a - b)
+      const paso_ = Math.max(1, Math.ceil(tiempos.length / 24))
+      const cuadros: { t: number; peso: number }[] = []
+      for (const t of tiempos.filter((_, k) => k % paso_ === 0).slice(0, 24)) {
+        const a = path.join(dir, "cand.jpg")
+        try {
+          // El peso del JPG a calidad fija sirve de medida de detalle y nitidez
+          await correrFf(["-ss", t.toFixed(2), "-i", origen, "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", a], 60_000)
+          cuadros.push({ t: r2(t), peso: fs.statSync(a).size })
+        } catch {}
+      }
+      fuente = (await cambiar(knex, id, (f) => { f.duracion = r2(dv.duracion); f.escenas = escenas.slice(0, 400); f.cuadros = cuadros; f.cortos = cortos; f.nota = nota; f.avance = 0.35 }))!
+    } else {
+      await cambiar(knex, id, (f) => { const c = f.cortos.find((x) => x.id === o.solo); if (c) { c.estado = "procesando"; c.error = null } ; f.estado = "procesando" })
+      fuente = (await leerFuentes(knex)).find((f) => f.id === id)!
+    }
+
+    // 4. Fotos del dueño, listas para apoyo
+    const fotos: string[] = []
+    for (const [k, u] of (fuente.fotos || []).entries()) {
+      try {
+        let a = rutaLocal(u)
+        if (!a) { a = path.join(dir, `foto-o${k}`); await bajarADisco(u, a, 40) }
+        const lista = path.join(dir, `foto${k}.png`)
+        await prepararImagen(a, lista)
+        fotos.push(lista)
+      } catch (e) {
+        logger?.warn?.(`[cortos] foto ${k + 1}: ${(e as Error).message}`)
+      }
+    }
+    const E = require("./estudio")
+    const musica = await require("./index").musicaAlAzar(knex).catch(() => null)
+    const logo = E.logoMarca()
+    // 5. Un corto a la vez
+    const pendientes = fuente.cortos.filter((c) => c.estado === "procesando" && (!o.solo || c.id === o.solo))
+    const usados: number[] = []
+    let kFoto = 0
+    for (const [k, c] of pendientes.entries()) {
+      // Si el video del día se está armando, se le deja el procesador
+      for (let i = 0; i < 120 && E.VUELTA.activa; i++) await esperar(10_000)
+      await paso(`Armando el corto ${k + 1} de ${pendientes.length}`, 0.35 + (0.65 * k) / pendientes.length)
+      const dur = r2(c.fin - c.ini)
+      const salida = path.join(dir, `${c.id}.mp4`)
+      try {
+        const huecos = colocarApoyos(dur, 6)
+        const tiemposCuadro = elegirCuadros(fuente.cuadros || [], c, huecos.length, usados)
+        usados.push(...tiemposCuadro)
+        // Se alternan: foto del dueño, cuadro del video, foto…
+        const apoyos: { archivo: string; desde: number; dura: number }[] = []
+        let kc = 0
+        for (const [j, h] of huecos.entries()) {
+          let archivo: string | null = null
+          if (fotos.length && (j % 2 === 0 || kc >= tiemposCuadro.length)) archivo = fotos[kFoto++ % fotos.length]
+          else if (kc < tiemposCuadro.length) {
+            archivo = path.join(dir, `${c.id}-q${kc}.png`)
+            await prepararImagen(origen, archivo, tiemposCuadro[kc++])
+          }
+          if (archivo) apoyos.push({ archivo, ...h })
+        }
+        const escenasRel = (fuente.escenas || []).filter((e) => e > c.ini && e < c.fin).map((e) => r2(e - c.ini))
+        const titulo = c.falta_texto ? "" : c.titulo
+        const info = await renderCorto({ origen, ini: c.ini, dur, ancho: dv.ancho, alto: dv.alto, apoyos, logo, musica, salida, dir, escenas: escenasRel, textos: { subs: c.subs || [], gancho: c.gancho || titulo, cintilla: titulo } })
+        const url = await require("./index").subir(scope, `corto-${c.id}.mp4`, "video/mp4", fs.readFileSync(salida))
+        await cambiar(knex, id, (f) => { const x = f.cortos.find((y) => y.id === c.id); if (x) Object.assign(x, { estado: siguienteEstado("procesando", "hecho"), video_url: url, segundos: r2(info.duracion), error: null, apoyos: apoyos.length }) })
+      } catch (e) {
+        logger?.warn?.(`[cortos] ${c.id}: ${(e as Error).message}`)
+        await cambiar(knex, id, (f) => { const x = f.cortos.find((y) => y.id === c.id); if (x) Object.assign(x, { estado: siguienteEstado("procesando", "fallo"), error: (e as Error).message.slice(0, 400) }) })
+      } finally {
+        // Los intermedios se borran al terminar cada corto
+        for (const a of fs.readdirSync(dir)) if (a.startsWith(c.id)) fs.rmSync(path.join(dir, a), { force: true })
+      }
+    }
+    const fin = await cambiar(knex, id, (f) => {
+      const buenos = f.cortos.filter((c) => ["listo", "programado"].includes(c.estado)).length
+      f.estado = buenos ? "listo" : "error"
+      f.error = buenos ? null : "Ningún corto pasó la revisión. Revisa el motivo de cada uno."
+      f.avance = 1
+      f.paso = buenos ? "Listo" : "Con error"
+    })
+    logger?.info?.(`[cortos] ${id}: ${fin?.cortos.filter((c) => c.estado === "listo").length || 0} cortos listos`)
+    return fin
+  } catch (e) {
+    await cambiar(knex, id, (f) => { f.estado = "error"; f.error = (e as Error).message.slice(0, 400); f.paso = "Con error"; for (const c of f.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "No se llegó a armar." }) })
+    logger?.warn?.(`[cortos] ${id}: ${(e as Error).message}`)
+    return null
+  } finally {
+    TRABAJO.fuente = null
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// ---------------------------------------------------------------------
+// Acciones del panel
+// ---------------------------------------------------------------------
+
+export async function guardarTextoCorto(knex: any, fuente: string, corto: string, d: { titulo?: string; descripcion?: string }) {
+  const f = await cambiar(knex, fuente, (x) => {
+    const c = x.cortos.find((y) => y.id === corto)
+    if (!c) throw new Error("No encontré ese corto.")
+    if (c.estado === "programado") throw new Error("Ese corto ya está programado: edítalo en Pendientes.")
+    if (typeof d.titulo === "string") c.titulo = d.titulo.replace(/[<>]/g, "").trim().slice(0, 100)
+    if (typeof d.descripcion === "string") c.descripcion = d.descripcion.trim().slice(0, 1500)
+    c.falta_texto = !c.titulo
+  })
+  if (!f) throw new Error("No encontré ese video.")
+}
+
+export async function descartarCorto(knex: any, fuente: string, corto: string) {
+  const f = await cambiar(knex, fuente, (x) => {
+    const c = x.cortos.find((y) => y.id === corto)
+    if (!c) throw new Error("No encontré ese corto.")
+    const s = siguienteEstado(c.estado, "descartar")
+    if (!s) throw new Error("Ese corto ya no se puede descartar desde aquí.")
+    c.estado = s
+  })
+  if (!f) throw new Error("No encontré ese video.")
+}
+
+/** Deja el corto en el Social Hub para YouTube (borrador o programado, según la configuración), uno por día. */
+export async function programarCorto(knex: any, fuente: string, corto: string, logger?: any) {
+  const todas = await leerFuentes(knex)
+  const c = todas.find((f) => f.id === fuente)?.cortos.find((x) => x.id === corto)
+  if (!c) throw new Error("No encontré ese corto.")
+  const falta = faltaParaProgramar(c)
+  if (falta) throw new Error(falta)
+  const E = require("./estudio")
+  const A = require("./estudio-aprendizaje")
+  const cuando = await E.cuandoPublicar(knex)
+  const ocupados = todas.flatMap((f) => f.cortos).filter((x) => x.estado === "programado").map((x) => x.programada_para)
+  const fecha = diaLibre(new Date(cuando.fecha), ocupados as string[])
+  // Si el video completo ya está en YouTube, la descripción lo enlaza (si todavía no, se agrega al publicar)
+  const largo = todas.find((f) => f.id === fuente)?.largo
+  const propia = conVideoCompleto(c.descripcion, largo?.estado === "publicado" ? largo.url : null)
+  const desc = propia.includes("{{liga}}") ? propia : `${propia}${propia ? "\n\n" : ""}{{liga}}`
+  const texto = `${c.titulo}\n${desc}`
+  const post = await require("../social-hub").crearPublicacion(knex, {
+    origen: "manual", fuente: "estudio", titulo: `✂️ Corto · ${c.titulo}`, texto_base: texto, textos: { youtube: texto },
+    // Liga medida: utm_campaign=estudio y utm_content=<id del corto>
+    url: A.ligaVideo(c.id), redes: ["youtube"], medios: [{ url: c.video_url, tipo: "video" }],
+    estado: cuando.estado, programada_para: fecha, mercado: "mx",
+  } as any, logger)
+  await cambiar(knex, fuente, (x) => { const y = x.cortos.find((z) => z.id === corto); if (y) Object.assign(y, { estado: siguienteEstado("listo", "programar"), post_id: post, programada_para: fecha.toISOString() }) })
+  return { post, fecha: fecha.toISOString(), estado: cuando.estado }
+}
+
+/** Vuelve a armar un corto (p. ej. ya con el título que escribió el dueño). En segundo plano. */
+export async function rehacerCorto(scope: any, fuente: string, corto: string, logger?: any) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  const c = (await leerFuentes(knex)).find((f) => f.id === fuente)?.cortos.find((x) => x.id === corto)
+  if (!c) throw new Error("No encontré ese corto.")
+  if (!siguienteEstado(c.estado, "rehacer")) throw new Error("Ese corto ya no se puede rehacer.")
+  if (TRABAJO.fuente) throw new Error("Ya se está procesando un video. Espera a que termine.")
+  procesarFuente(scope, fuente, logger, { solo: corto }).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+}
+
+export async function quitarFuente(knex: any, id: string) {
+  if (TRABAJO.fuente === id) throw new Error("Ese video se está procesando: espera a que termine.")
+  const quitada = await enFila(async () => {
+    const todas = await leerFuentes(knex)
+    const f = todas.find((x) => x.id === id)
+    if (f?.largo?.estado === "subiendo" && LARGOS.has(id)) throw new Error("Ese video se está subiendo a YouTube: espera a que termine.")
+    await guardarFuentes(knex, todas.filter((x) => x.id !== id))
+    return f
+  })
+  // El archivo grande que se subió por partes se borra del disco (los cortos tienen su propio archivo)
+  const archivo = quitada ? rutaLocal(quitada.url) : null
+  if (archivo && require("./subida-grande").esSubidaGrande(archivo)) fs.rmSync(archivo, { force: true })
+}
+
+/** Lo que ve el panel. Un trabajo que se quedó a medias (reinicio del servidor) se marca con error. */
+export async function resumenCortos(knex: any) {
+  let fuentes = await leerFuentes(knex)
+  const colgadas = fuentes.filter((f) => f.estado === "procesando" && TRABAJO.fuente !== f.id && Date.now() - Date.parse(f.updated_at) > 15 * 60_000)
+  if (colgadas.length) {
+    for (const f of colgadas) await cambiar(knex, f.id, (x) => { x.estado = x.cortos.some((c) => c.estado === "listo") ? "listo" : "error"; x.error = "Se interrumpió (se reinició el servidor). Vuelve a subirlo o rehaz los cortos con error."; x.paso = "Interrumpido"; for (const c of x.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "Se interrumpió." }) })
+    fuentes = await leerFuentes(knex)
+  }
+  // Una subida a YouTube de la que n8n nunca avisó: no se sabe si llegó
+  const sueltas = fuentes.filter((f) => f.largo?.estado === "subiendo" && !LARGOS.has(f.id) && Date.now() - Date.parse(f.largo.desde || f.created_at) > topeLargoMin() * 60_000)
+  if (sueltas.length) {
+    for (const f of sueltas) await cambiar(knex, f.id, (x) => { if (x.largo?.estado === "subiendo" && !LARGOS.has(x.id)) Object.assign(x.largo, resultadoLargo({ ok: false, sin_respuesta: true, error: `n8n no avisó en ${topeLargoMin()} minutos` })) }, { tocar: false })
+    fuentes = await leerFuentes(knex)
+  }
+  // Lo que ha traído cada corto ya programado (misma medición que los videos del Estudio)
+  const A = require("./estudio-aprendizaje")
+  const programados = fuentes.flatMap((f) => f.cortos).filter((c) => c.post_id).map((c) => ({ id: c.id, post_id: c.post_id }))
+  const medidos = programados.length ? await A.medicionSueltos(knex, programados).catch(() => []) : []
+  return {
+    listo: ffmpegDisponible(),
+    transcripcion: require("./runpod").runpodListo(),
+    max_cortos: maxCortos(),
+    max_minutos: maxMinutos(),
+    subida_max_bytes: require("./subida-grande").maxBytes(),
+    ocupado: !!TRABAJO.fuente || fuentes.some((f) => f.estado === "procesando"),
+    subiendo_largo: fuentes.some((f) => f.largo?.estado === "subiendo"),
+    youtube: !!(process.env.N8N_SOCIAL_URL || process.env.N8N_REDES_URL),
+    fuentes: fuentes.map((f) => ({
+      id: f.id, nombre: f.nombre || "video", url: f.url, estado: f.estado, avance: f.avance, paso: f.paso || null, error: f.error || null, nota: f.nota || null, duracion: f.duracion || null, fotos: (f.fotos || []).length, created_at: f.created_at, sin_cortos: !!f.sin_cortos,
+      largo: f.largo ? { estado: f.largo.estado, titulo: f.largo.titulo, visibilidad: f.largo.visibilidad, url: f.largo.url || null, error: f.largo.error || null, dudoso: !!f.largo.dudoso } : null,
+      cortos: f.cortos.filter((c) => c.estado !== "descartado").map((c) => ({
+        id: c.id, estado: c.estado, desde: c.ini, hasta: c.fin, segundos: c.segundos || null, titulo: c.titulo, descripcion: c.descripcion, gancho: c.gancho, falta_texto: !!c.falta_texto, subtitulos: (c.subs || []).length > 0, apoyos: c.apoyos ?? null,
+        video: c.video_url || null, error: c.error || null, post: c.post_id || null, programada_para: c.programada_para || null,
+        liga: c.video_url ? A.ligaVideo(c.id, "youtube") : null,
+        medicion: medidos.find((m: any) => m.id === c.id) || null,
+      })),
+    })),
+  }
+}

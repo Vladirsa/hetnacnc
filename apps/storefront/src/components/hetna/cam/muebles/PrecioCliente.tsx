@@ -1,0 +1,159 @@
+"use client"
+
+// «Precio al cliente»: el taller pone su mano de obra y su ganancia una vez y cada mueble le da
+// el precio de venta. Se guarda en este navegador (y en la cuenta, si hay sesión), en el mismo lugar que el presupuesto del
+// editor pieza por pieza («hetna-presupuesto»), así los tres modos y el PDF dan el mismo número.
+import { useMemo, useState, useSyncExternalStore } from "react"
+
+import { PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
+import { type AjustesVenta, guardarVenta, numeroEscrito, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
+
+import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
+import type { EstadoCuenta } from "./useTallerCuenta"
+
+const oyentes = new Set<() => void>()
+const leer = () => {
+  try {
+    return window.localStorage.getItem(PRESUPUESTO_GUARDADO)
+  } catch {
+    return null
+  }
+}
+function oir(f: () => void) {
+  oyentes.add(f)
+  const otraPestana = (e: StorageEvent) => {
+    if (e.key === PRESUPUESTO_GUARDADO) f()
+  }
+  window.addEventListener("storage", otraPestana)
+  // lo que llegue de la cuenta
+  const soltar = alCambiarPrecios(f)
+  return () => {
+    oyentes.delete(f)
+    soltar()
+    window.removeEventListener("storage", otraPestana)
+  }
+}
+const deTexto = (crudo: string | null): unknown => {
+  try {
+    return crudo ? JSON.parse(crudo) : null
+  } catch {
+    return null
+  }
+}
+
+/** La mano de obra y la ganancia guardadas, y cómo cambiarlas. `cambiar` da false si el navegador no dejó guardar. */
+export function useVenta(): { venta: AjustesVenta; enPdf: boolean; cambiar: (a: Partial<AjustesVenta>) => boolean; ponerEnPdf: (si: boolean) => boolean } {
+  const crudo = useSyncExternalStore(oir, leer, () => null)
+  const venta = useMemo(() => ventaValida(deTexto(crudo)), [crudo])
+  const enPdf = useMemo(() => ventaEnPdf(deTexto(crudo)), [crudo])
+  const guardar = (f: (antes: unknown) => Record<string, unknown>) => {
+    try {
+      window.localStorage.setItem(PRESUPUESTO_GUARDADO, JSON.stringify(f(deTexto(leer()))))
+      oyentes.forEach((o) => o())
+      preciosCambiaron()
+      return true
+    } catch {
+      return false
+    }
+  }
+  const cambiar = (a: Partial<AjustesVenta>) => guardar((antes) => guardarVenta(antes, { ...ventaValida(antes), ...a }))
+  // se guarda junto con la mano de obra y la ganancia de ese momento, para que el PDF dé lo mismo que la pantalla
+  const ponerEnPdf = (si: boolean) => guardar((antes) => ({ ...guardarVenta(antes, ventaValida(antes)), enPdf: si }))
+  return { venta, enPdf, cambiar, ponerEnPdf }
+}
+
+export const pesosVenta = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: n >= 1000 ? 0 : 2 })}`
+
+const CAMPO = "min-h-[44px] w-full rounded-[8px] border border-[#2A3546] bg-[#121923] px-2 text-right font-mono text-[16px] text-white outline-none focus:border-[#F07A1A] lg:min-h-[36px] lg:text-[13px]"
+
+const NOTA: Record<EstadoCuenta, string> = {
+  leyendo: "",
+  "sin-cuenta": "Se guardan en este navegador; con tu sesión abierta se guardan en tu cuenta.",
+  guardando: "Guardando en tu cuenta…",
+  guardado: "Se guardan en tu cuenta: valen en cualquier equipo.",
+  fallo: "Se guardaron en este navegador; no se pudo guardar en tu cuenta. Se intenta otra vez al volver a abrir.",
+}
+
+type Props = {
+  /** Costo del material ya sumado (tableros, canto y herrajes). */
+  material: number
+  /** Cosas sin precio que no entraron en `material`: el precio al cliente sale corto. */
+  faltan?: number
+  /** Cuarto completo: ofrece llevar este precio al PDF del proyecto. */
+  conPdf?: boolean
+}
+
+export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
+  const { venta, enPdf, cambiar, ponerEnPdf } = useVenta()
+  const cuenta = useCuentaPrecios()
+  // lo que se está tecleando, tal cual; null: se enseña lo guardado
+  const [mo, setMo] = useState<string | null>(null)
+  const [mg, setMg] = useState<string | null>(null)
+  const [fallo, setFallo] = useState(false)
+  const p = precioCliente(material, venta)
+  const poner = (a: Partial<AjustesVenta>) => setFallo(!cambiar(a))
+  const fila = "flex items-baseline justify-between gap-2"
+  return (
+    <section className="flex flex-col gap-2 rounded-[10px] border border-[#1F2937] bg-[#0F141C] p-3" aria-label="Precio al cliente" data-testid="precio-cliente">
+      <div className={fila}>
+        <h3 className="m-0 text-[12px] font-bold uppercase tracking-wide text-[#C9D2E0]">Precio al cliente</h3>
+        <span className="font-mono text-[20px] font-black text-[#F07A1A]" data-testid="precio-cliente-total">{pesosVenta(p.total)}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-[12px] font-semibold text-[#C9D2E0]">
+          Mano de obra ($)
+          <input
+            value={mo ?? (venta.manoObra ? String(venta.manoObra) : "")}
+            onChange={(e) => {
+              setMo(e.target.value)
+              poner({ manoObra: numeroEscrito(e.target.value) })
+            }}
+            onBlur={() => setMo(null)}
+            inputMode="decimal"
+            placeholder="0"
+            className={CAMPO}
+            data-testid="venta-mano-obra"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-[12px] font-semibold text-[#C9D2E0]">
+          Ganancia (%)
+          <input
+            value={mg ?? String(venta.margen)}
+            onChange={(e) => {
+              setMg(e.target.value)
+              poner({ margen: Math.min(1000, numeroEscrito(e.target.value)) })
+            }}
+            onBlur={() => setMg(null)}
+            inputMode="decimal"
+            placeholder="0"
+            className={CAMPO}
+            data-testid="venta-ganancia"
+          />
+        </label>
+      </div>
+      <label className="flex min-h-[36px] items-center gap-2 text-[12px] text-[#C9D2E0]">
+        <input type="checkbox" checked={venta.iva} onChange={(e) => poner({ iva: e.target.checked })} className="h-4 w-4 accent-[#FF6A1A]" data-testid="venta-iva" />
+        Sumar IVA (16%)
+      </label>
+      <dl className="m-0 flex flex-col gap-1 border-t border-[#1F2937] pt-2 text-[12.5px] text-[#C9D2E0]">
+        <div className={fila}><dt>Material</dt><dd className="m-0 font-mono text-white">{pesosVenta(p.material)}</dd></div>
+        <div className={fila}><dt>Mano de obra</dt><dd className="m-0 font-mono text-white">{pesosVenta(p.manoObra)}</dd></div>
+        <div className={fila}><dt>Ganancia ({venta.margen}%)</dt><dd className="m-0 font-mono text-white" data-testid="venta-ganancia-pesos">{pesosVenta(p.ganancia)}</dd></div>
+        {venta.iva && <div className={fila}><dt>IVA</dt><dd className="m-0 font-mono text-white">{pesosVenta(p.iva)}</dd></div>}
+      </dl>
+      {conPdf && (
+        <label className="flex min-h-[44px] items-start gap-2 rounded-[8px] border border-[#2A3546] p-2 text-[12px] leading-snug text-[#C9D2E0]">
+          <input type="checkbox" checked={enPdf} onChange={(e) => setFallo(!ponerEnPdf(e.target.checked))} className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6A1A]" data-testid="venta-en-pdf" />
+          <span>
+            <b className="text-white">Poner este precio en el PDF</b>
+            <br />
+            El cliente ve el precio final, no el costo del material ni tu ganancia.
+          </span>
+        </label>
+      )}
+      {faltan > 0 && <p className="m-0 rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{faltan === 1 ? "Hay 1 cosa sin precio" : `Hay ${faltan} cosas sin precio`}: no está sumada y el precio al cliente sale más bajo de lo real.</p>}
+      {fallo && <p role="alert" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">Este navegador no dejó guardar: el cambio se pierde al cerrar la página.</p>}
+      <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: valen para todos tus muebles y para el Presupuesto PDF. <span role="status" data-testid="venta-cuenta">{NOTA[cuenta]}</span></p>
+    </section>
+  )
+}

@@ -172,6 +172,20 @@ function syncExtrasUI(){
   $('#o_rtool').textContent=rtl?`El programa desbasta con T${rtl.num}, se retira, pide el cambio a T${tool().num} y hace el acabado. Avance de desbaste: ${feedsCalc(rtl).feed.toLocaleString('es-MX')} mm/min a ${feedsCalc(rtl).rpm.toLocaleString('es-MX')} RPM. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'';
   // repaso de restos: 3 ejes y 4.º eje continuo; se ofrecen las fresas más delgadas que la del acabado
   {const t0=tool(),chicas=S.tools.filter(t=>t.id!==S.toolId&&t.type!=='drill'&&t.D<t0.D-1e-6);
+    {const d=st.dos||(st.dos={on:false,lado:'A',eje:'x',plano:50,pasa:1,n:4,pa:6,pg:3,calle:10,marco:12}),on=!!d.on&&st.kind==='top3';
+      $('#w_dos').hidden=st.kind!=='top3';$('#s_dos').checked=!!d.on;$('#w_dos_in').hidden=!on;$('#s_dos_lado').value=d.lado==='B'?'B':'A';$('#s_dos_eje').value=d.eje==='y'?'y':'x';$('#s_dos_n').value=String([0,2,4].includes(+d.n)?+d.n:4);
+      for(const [id,k] of [['s_dos_plano','plano'],['s_dos_pasa','pasa'],['s_dos_pa','pa'],['s_dos_pg','pg'],['s_dos_calle','calle'],['s_dos_marco','marco']])$('#'+id).value=d[k];
+      {const q=on?dosOf(st):null;$('#s_dos_reg').checked=d.reg!==false;$('#w_dos_reg').hidden=!on||d.reg===false;$('#s_dos_rd').value=d.rd??6;$('#s_dos_rp').value=d.rp??3;
+        const sel=$('#s_dos_rt'),aptas=S.tools.filter(t=>(t.type==='flat'||t.type==='drill')&&t.D<=(q?q.rd:6)+0.05&&(t.type==='flat'||Math.abs(t.D-(q?q.rd:6))<=0.05));
+        sel.innerHTML='<option value="0">Elegir sola</option>'+aptas.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');sel.value=aptas.some(t=>t.id===d.rt)?String(d.rt):'0';
+        const f=q&&q.reg?fresaDeRegistro(q):null;
+        $('#o_dos_reg').textContent=!q||!q.reg?'':!f?`No hay una fresa plana de ${nf(q.rd,2)} mm o menos (ni broca de ese diámetro) en tu lista: agrégala o cambia el diámetro del perno.`
+          :d.lado==='B'?`Cara B: deja los dos pernos de ${nf(q.rd,2)} mm puestos en la cama, voltea el material y ensártalo en los mismos pernos. No muevas el cero.`
+          :`Cara A: primero se hacen dos barrenos de ${nf(q.rd,2)} mm sobre el eje de volteo con «${f.name}»${Math.abs(f.D-q.rd)>0.05?' (bajando en hélice)':' (picoteando)'}; atraviesan el material y entran ${nf(q.rp,0)} mm a la cama. Fija el material lejos de esos dos puntos.`;}
+      $('#o_dos').textContent=!on?'':(d.lado==='B'
+        ?`Cara B: voltea el material media vuelta sobre el eje ${d.eje==='y'?'Y':'X'}, sin moverlo de su centro, y vuelve a poner el cero en el mismo punto. La pieza queda colgada del marco por los puentes; al terminar se cortan a mano.`
+        :'Cara A: se maquina primero. Genera y guarda este programa, y después cambia a «Cara B» para generar el del reverso. El material debe ser más grande que la pieza: lo que sobra es el marco que la sostiene.')
+        +(d.pg<=2*d.pasa?' Atención: el puente es más delgado que dos veces el traslape; súbele el grosor o baja el traslape para que no se corte.':'');}
     $('#w_detail').hidden=st.kind!=='top3'&&st.kind!=='rot4';
     if(st.detailTool&&!chicas.some(t=>t.id===st.detailTool))st.detailTool=0;
     $('#s_detail').checked=!!st.detail;$('#w_dtool').hidden=!st.detail;
@@ -188,6 +202,15 @@ function initExtrasUI(){
   const seg=(id,fn)=>$('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v);});
   const numIn=(id,set,after,lo=-1e5,hi=1e5)=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(!Number.isFinite(v)){syncExtrasUI();return;}set(clamp(v,lo,hi));after();});
   const stale=()=>{syncExtrasUI();markStale();};
+  // dos caras: lo que mueve la pieza o el material vuelve a prepararla; lo demás sólo pide recalcular
+  $('#s_dos').addEventListener('change',e=>{S.strat.dos.on=e.target.checked;syncExtrasUI();dirty();});
+  $('#s_dos_lado').addEventListener('change',e=>{S.strat.dos.lado=e.target.value==='B'?'B':'A';syncExtrasUI();dirty();});
+  $('#s_dos_eje').addEventListener('change',e=>{S.strat.dos.eje=e.target.value==='y'?'y':'x';syncExtrasUI();dirty();});
+  $('#s_dos_n').addEventListener('change',e=>{S.strat.dos.n=+e.target.value||0;stale();});
+  $('#s_dos_reg').addEventListener('change',e=>{S.strat.dos.reg=e.target.checked;stale();});$('#s_dos_rt').addEventListener('change',e=>{S.strat.dos.rt=+e.target.value||0;stale();});
+  numIn('s_dos_rd',v=>S.strat.dos.rd=v,stale,2,25);numIn('s_dos_rp',v=>S.strat.dos.rp=v,stale,0,30);
+  numIn('s_dos_plano',v=>S.strat.dos.plano=v,()=>{syncExtrasUI();dirty();},0,100);numIn('s_dos_calle',v=>S.strat.dos.calle=v,()=>{syncExtrasUI();dirty();},1,100);numIn('s_dos_marco',v=>S.strat.dos.marco=v,()=>{syncExtrasUI();dirty();},2,200);
+  numIn('s_dos_pasa',v=>S.strat.dos.pasa=v,stale,0,20);numIn('s_dos_pa',v=>S.strat.dos.pa=v,stale,1,60);numIn('s_dos_pg',v=>S.strat.dos.pg=v,stale,0.5,30);
   seg('stk_mode',v=>{S.stk.mode=v;dirty();});seg('stk_bar',v=>{S.stk.bar=v;dirty();});
   ['stk_margin','stk_top'].forEach(id=>$('#'+id).addEventListener('change',dirty));
   [['stk_sx','sx'],['stk_sy','sy'],['stk_sz','sz'],['stk_sd','sd'],['stk_sl','sl']].forEach(([id,k])=>numIn(id,v=>S.stk[k]=v,dirty,0));

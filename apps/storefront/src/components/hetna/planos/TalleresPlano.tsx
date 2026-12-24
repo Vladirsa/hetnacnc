@@ -43,6 +43,7 @@ export default function TalleresPlano({
   slug,
   factorMedida = 1,
   medidaTexto,
+  hrefCotizar = "/cotizar",
 }: {
   offers: StoreOffer[]
   variantes: VariantePlano[]
@@ -51,6 +52,8 @@ export default function TalleresPlano({
   /** costo a la medida ÷ costo original (1 = medida original) */
   factorMedida?: number
   medidaTexto?: string
+  /** /cotizar con el plano ya cargado (lib/planos/cotizar.ts) */
+  hrefCotizar?: string
 }) {
   const { addToCart } = useCartContext()
   const conOferta = variantes.filter((v) => offers.some((o) => o.variant_id === v.id && getOfferAmount(o) !== null))
@@ -156,7 +159,7 @@ export default function TalleresPlano({
                     </div>
                   </div>
                   {aMedida ? (
-                    <LocalizedClientLink href="/cotizar" className="inline-flex min-h-[44px] items-center rounded-[12px] border border-[#142033] px-4 text-[14px] font-bold text-[#142033]">
+                    <LocalizedClientLink rel="nofollow" href={hrefCotizar} className="inline-flex min-h-[44px] items-center rounded-[12px] border border-[#142033] px-4 text-[14px] font-bold text-[#142033]">
                       <T>Pedir a tu medida</T>
                     </LocalizedClientLink>
                   ) : (
@@ -177,7 +180,7 @@ export default function TalleresPlano({
       ) : (
         <p className="m-0 mt-3 text-[14px] text-[#40403A]">
           <T>Todavía ningún taller lo ofrece. Pide que te lo fabriquen y los talleres te mandan propuestas.</T>{" "}
-          <LocalizedClientLink href="/cotizar" className="font-semibold text-[#B34D07]"><T>Pedir propuestas →</T></LocalizedClientLink>
+          <LocalizedClientLink rel="nofollow" href={hrefCotizar} className="font-semibold text-[#B34D07]"><T>Pedir propuestas →</T></LocalizedClientLink>
         </p>
       )}
       <p className="m-0 mt-3 text-[12px] text-[#6B6A63]">

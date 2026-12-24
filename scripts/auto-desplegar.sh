@@ -16,12 +16,17 @@
 # Si un despliegue falla, NO lo reintenta cada 10 min con el mismo commit (sería
 # un build fallido tras otro): espera a que llegue un commit nuevo a main. Para
 # reintentar el mismo a mano: bash scripts/desplegar.sh
+#
+# Si ni siquiera empezó (hay otro despliegue en marcha, o el servidor tiene
+# cambios sin guardar), sí lo reintenta en la siguiente vuelta. Antes lo daba por
+# fallido y ese cambio se quedaba sin publicar hasta el siguiente commit.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRON=/etc/cron.d/hetna-auto-desplegar
-LOGS=/var/log/hetna-despliegues
-FALLIDO=/var/lib/hetna-auto-desplegar.fallido
+LOGS="${HETNA_LOGS:-/var/log/hetna-despliegues}"
+FALLIDO="${HETNA_FALLIDO:-/var/lib/hetna-auto-desplegar.fallido}"
+CANDADO=/tmp/hetna-desplegar.lock # el de desplegar.sh
 
 case "${1:-}" in
   --instalar)
@@ -47,8 +52,17 @@ flock -n 8 || exit 0
 
 cd "$RAIZ"
 [ "$(git branch --show-current)" = "main" ] || exit 0
+# Alguien está desplegando a mano: se espera, y a la siguiente vuelta se revisa
+# si ese despliegue ya trajo todo. (El candado de prueba se suelta al momento.)
+if [ -e "$CANDADO" ] && ! flock -n "$CANDADO" true; then
+  echo "$(date '+%F %T') hay otro despliegue en marcha; reviso en la siguiente vuelta"
+  exit 0
+fi
 git fetch -q origin main 2>/dev/null || { echo "$(date '+%F %T') no pude hacer git fetch"; exit 0; }
-local_sha="$(git rev-parse HEAD)"
+# Lo publicado, no HEAD: un git pull a mano mueve HEAD sin publicar nada, y aquí
+# se creía que ya estaba al día. Lo anota desplegar.sh; si aún no hay nota, HEAD.
+local_sha="$(cat "$(git rev-parse --git-dir)/hetna-desplegado" 2>/dev/null)"
+git cat-file -e "$local_sha^{commit}" 2>/dev/null || local_sha="$(git rev-parse HEAD)"
 remoto="$(git rev-parse origin/main)"
 [ "$local_sha" = "$remoto" ] && exit 0
 # El mismo commit ya falló: esperar a uno nuevo
@@ -63,12 +77,28 @@ log="$LOGS/$(date '+%Y%m%d-%H%M').log"
 inicio=$(date +%s)
 echo "$(date '+%F %T') main cambió ($cuantos commit(s)); desplegando → $log"
 
-if bash scripts/desplegar.sh > "$log" 2>&1; then
+# 8>&-: si no, la optimización de fotos (sigue en segundo plano) se quedaría con
+# el candado de este guion y las siguientes vueltas no harían nada
+bash scripts/desplegar.sh > "$log" 2>&1 8>&-
+codigo=$?
+if [ "$codigo" -eq 0 ]; then
   min=$(( ($(date +%s) - inicio + 59) / 60 ))
-  rm -f "$FALLIDO"
+  rm -f "$FALLIDO" "$FALLIDO.aviso"
   echo "$(date '+%F %T') ✓ desplegado en ${min} min"
   avisar "✅ hetnacnc.com desplegado solo (${min} min, $cuantos cambio(s)):
 $nuevos"
+elif [ "$codigo" -eq 75 ] || [ "$codigo" -eq 78 ]; then
+  # Ni empezó: se reintenta en la siguiente vuelta. Si es por algo que hay que
+  # arreglar en el servidor, se avisa una sola vez por commit.
+  motivo="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | sed -n '/✗/,$p' | grep -v '^\s*$')"
+  echo "$(date '+%F %T') no empezó: $(head -1 <<< "$motivo") Reintento en la siguiente vuelta"
+  if [ "$codigo" -eq 78 ] && [ "$(cat "$FALLIDO.aviso" 2>/dev/null)" != "$remoto" ]; then
+    echo "$remoto" > "$FALLIDO.aviso"
+    avisar "⚠️ El despliegue automático no pudo empezar. El sitio sigue con la versión anterior y lo reintento cada 10 min.
+
+$motivo"
+  fi
+  rm -f "$log"
 else
   echo "$remoto" > "$FALLIDO"
   echo "$(date '+%F %T') ✗ falló; el sitio sigue con la versión anterior"
