@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Azul: tu modelo. Naranja: la barra cuadrada. Rojo: el eje de giro. Arrastra para girar la vista.": "Blue: your model. Orange: the square bar. Red: the rotation axis. Drag to rotate the view.",
+  "lado de la barra": "side of the bar",
   "Hojas del diseño": "Design sheets",
   "figuras": "shapes",
   "Doble clic para cambiarle el nombre": "Double-click to rename",

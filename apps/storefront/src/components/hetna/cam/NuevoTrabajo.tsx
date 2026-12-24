@@ -56,7 +56,7 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
   const giros = secuenciaDeGiro(cara, giroZ)
   const material: MaterialModelo = (() => {
     const w = trabajoLabDe({ ...b, tipoTrabajo: tipo })
-    return w.tipo === "giratorio" ? { tipo: "giratorio", diametro: w.cuadrado ? undefined : w.diametro, largo: w.largo } : { tipo: "plano", ancho: w.ancho, alto: w.alto, espesor: w.espesor }
+    return w.tipo === "giratorio" ? (w.cuadrado ? { tipo: "giratorio", lado: w.diametro, largo: w.largo } : { tipo: "giratorio", diametro: w.diametro, largo: w.largo }) : { tipo: "plano", ancho: w.ancho, alto: w.alto, espesor: w.espesor }
   })()
   // medidas del modelo ya girado y escalado, en mm (los STL no guardan unidades: se toman como mm)
   const girado = modelo?.medidas ? medidasGiradas(modelo.medidas, giros) : null
@@ -244,7 +244,7 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
                       <button type="button" data-testid="nt-original" onClick={() => setEscala(1)} className={boton(false)}><T>Tamaño original</T></button>
                       <span className="font-mono text-[12px] text-white/60">{(escala * 100).toFixed(1)} %</span>
                     </div>
-                    {tipo === "giratorio" && <span data-testid="nt-ocupa" className="text-[12px] text-white/70"><T>Diámetro que ocupa al girar (como máximo):</T> <b className="font-mono">{Math.hypot(final[1], final[2]).toFixed(1)} mm</b></span>}
+                    {tipo === "giratorio" && !(material.tipo === "giratorio" && material.lado) && <span data-testid="nt-ocupa" className="text-[12px] text-white/70"><T>Diámetro que ocupa al girar (como máximo):</T> <b className="font-mono">{Math.hypot(final[1], final[2]).toFixed(1)} mm</b></span>}
                     {sobra.length > 0 && <span data-testid="nt-no-cabe" role="alert" className="text-[12px] text-[#F6C79B]"><T>No cabe en el material por:</T> {sobra.map((x) => t(x)).join(", ")}. <T>Pulsa «Ajustar al material» o cambia las medidas de arriba.</T></span>}
                   </>
                 ) : (
@@ -254,7 +254,7 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
               {modelo.medidas && (
                 <div className="md:col-span-2">
                   <div className="h-[260px] overflow-hidden rounded-[10px] border border-[#2B3648] bg-[#0D1015]"><VistaModelo3D datos={modelo.datos} giros={giros} escala={escala} material={material} /></div>
-                  <span className="mt-1 block text-[11.5px] text-white/55"><T>{tipo === "giratorio" ? "Azul: tu modelo. Naranja: la barra. Rojo: el eje de giro. Arrastra para girar la vista." : "Azul: tu modelo. Naranja: el bloque de material. Arrastra para girar la vista."}</T></span>
+                  <span className="mt-1 block text-[11.5px] text-white/55"><T>{tipo === "giratorio" ? material.tipo === "giratorio" && material.lado ? "Azul: tu modelo. Naranja: la barra cuadrada. Rojo: el eje de giro. Arrastra para girar la vista." : "Azul: tu modelo. Naranja: la barra. Rojo: el eje de giro. Arrastra para girar la vista." : "Azul: tu modelo. Naranja: el bloque de material. Arrastra para girar la vista."}</T></span>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2 md:col-span-2">

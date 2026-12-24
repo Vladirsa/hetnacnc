@@ -50,3 +50,14 @@ describe("medidasDeSTL", () => {
   })
   test("basura", () => expect(medidasDeSTL(new ArrayBuffer(10))).toBeNull())
 })
+
+describe("barra cuadrada en giratorio", () => {
+  test("ajustar: manda el lado contra el alto y el ancho del modelo, no la diagonal", () => {
+    // modelo 100 × 30 × 40 en barra de 50 de lado y 300 de largo: 50/40 = 1.25 (con diagonal sería 50/50 = 1)
+    expect(escalaParaMaterial([100, 30, 40], { tipo: "giratorio", lado: 50, largo: 300 })).toBeCloseTo(1.25, 6)
+  })
+  test("dice si no cabe por el lado", () => {
+    expect(loQueNoCabe([100, 30, 60], { tipo: "giratorio", lado: 50, largo: 300 })).toEqual(["lado de la barra"])
+    expect(loQueNoCabe([100, 50, 50], { tipo: "giratorio", lado: 50, largo: 300 })).toEqual([])
+  })
+})
