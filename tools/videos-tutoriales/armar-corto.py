@@ -225,7 +225,7 @@ def main():
                 cu.paste(CURSOR, (int(punto[0]) - 6, int(punto[1]) - 5), CURSOR)
             if ultimo and not ESTUDIO:
                 cu.paste(Image.blend(cu.crop((40, 350, 1040, 1350)), Image.new("RGB", (1000, 1000), MARINO), 0.6 * min(1, t / 0.3)), (40, 350), mv)
-            if insignia and (ESTUDIO or ultimo):
+            if insignia and (ultimo or (ESTUDIO and not hay_control)):
                 cu.paste(insignia, (0, CONTROL[1] if ESTUDIO else 705), insignia)
             s = next((r for fin, r in subs if t < fin), subs[-1][1])
             cu.paste(s, (0, SUB - 85), s)

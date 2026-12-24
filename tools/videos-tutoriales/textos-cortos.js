@@ -1,6 +1,9 @@
-// Textos para subir los videos cortos: node textos-cortos.js <primer martes AAAA-MM-DD> > cortos-textos.md
-const G = require("./guiones/cortos.js")
+// Textos para subir los videos cortos:
+//   node textos-cortos.js <martes del corto 1, AAAA-MM-DD> [desde qué número] > cortos-textos.md
+// Con «nombres» al final sólo saca la lista de archivos.
+const G = { ...require("./guiones/cortos.js"), ...require("./guiones/cortos-laser-plasma.js") }
 const inicio = process.argv[2]
+const desde = Number(process.argv[3]) || 1
 
 // Orden de publicación y el video largo que conviene ligar en «Video relacionado».
 const ORDEN = [
@@ -10,10 +13,14 @@ const ORDEN = [
   ["cotizador", "30-app-cotizador"], ["servilleteros", "08-llaveros"], ["modelos-3d", "38-modelos-3d"],
   ["cruz", "02-letreros"], ["disenar", "01-que-usar"], ["placa", "02-letreros"],
   ["relieve", "32-relieve"], ["tabla-quesos", "13-cam-2d"], ["mapa", "34-multicapa"],
+  ["caja-bisagra", "05-cajas"], ["maceta-lamina", "29-desarrollo-lamina"], ["soporte-celular", "12-rompecabezas"],
+  ["cajonera", "05-cajas"], ["celosia-foto", "22-celosias"], ["calendario", "14-relojes"],
+  ["caja-curva", "05-cajas"], ["voronoi", "22-celosias"], ["laberinto", "12-rompecabezas"],
+  ["incrustaciones", "13-cam-2d"], ["mandalas", "34-multicapa"], ["reloj-palabras", "14-relojes"],
 ]
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-const FABRICA = ["caja-rosas", "portarretrato", "posavasos", "marcalugares", "numero-xv", "servilleteros", "cruz", "placa", "tabla-quesos", "mapa", "modelos-3d"]
+const FABRICA = ["caja-rosas", "portarretrato", "posavasos", "marcalugares", "numero-xv", "servilleteros", "cruz", "placa", "tabla-quesos", "mapa", "modelos-3d", ...Object.keys(require("./guiones/cortos-laser-plasma.js")).map((k) => k.replace("corto-", ""))]
 
 const faltan = Object.keys(G).filter((k) => !ORDEN.some(([o]) => "corto-" + o === k))
 if (faltan.length || !inicio) throw new Error(faltan.length ? "sin orden: " + faltan : "falta la fecha de inicio")
@@ -23,8 +30,8 @@ const fecha = (i) => {
   d.setUTCDate(d.getUTCDate() + Math.floor(i / 3) * 7 + (i % 3) * 2) // martes, jueves y sábado
   return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`
 }
-const filas = ORDEN.map(([id, largo], i) => ({ id, largo, dia: fecha(i), n: String(i + 1).padStart(2, "0"), ...G["corto-" + id] }))
-if (process.argv[3] === "nombres") return filas.forEach((x) => console.log(x.id, `corto-${x.n}-${x.id}`))
+const filas = ORDEN.map(([id, largo], i) => ({ id, largo, dia: fecha(i), n: String(i + 1).padStart(2, "0"), ...G["corto-" + id] })).slice(desde - 1)
+if (process.argv.includes("nombres")) return filas.forEach((x) => console.log(x.id, `corto-${x.n}-${x.id}`))
 
 console.log(`# Videos cortos: textos listos para copiar
 

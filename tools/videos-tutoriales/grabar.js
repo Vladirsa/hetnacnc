@@ -121,6 +121,10 @@ const BASE = base || `${URL_BASE}/mx`
       if (r.y > 150 && r.y + r.height < ALTO - (corto === "celular" ? 75 : 20)) return
       await g.scroll(Math.max(0, (await p.evaluate(() => scrollY)) + r.y - a))
     },
+    /** Lleva el cursor a un punto de la pantalla en `d` segundos. */
+    apuntaXY: (x, y, d) => ev.push({ t: "cursor", x, y, ...(d && { d }) }),
+    /** Ruta de un archivo de la carpeta EJEMPLOS. */
+    ejemplo: (n) => path.join(process.env.EJEMPLOS || ".", n),
     async apunta(l, dx = 0.5, dy = 0.5) {
       const r = await caja(l)
       ev.push({ t: "cursor", x: r.x + r.width * dx, y: r.y + r.height * dy })

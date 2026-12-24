@@ -1,9 +1,6 @@
 // Videos verticales de 20 a 35 s (Shorts, Reels, TikTok): se arman con armar-corto.py
-const E = (voz, hacer = (g) => g.espera(1)) => ({ voz, hacer })
+const { E, DXF, corto, celular } = require("../cortos-base")
 const MUESTRA = "apps/storefront/public/img/estudio/ejemplo-imagen-a-3d.jpg" // modelo hecho con la herramienta, el que enseña la página
-const DXF = async (g) => { const d = g.boton("DXF"); await g.ver(d); await g.apunta(d); g.espera(1) }
-const corto = (ruta, texto, resalta, video, escenas, extra = {}) => ({ ruta: "disenar/" + ruta, corto: "estudio", mini: { texto, resalta }, video, escenas, ...extra })
-const celular = (ruta, texto, resalta, video, escenas, extra = {}) => ({ ruta, corto: "celular", mini: { texto, resalta }, video, escenas, ...extra })
 
 module.exports = {
   "corto-caja-rosas": corto("caja-rosas", ["Caja para rosas", "con sus nombres"], 1,

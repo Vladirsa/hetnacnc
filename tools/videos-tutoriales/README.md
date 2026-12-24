@@ -16,11 +16,11 @@ python textos.py . youtube-textos.md 2026-12-28
 python musica.py musica                                   # crea las 3 pistas propias (.wav)
 node grabar.js corto-cruz g/cruz
 python armar-corto.py g/cruz sal/cruz.mp4 <carpeta de modelos de voz> musica/corto-a.wav
-node textos-cortos.js 2026-12-29 > cortos-textos.md       # orden, fechas y textos
+node textos-cortos.js 2026-12-29 19 > cortos-textos.md    # orden, fechas y textos (desde el corto 19)
 python musica.py video.mp4 musica/tutorial.wav salida.mp4 # música a un video ya armado
 ```
 
-- `guiones/cortos.js`: `corto()` enseña el dibujo arriba y el control abajo; `celular()` enseña la página como en un teléfono.
+- `guiones/cortos.js` y `guiones/cortos-laser-plasma.js` (lo común está en `cortos-base.js`; `corto-celosia-foto` busca su foto en `EJEMPLOS=<carpeta>/celosia.jpg`): `corto()` enseña el dibujo arriba y el control abajo; `celular()` enseña la página como en un teléfono.
 - El mapa de montañas y la muestra de «imagen a 3D» usan una imagen (`g.imagen` o un evento `dibujo` en `escenas.json`) en lugar de la pantalla. Para el mapa se dibujó aparte el STL que exporta la herramienta.
 - La música la compone `musica.py` con ondas y ruido: no usa grabaciones de nadie.
 
