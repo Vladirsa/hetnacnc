@@ -8,9 +8,11 @@
 import { useEffect } from "react"
 
 import { EVENTOS_USO, EVENTO_USO, type EventoUso } from "@/lib/generador/uso"
+import { noContarAqui } from "@/lib/hetna/no-contar"
 import { alPrimerGesto } from "@/lib/hetna/primer-gesto"
 
 function contar(herramienta: string, evento: EventoUso) {
+  if (noContarAqui()) return // el equipo de HETNA y las pruebas automáticas
   try {
     const clave = `hetna-uso:${herramienta}:${evento}`
     if (sessionStorage.getItem(clave)) return

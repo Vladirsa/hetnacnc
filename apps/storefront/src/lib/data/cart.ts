@@ -2,6 +2,7 @@
 
 import { HttpTypes } from '@medusajs/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import medusaError from '@/lib/helpers/medusa-error';
@@ -18,6 +19,7 @@ import {
   setCartId
 } from './cookies';
 import { getRegion } from './regions';
+import { COOKIE_NO_CONTAR } from '@/lib/hetna/no-contar';
 import { fichaViva } from '@/lib/hetna/pago-diferido';
 import { eventoSocial } from '@/lib/hetna/social-evento';
 
@@ -122,6 +124,11 @@ async function leerCarrito(cartId?: string) {
   }
 }
 
+/** Carrito hecho en un aparato del equipo (/no-contar): el embudo de «Resultados» lo deja fuera. */
+async function marcaDeCasa(): Promise<{ metadata?: { sin_contar: true } }> {
+  return (await cookies()).get(COOKIE_NO_CONTAR)?.value === '1' ? { metadata: { sin_contar: true } } : {};
+}
+
 export async function getOrSetCart(countryCode: string) {
   const region = await getRegion(countryCode);
 
@@ -138,6 +145,7 @@ export async function getOrSetCart(countryCode: string) {
   if (!cart) {
     const cartResp = await sdk.store.carts.mutate({
       region_id: region.id,
+      ...(await marcaDeCasa()),
       fetchOptions: { headers }
     });
     cart = cartResp.cart;
@@ -307,6 +315,7 @@ export async function addToCart({
       if (!region) throw error;
       const { cart: nuevo } = await sdk.store.carts.mutate({
         region_id: region.id,
+        ...(await marcaDeCasa()),
         fetchOptions: { headers }
       });
       // Sólo se cambia al carrito nuevo si el producto sí entró: si la falla es

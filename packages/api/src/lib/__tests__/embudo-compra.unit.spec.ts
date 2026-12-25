@@ -29,6 +29,36 @@ describe("embudo de compra", () => {
     ]
     const pagado = { status: "pending", payment_collections: [{ status: "completed", payments: [{ provider_id: "pp_mercadopago_x" }] }] }
     const e = embudoTienda(carritos, [pagado, { status: "pending", payment_collections: [{ status: "not_paid" }] }, { status: "canceled" }])
+    // los dos pedidos y los carritos sin correo ni id cuentan como personas distintas
     expect(e.pasos.map((p) => p.n)).toEqual([5, 3, 2, 1, 2, 1])
+    expect(e).toMatchObject({ carritos: 5, pedidos_pagados: 1, de_whatsapp: 0, de_casa: 0 })
+  })
+
+  it("cuenta personas, no carritos, y deja fuera a la casa", () => {
+    const con = (o: Record<string, unknown>): any => ({ items: [{}], ...o })
+    const calle = { shipping_address: { address_1: "Calle 1" } }
+    const e = embudoTienda(
+      [
+        con({ id: "c1", email: "Ana@x.mx", customer_id: "cus_ana", ...calle }),
+        con({ id: "c2", email: "ana@x.mx " }),
+        con({ id: "c3", customer_id: "cus_ana" }), // su cuenta, sin correo todavía
+        con({ id: "c4" }), // dos anónimos: no hay cómo saber si son la misma persona
+        con({ id: "c5" }),
+        con({ id: "c6", email: "wa@x.mx", metadata: { origen: "whatsapp_agente" } }),
+        con({ id: "c7", email: "Duena@hetna.mx", ...calle }), // entra al panel
+        con({ id: "c8", metadata: { sin_contar: true } }), // aparato del equipo
+        con({ id: "c9", email: "prueba@x.mx", metadata: { sin_contar: true }, ...calle }),
+        con({ id: "c10", email: "prueba@x.mx" }), // el mismo correo de prueba en otro aparato
+      ],
+      [
+        { id: "o1", email: "ana@x.mx", status: "pending" },
+        { id: "o2", email: "ana@x.mx", status: "pending" },
+        { id: "o3", email: "prueba@x.mx", status: "pending" },
+        { id: "o4", email: "duena@hetna.mx", status: "pending" },
+      ],
+      ["duena@hetna.mx", ""]
+    )
+    expect(e.pasos.map((p) => p.n)).toEqual([4, 1, 0, 0, 1, 0])
+    expect(e).toMatchObject({ carritos: 6, de_whatsapp: 1, de_casa: 4, pedidos_pagados: 0 })
   })
 })

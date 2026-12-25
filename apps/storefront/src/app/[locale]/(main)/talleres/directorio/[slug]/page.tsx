@@ -5,11 +5,11 @@ import { notFound } from "next/navigation"
 
 import { QuitarPerfil, SolicitudDirectorio } from "@/components/hetna/taller/SolicitudDirectorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { descripcionCorta } from "@/lib/helpers/seo"
 import { NOMBRE_TIPO, empresaPorSlug, nombreVisible, slugCanonico } from "@/lib/hetna/directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { CIUDADES, guiaPorSlug, h1EnCiudad } from "@/lib/seo/guias"
 import { PAGINAS_SERVICIO, SERVICIOS_ESTADO, lugarSeo, rutaEstado, rutaServicioEstado } from "@/lib/seo/estados"
+import { metaPerfil } from "@/lib/seo/meta-perfil"
 import { listaServicios, schemaPerfil } from "@/lib/seo/perfil-directorio"
 import { JsonLd } from "@/components/hetna/JsonLd"
 
@@ -26,26 +26,12 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const e = await empresaPorSlug(slug)
   if (!e) return { robots: { index: false } }
-  const donde = [e.ciudad, e.estado].filter(Boolean).join(", ")
-  // Nombre limpio ("Inicio" del sitio fuera) y título corto: Google corta en ~60 caracteres
-  const nombre = nombreVisible(e)
-  // SEO 5 dic 2026: la gente busca la empresa por nombre + ciudad ("maqma celaya")
-  // y quiere saber dónde está, qué hace y cómo pedirle precio. Salíamos en 5.º-9.º
-  // lugar con 0 clics: el título ahora dice eso. Google corta en ~60 caracteres.
-  const lugarCorto = e.ciudad || e.estado || ""
-  const conLugar = `${nombre}${lugarCorto ? ` en ${lugarCorto}` : ""}`
-  const titulo =
-    conLugar.length <= 30 ? `${conLugar}: servicios, ubicación y cotización`
-    : conLugar.length <= 42 ? `${conLugar}: servicios y cotización`
-    : conLugar.length <= 60 ? conLugar
-    : nombre
   const canonico = await slugCanonico(e)
-  const queHace = (e.servicios || NOMBRE_TIPO[e.tipo] || "").replace(/\s+/g, " ").trim()
+  // Google enseña estos perfiles a quien busca el nombre del negocio (lib/seo/meta-perfil)
+  const meta = metaPerfil({ nombre: nombreVisible(e), ciudad: e.ciudad, estado: e.estado, tipo: e.tipo, servicios: e.servicios })
   return {
-    title: { absolute: titulo.length <= 52 ? `${titulo} | HETNA` : titulo },
-    description: descripcionCorta(
-      `${nombre}${donde ? ` (${donde})` : ""}: ${queHace}. Ve sus servicios y zona, y pide cotización gratis; compárala con otros talleres CNC cercanos en HETNA.`
-    ),
+    title: { absolute: meta.titulo },
+    description: meta.descripcion,
     alternates: { canonical: `https://hetnacnc.com/mx/talleres/directorio/${canonico}` },
     // Perfil vacío fuera de Google (plan SEO del 27 nov 2026, riesgo 1): se indexa
     // con servicios y lugar, o con una descripción de servicios con sustancia. La

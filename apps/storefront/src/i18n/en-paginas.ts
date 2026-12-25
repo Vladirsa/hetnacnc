@@ -1974,4 +1974,12 @@ export const EN_PAGINAS: Record<string, string> = {
   "¿Ya vendías en HETNA?": "Already selling on HETNA?",
   "La versión que aceptaste sigue valiendo hasta un día antes del": "The version you accepted is valid until the day before",
   "Desde ese día, para publicar y cotizar necesitas aceptar ésta en tu panel, en Activa tu cuenta.": "From that day on, you need to accept this one in your panel, under Activate your account, to publish and quote.",
+  "¿Qué mejorarías?": "What Would You Improve?",
+  "No contar mis visitas": "Don't count my visits",
+  "Para el equipo de HETNA. Si trabajas en la página, marca aquí cada computadora y celular que uses: así los resultados sólo cuentan clientes.": "For the HETNA team. If you work on the site, mark every computer and phone you use here, so the results only count customers.",
+  "✓ Listo: las visitas de este aparato ya no se cuentan.": "✓ Done: visits from this device are no longer counted.",
+  "Las visitas de este aparato sí se cuentan.": "Visits from this device are being counted.",
+  "Volver a contar este aparato": "Count this device again",
+  "No contar este aparato": "Don't count this device",
+  "Vale para este navegador. Si borras las cookies o usas otro navegador, vuelve a marcarlo.": "It applies to this browser. If you clear your cookies or use another browser, mark it again.",
 }

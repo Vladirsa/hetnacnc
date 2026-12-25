@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { COOKIE_NO_CONTAR } from "@/lib/hetna/no-contar"
 import { cabeceraIpCliente } from "@/lib/seguridad/ip-firmada"
 
 // Puente del navegador al backend para contar el uso de una herramienta del
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
     const b = await req.json().catch(() => null)
     const herramienta = b && typeof b.herramienta === "string" ? b.herramienta.slice(0, 60) : ""
     const evento = b && typeof b.evento === "string" ? b.evento.slice(0, 20) : ""
-    if (herramienta && evento)
+    if (herramienta && evento && req.cookies.get(COOKIE_NO_CONTAR)?.value !== "1")
       await fetch(`${MEDUSA_BACKEND_URL}/store/herramienta-uso`, {
         method: "POST",
         // con la IP del visitante firmada: el API pone su tope por IP
