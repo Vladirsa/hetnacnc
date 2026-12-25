@@ -159,7 +159,7 @@ def main():
         subs, q = [], 0.0
         for x in tz:
             q += (len(x) + 3) / largo * len(v) / sr; subs.append((q, rotulo(x.rstrip(".,:"))))
-        insignia = pastilla("GRATIS · SIN CUENTA", (18, 161, 80)) if primero else pastilla("hetnacnc.com", NARANJA) if ultimo else None
+        insignia = pastilla(D["mini"].get("insignia", "GRATIS · SIN CUENTA"), (18, 161, 80)) if primero else pastilla("hetnacnc.com", NARANJA) if ultimo else None
         hay_control = ESTUDIO and any(x["t"] == "cursor" for x in e["eventos"])
         k_ev, viaje, ondas = 0, None, []
         # Si el primer control está en la otra columna, la tarjeta ya arranca ahí.

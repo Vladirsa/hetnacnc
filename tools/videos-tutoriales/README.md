@@ -20,7 +20,7 @@ node textos-cortos.js 2026-12-29 19 > cortos-textos.md    # orden, fechas y text
 python musica.py video.mp4 musica/tutorial.wav salida.mp4 # música a un video ya armado
 ```
 
-- `guiones/cortos.js` y `guiones/cortos-laser-plasma.js` (lo común está en `cortos-base.js`; `corto-celosia-foto` busca su foto en `EJEMPLOS=<carpeta>/celosia.jpg`): `corto()` enseña el dibujo arriba y el control abajo; `celular()` enseña la página como en un teléfono.
+- `guiones/cortos.js`, `guiones/cortos-laser-plasma.js` y `guiones/cortos-carpinteria.js` (lo común está en `cortos-base.js`; `corto-celosia-foto` y `corto-costillas` buscan `celosia.jpg` y `ondas.png` en `EJEMPLOS=<carpeta>`): `corto()` enseña el dibujo arriba y el control abajo; `celular()` enseña la página como en un teléfono.
 - El mapa de montañas y la muestra de «imagen a 3D» usan una imagen (`g.imagen` o un evento `dibujo` en `escenas.json`) en lugar de la pantalla. Para el mapa se dibujó aparte el STL que exporta la herramienta.
 - La música la compone `musica.py` con ondas y ruido: no usa grabaciones de nadie.
 

@@ -1,7 +1,7 @@
 // Textos para subir los videos cortos:
 //   node textos-cortos.js <martes del corto 1, AAAA-MM-DD> [desde qué número] > cortos-textos.md
 // Con «nombres» al final sólo saca la lista de archivos.
-const G = { ...require("./guiones/cortos.js"), ...require("./guiones/cortos-laser-plasma.js") }
+const G = { ...require("./guiones/cortos.js"), ...require("./guiones/cortos-laser-plasma.js"), ...require("./guiones/cortos-carpinteria.js") }
 const inicio = process.argv[2]
 const desde = Number(process.argv[3]) || 1
 
@@ -17,10 +17,12 @@ const ORDEN = [
   ["cajonera", "05-cajas"], ["celosia-foto", "22-celosias"], ["calendario", "14-relojes"],
   ["caja-curva", "05-cajas"], ["voronoi", "22-celosias"], ["laberinto", "12-rompecabezas"],
   ["incrustaciones", "13-cam-2d"], ["mandalas", "34-multicapa"], ["reloj-palabras", "14-relojes"],
+  ["closet", "18-muebles"], ["librero", "26-planos-muebles"], ["mueble-tv", "18-muebles"],
+  ["molduras", "32-relieve"], ["costillas", "22-celosias"],
 ]
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-const FABRICA = ["caja-rosas", "portarretrato", "posavasos", "marcalugares", "numero-xv", "servilleteros", "cruz", "placa", "tabla-quesos", "mapa", "modelos-3d", ...Object.keys(require("./guiones/cortos-laser-plasma.js")).map((k) => k.replace("corto-", ""))]
+const FABRICA = ["caja-rosas", "portarretrato", "posavasos", "marcalugares", "numero-xv", "servilleteros", "cruz", "placa", "tabla-quesos", "mapa", "modelos-3d", ...Object.keys(require("./guiones/cortos-laser-plasma.js")).map((k) => k.replace("corto-", "")), "closet", "librero", "mueble-tv", "molduras", "costillas"]
 
 const faltan = Object.keys(G).filter((k) => !ORDEN.some(([o]) => "corto-" + o === k))
 if (faltan.length || !inicio) throw new Error(faltan.length ? "sin orden: " + faltan : "falta la fecha de inicio")
@@ -54,8 +56,8 @@ for (const x of filas) {
 **Descripción:**
 
 ${x.escenas.map((s) => s.voz).join(" ")}
-${FABRICA.includes(x.id) ? "\nHaz primero una pieza de prueba con tu material y tu máquina.\n" : ""}
-https://hetnacnc.com/mx/${x.ruta.split("?")[0]}
+${x.video.nota ? "\n" + x.video.nota + "\n" : ""}${FABRICA.includes(x.id) ? "\nHaz primero una pieza de prueba con tu material y tu máquina.\n" : ""}
+https://hetnacnc.com/mx/${x.ruta.includes("modo=") ? x.ruta : x.ruta.split("?")[0]}
 
 ${[...new Set(e)].join(" ")}
 
