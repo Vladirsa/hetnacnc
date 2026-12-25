@@ -2,7 +2,7 @@
 export const EN_CELULAR_DRON: Record<string, string> = {
   // ── Piezas para dron ──
   "Piezas para dron": "Drone parts",
-  "Celular y dron": "Phone & drone",
+  "Celular, dron y lentes": "Phone, drone & glasses",
   "Casa y oficina": "Home & office",
   "Trofeos y eventos": "Trophies & events",
   "Piezas para dron para imprimir en 3D": "3D printable drone parts",
@@ -13,6 +13,10 @@ export const EN_CELULAR_DRON: Record<string, string> = {
   "Imprímelo en TPU 95A (flexible), con 3 perímetros y 30% de relleno: en PLA se rompe con el primer golpe.": "Print it in TPU 95A (flexible) with 3 perimeters and 30% infill: in PLA it breaks on the first hit.",
   "Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno.": "Print it in PLA or PETG; for shop parts, use 3 perimeters and 30% infill.",
   "El STL sale cerrado y apoyado en la cama.": "The STL comes out watertight and sitting on the bed.",
+  "impreso en PETG": "printed in PETG",
+  "Texto: muévelo con las flechas": "Text: move it with the arrow keys",
+  "Imagen: muévela con las flechas": "Image: move it with the arrow keys",
+  "Revisa los botones: «desde» y «hasta» van en milímetros, y «hasta» debe ser el mayor.": "Check the buttons: “from” and “to” are in millimeters, and “to” must be the larger one.",
   "impreso en TPU (flexible)": "printed in TPU (flexible)",
   "Distancia entre motores (en diagonal)": "Motor-to-motor distance (diagonal)",
   "Ancho del brazo": "Arm width",
@@ -82,7 +86,7 @@ export const EN_CELULAR_DRON: Record<string, string> = {
   "Ancho de la batería": "Battery width",
   "Grueso de la batería": "Battery thickness",
   "Baterías por fila": "Batteries per row",
-  "Once piezas para armar o reparar tu dron: chasis, protecciones, monturas, adaptadores y organizador de baterías. Cada una se ajusta a tus motores, brazos y tornillos.": "Eleven parts to build or repair your drone: frame, guards, mounts, adapters, and battery organizer. Each one adjusts to your motors, arms, and screws.",
+  "Veinte piezas para armar o reparar tu dron: chasis, protecciones, monturas, adaptadores y organizador de baterías. Cada una se ajusta a tus motores, brazos y tornillos.": "Twenty parts to build or repair your drone: frame, guards, mounts, adapters, and battery organizer. Each one adjusts to your motors, arms, and screws.",
   "Mide tu dron y elige la pieza": "Measure your drone and pick the part",
   "Guarda-hélice": "Prop guard",
   "Medio aro que se atornilla debajo del motor.": "Half ring that bolts under the motor.",

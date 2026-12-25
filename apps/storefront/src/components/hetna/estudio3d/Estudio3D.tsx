@@ -21,7 +21,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 
-import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
+import { type TramoColor, type TramoTono, coloresPorVertice, conColorBase } from "@/lib/generador/colores-vista"
 import { useMesaEscena } from "./MesaEscena"
 
 type Unidad = "mm" | "in"
@@ -158,7 +158,8 @@ export function Estudio3D({
   // otra malla encima, translúcida (p. ej. el frente de acrílico)
   segunda?: { tris: number[]; color: number; opacidad: number }
   // piezas de varios colores: tramos de `tris` en orden (triángulos y color #rrggbb)
-  colores?: TramoColor[]
+  // o tramos con `tono`: el color que elija el cliente en el visor, aclarado u oscurecido
+  colores?: (TramoColor | TramoTono)[]
   // controles propios de la herramienta, arriba del panel
   panel?: React.ReactNode
   // controles secundarios (extras, avanzado): en pantallas anchas van en una columna a la
@@ -607,13 +608,13 @@ export function Estudio3D({
   // ---- Ajustes que no rearman la escena --------------------------------
   // Colores por parte: se pintan los vértices (la malla no es indexada: el
   // vértice i es del triángulo i / 3) sin rearmar la escena ni mover la cámara
-  const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
+  const claveColores = colores?.map((c) => `${c.triangulos}${"hex" in c ? c.hex : c.tono}`).join(",") || ""
   useEffect(() => {
     const m = MATERIALES.find((x) => x.id === material) || MATERIALES[0]
     const mat = estado.current.material
     const geo = estado.current.malla?.geometry
     if (!mat) return
-    const col = geo ? coloresPorVertice(colores, geo.getAttribute("position").count / 3) : null
+    const col = geo ? coloresPorVertice(conColorBase(colores, m.color), geo.getAttribute("position").count / 3) : null
     if (col && geo) {
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
       mat.vertexColors = true

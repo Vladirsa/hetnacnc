@@ -46,7 +46,8 @@ const medidasDe = (c: Celular): Medidas => {
 }
 const conMedidas = (c: Celular, m: Medidas): Celular => {
   const n = (k: keyof Medidas) => numero(m[k])
-  const boton = (de: number, a: number) => (a > 0 ? [{ c: (de + a) / 2, m: (a - de) / 2 }] : [])
+  // sólo un 0 escrito quita los botones; un campo vacío (NaN) lo detecta revisarCelular
+  const boton = (de: number, a: number) => (a !== 0 ? [{ c: (de + a) / 2, m: (a - de) / 2 }] : [])
   return {
     ...c, largo: n("largo"), ancho: n("ancho"), grueso: n("grueso"), esquina: n("esquina"),
     camara: [{ x0: n("camX"), y0: n("camY"), x1: n("camX") + n("camAncho"), y1: n("camY") + n("camAlto"), r: c.camara[0].r }],
@@ -107,8 +108,10 @@ export function GeneradorFundas() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const plano = base.medidas === "plano"
-  const celular = useMemo(() => (plano ? base : conMedidas(base, medidas)), [base, plano, medidas])
+  const celular = useMemo(() => (plano || !corregir ? base : conMedidas(base, medidas)), [base, plano, corregir, medidas])
   const problema = useMemo(() => revisarCelular(celular), [celular])
+  // para calcar la foto basta con un largo y un ancho posibles; si se está escribiendo otro, el de la lista
+  const tamFoto = celular.largo >= 80 && celular.ancho >= 45 ? celular : base
 
   const piezas = useMemo(() => {
     if (problema) return []
@@ -125,7 +128,10 @@ export function GeneradorFundas() {
   )
 
   // La funda se arma en un Web Worker; si el navegador no deja, aquí mismo
-  const [r, setR] = useState<ResultadoFunda | null>(null)
+  const [hecho, setHecho] = useState<{ funda: ResultadoFunda; celular: Celular; opciones: typeof opciones } | null>(null)
+  const r = hecho?.funda || null
+  // lo que se ve puede ir un paso atrás; lo que se descarga o se manda, no
+  const alDia = !!hecho && hecho.celular === celular && hecho.opciones === opciones
   const [error, setError] = useState("")
   const trabajador = useRef<Worker | null>(null)
   const sinTrabajador = useRef(false)
@@ -133,9 +139,13 @@ export function GeneradorFundas() {
   useEffect(() => () => trabajador.current?.terminate(), [])
   useEffect(() => {
     const n = ++ultimo.current
-    if (problema) return setR(null)
-    const listo = (f: ResultadoFunda) => { if (n === ultimo.current) { setR(f); setError("") } }
-    const aqui = () => hacerFunda(celular, opciones).then(listo).catch(() => n === ultimo.current && setError("No se pudo armar la funda con esas medidas. Prueba con otras."))
+    if (problema) return setHecho(null)
+    const listo = (f: ResultadoFunda) => { if (n === ultimo.current) { setHecho({ funda: f, celular, opciones }); setError("") } }
+    const aqui = () => hacerFunda(celular, opciones).then(listo).catch(() => {
+      if (n !== ultimo.current) return
+      setHecho(null)
+      setError("No se pudo armar la funda con esas medidas. Prueba con otras.")
+    })
     const espera = setTimeout(() => {
       if (!trabajador.current && !sinTrabajador.current && typeof Worker !== "undefined") {
         try {
@@ -175,7 +185,7 @@ export function GeneradorFundas() {
     return tris && (lado === "espalda" ? verEspalda(tris) : tris)
   }, [r, pintada, lado])
   const tramos = useMemo(
-    () => (pintada?.fondo ? [{ triangulos: pintada.tris.length / 9 - pintada.fondo, hex: "#F97316" }, { triangulos: pintada.fondo, hex: "#7C2D12" }] : undefined),
+    () => (pintada?.fondo ? [{ triangulos: pintada.tris.length / 9 - pintada.fondo, tono: 1 }, { triangulos: pintada.fondo, tono: 0.45 }] : undefined),
     [pintada]
   )
   // las marcas ajenas, sólo para decir con qué es compatible
@@ -187,14 +197,18 @@ export function GeneradorFundas() {
   }, [r])
   const materialDe = "impresa en TPU (flexible)"
 
+  const carga = useRef(0)
   const subirLogo = async (f?: File) => {
     if (!f) return
     setLogoAviso("")
+    const n = ++carga.current
     try {
-      setLogo(await logoDeArchivo(f))
+      const contornos = await logoDeArchivo(f)
+      if (n !== carga.current) return // mientras cargaba eligió otra cosa
+      setLogo(contornos)
       setLugarFigura(null)
     } catch (e) {
-      setLogoAviso(e instanceof Error ? e.message : "No se pudo leer la imagen.")
+      if (n === carga.current) setLogoAviso(e instanceof Error ? e.message : "No se pudo leer la imagen.")
     }
   }
 
@@ -209,7 +223,7 @@ export function GeneradorFundas() {
   }
 
   const fabricar = (cantidad: number, notaPrecio: string) => {
-    if (!r) return false
+    if (!r || !alDia) return false
     // en dos colores va un STL por color; si no, uno solo
     const archivos = dosColores
       ? partesConColor(r.malla, mc.colores).map((p, i) => ({ nombre: `${archivo}-${i + 1}-${slugArchivo(p.nombre, "parte")}.stl`, contenido: mallaSTL({ tris: p.tris, avisos: [] }) }))
@@ -243,19 +257,20 @@ export function GeneradorFundas() {
 
   const panel = (
     <div className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5">
         <Etiqueta><T>¿Qué celular tienes?</T></Etiqueta>
-        <select value={id} onChange={(e) => elegir(e.target.value)} className={`${campo} text-[16px] font-semibold`} data-testid="celular">
-          {MARCAS_CELULAR.map((m) => (
-            <optgroup key={m} label={t(m === "iPhone" ? "Compatible con iPhone" : m)}>
-              {CELULARES.filter((c) => c.marca === m).map((c) => <option key={c.id} value={c.id}>{t(c.nombre)}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <div className="grid grid-cols-[2fr_3fr] gap-2">
+          <select value={base.marca} onChange={(e) => elegir(CELULARES.find((c) => c.marca === e.target.value)!.id)} className={`${campo} min-w-0 text-[15px] font-semibold`} aria-label={t("Marca")} data-testid="marca-celular">
+            {MARCAS_CELULAR.map((m) => <option key={m} value={m}>{t(m === "iPhone" ? "Compatible con iPhone" : m)}</option>)}
+          </select>
+          <select value={id} onChange={(e) => elegir(e.target.value)} className={`${campo} min-w-0 text-[15px] font-semibold`} aria-label={t("Modelo")} data-testid="celular">
+            {CELULARES.filter((c) => c.marca === base.marca).map((c) => <option key={c.id} value={c.id}>{t(c.nombre)}</option>)}
+          </select>
+        </div>
         <span className="text-[11.5px] text-[#8A97AB]">
           <T>{plano ? "Medidas de los planos del fabricante para accesorios." : "El fabricante publica largo, ancho y grueso. La cámara, los botones y las esquinas van aproximados: confírmalos con tu celular."}</T>
         </span>
-      </label>
+      </div>
 
       {!plano && (
         <Seccion titulo="Que le quede exacta">
@@ -270,13 +285,11 @@ export function GeneradorFundas() {
               {med("esquina", "Radio de las esquinas")}
               <span className="text-[11.5px] text-[#8A97AB]"><T>Compáralo con una moneda en la esquina: la de $1 es de 10.5 mm de radio y la de $5, de 12.8.</T></span>
               <Etiqueta><T>Cámara, viendo la espalda</T></Etiqueta>
-              {!problema && (
-                <CalcarCamara
-                  ancho={celular.ancho}
-                  largo={celular.largo}
-                  alCalcar={(k) => setMedidas((m) => ({ ...m, camX: String(k.x0), camY: String(k.y0), camAncho: String(r1(k.x1 - k.x0)), camAlto: String(r1(k.y1 - k.y0)) }))}
-                />
-              )}
+              <CalcarCamara
+                ancho={tamFoto.ancho}
+                largo={tamFoto.largo}
+                alCalcar={(k) => setMedidas((m) => ({ ...m, camX: String(k.x0), camY: String(k.y0), camAncho: String(r1(k.x1 - k.x0)), camAlto: String(r1(k.y1 - k.y0)) }))}
+              />
               <div className="grid grid-cols-2 gap-2">
                 {med("camX", "Desde la izquierda")}
                 {med("camY", "Desde arriba")}
@@ -320,7 +333,7 @@ export function GeneradorFundas() {
               title={t(i.nombre)}
               aria-label={t(i.nombre)}
               aria-pressed={!logo && icono === i.id}
-              onClick={() => { setIcono(i.id); setLogo(null) }}
+              onClick={() => { carga.current++; setIcono(i.id); setLogo(null) }}
               className={`h-10 rounded-[8px] text-[17px] ${!logo && icono === i.id ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
             >
               {i.simbolo}
@@ -328,9 +341,9 @@ export function GeneradorFundas() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded-[8px] bg-[#1C2431] px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
+          <label className="relative cursor-pointer rounded-[8px] bg-[#1C2431] px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0] focus-within:ring-2 focus-within:ring-[#C2560A] hover:bg-[#243045]">
             <T>{logo ? "Cambiar imagen" : "Subir mi imagen"}</T>
-            <input type="file" accept={TIPOS_LOGO} className="hidden" onChange={(e) => { void subirLogo(e.target.files?.[0]); e.target.value = "" }} data-testid="imagen-funda" />
+            <input type="file" accept={TIPOS_LOGO} className="sr-only" onChange={(e) => { void subirLogo(e.target.files?.[0]); e.target.value = "" }} data-testid="imagen-funda" />
           </label>
           {logo && <button type="button" onClick={() => setLogo(null)} className="text-[12px] font-semibold text-[#F2A36B] underline"><T>Quitar</T></button>}
           <span className="text-[11.5px] text-[#8A97AB]"><T>Un dibujo o logo de líneas claras. Una foto sale sólo como silueta.</T></span>
@@ -390,8 +403,10 @@ export function GeneradorFundas() {
     </div>
   )
 
-  const exportacion = !r ? (
-    <p className="m-0 text-[14px] text-[#8A97AB]"><T>Armando la funda…</T></p>
+  const exportacion = problema || error ? (
+    <Aviso tipo="error"><T>{problema || error}</T></Aviso>
+  ) : !r || !alDia ? (
+    <p className="m-0 text-[14px] text-[#8A97AB]" role="status"><T>Armando la funda…</T></p>
   ) : (
     <div className="flex max-w-[760px] flex-col gap-4">
       <TarjetaExport titulo="1. Prueba de ajuste" nota="Un aro bajito que gasta poco material: dice si entra el celular y si la cámara y los botones caen en su lugar. Imprímelo antes que la funda. La plantilla es para imprimirla en papel al 100 %.">
@@ -402,7 +417,7 @@ export function GeneradorFundas() {
       </TarjetaExport>
       <TarjetaExport titulo="2. La funda (STL)" nota="En TPU 95A, acostada con la espalda en la cama, sin soportes, capas de 0.2 mm y tres perímetros. En PLA o PETG se rompe al ponerla.">
         <Boton tipo="primario" onClick={() => descargar(`${archivo}.stl`, mallaSTL(r.malla), "model/stl")}><T>STL</T></Boton>
-        {dosColores && <span className="text-[12px] text-[#8A97AB]"><T>Este STL sale de un solo color y el diseño no se notaría: usa los archivos de varios colores de abajo.</T></span>}
+        {dosColores && mc.activo && <span className="text-[12px] text-[#8A97AB]"><T>Este STL sale de un solo color y el diseño no se notaría: usa los archivos de varios colores de abajo.</T></span>}
       </TarjetaExport>
       <TarjetaColores mc={mc} archivo={archivo} titulo={nombreFunda} nota="El diseño queda al ras de la espalda." />
       {aviso && <Aviso tipo="error"><T>{aviso}</T></Aviso>}
@@ -421,7 +436,7 @@ export function GeneradorFundas() {
       diseno2d={diseno2d}
       pestanaInicial="vista"
       exportacion={exportacion}
-      precio={entrada && r ? <PrecioTrabajo entradas={[entrada]} detalle={materialDe} fabricar={fabricar} /> : undefined}
+      precio={entrada && r && alDia ? <PrecioTrabajo entradas={[entrada]} detalle={materialDe} fabricar={fabricar} /> : undefined}
       avisos={[]}
       barra={
         r ? (

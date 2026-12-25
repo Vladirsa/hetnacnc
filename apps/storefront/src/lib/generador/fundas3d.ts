@@ -328,7 +328,8 @@ export function revisarCelular(c: Celular): string {
     if (![k.x0, k.x1, k.y0, k.y1].every(Number.isFinite) || k.x1 - k.x0 < 3 || k.y1 - k.y0 < 3) return "Revisa las medidas de la cámara: el ancho y el alto deben ser de 3 mm o más."
     if (k.x1 > c.ancho + 1 || k.y1 > c.largo * 0.7) return "La cámara no cabe en el celular con esas medidas."
   }
-  for (const x of [...c.izquierda, ...c.derecha]) if (!Number.isFinite(x.c) || !(x.m > 0) || x.c - x.m < 12 || x.c + x.m > c.largo - 12) return "Los botones quedan muy cerca de una esquina: revisa desde dónde hasta dónde van."
+  for (const x of [...c.izquierda, ...c.derecha]) if (!Number.isFinite(x.c) || !(x.m > 0)) return "Revisa los botones: «desde» y «hasta» van en milímetros, y «hasta» debe ser el mayor."
+  for (const x of [...c.izquierda, ...c.derecha]) if (x.c - x.m < 12 || x.c + x.m > c.largo - 12) return "Los botones quedan muy cerca de una esquina: revisa desde dónde hasta dónde van."
   return ""
 }
 

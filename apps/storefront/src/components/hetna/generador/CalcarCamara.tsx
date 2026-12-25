@@ -30,20 +30,32 @@ export function CalcarCamara({ ancho, largo, alCalcar }: { ancho: number; largo:
   const caja = useRef<HTMLDivElement>(null)
   const jala = useRef<{ cual: keyof typeof INICIO; e: Esquina } | null>(null)
 
+  const llevar = (cual: keyof typeof INICIO, e: Esquina, px: number, py: number) => {
+    const x = Math.min(1, Math.max(0, px)), y = Math.min(1, Math.max(0, py))
+    const v = { ...ultimo.current[cual] }
+    if (e === "a") { v.x0 = Math.min(x, v.x1 - 0.03); v.y0 = Math.min(y, v.y1 - 0.03) }
+    else { v.x1 = Math.max(x, v.x0 + 0.03); v.y1 = Math.max(y, v.y0 + 0.03) }
+    poner({ ...ultimo.current, [cual]: v })
+  }
+  const medir = () => alCalcar(camaraDeFoto(ultimo.current.celular, ultimo.current.camara, ancho, largo))
   const mover = (ev: React.PointerEvent) => {
     const j = jala.current, el = caja.current
     if (!j || !el) return
     const b = el.getBoundingClientRect()
-    const x = Math.min(1, Math.max(0, (ev.clientX - b.left) / b.width)), y = Math.min(1, Math.max(0, (ev.clientY - b.top) / b.height))
-    const v = { ...ultimo.current[j.cual] }
-    if (j.e === "a") { v.x0 = Math.min(x, v.x1 - 0.03); v.y0 = Math.min(y, v.y1 - 0.03) }
-    else { v.x1 = Math.max(x, v.x0 + 0.03); v.y1 = Math.max(y, v.y0 + 0.03) }
-    poner({ ...ultimo.current, [j.cual]: v })
+    llevar(j.cual, j.e, (ev.clientX - b.left) / b.width, (ev.clientY - b.top) / b.height)
+  }
+  const flechas = (cual: keyof typeof INICIO, e: Esquina) => (ev: React.KeyboardEvent) => {
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[ev.key]
+    if (!d) return
+    ev.preventDefault()
+    const m = ultimo.current[cual], paso = ev.shiftKey ? 0.02 : 0.003
+    llevar(cual, e, (e === "a" ? m.x0 : m.x1) + d[0] * paso, (e === "a" ? m.y0 : m.y1) + d[1] * paso)
+    medir()
   }
   const soltar = () => {
     if (!jala.current) return
     jala.current = null
-    alCalcar(camaraDeFoto(ultimo.current.celular, ultimo.current.camara, ancho, largo))
+    medir()
   }
 
   const f = marcos.celular
@@ -60,6 +72,7 @@ export function CalcarCamara({ ancho, largo, alCalcar }: { ancho: number; largo:
         onPointerMove={mover}
         onPointerUp={soltar}
         onPointerCancel={soltar}
+        onKeyDown={flechas(cual, e)}
         className="absolute grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 touch-none place-items-center"
         style={{ left: `${(e === "a" ? m.x0 : m.x1) * 100}%`, top: `${(e === "a" ? m.y0 : m.y1) * 100}%` }}
         data-testid={`asa-${cual}-${e}`}
@@ -75,9 +88,9 @@ export function CalcarCamara({ ancho, largo, alCalcar }: { ancho: number; largo:
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="cursor-pointer self-start rounded-[8px] bg-[#1C2431] px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
+      <label className="relative cursor-pointer self-start focus-within:ring-2 focus-within:ring-[#C2560A] rounded-[8px] bg-[#1C2431] px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
         <T>{subida ? "Cambiar la foto" : "Calcar la cámara con una foto"}</T>
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} data-testid="foto-espalda" />
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => abrir(e.target.files?.[0])} data-testid="foto-espalda" />
       </label>
       {!subida && <span className="text-[11.5px] text-[#8A97AB]"><T>Acuesta el celular boca abajo y toma la foto derecha, desde arriba y a un metro, con zoom. La foto no sale de tu equipo.</T></span>}
       {subida && (

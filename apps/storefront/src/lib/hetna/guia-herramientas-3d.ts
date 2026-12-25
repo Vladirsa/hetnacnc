@@ -12,6 +12,8 @@ const NAVIDAD = "/disenar/navidad-3d"
 const MODELOS = "/disenar/modelos-3d"
 const FUNDAS = "/disenar/fundas-celular"
 const DRON = "/disenar/piezas-dron"
+const LENTES = "/disenar/armazones-lentes"
+const COCINA = "/disenar/utensilios-cocina"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -60,12 +62,30 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "piezas-dron": {
-    que: "Once piezas para armar o reparar tu dron: chasis, protecciones, monturas, adaptadores y organizador de baterías. Cada una se ajusta a tus motores, brazos y tornillos.",
+    que: "Veinte piezas para armar o reparar tu dron: chasis, protecciones, monturas, adaptadores y organizador de baterías. Cada una se ajusta a tus motores, brazos y tornillos.",
     pasos: ["Mide tu dron y elige la pieza", "Ajusta sus medidas", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Guarda-hélice", texto: "Medio aro que se atornilla debajo del motor.", href: `${DRON}?modelo=guarda-helice` },
       { titulo: "Montura para cámara de acción", texto: "Con la inclinación que tú elijas.", href: `${DRON}?modelo=cuna-camara-dron` },
       { titulo: "Pata de aterrizaje", texto: "Abraza el brazo y se amarra con un cincho.", href: `${DRON}?modelo=tren-aterrizaje-dron` },
+    ],
+  },
+  "armazones-lentes": {
+    que: "Armazones de lentes a tu medida, con varillas que se doblan. Pones las medidas que traen grabadas tus lentes y salen el frente y las dos varillas para imprimir sin soportes.",
+    pasos: ["Copia las medidas de tus lentes (por ejemplo 50-18-140)", "Elige la forma y ajusta", "Imprime, pon los tornillos M2 y lleva el armazón a tu óptica"],
+    ejemplos: [
+      { titulo: "Clásico para sol", texto: "Aro grueso, para micas UV400.", href: `${LENTES}?modelo=armazon-clasico` },
+      { titulo: "Redondo", texto: "Con lente de muestra para la óptica.", href: `${LENTES}?modelo=armazon-redondo&muestra=1` },
+      { titulo: "Ovalado para cara pequeña", texto: "Lente de 42 mm y varilla de 120.", href: `${LENTES}?modelo=armazon-ovalado&lente=42&alto=30&puente=16&varilla=120` },
+    ],
+  },
+  "utensilios-cocina": {
+    que: "Catorce utensilios de cocina a tu medida: medidores, embudo, abridor, porta tacos y organizadores. Son para alimentos secos o contacto breve, y se lavan a mano.",
+    pasos: ["Elige el utensilio", "Mide tu frasco, tapa o cajón y ajusta", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Cucharada exacta", texto: "Cuchara medidora de 15 ml.", href: `${COCINA}?modelo=taza-medidora&ml=15` },
+      { titulo: "Porta tacos", texto: "Para tres tacos parados.", href: `${COCINA}?modelo=porta-tacos` },
+      { titulo: "Escalera para especias", texto: "Tres escalones para ver todos los frascos.", href: `${COCINA}?modelo=escalera-especias` },
     ],
   },
   "navidad-3d": {
@@ -122,6 +142,8 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   texturizador: { imagen: "/img/estudio/3d/texturizador.svg", alt: "Placa texturizadora con patrón repetido" },
   "fundas-celular": { imagen: "/img/estudio/3d/fundas-celular.svg", alt: "Funda de celular vista por atrás, con un nombre y un corazón" },
   "piezas-dron": { imagen: "/img/estudio/3d/piezas-dron.svg", alt: "Chasis de dron en X con barrenos para los motores" },
+  "armazones-lentes": { imagen: "/img/estudio/3d/armazones-lentes.svg", alt: "Armazón de lentes armado, con las varillas abiertas" },
+  "utensilios-cocina": { imagen: "/img/estudio/3d/utensilios-cocina.svg", alt: "Cuchara medidora con mango" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },

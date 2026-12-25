@@ -50,7 +50,7 @@ export function componerDiseno(fuente: Fuente | null, c: Celular, o: OpcionesDis
   }
   const dibujos = o.logo?.length ? o.logo : o.icono ? unirContornos(figura(o.icono)) : []
   const hayDos = texto.length > 0 && dibujos.length > 0
-  // con los dos, cada uno se queda con su parte del alto
+  // con los dos, cada uno se queda con su parte del alto (y 6 mm entre ellos)
   const parte = (ct: P[][], id: ParteDiseno["id"], altoMax: number, tam: number): ParteDiseno | null => {
     if (!ct.length) return null
     const b = cajaDe(ct)
@@ -58,8 +58,8 @@ export function componerDiseno(fuente: Fuente | null, c: Celular, o: OpcionesDis
     const k = Math.min(w / an, altoMax / al) * pct(tam)
     return { id, contornos: moverC(ct, -((b.x0 + b.x1) / 2) * k, -((b.y0 + b.y1) / 2) * k, k), centro: [0, 0], ancho: an * k, alto: al * k }
   }
-  const fig = parte(dibujos, "figura", hayDos ? h * 0.5 : h, o.tamFigura)
-  const tx = parte(texto, "texto", hayDos ? h * (o.parado ? 0.6 : 0.4) : h, o.tamTexto)
+  const fig = parte(dibujos, "figura", hayDos ? (h - 6) * (o.parado ? 0.42 : 0.55) : h, o.tamFigura)
+  const tx = parte(texto, "texto", hayDos ? (h - 6) * (o.parado ? 0.58 : 0.45) : h, o.tamTexto)
   const lista = [fig, tx].filter((x): x is ParteDiseno => !!x)
   // en columna y centrados en la zona libre
   const total = lista.reduce((s, x) => s + x.alto, 0) + (lista.length - 1) * 6

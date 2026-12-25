@@ -19,7 +19,7 @@ async function manifold() {
   }
   return wasm
 }
-// Las 38 fundas de fábrica se arman una vez y las usan varias pruebas
+// Las fundas de fábrica se arman una vez y las usan varias pruebas
 const listas = new Map<string, Awaited<ReturnType<typeof hacerFunda>>>()
 async function deFabrica(c: (typeof CELULARES)[number]) {
   if (!listas.has(c.id)) listas.set(c.id, await hacerFunda(c, FUNDA_FABRICA, await manifold()))

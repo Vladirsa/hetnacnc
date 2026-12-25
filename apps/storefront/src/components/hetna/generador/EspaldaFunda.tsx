@@ -3,12 +3,14 @@
 // La espalda de la funda en plano: el diseño se arrastra a donde uno quiera.
 import { useId, useMemo, useRef } from "react"
 
+import { useT } from "@/components/hetna/i18n/Idioma"
 import { type Celular, contornoCelular } from "@/lib/generador/celulares"
 import { type Patron, celdasPatron } from "@/lib/generador/fundas3d"
 import type { ParteDiseno } from "@/lib/generador/fundasDiseno"
 import type { P } from "@/lib/generador/vectores"
 
 export function EspaldaFunda({ celular: c, borde, piezas, patron, tamano, mover }: { celular: Celular; borde: number; piezas: ParteDiseno[]; patron: Patron; tamano: number; mover: (cual: ParteDiseno["id"], x: number, y: number) => void }) {
+  const t = useT()
   const clip = useId()
   const svg = useRef<SVGSVGElement>(null)
   const jala = useRef<{ id: ParteDiseno["id"]; dx: number; dy: number } | null>(null)
@@ -39,7 +41,17 @@ export function EspaldaFunda({ celular: c, borde, piezas, patron, tamano, mover 
       {piezas.map((x) => (
         <g
           key={x.id}
-          className="cursor-move touch-none"
+          className="cursor-move touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          tabIndex={0}
+          role="button"
+          aria-label={t(x.id === "texto" ? "Texto: muévelo con las flechas" : "Imagen: muévela con las flechas")}
+          onKeyDown={(e) => {
+            const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, P>)[e.key]
+            if (!d) return
+            e.preventDefault()
+            const paso = e.shiftKey ? 5 : 1
+            mover(x.id, Math.min(1, Math.max(0, (x.centro[0] + d[0] * paso) / W)), Math.min(1, Math.max(0, (x.centro[1] + d[1] * paso) / L)))
+          }}
           onPointerDown={(e) => {
             const [px, py] = punto(e)
             e.currentTarget.setPointerCapture(e.pointerId)

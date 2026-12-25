@@ -39,7 +39,7 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // "letreros" se pinta oscuro dentro de Letreros y placas (los tres modos)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
-const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d", "piezas-dron"])
+const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina"])
 
 // Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
 // se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
@@ -111,6 +111,8 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
   "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "fundas-celular": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "piezas-dron": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "armazones-lentes": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "utensilios-cocina": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
   "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],

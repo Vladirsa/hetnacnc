@@ -81,3 +81,12 @@ test("cámara de acción: la cuna deja su grueso libre a la inclinación pedida"
     for (const x of [x0 + o, x0 + r.medidas[0] - o]) for (const s of [-1, 1]) assert.ok(libre(deLado, x, 35.5 + (s * 30.5) / 2 + 0.01), `tornillo tapado a ${angulo}°`)
   }
 })
+
+test("pata de tope: los cuatro tornillos pasan y la cabeza asienta en la base", async () => {
+  const r = await revisar("tope-motor-dron")
+  const c = r.medidas[0] / 2, x0 = r.tris.reduce((m, v, i) => (i % 3 ? m : Math.min(m, v)), Infinity)
+  for (const [s, u] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    assert.ok(libre(r.tris, x0 + c + s * 8 + 0.01, x0 + c + u * 8 + 0.013), "pasa el tornillo")
+    assert.ok(!libre(r.tris, x0 + c + s * 8 + 2.3, x0 + c + u * 8 + 0.013), "la cabeza no se va de paso")
+  }
+})
