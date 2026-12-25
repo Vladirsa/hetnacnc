@@ -21,6 +21,9 @@
 #     12 mensuales). Los archivos van cifrados antes de salir del servidor:
 #     ni Backblaze puede leerlos. Sin la contraseña de restic NO se pueden
 #     recuperar: guárdala también fuera del servidor (gestor de contraseñas).
+#     Cada copia lleva sólo las bases de ESE día: los días anteriores ya están
+#     en sus propias copias (antes subían los 14 días juntos y el espacio se
+#     llenaba). Para ver o liberar espacio: scripts/limpiar-respaldos.sh
 #
 # Las llaves NO viven en este archivo ni en el repositorio: se leen de
 # /root/.respaldo.env (permisos 600), con:
@@ -144,13 +147,20 @@ done
 # archivo (p. ej. uno que cambió mientras se copiaba en la sesión de WhatsApp):
 # eso es un aviso, no un respaldo perdido.
 rc=0
-restic backup --tag diario --host srv2007412 "${RUTAS[@]}" || rc=$?
+# De $LOCAL sólo van las bases de hoy. Se excluyen las demás en vez de pasar la
+# lista de archivos: así la ruta respaldada es siempre la misma y restic compara
+# con la copia de ayer sin volver a leer todas las fotos.
+restic backup --tag diario --host srv2007412 \
+  --exclude "$LOCAL/*.sql.gz" --exclude "!$LOCAL/*-$HOY.sql.gz" --exclude "$LOCAL/*.tmp" \
+  "${RUTAS[@]}" || rc=$?
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
   echo "✗ restic no pudo hacer el respaldo (código $rc)"
   exit 1
 fi
 [ "$rc" -eq 3 ] && echo "⚠ restic no pudo leer algunos archivos; el resto del respaldo quedó en B2"
-restic forget --tag diario --host srv2007412 --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+# --group-by host,tags: por omisión restic agrupa también por rutas, y cada vez
+# que cambia la lista de carpetas las copias de la lista vieja no caducan nunca.
+restic forget --tag diario --host srv2007412 --group-by host,tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 
 # Marca para el Centro de control: el respaldo de la tienda sí quedó en B2
 date '+%s %F %T' > "$LOCAL/ultimo-ok"
