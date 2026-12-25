@@ -21,6 +21,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { ProductListingSkeleton } from "@/components/organisms/ProductListingSkeleton/ProductListingSkeleton"
 import { SellerOffersListing } from "@/components/sections/SellerOffersListing/SellerOffersListing"
 import { areaTexto, nombreTipoMaquina, tallerPorHandle, textoRespuesta, ubicacion, type Medido, type Taller } from "@/lib/hetna/talleres"
+import { ContarVisitaTikTok } from "@/components/hetna/vistas/ContarVisitaTikTok"
 import { TarjetaTema } from "@/components/hetna/foro/Piezas"
 import { BotonSeguir } from "@/components/hetna/foro/RedCliente"
 import { listaTemas, sesionForo } from "@/lib/foro/consultas"
@@ -102,6 +103,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
 
   return (
     <main className="w-full pb-16">
+      <ContarVisitaTikTok handle={t.handle} />
       {/* Portada */}
       <section className="relative">
         <div

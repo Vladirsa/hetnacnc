@@ -101,6 +101,16 @@ const TX = {
     falta: "Para publicar falta:",
     faltaVideo: "elegir el video",
     faltaQuien: "elegir quién puede verlo",
+    perfilFalta: "Completa tu perfil de HETNA para usar TikTok",
+    perfilMotivo: "Tus videos pueden traer gente a tu perfil, así que debe estar listo para recibirla. Te falta:",
+    perfilIr: "Completar mi perfil",
+    ligaAgregar: "Agregar mi perfil de HETNA",
+    ligaPista: "Opcional: agrega la dirección de tu perfil al texto. La puedes cambiar o borrar.",
+    bioTitulo: "Trae clientes desde TikTok",
+    bioTexto: "En TikTok entra a Editar perfil y pega esta liga en el campo de sitio web, si tu cuenta lo tiene. Esa liga sí se puede tocar; las del texto de un video normalmente no.",
+    bioCopiar: "Copiar mi liga",
+    visitas: (n: number, dias: number) => `Visitas a tu perfil desde TikTok en los últimos ${dias} días: ${n}`,
+    visitasTalleres: "Talleres que traen visitas desde TikTok (30 días)",
     faltaTipo: "indicar el tipo de contenido comercial",
     faltaDuracion: "un video más corto",
     lista: "Tus publicaciones",
@@ -192,6 +202,16 @@ const TX = {
     falta: "To post you still need to:",
     faltaVideo: "choose the video",
     faltaQuien: "choose who can view it",
+    perfilFalta: "Complete your HETNA profile to use TikTok",
+    perfilMotivo: "Your videos can bring people to your profile, so it should be ready to receive them. Missing:",
+    perfilIr: "Complete my profile",
+    ligaAgregar: "Add my HETNA profile",
+    ligaPista: "Optional: adds your profile address to the caption. You can edit or delete it.",
+    bioTitulo: "Bring clients from TikTok",
+    bioTexto: "In TikTok, go to Edit profile and paste this link in the website field, if your account has it. That link can be tapped; links in captions usually cannot.",
+    bioCopiar: "Copy my link",
+    visitas: (n: number, dias: number) => `Visits to your profile from TikTok in the last ${dias} days: ${n}`,
+    visitasTalleres: "Shops that bring visits from TikTok (30 days)",
     faltaTipo: "indicate the type of commercial content",
     faltaDuracion: "use a shorter video",
     lista: "Your posts",
@@ -268,6 +288,7 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
   const [error, setError] = useState<Falla | null>(null)
   const [celular, setCelular] = useState<{ url: string; copiada: boolean } | null>(null)
   const sandbox = pruebaHetna || !!d?.sandbox
+  const [ligaCopiada, setLigaCopiada] = useState(false)
   const [aviso, setAviso] = useState<Falla | null>(null)
   const [cre, setCre] = useState<any>(null)
   const [video, setVideo] = useState<any>(null)
@@ -430,6 +451,10 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
 
   const c = cre?.creador
   const auditada = !!(cre ?? d)?.auditada
+  // Sólo llega con la auditoría aprobada y sólo a talleres (packages/api/src/lib/tiktok-perfil.ts)
+  const perfil = d?.perfil
+  const sinPerfil = !!perfil?.faltan.length
+  const conLiga = perfil ? `${f.titulo.trimEnd()}${f.titulo.trim() ? "\n" : ""}${perfil.ligas.texto}` : ""
   const largo = !!(video && c?.max_segundos && video.duracion > c.max_segundos)
   const enviado = !!video && !["lista", "error"].includes(video.estado)
   const faltan = [
@@ -450,7 +475,15 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
       {!d && !error && <p style={S.pista}>{t.cargando}</p>}
       {d && !d.disponible && <div style={S.card}>{t.noDisponible}</div>}
 
-      {d?.disponible && !conectado && (
+      {d?.disponible && sinPerfil && (
+        <div style={S.card}>
+          <h2 style={S.h2}>{t.perfilFalta}</h2>
+          <p style={{ ...S.pista, marginBottom: 12 }}>{t.perfilMotivo} {perfil.faltan.map((x: Falla) => x[lang]).join(", ")}.</p>
+          <a href="/seller/perfil-taller" style={{ ...S.btn, display: "inline-block", textDecoration: "none" }}>{t.perfilIr}</a>
+        </div>
+      )}
+
+      {d?.disponible && !conectado && !sinPerfil && (
         <div style={S.card}>
           <h2 style={S.h2}>{t.conectaPrimero}</h2>
           <p style={{ ...S.pista, marginBottom: 12 }}>{t.conectaTexto}</p>
@@ -507,7 +540,7 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
             {c && !auditada && c.privacidades.includes("PUBLIC_TO_EVERYONE") && <Aviso tipo="info">{t.publica}</Aviso>}
 
             {/* Video */}
-            {!video && cre?.puede && (
+            {!video && cre?.puede && !sinPerfil && (
               <>
                 <span style={{ ...S.etiqueta, marginTop: 4 }}>{t.video}</span>
                 {avance == null ? (
@@ -562,6 +595,13 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
                         <p style={S.pista}>{t.textoPista}</p>
                         <span style={{ ...S.pista, whiteSpace: "nowrap" }}>{f.titulo.length} / {MAX_TITULO}</span>
                       </div>
+
+                      {perfil && (
+                        <div style={{ marginTop: 8 }}>
+                          <button type="button" style={S.btn2} disabled={f.titulo.includes(perfil.ligas.texto) || conLiga.length > MAX_TITULO} onClick={() => pon({ titulo: conLiga })}>{t.ligaAgregar}</button>
+                          <p style={S.pista}>{t.ligaPista}</p>
+                        </div>
+                      )}
 
                       <label style={S.etiqueta} htmlFor="tt-quien">{t.quien}</label>
                       <select id="tt-quien" style={S.campo} value={f.privacidad} onChange={(e) => pon({ privacidad: e.target.value })}>
@@ -621,6 +661,27 @@ export function TikTokCompositor({ ruta, cabeceras, idioma = "es", hetna = false
             )}
           </div>
         </>
+      )}
+
+      {conectado && perfil && !sinPerfil && (
+        <div style={S.card}>
+          <h2 style={S.h2}>{t.bioTitulo}</h2>
+          <p style={{ ...S.pista, marginBottom: 10 }}>{t.bioTexto}</p>
+          <button type="button" style={S.btn2} onClick={() => { void navigator.clipboard?.writeText(perfil.ligas.perfil).then(() => setLigaCopiada(true)) }}>{ligaCopiada ? t.copiada : t.bioCopiar}</button>
+          <p style={{ ...S.pista, marginTop: 10, fontWeight: 600 }}>{t.visitas(perfil.visitas, perfil.dias)}</p>
+        </div>
+      )}
+
+      {d?.visitas_talleres?.length > 0 && (
+        <div style={S.card}>
+          <h2 style={S.h2}>{t.visitasTalleres}</h2>
+          {d.visitas_talleres.map((x: any) => (
+            <div key={x.handle} style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: `1px solid ${C.borde}`, padding: "8px 0", fontSize: 14 }}>
+              <span style={{ overflowWrap: "anywhere" }}>{x.nombre}</span>
+              <b>{x.n}</b>
+            </div>
+          ))}
+        </div>
       )}
 
       {d?.disponible && (conectado || d.publicaciones.length > 0) && (

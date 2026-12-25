@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
     const cuerpo = await req.json().catch(() => null)
     const productId =
       cuerpo && typeof cuerpo.product_id === "string" ? cuerpo.product_id : ""
-    if (!productId || req.cookies.get(COOKIE_NO_CONTAR)?.value === "1") return NextResponse.json({ ok: false })
+    const tallerTikTok = cuerpo && typeof cuerpo.taller_tiktok === "string" ? cuerpo.taller_tiktok : ""
+    if ((!productId && !tallerTikTok) || req.cookies.get(COOKIE_NO_CONTAR)?.value === "1") return NextResponse.json({ ok: false })
 
     await fetch(`${MEDUSA_BACKEND_URL}/store/vistas`, {
       method: "POST",
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
         "x-publishable-api-key": process.env
           .NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string,
       },
-      body: JSON.stringify({
+      body: JSON.stringify(tallerTikTok ? { taller_tiktok: tallerTikTok } : {
         product_id: productId,
         ...(typeof cuerpo.seller_id === "string"
           ? { seller_id: cuerpo.seller_id }
