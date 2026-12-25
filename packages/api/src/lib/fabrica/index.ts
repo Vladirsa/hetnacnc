@@ -410,6 +410,56 @@ export async function procesarCola(scope: any, logger?: any) {
 
 const lineaDe = (texto: string, emoji: string) => (String(texto || "").split("\n").find((l) => l.includes(emoji)) || "").replace(emoji, "").trim()
 
+const sinRemedio = new Set<string>()
+
+/**
+ * Job: las publicaciones de productos que todavía no salen y traen la imagen
+ * del diseño anterior (25 dic 2026: la portada completa en un recuadro) se
+ * rehacen con el nuevo. Se reconocen por el nombre del archivo, así una imagen
+ * que cambió el dueño a mano no se toca. Pocas por vuelta: cada una abre Chrome.
+ */
+export async function rehacerImagenesDeProducto(scope: any, logger?: any, limite = 2) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  await asegurarFabrica(knex)
+  const conPromo = await knex.schema.hasTable("hetna_promo")
+  const producto = conPromo
+    ? "coalesce(case when p.origen = 'producto' then p.origen_id end, (select r.ref from hetna_promo r where r.tipo = 'producto' and r.posts @> to_jsonb(p.id::text) limit 1))"
+    : "case when p.origen = 'producto' then p.origen_id end"
+  const posts = await knex(`${T_POST} as p`)
+    .whereIn("p.estado", ["borrador", "programada"])
+    .where("p.created_at", ">", knex.raw("now() - interval '30 days'"))
+    .whereRaw("(p.medios->0->>'url' like '%tarjeta-' || p.id || '%.png' or p.medios->0->>'url' like '%promo-' || p.id || '%.png')")
+    .whereRaw(`${producto} is not null`)
+    .whereNotIn("p.id", [...sinRemedio])
+    .orderBy("p.programada_para")
+    .limit(limite)
+    .select("p.id", "p.titulo", "p.texto_base", "p.medios", knex.raw(`${producto} as producto_id`))
+  let hechas = 0
+  for (const p of posts) {
+    try {
+      const prod = await knex("product").where({ id: p.producto_id }).whereNull("deleted_at").first("thumbnail", "title")
+      const r = prod?.thumbnail
+        ? await posterMarca({ texto: p.texto_base, titulo: prod.title || p.titulo, formato: "4:5", producto: true, foto: prod.thumbnail }, logger)
+        : null
+      if (!r?.png) {
+        sinRemedio.add(p.id)
+        continue
+      }
+      const url = await subir(scope, `tarjetav2-${p.id}.png`, "image/png", r.png)
+      // Si mientras tanto salió a las redes o le cambiaron la imagen, se queda como está
+      hechas += await knex(T_POST)
+        .where({ id: p.id }).whereIn("estado", ["borrador", "programada"])
+        .whereRaw("medios->0->>'url' = ?", [p.medios[0].url])
+        .update({ medios: JSON.stringify([{ url, tipo: "imagen" }]) })
+    } catch (e) {
+      sinRemedio.add(p.id)
+      logger?.warn?.(`[fabrica] rehacer imagen ${p.id}: ${(e as Error).message}`)
+    }
+  }
+  if (hechas) logger?.info?.(`[fabrica] imágenes de producto rehechas: ${hechas}`)
+  return hechas
+}
+
 /** Job: pone tarjeta a las publicaciones automáticas que no tienen imagen. */
 export async function tarjetasAutomaticas(scope: any, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -451,7 +501,8 @@ export async function tarjetasAutomaticas(scope: any, logger?: any) {
         ? await posterMarca({ texto: p.texto_base, titulo: p.titulo, formato: "4:5", producto: p.origen === "producto", foto: p.origen === "producto" ? medio?.url || null : null, fotoRespaldo: foto }, logger).catch(() => null)
         : null
       const png = marca?.png || (await tarjeta({ tema, foto_url: foto, liga, ...spec }))
-      const url = await subir(scope, `tarjeta-${p.id}.png`, "image/png", png)
+      // «tarjetav2» = ya con el diseño nuevo de producto (ver rehacerImagenesDeProducto)
+      const url = await subir(scope, `${p.origen === "producto" && marca ? "tarjetav2" : "tarjeta"}-${p.id}.png`, "image/png", png)
       await knex(T_POST).where({ id: p.id }).update({ medios: JSON.stringify([{ url, tipo: "imagen" }]), tarjeta_hecha: true })
     } catch (e) {
       logger?.warn?.(`[fabrica] tarjeta ${p.id}: ${(e as Error).message}`)
