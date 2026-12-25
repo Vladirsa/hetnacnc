@@ -59,7 +59,6 @@ export const REGLAS_S: [RegExp, string][] = [
   // Talleres fundadores (mismo número en /talleres/fundadores y /talleres/unete)
   [/^Quedan (\d+) de (\d+) lugares de fundador$/, "$1 of $2 founding spots left"],
   [/^Quedan (\d+) de (\d+) lugares de Taller fundador: insignia permanente, 3 meses de plan Pro gratis y después el plan Taller a \$299 al mes congelado de por vida\.$/, "$1 of $2 Founding Shop spots left: permanent badge, 3 months of the Pro plan free, then the Shop plan at MXN $$299 per month locked for life."],
-  // Modelos 3D y anuncios
-  [/^(.+): modelo 3D a tu medida$/, "⟪$1⟫: custom-size 3D model"],
+  // Anuncios
   [/^(\d+) días en (.+)$/, "$1 days on ⟪$2⟫"],
 ]

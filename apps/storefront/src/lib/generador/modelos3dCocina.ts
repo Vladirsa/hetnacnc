@@ -60,10 +60,11 @@ export const MODELOS_COCINA: Modelo3D[] = [
       { k: "pared", nombre: "Pared", def: 1.6, min: 1.2, max: 3, paso: 0.1 },
     ],
     construir: (p, k) => {
-      const R = p.boca / 2, r = p.tubo / 2, w = p.pared, h = (R - r) * 1.15, e = w * 1.32, z = 4 + h + p.largo
+      // el diámetro pedido ya cuenta las costillas: es lo que tiene que entrar en el cuello
+      const R = p.boca / 2, rc = p.tubo / 2, r = rc - Math.min(1.5, rc * 0.2), w = Math.min(p.pared, r - 1), h = (R - r) * 1.15, e = w * 1.32, z = 4 + h + p.largo
       const cuerpo = k.revolver([[R - w, 0], [R, 0], [R, 4], [r, 4 + h], [r, z], [r - w, z], [r - w, 4 + h - (e - w)], [R - w, 4 - (e - w)]])
       // costillas del lado de afuera del tubo; arrancan dentro del cono, sin soportes
-      const z0 = 4 + h, costilla = k.envolver(k.bloque(0.4, 1.6, 0.4, r - 0.5, -0.8, z0 - 2), k.bloque(2, 1.6, p.largo * 0.8 - 1.5, r - 0.5, -0.8, z0 + 1.5))
+      const z0 = 4 + h, costilla = k.envolver(k.bloque(0.4, 1.6, 0.4, r - 0.5, -0.8, z0 - 2), k.bloque(Math.sqrt(rc * rc - 0.64) - r + 0.5, 1.6, p.largo * 0.8 - 1.5, r - 0.5, -0.8, z0 + 1.5))
       return k.unir(cuerpo, ...[0, 120, 240].map((g) => k.girar(costilla, 0, 0, g)))
     },
   },
@@ -180,7 +181,8 @@ export const MODELOS_COCINA: Modelo3D[] = [
       { k: "ranura", nombre: "Ancho de la muesca", def: 13, min: 7, max: 20 },
     ],
     construir: (p, k) => {
-      const w = 3, r = Math.min(p.largo, p.ancho) * 0.28, n = Math.round(p.lugares), m = Math.min(p.ranura, (p.ancho - 2 * r * 0.7) / n - 3)
+      // con muchos utensilios las esquinas se hacen menos redondas para que quepan las muescas
+      const w = 3, n = Math.round(p.lugares), r = Math.max(8, Math.min(Math.min(p.largo, p.ancho) * 0.28, (p.ancho - n * (p.ranura + 3)) / 1.4)), m = Math.min(p.ranura, (p.ancho - 2 * r * 0.7) / n - 3)
       const caja = (q: number, h: number, z0: number) => k.bloque(p.largo - 2 * q, p.ancho - 2 * q, h, q, q, z0, r - q * 0.6)
       return k.restar(
         caja(0, p.alto, 0),
@@ -188,7 +190,8 @@ export const MODELOS_COCINA: Modelo3D[] = [
         caja(w, p.alto, w + 5),
         ...Array.from({ length: n }, (_, i) => {
           const y = p.ancho / 2 + (i - (n - 1) / 2) * (m + 4)
-          return k.envolver(k.mover(k.girar(k.cil(m, w + r + 4), 0, 90, 0), -2, y, p.alto - m * 0.1), k.mover(k.girar(k.cil(m, w + r + 4), 0, 90, 0), -2, y, p.alto + m))
+          // el fondo de la muesca queda arriba del piso: si no, el caldo se sale
+          return k.envolver(k.mover(k.girar(k.cil(m, w + r + 4), 0, 90, 0), -2, y, Math.max(p.alto - m * 0.1, w + 3 + m / 2)), k.mover(k.girar(k.cil(m, w + r + 4), 0, 90, 0), -2, y, p.alto + m))
         })
       )
     },
@@ -243,9 +246,9 @@ export const MODELOS_COCINA: Modelo3D[] = [
         k.envolver(
           k.cil(2 * r, p.filo, r, r), k.cil(2 * r, p.filo, L - r, r),
           k.cil(2 * (r - 4), p.hoja, r + 2, r + bisel - 2), k.cil(2 * (r - 4), p.hoja, L - r - 2, r + bisel - 2),
-          k.bloque(L, 4, p.hoja, 0, p.ancho - 6, 0)
+          k.bloque(L, 4, p.hoja, 0, p.ancho - 4, 0)
         ),
-        k.envolver(k.bloque(L, 16, p.hoja, 0, p.ancho - 18, 0, 3), k.bloque(L - 6, 10, p.lomo, 3, p.ancho - 15, 0, 3))
+        k.envolver(k.bloque(L, 16, p.hoja, 0, p.ancho - 16, 0, 3), k.bloque(L - 6, 10, p.lomo, 3, p.ancho - 13, 0, 3))
       )
     },
   },
@@ -303,7 +306,7 @@ export const MODELOS_COCINA: Modelo3D[] = [
       return k.unir(
         k.restar(k.bloque(L, H, e, 0, 0, 0, 5), k.avellanado(p.tornillo, p.tornillo * 2, e, 8, H / 2), k.avellanado(p.tornillo, p.tornillo * 2, e, L - 8, H / 2)),
         ...Array.from({ length: n }, (_, i) => {
-          const x = m + i * p.separa, y = 9, z = e + p.sale * Math.cos(a), dy = p.sale * Math.sin(a)
+          const x = m + i * p.separa, y = 9, z = e + p.sale - 1, dy = (p.sale - 1) * Math.tan(a)
           return k.unir(
             k.envolver(k.cil(p.perno, 0.5, x, y, e - 0.5), k.cil(p.perno, 0.5, x, y + dy, z - 0.5)),
             // la punta crece poco a poco para que no se resbale

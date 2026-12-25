@@ -64,35 +64,46 @@ export type Modelo3D = {
   modoEspiral?: boolean
   /** Pieza que se dobla o recibe golpes: va en TPU flexible, no en PLA */
   flexible?: boolean
+  /** Consejo de impresión propio, cuando el de su categoría no le queda */
+  consejo?: string
 }
 
-export const CATEGORIAS: { id: CategoriaModelo; nombre: string }[] = [
+export const CATEGORIAS: { id: CategoriaModelo; nombre: string; material?: "PETG"; consejo?: string; consejoFlexible?: string }[] = [
   { id: "navidad", nombre: "Navidad" },
   { id: "taller", nombre: "Para el taller" },
   { id: "electronica", nombre: "Electrónica" },
   { id: "carpinteria", nombre: "Carpintería" },
   { id: "organizar", nombre: "Organizar" },
   { id: "casa", nombre: "Casa y oficina" },
-  { id: "cocina", nombre: "Cocina" },
-  { id: "lentes", nombre: "Armazones de lentes" },
-  { id: "dron", nombre: "Piezas para dron" },
+  {
+    id: "cocina",
+    nombre: "Cocina",
+    material: "PETG",
+    consejo: "Imprímelo en PETG, con 4 perímetros. Lávalo a mano con agua tibia: se deforma en lavavajillas, horno, microondas o sartén. Las rayitas entre capas guardan bacterias: úsalo con alimentos secos o contacto breve, nunca con carne cruda, o séllalo con resina epóxica para alimentos.",
+    consejoFlexible: "Imprímelo en TPU 95A (flexible). Lávalo a mano con agua tibia y jabón; las rayitas entre capas guardan bacterias, así que no lo dejes en contacto con comida húmeda ni carne cruda.",
+  },
+  {
+    id: "lentes",
+    nombre: "Armazones de lentes",
+    material: "PETG",
+    consejo: "Imprímelo en PETG o nylon, con 4 perímetros: el PLA se deforma dentro del coche. Los lentes graduados los corta y monta una óptica; para sol usa micas con filtro UV400, porque una mica oscura sin filtro puede dañar más la vista. No sirven como lentes de seguridad.",
+  },
+  { id: "dron", nombre: "Piezas para dron", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se ablanda al sol y con el calor de los motores." },
   { id: "eventos", nombre: "Trofeos y eventos" },
 ]
 
 /** Material con el que se cotiza y se pide: las piezas que se doblan van en TPU; las que ven sol, calor o agua, en PETG. */
-export const materialDe = (m: Modelo3D): "TPU" | "PETG" | "PLA" => (m.flexible ? "TPU" : m.categoria === "dron" || m.categoria === "lentes" || m.categoria === "cocina" ? "PETG" : "PLA")
+export const materialImpresion = (m: Modelo3D): "TPU" | "PETG" | "PLA" => (m.flexible ? "TPU" : CATEGORIAS.find((c) => c.id === m.categoria)?.material ?? "PLA")
 
-/** Con qué material imprimirlo y qué cuidar. */
+/** Con qué material imprimirlo y qué cuidar: lo que diga el modelo, si no su categoría, si no lo general. */
 export const consejoImpresion = (m: Modelo3D) => {
-  if (m.categoria === "cocina")
-    return m.flexible
-      ? "Imprímelo en TPU 95A (flexible). Lávalo a mano con agua tibia y jabón; las rayitas entre capas guardan bacterias, así que no lo dejes en contacto con comida húmeda ni carne cruda."
-      : "Imprímelo en PETG, con 4 perímetros. Lávalo a mano con agua tibia: se deforma en lavavajillas, horno, microondas o sartén. Las rayitas entre capas guardan bacterias: úsalo con alimentos secos o contacto breve, nunca con carne cruda, o séllalo con resina epóxica para alimentos."
-  if (m.categoria === "lentes" && !m.flexible)
-    return "Imprímelo en PETG o nylon, con 4 perímetros: el PLA se deforma dentro del coche. Los lentes graduados los corta y monta una óptica; para sol usa micas con filtro UV400, porque una mica oscura sin filtro puede dañar más la vista. No sirven como lentes de seguridad."
-  if (m.flexible) return "Imprímelo en TPU 95A (flexible), con 3 perímetros y 30% de relleno: en PLA se rompe con el primer golpe."
-  if (m.categoria === "dron") return "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se ablanda al sol y con el calor de los motores."
-  return "Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno."
+  const c = CATEGORIAS.find((x) => x.id === m.categoria)
+  return (
+    m.consejo ??
+    (m.flexible
+      ? c?.consejoFlexible ?? "Imprímelo en TPU 95A (flexible), con 3 perímetros y 30% de relleno: en PLA se rompe con el primer golpe."
+      : c?.consejo ?? "Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno.")
+  )
 }
 
 const SEG = 48 // segmentos de los cilindros: suave sin hacer el STL pesado

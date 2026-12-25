@@ -3,7 +3,7 @@
 // La cámara de un celular no viene en ninguna ficha: el cliente toma una foto de
 // la espalda, pone un marco en el celular y otro en la cámara, y como el largo y el
 // ancho sí se conocen, de ahí salen sus milímetros. La foto no sale del equipo.
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Aviso } from "@/components/hetna/estudio3d/Controles"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -21,7 +21,7 @@ export function camaraDeFoto(celular: Marco, camara: Marco, ancho: number, largo
   return { x0: r(((camara.x0 - celular.x0) / w) * ancho), x1: r(((camara.x1 - celular.x0) / w) * ancho), y0: r(((camara.y0 - celular.y0) / h) * largo), y1: r(((camara.y1 - celular.y0) / h) * largo) }
 }
 
-export function CalcarCamara({ ancho, largo, alCalcar }: { ancho: number; largo: number; alCalcar: (r: Marco) => void }) {
+export function CalcarCamara({ celular, ancho, largo, alCalcar }: { celular: string; ancho: number; largo: number; alCalcar: (r: Marco) => void }) {
   const t = useT()
   const [marcos, setMarcos] = useState(INICIO)
   const ultimo = useRef(INICIO) // al soltar se usa lo último, aunque React no haya pintado
@@ -37,7 +37,13 @@ export function CalcarCamara({ ancho, largo, alCalcar }: { ancho: number; largo:
     else { v.x1 = Math.max(x, v.x0 + 0.03); v.y1 = Math.max(y, v.y0 + 0.03) }
     poner({ ...ultimo.current, [cual]: v })
   }
-  const medir = () => alCalcar(camaraDeFoto(ultimo.current.celular, ultimo.current.camara, ancho, largo))
+  const medido = useRef("") // el celular que ya se calcó
+  const medir = () => {
+    medido.current = celular
+    alCalcar(camaraDeFoto(ultimo.current.celular, ultimo.current.camara, ancho, largo))
+  }
+  // si después corrige el largo o el ancho del mismo celular, la cámara se vuelve a medir
+  useEffect(() => { if (medido.current === celular) medir() }, [ancho, largo]) // eslint-disable-line react-hooks/exhaustive-deps
   const mover = (ev: React.PointerEvent) => {
     const j = jala.current, el = caja.current
     if (!j || !el) return

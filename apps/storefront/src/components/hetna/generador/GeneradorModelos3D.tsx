@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
-import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialDe, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
+import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
 import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
@@ -149,7 +149,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   }, [malla])
   const mc = useMulticolor(enPiezas)
 
-  // La pieza sin la tapa acomodada al lado (ronda 13): 126 × 70 × 61 mm por una esfera de 70 confundía
+  // La pieza principal, sin la tapa (o las varillas, o el par) acomodada al lado (ronda 13): 126 × 70 × 61 mm por una esfera de 70 confundía
   const pieza = useMemo(() => {
     if (!malla) return null
     const cuerpos = separarCuerpos(malla.tris)
@@ -157,7 +157,8 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     const m = medidasDe(t)
     return {
       medidas: `${m.map(r1).join(" × ")} mm`,
-      conTapa: cuerpos.length > 1 && m.some((x, i) => Math.abs(x - malla.medidas[i]) > 0.5),
+      piezas: cuerpos.length,
+      conMas: cuerpos.length > 1 && m.some((x, i) => Math.abs(x - malla.medidas[i]) > 0.5),
       gramos: gramosAprox(malla.tris, !!modelo.modoEspiral),
       volumen: volumenDe(malla.tris) / 1000,
     }
@@ -166,7 +167,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
 
   const entrada = useMemo(() => {
     const e = malla ? entradaImpresion(malla.tris, modelo.modoEspiral ? pieza?.gramos : undefined) : null
-    return e && { ...e, material: MATERIAL_PRECIO[materialDe(modelo)] }
+    return e && { ...e, material: MATERIAL_PRECIO[materialImpresion(modelo)] }
   }, [malla, modelo, pieza])
   const fabricar = (cantidad: number, notaPrecio: string) => {
     const datos = stl()
@@ -178,9 +179,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       gramos: modelo.modoEspiral ? pieza?.gramos : undefined,
       volumenCm3: pieza?.volumen,
       proceso: "Impresión 3D",
-      material: materialDe(modelo) === "PLA" ? undefined : materialDe(modelo),
+      material: materialImpresion(modelo) === "PLA" ? undefined : materialImpresion(modelo),
       cantidad: String(cantidad),
-      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, notaPrecio].filter(Boolean).join(" "),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
     })
   }
 
@@ -235,7 +236,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
             <Visor3D>{malla ? <Malla3D tris={mc.vista && enPiezas ? enPiezas.tris : malla.tris} color={0x0ea5e9} colores={mc.vista} /> : <div className="grid h-full place-items-center text-[#6B675C]"><T>{error || "Armando el modelo…"}</T></div>}</Visor3D>
           </div>
           {/* Cuánto cuesta que te lo impriman, pegado al modelo: el botón estaba hasta abajo y sin precio (dic 2026) */}
-          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle={DETALLE_MATERIAL[materialDe(modelo)]} fabricar={fabricar} />}
+          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle={DETALLE_MATERIAL[materialImpresion(modelo)]} fabricar={fabricar} />}
           </div>
 
           <div className="flex flex-col gap-4 rounded-[14px] border border-[#E7E4DC] bg-white p-4">
@@ -274,7 +275,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
             {malla && (
               <p className="m-0 rounded-[8px] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]">
                 <T>Medidas de la pieza:</T> <b><T>{pieza?.medidas || `${malla.medidas.map(r1).join(" × ")} mm`}</T></b>
-                {pieza?.conTapa && <span className="block text-[12px] text-[#6B675C]"><T>{`Con la tapa acomodada al lado, el archivo mide ${malla.medidas.map(r1).join(" × ")} mm.`}</T></span>}
+                {pieza?.conMas && <span className="block text-[12px] text-[#6B675C]"><T>{`Con todas las piezas acomodadas, el archivo mide ${malla.medidas.map(r1).join(" × ")} mm.`}</T></span>}
                 {modelo.modoEspiral && pieza && <span className="block text-[12px] text-[#6B675C]"><T>{`≈ ${Math.max(1, Math.round(pieza.gramos))} g de PLA en modo espiral.`}</T></span>}
               </p>
             )}

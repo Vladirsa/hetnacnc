@@ -105,3 +105,46 @@ for (const m of MODELOS_LENTES.filter((x) => x.id.startsWith("armazon-")))
     }
     assert.ok((await choque(m.id, {}, [105]))[0] > 0.2, "al abrir de más debe topar con el frente")
   })
+
+test("armazones: el descanso de la nariz existe en todas las formas y crece con su medida", async () => {
+  const w = await manifold()
+  const { Manifold, Mesh } = w
+  for (const m of MODELOS_LENTES.filter((x) => x.id.startsWith("armazon-")))
+    for (const cambios of [{}, { lente: 44, alto: 30, puente: 22 }] as Record<string, number>[]) {
+      const alto = async (nariz: number) => {
+        const v = limpiarValores(m, { ...valoresIniciales(m), ...cambios, nariz })
+        const { piezas } = await revisar(m.id, { ...cambios, nariz })
+        const f = [...piezas].sort((a, b) => caja(b).b[1] - caja(a).b[1])[0], b = caja(f), cx = (b.a[0] + b.b[0]) / 2
+        const malla = new Mesh({ numProp: 3, vertProperties: Float32Array.from(f), triVerts: Uint32Array.from({ length: f.length / 3 }, (_, i) => i) })
+        malla.merge()
+        // lo que sobresale hacia la cara, de centro a centro de los lentes
+        const g = Math.max(v.grueso, 1.2 + v.mica + 1.3), W = v.lente + v.puente
+        const n = new Manifold(malla).trimByPlane([0, 0, 1], g + 0.01).intersect(Manifold.cube([W, 400, 99]).translate([cx - W / 2, -200, 0]))
+        return n.isEmpty() ? 0 : n.boundingBox().max[2] - g
+      }
+      assert.ok(Math.abs((await alto(8)) - 8) < 0.1 && Math.abs((await alto(3)) - 3) < 0.1, `${m.id} ${JSON.stringify(cambios)}: sin descanso de nariz`)
+      assert.equal(await alto(0), 0)
+    }
+})
+
+test("cocina: el embudo entra en el cuello con todo y costillas, y las medidas son las pedidas", async () => {
+  for (const tubo of [8, 16, 35]) {
+    const r = await revisar("embudo-cocina", { tubo, pared: 1.2 })
+    let radio = 0
+    for (let i = 0; i < r.tris.length; i += 3) if (r.tris[i + 2] > r.medidas[2] - 10) radio = Math.max(radio, Math.hypot(r.tris[i] - (caja(r.tris).a[0] + r.medidas[0] / 2), r.tris[i + 1] - (caja(r.tris).a[1] + r.medidas[1] / 2)))
+    assert.ok(radio * 2 <= tubo + 0.1 && radio * 2 > tubo * 0.75, `tubo ${tubo}: ${radio * 2}`)
+  }
+  assert.ok(Math.abs((await revisar("raspador-masa", { ancho: 90 })).medidas[1] - 90) < 0.05)
+  assert.ok(Math.abs((await revisar("colgador-utensilios", { sale: 32 })).medidas[2] - 37) < 0.05)
+})
+
+test("descansa cucharas: el fondo de la muesca queda arriba del piso", async () => {
+  const { Manifold, Mesh } = await manifold()
+  for (const c of [{ alto: 10 }, { alto: 10, ranura: 20, lugares: 1 }, { alto: 12, ranura: 16, lugares: 1 }, { lugares: 4 }] as Record<string, number>[]) {
+    const { tris } = await revisar("descansa-cucharas", c)
+    const malla = new Mesh({ numProp: 3, vertProperties: Float32Array.from(tris), triVerts: Uint32Array.from({ length: tris.length / 3 }, (_, i) => i) })
+    malla.merge()
+    // cortado a 5.5 mm, el plato sigue siendo un anillo cerrado (un contorno afuera y uno adentro)
+    assert.equal(new Manifold(malla).slice(5.5).toPolygons().length, 2, JSON.stringify(c))
+  }
+})

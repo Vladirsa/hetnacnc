@@ -97,11 +97,12 @@ function frente(k: Kit, p: Record<string, number>, e: Estilo): S {
     const borde = correr(lente, aro / 2), punta = correr(lente, 1.2)
     // y termina debajo de la varilla, para que no estorbe al doblarla
     const techo = Math.min(0.04 * B, yv - ALTO_BISAGRA / 2 - aro / 2 - 0.6)
-    const nariz = lente.map((_, i) => i).filter((i) => lente[i][0] < 0 && lente[i][1] < techo && lente[i][1] > Math.min(-0.3 * B, techo - 0.2 * B))
-    const pocos = nariz.filter((_, i) => i % Math.max(1, Math.floor(nariz.length / 6)) === 0 || i === nariz.length - 1)
-    if (p.nariz > 0.2)
-      for (let i = 1; i < pocos.length; i++)
-        suma.push(k.envolver(...[pocos[i - 1], pocos[i]].flatMap((j) => [k.cil(aro, g, s * (borde[j][0] + cx), borde[j][1], 0, 20), k.cil(1.4, 0.2, s * (punta[j][0] + cx), punta[j][1], g + p.nariz - 0.2, 12)])))
+    // por alturas, no por vértices: los lentes de lados rectos no tienen vértices en medio
+    const piso = Math.max(-0.42 * B, Math.min(-0.3 * B, techo - 0.2 * B))
+    const alturas = Array.from({ length: 7 }, (_, i) => techo + ((piso - techo) * i) / 6)
+    if (p.nariz > 0.2 && techo - piso > 2)
+      for (let i = 1; i < alturas.length; i++)
+        suma.push(k.envolver(...[alturas[i - 1], alturas[i]].flatMap((y) => [k.cil(aro, g, s * (orilla(borde, y, -1) + cx), y, 0, 20), k.cil(1.4, 0.2, s * (orilla(punta, y, -1) + cx), y, g + p.nariz - 0.2, 12)])))
     // talón y orejas de la bisagra
     const xa = cx + orilla(lente, yv, 1) + aro / 2
     const caja = (x: number, y: number, z: number, x0: number, y0: number, z0: number) => k.bloque(x, y, z, s === 1 ? x0 : -x0 - x, y0, z0)
@@ -269,10 +270,10 @@ export const MODELOS_LENTES: Modelo3D[] = [
       { k: "pared", nombre: "Pared", def: 1.4, min: 1, max: 3, paso: 0.1 },
     ],
     construir: (p, k) => {
-      const H = p.alto + 2 * p.pared, T = p.grueso + 2 * p.pared, d = Math.min(H, 7)
+      const L = p.largo + 2, H = p.alto + 2 * p.pared, T = p.grueso + 2 * p.pared, d = Math.min(H, 7)
       const uno = (y0: number) => {
-        const curva = Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * 1.25; return [p.largo - d / 2 + p.gancho * Math.sin(a) * 0.75, H / 2 - p.gancho * (1 - Math.cos(a)) * 1.3, d * (1 - i * 0.05)] })
-        return k.mover(k.restar(k.unir(k.bloque(p.largo, H, T, 0, 0, 0, Math.min(1.5, H / 4)), tira(k, curva, T)), k.bloque(p.largo * 0.86 + 1, p.alto, p.grueso, -1, p.pared, p.pared)), 0, y0, 0)
+        const curva = Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * 1.25; return [L - d / 2 + p.gancho * Math.sin(a) * 0.75, H / 2 - p.gancho * (1 - Math.cos(a)) * 1.3, d * (1 - i * 0.05)] })
+        return k.mover(k.restar(k.unir(k.bloque(L, H, T, 0, 0, 0, Math.min(1.5, H / 4)), tira(k, curva, T)), k.bloque(p.largo + 1, p.alto, p.grueso, -1, p.pared, p.pared)), 0, y0, 0)
       }
       return k.unir(uno(0), uno(-H - p.gancho * 1.3 - 6))
     },
@@ -282,6 +283,7 @@ export const MODELOS_LENTES: Modelo3D[] = [
     nombre: "Estuche rígido para lentes",
     texto: "Funda rígida abierta por arriba, con muesca para sacar los lentes. Mide tus lentes doblados: ancho, alto y fondo. Fórrala por dentro con fieltro para no rayar las micas.",
     categoria: "lentes",
+    consejo: "Imprímelo en PETG, con 3 perímetros: el PLA se deforma dentro del coche o al sol.",
     claves: `${claves} estuche funda caja guardar case`,
     params: [
       { k: "ancho", nombre: "Ancho por dentro", def: 148, min: 90, max: 190 },
@@ -304,6 +306,7 @@ export const MODELOS_LENTES: Modelo3D[] = [
     nombre: "Soporte de escritorio para lentes",
     texto: "Base con una nariz donde descansan los lentes, para el escritorio o el buró. La nariz es angosta arriba y ancha abajo: le queda a casi cualquier puente.",
     categoria: "lentes",
+    consejo: "Imprímelo en PETG, con 3 perímetros: el PLA se deforma dentro del coche o al sol.",
     claves: `${claves} soporte exhibidor escritorio nariz stand buro`,
     params: [
       { k: "alto", nombre: "Alto de la nariz", def: 70, min: 45, max: 120 },

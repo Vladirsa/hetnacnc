@@ -111,7 +111,7 @@ export function GeneradorFundas() {
   const celular = useMemo(() => (plano || !corregir ? base : conMedidas(base, medidas)), [base, plano, corregir, medidas])
   const problema = useMemo(() => revisarCelular(celular), [celular])
   // para calcar la foto basta con un largo y un ancho posibles; si se está escribiendo otro, el de la lista
-  const tamFoto = celular.largo >= 80 && celular.ancho >= 45 ? celular : base
+  const tamFoto = celular.largo >= 80 && celular.largo <= 220 && celular.ancho >= 45 && celular.ancho <= 120 ? celular : base
 
   const piezas = useMemo(() => {
     if (problema) return []
@@ -286,6 +286,7 @@ export function GeneradorFundas() {
               <span className="text-[11.5px] text-[#8A97AB]"><T>Compáralo con una moneda en la esquina: la de $1 es de 10.5 mm de radio y la de $5, de 12.8.</T></span>
               <Etiqueta><T>Cámara, viendo la espalda</T></Etiqueta>
               <CalcarCamara
+                celular={base.id}
                 ancho={tamFoto.ancho}
                 largo={tamFoto.largo}
                 alCalcar={(k) => setMedidas((m) => ({ ...m, camX: String(k.x0), camY: String(k.y0), camAncho: String(r1(k.x1 - k.x0)), camAlto: String(r1(k.y1 - k.y0)) }))}
@@ -345,7 +346,7 @@ export function GeneradorFundas() {
             <T>{logo ? "Cambiar imagen" : "Subir mi imagen"}</T>
             <input type="file" accept={TIPOS_LOGO} className="sr-only" onChange={(e) => { void subirLogo(e.target.files?.[0]); e.target.value = "" }} data-testid="imagen-funda" />
           </label>
-          {logo && <button type="button" onClick={() => setLogo(null)} className="text-[12px] font-semibold text-[#F2A36B] underline"><T>Quitar</T></button>}
+          {logo && <button type="button" onClick={() => { carga.current++; setLogo(null) }} className="text-[12px] font-semibold text-[#F2A36B] underline"><T>Quitar</T></button>}
           <span className="text-[11.5px] text-[#8A97AB]"><T>Un dibujo o logo de líneas claras. Una foto sale sólo como silueta.</T></span>
         </div>
         {logoAviso && <Aviso tipo="error"><T>{logoAviso}</T></Aviso>}
@@ -417,6 +418,7 @@ export function GeneradorFundas() {
       </TarjetaExport>
       <TarjetaExport titulo="2. La funda (STL)" nota="En TPU 95A, acostada con la espalda en la cama, sin soportes, capas de 0.2 mm y tres perímetros. En PLA o PETG se rompe al ponerla.">
         <Boton tipo="primario" onClick={() => descargar(`${archivo}.stl`, mallaSTL(r.malla), "model/stl")}><T>STL</T></Boton>
+        {dosColores && !mc.activo && <span className="text-[12px] text-[#8A97AB]"><T>En un solo color este diseño no se nota: prende «Varios colores» o elige «Hundido».</T></span>}
         {dosColores && mc.activo && <span className="text-[12px] text-[#8A97AB]"><T>Este STL sale de un solo color y el diseño no se notaría: usa los archivos de varios colores de abajo.</T></span>}
       </TarjetaExport>
       <TarjetaColores mc={mc} archivo={archivo} titulo={nombreFunda} nota="El diseño queda al ras de la espalda." />
@@ -436,7 +438,7 @@ export function GeneradorFundas() {
       diseno2d={diseno2d}
       pestanaInicial="vista"
       exportacion={exportacion}
-      precio={entrada && r && alDia ? <PrecioTrabajo entradas={[entrada]} detalle={materialDe} fabricar={fabricar} /> : undefined}
+      precio={entrada && r ? <PrecioTrabajo ocupado={!alDia} entradas={[entrada]} detalle={materialDe} fabricar={fabricar} /> : undefined}
       avisos={[]}
       barra={
         r ? (

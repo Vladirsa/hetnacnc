@@ -22,9 +22,11 @@ type Props = {
   fabricar: (cantidad: number, nota: string) => boolean
   /** Página de fondo blanco (Modelos 3D); si no, el estudio oscuro */
   claro?: boolean
+  /** La pieza se está rearmando: el precio se queda a la vista, pero todavía no se manda */
+  ocupado?: boolean
 }
 
-export function PrecioTrabajo({ entradas, detalle, fabricar, claro = false }: Props) {
+export function PrecioTrabajo({ entradas, detalle, fabricar, claro = false, ocupado = false }: Props) {
   const [cantidad, setCantidad] = useState(1)
   const [aviso, setAviso] = useState("")
   const { precio, cargando } = usePrecioSuma(entradas.map((e) => ({ ...e, cantidad: e.cantidad * cantidad })), 500)
@@ -72,7 +74,7 @@ export function PrecioTrabajo({ entradas, detalle, fabricar, claro = false }: Pr
             className={`h-10 w-16 rounded-[8px] border px-2 text-[16px] ${claro ? "border-[#E7E4DC] bg-white text-[#1B1B18]" : "border-[#2A3546] bg-[#0F151E] text-white"}`}
           />
         </label>
-        <button type="button" onClick={mandar} className="flex min-h-[40px] items-center justify-center rounded-[10px] bg-[#FF6A1A] px-4 text-[14.5px] font-extrabold text-white hover:bg-[#E65C12]">
+        <button type="button" onClick={mandar} disabled={ocupado} className="flex min-h-[40px] items-center justify-center rounded-[10px] bg-[#FF6A1A] px-4 text-[14.5px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-60">
           <T>Mandar a fabricar</T>
         </button>
       </div>

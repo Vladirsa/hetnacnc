@@ -511,8 +511,8 @@ export const MODELOS_DRON: Modelo3D[] = [
     params: [
       { k: "eje", nombre: "Centro de la hélice", def: 5, min: 3, max: 12, paso: 0.1 },
       { k: "alto", nombre: "Alto del poste", def: 60, min: 15, max: 150 },
-      { k: "postes", nombre: "Postes", def: 2, min: 1, max: 6, unidad: "" },
-      { k: "separacion", nombre: "Separación entre postes", def: 60, min: 20, max: 200 },
+      { k: "postes", nombre: "Postes", def: 2, min: 1, max: 6, paso: 1, unidad: "" },
+      { k: "separacion", nombre: "Distancia de poste a poste", def: 60, min: 20, max: 200 },
       { k: "base", nombre: "Ancho de la base", def: 50, min: 30, max: 120 },
     ],
     construir: (p, k) => {

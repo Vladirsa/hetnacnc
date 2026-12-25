@@ -12,9 +12,9 @@ import { traducirTexto } from "./traducir"
 
 test("fundas de celular, dron, lentes y cocina: nada se queda en español", () => {
   const x = [...CATEGORIAS, ...PATRONES].map((c) => c.nombre)
-  for (const m of [...MODELOS_DRON, ...MODELOS_LENTES, ...MODELOS_COCINA]) x.push(m.nombre, m.texto, consejoImpresion(m), ...m.params.map((p) => p.nombre))
+  for (const m of [...MODELOS_DRON, ...MODELOS_LENTES, ...MODELOS_COCINA]) x.push(`${m.nombre}: modelo 3D a tu medida`, m.nombre, m.texto, consejoImpresion(m), ...m.params.map((p) => p.nombre))
   for (const m of MODOS_DISENO) x.push(m.nombre, m.nota)
-  x.push("Funda para POCO F6 Pro", "Funda compatible con iPhone 17", ...ESTUDIOS["3d"].herramientas.map((h) => h.corto), ...MODULOS_3D.map((m) => m.nombre))
+  x.push("Con todas las piezas acomodadas, el archivo mide 140 × 128 × 9 mm.", "Funda para POCO F6 Pro", "Funda compatible con iPhone 17", ...ESTUDIOS["3d"].herramientas.map((h) => h.corto), ...MODULOS_3D.map((m) => m.nombre))
   const srv: string[] = []
   for (const s of ["fundas-celular", "piezas-dron", "armazones-lentes", "utensilios-cocina"]) {
     const h = HERRAMIENTAS_DISENO.find((y) => y.slug === s)!, g = GUIAS_3D[s]

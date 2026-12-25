@@ -31,7 +31,7 @@ import { EN_REVISOR, REGLAS_REVISOR } from "./en-revisor"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
 import { EN_OFERTAS } from "./en-ofertas"
-import { EN_LENTES_COCINA } from "./en-lentes-cocina"
+import { EN_LENTES_COCINA, REGLAS_LENTES_COCINA } from "./en-lentes-cocina"
 import { EN_CELULAR_DRON, REGLAS_CELULAR_DRON } from "./en-celular-dron"
 
 export const EN: Record<string, string> = {
@@ -65,4 +65,4 @@ export const EN: Record<string, string> = {
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR]
+export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR]

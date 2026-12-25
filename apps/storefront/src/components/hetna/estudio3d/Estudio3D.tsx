@@ -614,7 +614,7 @@ export function Estudio3D({
     const mat = estado.current.material
     const geo = estado.current.malla?.geometry
     if (!mat) return
-    const col = geo ? coloresPorVertice(conColorBase(colores, m.color), geo.getAttribute("position").count / 3) : null
+    const col = geo ? coloresPorVertice(conColorBase(colores, m.muestra ? parseInt(m.muestra.slice(1), 16) : m.color), geo.getAttribute("position").count / 3) : null
     if (col && geo) {
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
       mat.vertexColors = true

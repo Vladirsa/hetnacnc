@@ -171,4 +171,13 @@ export const EN_LENTES_COCINA: Record<string, string> = {
   "Grueso del perno": "Peg thickness",
   "Pala para servir pastel": "Cake server",
   "Pala triangular de orilla delgada para levantar rebanadas de pastel, pay o pizza ya tibia. No es para la sartén ni para el horno.": "Thin-edged triangular server for lifting slices of cake, pie, or pizza that has cooled down. Not for the pan or the oven.",
+  "Imprímelo en PETG, con 3 perímetros: el PLA se deforma dentro del coche o al sol.": "Print it in PETG with 3 perimeters: PLA warps inside a hot car or in the sun.",
+  "En un solo color este diseño no se nota: prende «Varios colores» o elige «Hundido».": "This design won't show in a single color: turn on “Multiple colors” or choose “Engraved”.",
+  "Distancia de poste a poste": "Post spacing",
 }
+
+// El título de la página de cada modelo y el tamaño del archivo cuando trae varias piezas
+export const REGLAS_LENTES_COCINA: [RegExp, string][] = [
+  [/^(.+): modelo 3D a tu medida$/, "⟪$1⟫: custom-size 3D model"],
+  [/^Con todas las piezas acomodadas, el archivo mide (.+)\.$/, "With all the parts laid out, the file measures $1."],
+]
