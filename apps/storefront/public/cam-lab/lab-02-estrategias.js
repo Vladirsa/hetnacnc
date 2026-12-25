@@ -35,7 +35,7 @@ function pasadasDeRegistro(dos){
 function orientedPositions(){
   const src=S.rawPos;const out=new Float32Array(src.length);const sc=S.units*S.scale;
   for(let i=0;i<src.length;i+=3){let x=src[i]*sc,y=src[i+1]*sc,z=src[i+2]*sc;
-    for(const r of S.rotSeq){if(r==='x'){const t=y;y=-z;z=t;}else if(r==='y'){const t=z;z=-x;x=t;}else{const t=x;x=-y;y=t;}}
+    for(const r of S.rotSeq){if(typeof r!=='string'){const a=r[0]*x+r[1]*y+r[2]*z,b=r[3]*x+r[4]*y+r[5]*z;z=r[6]*x+r[7]*y+r[8]*z;x=a;y=b;}else if(r==='x'){const t=y;y=-z;z=t;}else if(r==='y'){const t=z;z=-x;x=t;}else{const t=x;x=-y;y=t;}}
     out[i]=x*S.scl[0];out[i+1]=y*S.scl[1];out[i+2]=z*S.scl[2];}
   // reverso: el material se voltea media vuelta sobre el eje elegido
   const dos=dosOf(S.strat);if(dos&&dos.lado==='B'){const a=dos.eje==='x'?1:0;for(let i=0;i<out.length;i+=3){out[i+a]=-out[i+a];out[i+2]=-out[i+2];}}
@@ -48,6 +48,7 @@ async function preparePart(){
   let pos=orientedPositions();
   let bmin=[Infinity,Infinity,Infinity],bmax=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<pos.length;i+=3)for(let c=0;c<3;c++){const v=pos[i+c];if(v<bmin[c])bmin[c]=v;if(v>bmax[c])bmax[c]=v;}
+  S.dimPieza=bmax.map((v,c)=>v-bmin[c]); // medidas de la pieza sola, sin soportes (barra «Montar pieza»)
   const mg=+$('#stk_margin').value||0,tm=+$('#stk_top').value||0;
   const k=S.stk,man=k.mode==='manual',sup=S.sup;S.stockWarn=null;
   let off;
