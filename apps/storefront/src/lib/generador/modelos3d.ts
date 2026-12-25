@@ -10,6 +10,7 @@
 // Todo en milímetros; las piezas quedan apoyadas en Z = 0, listas para la cama.
 
 import { MODELOS_CASA_ORGANIZAR } from "./modelos3dCasa"
+import { MODELOS_DRON } from "./modelos3dDron"
 import { MODELOS_FABRICACION } from "./modelos3dFabricacion"
 import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
 import { cargarManifold } from "./partir3d"
@@ -18,7 +19,7 @@ type Wasm = any
 type S = any // un sólido de manifold
 
 export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string }
-export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos"
+export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron"
 
 /** Herramientas para armar las piezas (todas en mm, ángulos en grados). */
 export type Kit = {
@@ -59,6 +60,8 @@ export type Modelo3D = {
   construir: (p: Record<string, number>, k: Kit) => S
   /** Se imprime en modo espiral (una sola pared): el material sale del área, no del volumen */
   modoEspiral?: boolean
+  /** Pieza que se dobla o recibe golpes: va en TPU flexible, no en PLA */
+  flexible?: boolean
 }
 
 export const CATEGORIAS: { id: CategoriaModelo; nombre: string }[] = [
@@ -68,8 +71,17 @@ export const CATEGORIAS: { id: CategoriaModelo; nombre: string }[] = [
   { id: "carpinteria", nombre: "Carpintería" },
   { id: "organizar", nombre: "Organizar" },
   { id: "casa", nombre: "Casa y oficina" },
+  { id: "dron", nombre: "Piezas para dron" },
   { id: "eventos", nombre: "Trofeos y eventos" },
 ]
+
+/** Con qué material imprimirlo: el TPU aguanta golpes y doblarse; en un dron el PLA se ablanda. */
+export const consejoImpresion = (m: Modelo3D) =>
+  m.flexible
+    ? "Imprímelo en TPU 95A (flexible), con 3 perímetros y 30% de relleno: en PLA se rompe con el primer golpe."
+    : m.categoria === "dron"
+      ? "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se ablanda al sol y con el calor de los motores."
+      : "Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno."
 
 const SEG = 48 // segmentos de los cilindros: suave sin hacer el STL pesado
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -1024,6 +1036,7 @@ export const MODELOS: Modelo3D[] = [
   // (Gridfinity, cadena portacables, florero y pantalla: en modelos3dCasa.ts)
   ...MODELOS_CASA_ORGANIZAR,
   ...MODELOS_FABRICACION,
+  ...MODELOS_DRON,
   ...MODELOS_NAVIDAD,
 ]
 

@@ -10,6 +10,8 @@ const CORTADORES = "/disenar/cortadores-galletas"
 const TEXTURIZADOR = "/disenar/texturizador"
 const NAVIDAD = "/disenar/navidad-3d"
 const MODELOS = "/disenar/modelos-3d"
+const FUNDAS = "/disenar/fundas-celular"
+const DRON = "/disenar/piezas-dron"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -46,6 +48,24 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
       { titulo: "Placa con estrellas", texto: "Patrón intercalado de estrellas para fondant o galletas.", href: `${TEXTURIZADOR}?forma=placa&iconos=estrella` },
       { titulo: "Rodillo con nombre", texto: "El nombre se repite sin costura al rodar.", href: `${TEXTURIZADOR}?forma=rodillo&palabras=Sof%C3%ADa&iconos=corazon` },
       { titulo: "Huellitas", texto: "Para barro o plastilina, con huellitas repetidas.", href: `${TEXTURIZADOR}?forma=placa&iconos=huella` },
+    ],
+  },
+  "fundas-celular": {
+    que: "Fundas de celular a la medida de tu modelo, con tu nombre, un ícono, tu imagen o un patrón en la espalda. Se imprimen en TPU flexible, sin soportes, y traen una prueba de ajuste rápida.",
+    pasos: ["Elige tu celular", "Ponle nombre, dibujo o patrón", "Imprime la prueba de ajuste y luego la funda"],
+    ejemplos: [
+      { titulo: "POCO F6 Pro con nombre", texto: "Nombre en cursiva y corazón, hundidos en la espalda.", href: `${FUNDAS}?celular=poco-f6-pro&texto=Sof%C3%ADa&icono=corazon` },
+      { titulo: "POCO F6 con panal", texto: "Espalda calada en panal: ligera y ventilada.", href: `${FUNDAS}?celular=poco-f6&texto=&icono=&patron=panal` },
+      { titulo: "Funda con huellita", texto: "El nombre de tu mascota en un Galaxy A15.", href: `${FUNDAS}?celular=galaxy-a15&texto=Firulais&icono=huella` },
+    ],
+  },
+  "piezas-dron": {
+    que: "Once piezas para armar o reparar tu dron: chasis, protecciones, monturas, adaptadores y organizador de baterías. Cada una se ajusta a tus motores, brazos y tornillos.",
+    pasos: ["Mide tu dron y elige la pieza", "Ajusta sus medidas", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Guarda-hélice", texto: "Medio aro que se atornilla debajo del motor.", href: `${DRON}?modelo=guarda-helice` },
+      { titulo: "Montura para cámara de acción", texto: "Con la inclinación que tú elijas.", href: `${DRON}?modelo=cuna-camara-dron` },
+      { titulo: "Pata de aterrizaje", texto: "Abraza el brazo y se amarra con un cincho.", href: `${DRON}?modelo=tren-aterrizaje-dron` },
     ],
   },
   "navidad-3d": {
@@ -100,6 +120,8 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   llaveros: { imagen: "/img/estudio/3d/llaveros.svg", alt: "Llavero rectangular con el nombre Sofía en relieve" },
   "cortadores-galletas": { imagen: "/img/estudio/3d/cortadores-galletas.svg", alt: "Cortador de galletas en forma de corazón" },
   texturizador: { imagen: "/img/estudio/3d/texturizador.svg", alt: "Placa texturizadora con patrón repetido" },
+  "fundas-celular": { imagen: "/img/estudio/3d/fundas-celular.svg", alt: "Funda de celular vista por atrás, con un nombre y un corazón" },
+  "piezas-dron": { imagen: "/img/estudio/3d/piezas-dron.svg", alt: "Chasis de dron en X con barrenos para los motores" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },

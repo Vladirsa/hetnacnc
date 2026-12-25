@@ -41,6 +41,14 @@ const GeneradorNavidad3D = dynamic(() =>
     return Navidad3D
   }),
 )
+// Piezas para dron: el mismo catálogo, abierto en su categoría
+const GeneradorDron3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Dron3D = () => <m.GeneradorModelos3D inicial="chasis-dron" titulo="Piezas para dron para imprimir en 3D" descripcion="Chasis, guarda-hélices, patas, monturas de cámara y antena, adaptadores y organizador de baterías. Mide tu dron, ajusta y descarga el STL, o pide que un taller te lo imprima." />
+    return Dron3D
+  }),
+)
+const GeneradorFundas = dynamic(() => import("@/components/hetna/generador/GeneradorFundas").then((m) => m.GeneradorFundas))
 // rompecabezas y engranes: Juegos y mecanismos
 const GeneradorJuegos = dynamic(() => import("@/components/hetna/generador/GeneradorJuegos").then((m) => m.GeneradorJuegos))
 const MODO_JUEGOS: Record<string, "rompecabezas" | "engranes"> = { rompecabezas: "rompecabezas", engranes: "engranes" }
@@ -75,6 +83,8 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "moldes-3d": GeneradorMoldes,
   "modelos-3d": GeneradorModelos3D,
   "navidad-3d": GeneradorNavidad3D,
+  "fundas-celular": GeneradorFundas,
+  "piezas-dron": GeneradorDron3D,
 }
 
 export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_MESA), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])

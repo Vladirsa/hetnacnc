@@ -701,6 +701,28 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Árbol de Navidad de encastre: alto, niveles, esferas caladas, espesor y kerf. Se para solo. DXF y SVG gratis para láser o router.",
   },
   {
+    slug: "fundas-celular",
+    nombre: "Fundas de celular personalizadas",
+    texto: "Elige tu celular, ponle tu nombre, un dibujo o tu logo y descarga la funda para imprimirla en 3D.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Funda de celular personalizada para imprimir en 3D: STL gratis",
+    descripcion:
+      "Elige tu modelo (POCO F6 Pro, POCO F6, Redmi, Samsung Galaxy, Motorola o compatible con iPhone) y la funda sale a su medida. Ponle nombre, ícono, tu imagen o un patrón, hundido, de dos colores o calado, y muévelo con el dedo. Si tu celular no está en la lista, escribe sus medidas o calca la cámara con una foto. Trae una prueba de ajuste rápida para confirmar cámara y botones antes de imprimir la funda completa en TPU flexible.",
+    meta: "Funda de celular a tu medida para impresión 3D: elige tu modelo, ponle nombre, dibujo o logo y descarga el STL gratis, o pide que un taller la imprima.",
+  },
+  {
+    slug: "piezas-dron",
+    nombre: "Piezas para dron para imprimir en 3D",
+    texto: "Chasis, guarda-hélices, patas, monturas de cámara y antena, y organizador de baterías, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Piezas para dron para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Once piezas para armar o reparar tu dron: chasis en X, guarda-hélice, protector de brazo, pata de aterrizaje, montura inclinada para cámara de acción, soporte de antena SMA, adaptador de torre 30.5 a 20 o 16 mm, adaptador de cámara de 14 a 19 mm, base para batería, mástil de GPS y organizador de baterías. Mide tu dron, ajusta y descarga el STL. O pide que un taller te lo imprima.",
+    meta: "Piezas para dron para impresión 3D a tu medida: chasis, guarda-hélice, patas, monturas de cámara y antena, adaptadores y más. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -851,6 +873,8 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: ESCANEAR, corto: "Imagen a 3D" },
       { slug: "letras-3d", corto: "Letras 3D" },
       { slug: "llaveros", corto: "Llaveros y placas" },
+      { slug: "fundas-celular", corto: "Fundas de celular" },
+      { slug: "piezas-dron", corto: "Piezas para dron" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -972,6 +996,7 @@ export const MODULOS_2D: Modulo[] = [
 export const MODULOS_3D: Modulo[] = [
   { id: "imagen", nombre: "Imagen a 3D", pestanas: [ESCANEAR] },
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
+  { id: "celular", nombre: "Celular y dron", pestanas: ["fundas-celular", "piezas-dron"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y regalos", pestanas: ["cortadores-galletas", "texturizador", "navidad-3d"] },
   { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
   { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },

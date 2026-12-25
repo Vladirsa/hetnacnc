@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
-import { CATEGORIAS, MODELOS, construirMalla, limpiarValores, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
+import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
 import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
@@ -160,7 +160,10 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   }, [malla, modelo])
   const [descargado, setDescargado] = useState("")
 
-  const entrada = useMemo(() => (malla ? entradaImpresion(malla.tris, modelo.modoEspiral ? pieza?.gramos : undefined) : null), [malla, modelo, pieza])
+  const entrada = useMemo(() => {
+    const e = malla ? entradaImpresion(malla.tris, modelo.modoEspiral ? pieza?.gramos : undefined) : null
+    return e && modelo.flexible ? { ...e, material: "TPU (flexible)" } : e
+  }, [malla, modelo, pieza])
   const fabricar = (cantidad: number, notaPrecio: string) => {
     const datos = stl()
     if (!datos || !malla) return false
@@ -171,6 +174,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       gramos: modelo.modoEspiral ? pieza?.gramos : undefined,
       volumenCm3: pieza?.volumen,
       proceso: "Impresión 3D",
+      material: modelo.flexible ? "TPU" : undefined,
       cantidad: String(cantidad),
       nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, notaPrecio].filter(Boolean).join(" "),
     })
@@ -227,7 +231,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
             <Visor3D>{malla ? <Malla3D tris={mc.vista && enPiezas ? enPiezas.tris : malla.tris} color={0x0ea5e9} colores={mc.vista} /> : <div className="grid h-full place-items-center text-[#6B675C]"><T>{error || "Armando el modelo…"}</T></div>}</Visor3D>
           </div>
           {/* Cuánto cuesta que te lo impriman, pegado al modelo: el botón estaba hasta abajo y sin precio (dic 2026) */}
-          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle="impreso en PLA" fabricar={fabricar} />}
+          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle={modelo.flexible ? "impreso en TPU (flexible)" : "impreso en PLA"} fabricar={fabricar} />}
           </div>
 
           <div className="flex flex-col gap-4 rounded-[14px] border border-[#E7E4DC] bg-white p-4">
@@ -304,7 +308,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
               <T>Volver a las medidas de fábrica</T>
             </button>
             <p className="m-0 text-[12px] text-[#6B675C]">
-              <T>El STL sale cerrado y apoyado en la cama. Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno.</T>
+              <T>El STL sale cerrado y apoyado en la cama.</T> <T>{consejoImpresion(modelo)}</T>
             </p>
           </div>
         </div>
