@@ -9,7 +9,7 @@ import { PROGRAMAS } from "@/lib/seo/programas"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Programas gratis para CNC en el navegador | HETNA CNC",
+  title: "Programas gratis para CNC en el navegador",
   description: "Diseña cocinas, muebles de melamina, molduras y genera G-code en línea, sin instalar nada.",
   alternates: { canonical: "https://hetnacnc.com/mx/programas" },
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Script from 'next/script';
 
 import { EVENTO_CONSENTIMIENTO, permiteRastreo, senalNoRastrear } from '@/lib/hetna/consentimiento';
+import { noContarAqui } from '@/lib/hetna/no-contar';
 import { enviarAltaCuandoSePueda, escucharClicsMedidos, guardarAltaCliente } from '@/lib/analytics/events';
 
 // Google Analytics usa el Modo de consentimiento v2 de Google: el gtag carga
@@ -81,7 +82,8 @@ export function Analytics() {
   }, [permitido]);
 
   useEffect(() => {
-    setNoRastrear(senalNoRastrear());
+    // Las visitas del equipo (/no-contar) y las pruebas automáticas no se miden
+    setNoRastrear(senalNoRastrear() || noContarAqui());
     setPermitido(permiteRastreo());
     const alCambiar = () => {
       const si = permiteRastreo();

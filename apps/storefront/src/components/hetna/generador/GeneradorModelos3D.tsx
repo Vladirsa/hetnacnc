@@ -13,8 +13,10 @@ import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, construirMalla, limpiarValores, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
 import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
+import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
 
+import { PrecioTrabajo } from "./PrecioTrabajo"
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
 
 const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false, loading: () => <div className="h-full w-full bg-white" /> })
@@ -158,20 +160,20 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   }, [malla, modelo])
   const [descargado, setDescargado] = useState("")
 
-  const fabricar = () => {
+  const entrada = useMemo(() => (malla ? entradaImpresion(malla.tris, modelo.modoEspiral ? pieza?.gramos : undefined) : null), [malla, modelo, pieza])
+  const fabricar = (cantidad: number, notaPrecio: string) => {
     const datos = stl()
-    if (!datos || !malla) return
-    const ok = mandarArchivosAFabricar([{ nombre: nombreArchivo, contenido: datos }], locale, {
+    if (!datos || !malla) return false
+    return mandarArchivosAFabricar([{ nombre: nombreArchivo, contenido: datos }], locale, {
       pieza: modelo.nombre,
       medidas: pieza?.medidas || `${malla.medidas.map(r1).join(" × ")} mm`,
       medidasPieza: pieza?.medidas,
       gramos: modelo.modoEspiral ? pieza?.gramos : undefined,
       volumenCm3: pieza?.volumen,
       proceso: "Impresión 3D",
-      cantidad: "1",
-      nota: `Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`,
+      cantidad: String(cantidad),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, notaPrecio].filter(Boolean).join(" "),
     })
-    if (!ok) setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")
   }
 
   return (
@@ -220,8 +222,12 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="flex min-w-0 flex-col gap-3">
           <div className="overflow-hidden rounded-[14px] border border-[#E7E4DC]">
             <Visor3D>{malla ? <Malla3D tris={mc.vista && enPiezas ? enPiezas.tris : malla.tris} color={0x0ea5e9} colores={mc.vista} /> : <div className="grid h-full place-items-center text-[#6B675C]"><T>{error || "Armando el modelo…"}</T></div>}</Visor3D>
+          </div>
+          {/* Cuánto cuesta que te lo impriman, pegado al modelo: el botón estaba hasta abajo y sin precio (dic 2026) */}
+          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle="impreso en PLA" fabricar={fabricar} />}
           </div>
 
           <div className="flex flex-col gap-4 rounded-[14px] border border-[#E7E4DC] bg-white p-4">
@@ -284,7 +290,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                 ✓ <T>{`Listo: ${descargado} descargado`}</T>
               </p>
             )}
-            <button type="button" disabled={!malla} onClick={fabricar} className="rounded-[10px] bg-[#FF6A1A] py-3 text-[15px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-50">
+            <button type="button" disabled={!malla} onClick={() => !fabricar(1, "") && setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")} className="rounded-[10px] bg-[#FF6A1A] py-3 text-[15px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-50">
               <T>Fabrícamelo: que un taller lo imprima</T>
             </button>
             {mc.disponible && (

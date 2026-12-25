@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { COOKIE_NO_CONTAR } from "@/lib/hetna/no-contar"
+
 // Puente del navegador al backend para contar una vista de ficha.
 //
 // Pasa por aquí y no directo a Medusa para no exponer la clave publicable en
@@ -16,7 +18,7 @@ export async function POST(req: NextRequest) {
     const cuerpo = await req.json().catch(() => null)
     const productId =
       cuerpo && typeof cuerpo.product_id === "string" ? cuerpo.product_id : ""
-    if (!productId) return NextResponse.json({ ok: false })
+    if (!productId || req.cookies.get(COOKIE_NO_CONTAR)?.value === "1") return NextResponse.json({ ok: false })
 
     await fetch(`${MEDUSA_BACKEND_URL}/store/vistas`, {
       method: "POST",

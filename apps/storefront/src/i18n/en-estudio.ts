@@ -35,6 +35,12 @@ export const EN_ESTUDIO: Record<string, string> = {
   // Precio
   "Precio aprox. de corte": "Approx. cutting price",
   "Referencia sin envío. Los talleres te mandan su precio final y tú eliges.": "Reference price, shipping not included. Shops send you their final price and you choose.",
+  "Precio aprox.": "Approx. price",
+  "¿Cuánto cuesta que te lo hagan?": "What would it cost to have it made?",
+  "Con IVA, sin envío": "VAT included, shipping not included",
+  "impreso en PLA": "printed in PLA",
+  "material y corte, sin armar": "material and cutting, not assembled",
+  "Sin estimado: el taller te da su precio.": "No estimate: the shop will give you a price.",
   "Sin estimado para este trabajo: cotízalo abajo.": "No estimate for this job: request a quote below.",
   // Revisión para fabricar
   "Detalle mínimo": "Minimum detail",

@@ -6,6 +6,8 @@
 import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
+import { PrecioFabricar } from "./PrecioFabricar"
+import { useEscritorio } from "@/lib/hetna/useEscritorio"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
 
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -180,6 +182,9 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
     return esCorte ? d : { ...d, trazos: d.trazos.map((t) => ({ ...t, capa: "grabado" })) }
   }, [res, anchoMM, listo, esCorte])
   const fab = useFabricacion(esCorte ? dibujo : null, "MDF de 3 mm")
+  // memo: es el DXF completo y PrecioFabricar lo lee cada vez que cambia
+  const escritorio = useEscritorio()
+  const dxfCorte = useMemo(() => (res && listo && esCorte ? vectorDXF(res, anchoMM) : ""), [res, listo, esCorte, anchoMM])
   const bajarDXF = () => (fab.usarKerf && dibujo ? dibujoDXF(fab.aplicar(dibujo)) : vectorDXF(res!, anchoMM))
   const bajarSVG = () => (fab.usarKerf && dibujo ? dibujoSVG(fab.aplicar(dibujo), "corte") : vectorSVG(res!, anchoMM))
   useEffect(() => {
@@ -302,6 +307,22 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
     <Image src={original} alt="Imagen original" className="h-auto max-h-[62vh] max-w-full" width={300} height={300} />
   ) : null
 
+  // Cuánto cuesta cortarlo (antes sólo decía «Pedir precio», dic 2026): junto a la
+  // vista; en celular la vista queda tres pantallas abajo, así que va bajo la imagen
+  const barraPrecio = dxfCorte ? (
+    <div className="shrink-0 overflow-hidden rounded-[12px] border border-[#1F2937] [&>div]:border-t-0">
+      <PrecioFabricar
+        barra
+        dxf={dxfCorte}
+        nombreArchivo={archivo}
+        pieza="Imagen vectorizada"
+        medidas={`${r1(anchoMM)} × ${r1(altoMM)} mm`}
+        maquina="laser"
+        espesorMm={3}
+      />
+    </div>
+  ) : null
+
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
       {/* Panel */}
@@ -341,6 +362,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
         </label>
         <ProbarEjemplo slug="vectorizador" abrir={abrir} oscuro />
         {error && <Aviso tipo="error">{error}</Aviso>}
+        {escritorio === false && barraPrecio}
         {opcionesPanel}
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Tu imagen no se sube a ningún servidor: todo se hace en tu navegador.</T></p>
       </aside>
@@ -443,6 +465,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                   </a>
                 </div>
               )}
+              {escritorio !== false && barraPrecio}
             </>
           )}
         </div>
