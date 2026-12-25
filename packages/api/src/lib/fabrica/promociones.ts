@@ -360,7 +360,7 @@ async function publicarPar(scope: any, d: { tipo: string; ref: string; titulo: s
       (cfgImg.imagen_nueva !== false &&
         (await poster({ tema: temaPara(p1), cinta: d.cinta, titulo: palabras(d.titulo, 10), foto: d.producto_url || d.fotos.find((u) => u) || null, icono: iconoPara(`${d.titulo} ${d.gancho}`), cta: d.cta, liga: liga1 }, logger))) ||
       (await tarjeta({ tema: d.tema, foto_url: d.producto_url ? await fondoDe(knex, d.tema) : d.fotos[0] || (await fondoDe(knex, d.tema)), producto_url: d.producto_url || null, cinta: { texto: d.cinta, tono: d.tipo === "producto" ? "verde" : "naranja" }, titulo: palabras(d.titulo, 10), cta: d.cta, liga: liga1 }))
-    medios = [{ url: await subir(scope, `promo-${p1}.png`, "image/png", png), tipo: "imagen" }]
+    medios = [{ url: await subir(scope, `${d.tipo === "producto" ? "promov2" : "promo"}-${p1}.png`, "image/png", png), tipo: "imagen" }]
   }
   await knex(T_POST).where({ id: p1 }).update({ medios: JSON.stringify(medios) })
   posts.push(p1)
