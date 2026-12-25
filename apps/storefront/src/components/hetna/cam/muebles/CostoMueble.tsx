@@ -97,7 +97,7 @@ function Renglon({ r, poner }: { r: RenglonCosto; poner: (k: string, v: string) 
   )
 }
 
-function Lista({ renglones, poner }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void }) {
+export function ListaPrecios({ renglones, poner }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void }) {
   // lo que no tenía precio al abrir va primero y ahí se queda: que no salte mientras se llenan los precios
   const [primero] = useState(() => new Set(renglones.filter((r) => r.origen === "falta").map((r) => r.k)))
   const orden = [...renglones.filter((r) => primero.has(r.k)), ...renglones.filter((r) => !primero.has(r.k))]
@@ -131,7 +131,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
       </button>
       {abierto && (
         <>
-          <Lista renglones={renglones} poner={poner} />
+          <ListaPrecios renglones={renglones} poner={poner} />
           <p role="status" data-testid="precios-cuenta" className={`m-0 text-[12px] leading-snug ${cuenta === "fallo" ? "text-[#F6B8AE]" : "text-white/75"}`}>
             <T>{NOTA_CUENTA[cuenta]}</T>{" "}
             {cuenta === "sin-cuenta" && <Link href={`/${locale}/login?volver=${encodeURIComponent(`/${locale}/cam/muebles?modo=guiado`)}`} className="font-semibold text-[#F7A45C] underline underline-offset-2"><T>Entra a tu cuenta para no perderlos</T></Link>}

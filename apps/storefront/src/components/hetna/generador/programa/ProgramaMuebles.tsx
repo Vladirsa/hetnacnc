@@ -21,7 +21,9 @@ import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { PRESUPUESTO_GUARDADO, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { permisoPresupuesto } from "@/lib/muebles/acciones"
 import { ventaPdf } from "@/lib/muebles/precioCliente"
+import { precioCuarto } from "@/lib/muebles/precioCuarto"
 
+import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -33,8 +35,8 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
-import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "@/lib/generador/hojasFabricar"
-import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
+import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
@@ -55,22 +57,9 @@ function tabDeItems(items: ItemEscena[]) {
 }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
-const HOJA_M2 = (1220 * 2440) / 1e6
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 
-
-// precio por hoja de 122 × 244: el que dio el dueño y, para MDF y triplay, el de referencia
-// del cotizador. El MDF alto brillo y la madera maciza van aparte (el taller los cotiza).
-function precioHoja(material: string, grosor: number) {
-  if (material.startsWith("melamina")) return HOJA_MELAMINA_16
-  if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
-  if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
-    const ref = materialReferencia(material.startsWith("triplay") ? "Triplay" : "MDF", grosor)
-    return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
-  }
-  return 0
-}
 
 /**
  * El Estudio de Muebles (cuarto completo). Vive en el Laboratorio CAM (/cam/muebles, modo
@@ -226,30 +215,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   }, [selId, pzSel, itemPorId, m, escena])
   const piezaSel = idxPieza === null ? null : m.piezas.find((p) => p.indice === idxPieza) || null
   const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
-  const precio = useMemo(() => {
-    const areas = new Map<string, { material: string; grosor: number; area: number }>()
-    for (const p of m.piezas) {
-      const k = `${p.material}|${Math.round(p.grosor)}`
-      let a = 0
-      const c = p.contorno
-      for (let i = 0, j = c.length - 1; i < c.length; j = i++) a += (c[j][0] - c[i][0]) * (c[j][1] + c[i][1])
-      const g = areas.get(k) || { material: p.material, grosor: p.grosor, area: 0 }
-      g.area += Math.abs(a / 2) / 1e6
-      areas.set(k, g)
-    }
-    let tableros = 0, hojas = 0
-    const aparte: string[] = []
-    for (const g of areas.values()) {
-      const n = Math.max(1, Math.ceil(g.area / HOJA_M2 / 0.8))
-      const ph = precioHoja(g.material, g.grosor)
-      if (ph) {
-        hojas += n
-        tableros += n * ph
-      } else aparte.push(`${materialDe(g.material).nombre} ${Math.round(g.grosor)} mm`)
-    }
-    const herrajes = m.compras.reduce((t, c) => t + (c.precio ? c.precio * c.cantidad : 0), 0)
-    return { total: tableros + herrajes, tableros, herrajes, hojas, aparte }
-  }, [m])
+  // los precios del taller (los mismos de Un mueble); se releen al volver del paso 2, que también los cambia
+  const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
+  const precio = useMemo(() => precioCuarto(m, precios), [m, precios])
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
@@ -681,7 +649,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
           ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
         ],
         venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), precio.total),
-        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
+        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, canto: precio.canto, total: precio.total, aparte: precio.aparte },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: [...avisosGrosor, ...escena.avisos],
         leyenda: LEYENDA_REFERENCIA,
@@ -782,7 +750,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
             <div className="hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
-            <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
+            <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio title={precio.aparte.length ? `Falta sumar: ${precio.aparte.join(", ")}` : undefined}>{pesos(precio.total)}{precio.aparte.length ? "+" : ""}</div>
           </div>
         )}
         {avisoMaquila && <span className={`${paso === 1 ? "max-sm:hidden " : ""}max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]`} role="status">{avisoMaquila}</span>}
@@ -958,7 +926,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
@@ -983,7 +951,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         {paredes.map((p) => (
           <span key={p}>{CORTO_PARED[p]} <b className="text-white">{(escena.largo[p] / 1000).toFixed(2)} m</b></span>
         ))}
-        {precio.aparte.length > 0 && <span>Aparte: {precio.aparte.join(", ")}</span>}
+        {precio.aparte.length > 0 && <span>Sin precio: {precio.aparte.join(", ")}</span>}
         <span className="ml-auto">{LEYENDA_REFERENCIA}</span>
       </footer>
       </>
