@@ -474,6 +474,7 @@ function aplicarTrabajo(w){
 /* ---------------- Pieza que manda otra herramienta del sitio (molduras, tallados…) ---------------- */
 function initPiezaExterna(){
   if(window.parent===window)return;
+  document.body.classList.add('embed');
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent)return;const d=e.data||{};
     if(d.type!=='hetna-cam:load-file'||!d.datos||!d.nombre)return;
