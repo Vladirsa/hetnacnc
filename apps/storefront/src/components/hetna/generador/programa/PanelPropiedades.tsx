@@ -99,7 +99,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
     if (idSel) setPestana("mueble")
   }, [idSel])
   return (
-    <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades">
+    <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades>
       <div
         role="separator"
         aria-orientation="vertical"
@@ -132,7 +132,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
                 })()}
               </p>
             )}
-            <p className="text-[11px] text-[#8A97AB]">Doble clic en el 3D (o «Todo el mueble») para elegir el mueble completo.</p>
+            <p className="text-[11px] text-[#8A97AB]">Toca otra pieza de este mueble para cambiarla, o «Todo el mueble» para volver a él.</p>
           </div>
           <div>
             <span className={SUBTITULO}>Color de esta pieza</span>
@@ -234,7 +234,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-[11px] text-[#8A97AB]">Toca una pieza en el 3D para cambiarle el color o quitarla.</p>
+              <p className="mt-1 text-[11px] text-[#8A97AB]">Para cambiarle el color a una sola pieza o quitarla: «Cambiar una pieza» o doble clic en el 3D.</p>
               {(() => {
                 const quitadas = Object.entries(sel.piezas || {}).filter(([, a]) => a.quitar).map(([n]) => n)
                 return quitadas.length ? (
