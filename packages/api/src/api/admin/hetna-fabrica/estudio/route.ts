@@ -24,7 +24,7 @@ import { subir } from "../../../../lib/fabrica/index"
 import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
-import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, quitarFuente, rehacerCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
+import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, quitarFuente, rehacerCorto, tiktokCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
 import { accionIdea, generarIdeas, resumenIdeas } from "../../../../lib/fabrica/estudio-ideas"
 import { vistaPlantilla } from "../../../../lib/fabrica/motor-diseno"
 import { motivoSinIa } from "../../../../lib/social-hub"
@@ -83,6 +83,8 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       else if (b.accion === "corto_largo_liga") await ligaLargo(knex, fuente, String(b.liga || ""))
       else if (b.accion === "corto_texto") await guardarTextoCorto(knex, fuente, corto, { titulo: b.titulo, descripcion: b.descripcion })
       else if (b.accion === "corto_programar") extra = await programarCorto(knex, fuente, corto, logger)
+      // Borrador en la bandeja de TikTok; el dueño lo confirma en el panel y lo termina en la app
+      else if (b.accion === "corto_tiktok") await tiktokCorto(req.scope, fuente, corto, { confirmado: b.confirmado === true, repetir: b.repetir === true })
       else if (b.accion === "corto_descartar") await descartarCorto(knex, fuente, corto)
       else if (b.accion === "corto_rehacer") await rehacerCorto(req.scope, fuente, corto, logger)
       else if (b.accion === "corto_quitar") await quitarFuente(knex, fuente)

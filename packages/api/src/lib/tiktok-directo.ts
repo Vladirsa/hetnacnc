@@ -303,6 +303,9 @@ export function archivoDelSitio(url: string): string | null {
   }
 }
 
+/** Videos sin el logo de HETNA encima: los que grabó el dueño y la versión para TikTok de los cortos. */
+export const SIN_LOGO = /-(videolargo|corto-tiktok)-/
+
 /** HETNA (cuenta buena o Sandbox): prepara un video que ya está en el Social Hub. Los que hace el sistema llevan el logo. */
 export async function prepararDelHub(knex: any, url: string, titulo = "", dueno: string = HETNA) {
   await asegurarPublicaciones(knex)
@@ -312,7 +315,7 @@ export async function prepararDelHub(knex: any, url: string, titulo = "", dueno:
   const duracion = await duracionVideo(ruta)
   if (duracion == null) throw err("video_danado", "No pudimos leer ese video.", "We could not read that video.")
   const id = nuevoId()
-  await knex(T_PUB).insert({ id, dueno, nombre: String(titulo || archivo).slice(0, 120), video: String(url).split(/[?#]/)[0], archivo, duracion, con_logo: !/-videolargo-/.test(archivo), estado: "lista" })
+  await knex(T_PUB).insert({ id, dueno, nombre: String(titulo || archivo).slice(0, 120), video: String(url).split(/[?#]/)[0], archivo, duracion, con_logo: !SIN_LOGO.test(archivo), estado: "lista" })
   const antes = await knex(T_PUB).where({ dueno, archivo }).whereNotNull("enviado_en").whereNot({ estado: "error" }).orderBy("enviado_en", "desc").first()
   return { ...paraPanel(await propia(knex, dueno, id)), enviado_antes: antes?.enviado_en || null }
 }
@@ -425,15 +428,29 @@ export async function publicaciones(knex: any, dueno: string) {
     .whereRaw(`(revisado_en is null or revisado_en < now() - interval '5 seconds')`)
     .orderBy("enviado_en", "desc")
     .limit(5)
-  for (const p of pend) {
+  // Un borrador en la bandeja pasa a «publicada» cuando la persona lo publica desde la app de TikTok
+  const bandeja = await knex(T_PUB)
+    .where({ dueno, estado: "bandeja" })
+    .whereNotNull("publish_id")
+    .whereRaw(`enviado_en > now() - interval '7 days' and (revisado_en is null or revisado_en < now() - interval '2 minutes')`)
+    .orderBy("enviado_en", "desc")
+    .limit(5)
+  for (const p of [...pend, ...bandeja]) {
     await knex(T_PUB).where({ id: p.id }).update({ revisado_en: knex.fn.now() })
     try {
       const n = leerEstado(await apiTikTok(knex, "/post/publish/status/fetch/", { publish_id: p.publish_id }, "POST", dueno))
-      if (n) await knex(T_PUB).where({ id: p.id, estado: "procesando" }).update({ ...n, updated_at: knex.fn.now() })
+      // De la bandeja sólo se sale publicando: otro aviso no cambia lo que ya llegó
+      if (n && (p.estado === "procesando" || n.estado === "publicada")) await knex(T_PUB).where({ id: p.id, estado: p.estado }).update({ ...n, updated_at: knex.fn.now() })
     } catch {} // sin respuesta: se queda en proceso y se vuelve a preguntar
   }
   const filas = await knex(T_PUB).where({ dueno }).whereNotIn("estado", ["subiendo"]).orderBy("created_at", "desc").limit(30)
   return filas.map(paraPanel)
+}
+
+/** Estado guardado de unos envíos, por id (sin preguntarle a TikTok). */
+export async function estadosDe(knex: any, dueno: string, ids: string[]) {
+  await asegurarPublicaciones(knex)
+  return ids.length ? (await knex(T_PUB).where({ dueno }).whereIn("id", ids)).map(paraPanel) : []
 }
 
 export async function estadoPanel(knex: any, dueno: string) {
