@@ -12,6 +12,7 @@ import { RevisionArchivo } from "@/components/hetna/cotizar/RevisionArchivo"
 import { puntosRevision } from "@/lib/cotizador/revision-archivo"
 import { leerDxf, type GeoCad } from "@/lib/cotizador/archivo-cad"
 import { pesos, usePrecioEnVivo } from "@/components/hetna/cotizar/usePrecioEnVivo"
+import { useAvisarPrecio } from "@/components/hetna/estudio/useAvisarPrecio"
 import { mandarAFabricar, precioMDF, procesoDeServicio } from "@/lib/generador/aCotizador"
 import { calcularHojas, SEPARACION, textoHojas } from "@/lib/cotizador/hojas"
 
@@ -83,6 +84,9 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
     400,
   )
 
+  // embudo: «vio el precio» (Letreros y Cajas salían siempre en 0; dic 2026)
+  const linea = useAvisarPrecio(!!precio)
+
   if (!geo) return null
 
   const fabricar = () => {
@@ -109,7 +113,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
     const revisar = puntos.filter((p) => p.nivel === "revisar").length
     return (
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#1F2937] bg-[#121923] px-4 py-2.5 text-[#E6EBF2]" data-testid="barra-fabricar">
-        <div className={`flex items-baseline gap-2 ${cargando ? "opacity-60" : ""}`}>
+        <div ref={linea} className={`flex items-baseline gap-2 ${cargando ? "opacity-60" : ""}`}>
           <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA6B8]"><T>Precio aprox.</T></span>
           {precio ? (
             <>
@@ -185,7 +189,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div ref={linea}>
           <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>Precio para fabricarlo</T></p>
           {precio ? (
             <p className={`m-0 text-[24px] font-extrabold leading-tight text-[#1B1B18] ${cargando ? "opacity-60" : ""}`}>

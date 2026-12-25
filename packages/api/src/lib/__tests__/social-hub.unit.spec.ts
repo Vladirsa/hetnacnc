@@ -1,4 +1,4 @@
-import { REDES, adaptarSinIa, dentroDeHorario, textoBase } from "../social-hub"
+import { PREFIJO_CORTO, REDES, adaptarSinIa, dentroDeHorario, esCorto, textoBase } from "../social-hub"
 
 describe("Social Hub (Fase 5A)", () => {
   it("el texto base siempre lleva la marca de la liga", () => {
@@ -19,5 +19,11 @@ describe("Social Hub (Fase 5A)", () => {
     // 12:00 en México (18:00 UTC) se queda igual
     const mediodia = new Date("2026-11-10T18:00:00Z")
     expect(dentroDeHorario(mediodia, h).getTime()).toBe(mediodia.getTime())
+  })
+  it("reconoce los cortos del Estudio para darles su propio turno", () => {
+    expect(esCorto({ fuente: "estudio", titulo: `${PREFIJO_CORTO} · Columna en 4.º eje` })).toBe(true)
+    expect(esCorto({ fuente: "estudio", titulo: "Video largo del Estudio" })).toBe(false)
+    expect(esCorto({ fuente: "producto", titulo: `${PREFIJO_CORTO} · otra cosa` })).toBe(false)
+    expect(esCorto({ fuente: null, titulo: null })).toBe(false)
   })
 })

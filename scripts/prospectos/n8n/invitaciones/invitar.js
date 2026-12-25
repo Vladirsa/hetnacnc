@@ -210,7 +210,7 @@ const correos = paraCorreo.map(correoDe);
 function whatsappDe({ t, x }) {
   const nombre = nombreCorto(x.r.empresa);
   const donde = lugarDe(t);
-  return 'Hola, buen día. Soy Vladimir, de HetNa CnC. Tengo un cliente' + (donde ? ' en ' + donde : '') + ' que está esperando precio para un trabajo de ' + trabajoDe(t) + '. Vi que ' + (nombre || 'su taller') + ' hace este tipo de trabajo. ¿Les interesa cotizarlo? Aquí está: ' + ligaTrabajo(t, 'whatsapp', '');
+  return 'Hola, buen día. Soy Vladimir, de HetNa CnC. Tengo un cliente' + (donde ? ' en ' + donde : '') + ' que está esperando precio para un trabajo de ' + trabajoDe(t) + '. Vi que ' + (nombre || 'su taller') + ' hace este tipo de trabajo. ¿Les interesa cotizarlo? Aquí está: ' + ligaTrabajo(t, 'whatsapp', x.r.id);
 }
 const enlace = (url, texto) => '<a href="' + esc(url) + '">' + texto + '</a>';
 const lineas = ['<b>🛠️ Invitaciones con trabajo real · ' + corta(HOY) + '</b>', ''];

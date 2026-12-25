@@ -70,7 +70,7 @@ export default function QuienesSomos() {
         <li><TS>La factura (CFDI) no la emite HETNA: la emite el taller que te vende o fabrica.</TS></li>
       </ul>
       <p>
-        <LocalizedClientLink href="/terminos-y-condiciones#t6"><TS>Pagos y protección</TS></LocalizedClientLink> ·{" "}
+        <LocalizedClientLink href="/terminos-y-condiciones#c6"><TS>Pagos y protección</TS></LocalizedClientLink> ·{" "}
         <LocalizedClientLink href="/devoluciones"><TS>Política de devoluciones</TS></LocalizedClientLink>
       </p>
       <a

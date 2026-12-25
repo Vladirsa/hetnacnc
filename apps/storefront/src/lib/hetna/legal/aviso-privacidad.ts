@@ -55,7 +55,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
         ul: [
           "Usamos tus datos para que puedas comprar, vender, cotizar y recibir tus pedidos en HETNA CNC.",
           "No vendemos tus datos personales.",
-          "Los datos de tu tarjeta los procesan PayPal o Mercado Pago; HETNA no los recibe ni los guarda.",
+          "Los datos de tu tarjeta los procesan Stripe, PayPal o Mercado Pago; HETNA no los recibe ni los guarda.",
           "La identificación y las fotos que un taller sube para verificarse son privadas: no se publican y solo las revisa el equipo de HETNA.",
           "Las cookies de estadística y de publicidad solo se activan si las aceptas. Puedes cambiar tu decisión cuando quieras.",
           `Puedes pedir ver, corregir o borrar tus datos, u oponerte a su uso, escribiendo por ${contactoEs(d)}. Es gratis.`,
@@ -89,7 +89,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
             ["Identificación y contacto", "Nombre, correo electrónico, teléfono, ciudad y país", "Tú, al crear tu cuenta, comprar, cotizar o escribirnos"],
             ["Cuenta", "Usuario, contraseña (guardada cifrada), preferencias e idioma", "Tú"],
             ["Entrega y facturación", "Dirección de envío, código postal, datos fiscales si pides factura", "Tú"],
-            ["Compras y pagos", "Productos, montos, estado del pago e identificador de la transacción", "Tú y PayPal o Mercado Pago (no recibimos los datos de tu tarjeta)"],
+            ["Compras y pagos", "Productos, montos, estado del pago e identificador de la transacción", "Tú y Stripe, PayPal o Mercado Pago (no recibimos los datos de tu tarjeta)"],
             ["Cotizaciones y trabajos", "Descripción del trabajo, medidas, materiales y archivos que compartes (DXF, SVG, STL, STEP, fotos)", "Tú"],
             ["Talleres y vendedores", "Nombre del negocio, servicios, máquinas, ubicación del taller, productos y precios", "El taller"],
             ["Datos patrimoniales del taller", "Cuenta bancaria o CLABE y datos para recibir pagos", "El taller"],
@@ -97,6 +97,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
             ["Contenido que publicas", "Mensajes del foro, reseñas, preguntas, fotos de trabajos", "Tú"],
             ["Comunicaciones", "Mensajes por WhatsApp, correo o chat con talleres y con HETNA", "Tú"],
             ["Recomienda y gana", "Tu código para recomendar, quién te recomendó (si llegaste con la liga de otro cliente) y tus cupones", "Tú y la liga con la que llegaste"],
+            ["Evidencia de los contratos que aceptas", "Nombre, correo, fecha y hora, dirección IP, navegador, dónde lo aceptaste, folio, versión y huella del texto", "Tú y tu navegador, cuando aceptas los términos en una casilla o al crear tu cuenta, pagar o enviar una solicitud"],
             ["Datos técnicos", "Dirección IP, tipo de navegador y dispositivo, páginas visitadas, cookies", "Tu navegador, de forma automática"],
           ],
         },
@@ -106,6 +107,9 @@ export const avisoEs = (d: Datos): Seccion[] => [
       },
       {
         p: "Datos patrimoniales y financieros: los datos bancarios del taller se usan solo para pagarle lo que vende. Los pedimos con su consentimiento expreso: el formulario donde los captura incluye la autorización por escrito, y al guardarlos queda registrada la fecha en que la otorgó.",
+      },
+      {
+        p: "Si conectas tu cuenta de TikTok, guardamos su identificador, el nombre de la cuenta y los permisos de acceso, además de los videos que subes y el estado de cada publicación. Consultamos tu foto y tus opciones de publicación solo para mostrártelas. Usamos estos datos únicamente para publicar o enviar como borrador lo que tú apruebas. Puedes desconectar tu cuenta cuando quieras: pedimos a TikTok cancelar el permiso y borramos los accesos.",
       },
     ],
   },
@@ -124,6 +128,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
           "Verificar la identidad y existencia de los talleres que lo solicitan, y mostrar la insignia de taller verificado.",
           "Dar atención, soporte y resolver aclaraciones o quejas.",
           "Prevenir fraudes, abusos y proteger la seguridad del sitio y de los usuarios.",
+          "Guardar la prueba de los contratos que aceptas, darte tu constancia y usarla si hay un reclamo o un juicio.",
           "Cumplir obligaciones legales, fiscales y requerimientos de autoridades.",
         ],
       },
@@ -177,7 +182,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
           cab: ["Con quién", "Para qué", "¿Necesita tu consentimiento?"],
           filas: [
             ["El taller o vendedor de tu pedido o cotización", "Fabricar, preparar y enviar lo que compraste o pediste", "No: es necesario para cumplir la compra que solicitaste"],
-            ["PayPal y Mercado Pago", "Procesar tus pagos y prevenir fraude", "No: es necesario para la compra"],
+            ["Stripe, PayPal y Mercado Pago", "Procesar tus pagos y prevenir fraude", "No: es necesario para la compra"],
             ["Paqueterías (a través de Envíos HETNA / Skydropx)", "Generar la guía y entregar tu pedido", "No: es necesario para la entrega"],
             ["Autoridades competentes", "Cumplir la ley o una orden de autoridad", "No"],
             ["Plataformas de publicidad y estadística (Meta, Google, Microsoft)", "Medir visitas y mostrar anuncios de HETNA", "Sí: solo si aceptas esas cookies"],
@@ -203,7 +208,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
     titulo: "6. Transferencias internacionales",
     bloques: [
       {
-        p: "Algunos de nuestros proveedores guardan o procesan datos fuera de tu país, principalmente en Estados Unidos (por ejemplo, PayPal, Google, Meta, Cloudflare, Backblaze, Anthropic) y en Singapur (Tencent Cloud, solo para las vistas previas 3D con IA). HETNA opera desde México; nuestros servidores y proveedores pueden estar en México, Estados Unidos u otros países, así que tus datos pueden tratarse fuera de tu país. Elegimos proveedores con compromisos públicos de seguridad y confidencialidad y solo compartimos lo necesario para cada finalidad.",
+        p: "Algunos de nuestros proveedores guardan o procesan datos fuera de tu país, principalmente en Estados Unidos (por ejemplo, Stripe, PayPal, Google, Meta, Cloudflare, Backblaze, Anthropic) y en Singapur (Tencent Cloud, solo para las vistas previas 3D con IA). HETNA opera desde México; nuestros servidores y proveedores pueden estar en México, Estados Unidos u otros países, así que tus datos pueden tratarse fuera de tu país. Elegimos proveedores con compromisos públicos de seguridad y confidencialidad y solo compartimos lo necesario para cada finalidad.",
       },
     ],
   },
@@ -218,6 +223,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
             ["Cuenta de cliente o de taller", "Mientras la cuenta esté activa. Si la cancelas, la borramos o la volvemos anónima en un plazo razonable, que procuramos no exceda de 30 días, salvo lo que la ley nos obligue a conservar"],
             ["Pedidos, pagos y facturas", "El tiempo que exijan las leyes fiscales y mercantiles de México: al menos 5 años y hasta 10 años"],
             ["Documentos de verificación del taller", "Se borran automáticamente: a los 90 días de aprobada la verificación (queda solo el registro de que el taller fue verificado, sin los documentos), a los 6 meses sin cambios si la verificación se rechazó o nunca se envió, y a los 90 días si el taller se da de baja. El taller puede pedir que se borren antes"],
+            ["Evidencia de los contratos que aceptas", "10 años desde que termina la relación, como pide el Código de Comercio para los documentos de un contrato, aunque canceles tu cuenta"],
             ["Mensajes de soporte y WhatsApp", "El tiempo necesario para atenderte y dar seguimiento, normalmente no más de 2 años"],
             ["Foro, reseñas y contenido publicado", "Mientras esté publicado; puedes borrarlo o pedirnos que lo borremos"],
             ["Datos de estadística (Google Analytics)", "Hasta 14 meses en Google Analytics; la cookie puede durar hasta 2 años en tu navegador y puedes borrarla cuando quieras"],
@@ -395,7 +401,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
         ul: [
           "We use your data so you can buy, sell, request quotes and receive your orders on HETNA CNC.",
           "We do not sell your personal information.",
-          "Your card details are processed by PayPal or Mercado Pago; HETNA never receives or stores them.",
+          "Your card details are processed by Stripe, PayPal or Mercado Pago; HETNA never receives or stores them.",
           "The ID and photos a shop uploads to get verified are private: they are never published and only the HETNA team reviews them.",
           "Analytics and advertising cookies are only turned on if you accept them. You can change your choice at any time.",
           `You can ask to see, correct or delete your data, or object to its use, by contacting us via ${contactoEn(d)}. It is free.`,
@@ -429,7 +435,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
             ["Identity and contact", "Name, email, phone, city and country", "You, when you sign up, buy, request a quote or contact us"],
             ["Account", "Username, password (stored hashed), preferences and language", "You"],
             ["Shipping and invoicing", "Shipping address, postal code, tax details if you request an invoice", "You"],
-            ["Purchases and payments", "Products, amounts, payment status and transaction ID", "You and PayPal or Mercado Pago (we never receive your card details)"],
+            ["Purchases and payments", "Products, amounts, payment status and transaction ID", "You and Stripe, PayPal or Mercado Pago (we never receive your card details)"],
             ["Quotes and jobs", "Job description, dimensions, materials and files you share (DXF, SVG, STL, STEP, photos)", "You"],
             ["Shops and sellers", "Business name, services, machines, shop location, products and prices", "The shop"],
             ["Shop financial data", "Bank account details to receive payouts", "The shop"],
@@ -437,6 +443,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
             ["Content you post", "Forum posts, reviews, questions, photos of work", "You"],
             ["Communications", "Messages via WhatsApp, email or chat with shops and with HETNA", "You"],
             ["Refer a friend", "Your referral code, who referred you (if you arrived through another customer's link) and your coupons", "You and the link you arrived with"],
+            ["Record of the agreements you accept", "Name, email, date and time, IP address, browser, where you accepted, record number, version and fingerprint of the text", "You and your browser, when you accept the terms in a checkbox or when creating your account, paying or sending a request"],
             ["Technical data", "IP address, browser and device type, pages visited, cookies", "Your browser, automatically"],
           ],
         },
@@ -446,6 +453,9 @@ export const avisoEn = (d: Datos): Seccion[] => [
       },
       {
         p: "Financial data: a shop's bank details are used only to pay it for what it sells. We collect them with its express consent: the form where it enters them includes the written authorization, and the date it was given is recorded when they are saved.",
+      },
+      {
+        p: "If you connect your TikTok account, we store its identifier, the account name and the access permissions, as well as the videos you upload and the status of each post. We look up your picture and your posting options only to show them to you. We use this data only to post, or send as a draft, what you approve. You can disconnect your account at any time: we ask TikTok to cancel the permission and we delete the access credentials.",
       },
     ],
   },
@@ -464,6 +474,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
           "Verify the identity and existence of shops that ask to be verified, and show the verified-shop badge.",
           "Provide support and handle questions or complaints.",
           "Prevent fraud and abuse and keep the site and its users safe.",
+          "Keep proof of the agreements you accept, give you your record and use it if there is a claim or a lawsuit.",
           "Comply with legal and tax obligations and requests from authorities.",
         ],
       },
@@ -517,7 +528,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
           cab: ["Recipient", "Purpose", "Requires your consent?"],
           filas: [
             ["The shop or seller handling your order or quote", "Make, prepare and ship what you bought or requested", "No: it is needed to fulfill the purchase you requested"],
-            ["PayPal and Mercado Pago", "Process your payments and prevent fraud", "No: it is needed for the purchase"],
+            ["Stripe, PayPal and Mercado Pago", "Process your payments and prevent fraud", "No: it is needed for the purchase"],
             ["Carriers (through HETNA Shipping / Skydropx)", "Create the shipping label and deliver your order", "No: it is needed for delivery"],
             ["Competent authorities", "Comply with the law or a lawful order", "No"],
             ["Advertising and analytics platforms (Meta, Google, Microsoft)", "Measure visits and show HETNA ads", "Yes: only if you accept those cookies"],
@@ -543,7 +554,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
     titulo: "6. International transfers",
     bloques: [
       {
-        p: "Some of our providers store or process data outside your country, mainly in the United States (for example PayPal, Google, Meta, Cloudflare, Backblaze, Anthropic) and in Singapore (Tencent Cloud, only for AI 3D previews). HETNA operates from Mexico; our servers and providers may be in Mexico, the United States or other countries, so your data may be processed outside your country. We choose providers with public security and confidentiality commitments and only share what each purpose needs.",
+        p: "Some of our providers store or process data outside your country, mainly in the United States (for example Stripe, PayPal, Google, Meta, Cloudflare, Backblaze, Anthropic) and in Singapore (Tencent Cloud, only for AI 3D previews). HETNA operates from Mexico; our servers and providers may be in Mexico, the United States or other countries, so your data may be processed outside your country. We choose providers with public security and confidentiality commitments and only share what each purpose needs.",
       },
     ],
   },
@@ -558,6 +569,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
             ["Customer or shop account", "While the account is active. If you close it, we delete or anonymize it within a reasonable time, which we aim to keep under 30 days, except what the law requires us to keep"],
             ["Orders, payments and invoices", "As long as Mexican tax and commercial laws require: at least 5 years and up to 10 years"],
             ["Shop verification documents", "While the shop's account is active. They are deleted automatically: after 6 months without changes if verification was rejected or never submitted, and 90 days after the shop leaves the platform. The shop can ask for earlier deletion"],
+            ["Record of the agreements you accept", "10 years from the end of the relationship, as the Mexican Commercial Code requires for contract documents, even if you cancel your account"],
             ["Support and WhatsApp messages", "As long as needed to help you and follow up, usually no more than 2 years"],
             ["Forum, reviews and published content", "While published; you can delete it or ask us to delete it"],
             ["Analytics data (Google Analytics)", "Up to 14 months in Google Analytics; the cookie may last up to 2 years in your browser and you can delete it at any time"],
@@ -727,6 +739,18 @@ export const avisoEn = (d: Datos): Seccion[] => [
 
 // Historial de versiones (lo más nuevo arriba)
 export const HISTORIAL = [
+  {
+    version: "3.1",
+    fecha: "2026-12-24",
+    cambio: "Cuentas de TikTok conectadas: qué datos guardamos, para qué los usamos y cómo desconectarlas.",
+    cambioEn: "Connected TikTok accounts: what data we store, what we use it for and how to disconnect them.",
+  },
+  {
+    version: "3.0",
+    fecha: "2026-12-24",
+    cambio: "Evidencia de los contratos que aceptas (nombre, correo, fecha, IP, navegador, folio y huella del texto): para qué se usa y que se conserva 10 años. Se agrega Stripe como procesador de pagos.",
+    cambioEn: "Record of the agreements you accept (name, email, date, IP, browser, record number and text fingerprint): what it is used for and that it is kept for 10 years. Stripe added as a payment processor.",
+  },
   {
     version: "2.9",
     fecha: "2026-11-29",

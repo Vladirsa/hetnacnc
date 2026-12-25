@@ -60,8 +60,8 @@ export const EMPRESA = {
   // fija ni «gratis desde» (packages/api/src/lib/envio-hetna.ts). Igual en Merchant Center.
   actualizado: "7 de octubre de 2026",
   // Aviso de privacidad: versión y fecha en que entra en vigor (cambiar ambas al modificarlo)
-  privacidadVersion: "2.9",
-  privacidadVigencia: { es: "29 de noviembre de 2026", en: "November 29, 2026" },
+  privacidadVersion: "3.1",
+  privacidadVigencia: { es: "24 de diciembre de 2026", en: "December 24, 2026" },
 }
 
 // Línea del pie de página: nombre · razón social · RFC (si hay) · domicilio · teléfono · correo

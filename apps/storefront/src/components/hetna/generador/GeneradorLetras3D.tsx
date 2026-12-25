@@ -10,7 +10,8 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams } from "next/navigation"
 import dynamic from "next/dynamic"
 
-import { mandarAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { entradasPorMaterial } from "@/lib/generador/precioTrabajo"
 import { hojaAnidadaSVG, hojasComoDibujo } from "@/lib/generador/anidado"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/lib/generador/letras3d"
 import type { Fuente } from "@/lib/generador/letreros"
 import { BotonesCam } from "./BotonesCam"
+import { PrecioTrabajo } from "./PrecioTrabajo"
 import { ListaNombresZip } from "./ListaNombresZip"
 import { LetrasImpresion3D } from "./LetrasImpresion3D"
 import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
@@ -205,6 +207,29 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
 
   const archivo = `letras-3d-${texto.trim().replace(/[^\w]+/g, "-").toLowerCase() || "hetna"}`
   const totalPiezas = listo ? r!.piezas.reduce((t, p) => t + p.cantidad, 0) : 0
+
+  // Un DXF por material: antes sólo iba el primero y el taller no recibía el
+  // corte del frente de acrílico (dic 2026)
+  const fabricar = (cantidad: number, nota: string) =>
+    grupos.length > 0 &&
+    mandarVariosAFabricar(
+      grupos.map((g) => ({
+        nombre: `${archivo}-${slugArchivo(g.material)}.dxf`,
+        contenido: dibujoDXF(hojasComoDibujo(g.resultado, { ancho: hoja.ancho, alto: hoja.alto })),
+      })),
+      locale,
+      {
+        pieza: `Letras 3D "${texto}"`,
+        medidas: `${r1(r!.ancho)} × ${r1(r!.alto)} × ${r1(r!.profundidadReal)} mm`,
+        material: Object.keys(resumenMateriales(r!)).join(", "),
+        proceso: "Corte láser",
+        cantidad: cantidad > 1 ? `${cantidad} juegos` : undefined,
+        nota: [`Letras en caja "${texto}": va un archivo de corte por material. Necesito que las corten.`, nota].filter(Boolean).join(" "),
+      },
+      `${archivo}.zip`
+    )
+  // Si una pieza no cabe en la hoja, no hay precio completo
+  const entradas = useMemo(() => (noCaben.length ? [] : entradasPorMaterial(grupos)), [grupos, noCaben.length])
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -441,16 +466,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
         <span className="text-[13px] text-[#F2D29B]"><T>Mándalo a cortar con un taller de HETNA: recibes precio y tiempo de entrega.</T></span>
         <button
           type="button"
-          onClick={() => {
-            const g = grupos[0]
-            if (!g) return
-            mandarAFabricar(`${archivo}.dxf`, dibujoDXF(hojasComoDibujo(g.resultado, { ancho: hoja.ancho, alto: hoja.alto })), locale, {
-              pieza: `Letras 3D "${texto}"`,
-              medidas: `${r1(r!.ancho)} × ${r1(r!.alto)} × ${r1(r!.profundidadReal)} mm`,
-              material: Object.keys(resumenMateriales(r!)).join(", "),
-              proceso: "Corte láser",
-            })
-          }}
+          onClick={() => fabricar(1, "")}
           className="self-start rounded-[8px] bg-[#C2560A] hover:bg-[#A84A08] px-4 py-2 text-[13px] font-semibold"
         >
           <T>Cotizar el corte</T>
@@ -473,6 +489,11 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
       diseno2d={diseno2d}
       exportacion={exportacion}
       avisos={listo ? r!.avisos : []}
+      precio={
+        entradas.length > 0 && (
+          <PrecioTrabajo entradas={entradas} detalle="material y corte, sin armar" fabricar={fabricar} />
+        )
+      }
       barra={
         listo ? (
           <span>

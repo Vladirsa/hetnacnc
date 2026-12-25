@@ -348,7 +348,8 @@ function initChrome(){
   $('#p_units').addEventListener('change',e=>{S.units=+e.target.value;S.partDirty=true;reprep();});
   $('#p_scale').addEventListener('change',e=>{S.scale=Math.max(0.01,+e.target.value||1);S.partDirty=true;reprep();});
 }
-async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
+async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML=''; // las coordenadas de la trayectoria anterior ya no valen
+renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
 
 /* ---------------- Carga de archivos ---------------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('No se pudo cargar '+src));document.head.appendChild(s);});}
@@ -473,6 +474,7 @@ function aplicarTrabajo(w){
 /* ---------------- Pieza que manda otra herramienta del sitio (molduras, tallados…) ---------------- */
 function initPiezaExterna(){
   if(window.parent===window)return;
+  document.body.classList.add('embed');
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent)return;const d=e.data||{};
     if(d.type!=='hetna-cam:load-file'||!d.datos||!d.nombre)return;
@@ -514,6 +516,40 @@ function plantillaEscultura(k){
   const mg=$('#stk_margin');if(mg&&(+mg.value||0)<12){mg.value=12;S.partDirty=true;}
   return{w,gruesa,fina};
 }
+/* ---------------- Mis plantillas: los ajustes de la estrategia, para volver a usarlos ---------------- */
+const MP_LLAVE='hetna_lab_plantillas_v1',MP_MAX=30;
+function mpLeer(){try{const l=JSON.parse(localStorage.getItem(MP_LLAVE)||'[]');return Array.isArray(l)?l.filter(p=>p&&typeof p==='object'&&typeof p.nombre==='string'&&p.strat&&typeof p.strat==='object').slice(0,MP_MAX):[];}catch(e){return[];}}
+function mpEscribir(l){try{localStorage.setItem(MP_LLAVE,JSON.stringify(l.slice(0,MP_MAX)));return true;}catch(e){return false;}}
+const mpFresa=t=>t?{name:String(t.name||'').slice(0,60),type:t.type,D:t.D}:null;
+/* Busca en la lista de fresas de ahora la que se guardó: primero mismo nombre, tipo y diámetro; si no, mismo tipo y diámetro. */
+function mpBuscarFresa(f){if(!f)return null;const mismo=t=>t.type===f.type&&Math.abs(t.D-f.D)<=0.011;return S.tools.find(t=>mismo(t)&&t.name===f.name)||S.tools.find(mismo)||null;}
+function mpTomar(nombre){return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),nombre:String(nombre).trim().slice(0,40),fecha:Date.now(),strat:JSON.parse(JSON.stringify(S.strat)),fresa:mpFresa(tool()),desbaste:mpFresa(S.strat.roughTool?S.tools.find(t=>t.id===S.strat.roughTool):null)};}
+/* Aplica una plantilla. Devuelve los avisos (fresas que no se encontraron). */
+function mpAplicar(p){const avisos=[];
+  if(typeof p.strat.kind==='string'&&/^[\w]{1,12}$/.test(p.strat.kind))S.strat.kind=p.strat.kind;
+  projMerge(S.strat,p.strat);
+  if(p.strat.area&&typeof p.strat.area==='object')projMerge(S.strat.area,p.strat.area);
+  const f=mpBuscarFresa(p.fresa);if(f)S.toolId=f.id;else if(p.fresa)avisos.push(`no encontré la fresa «${p.fresa.name}» (${nf(p.fresa.D,2)} mm): se queda la que tienes elegida`);
+  if(p.desbaste){const r=mpBuscarFresa(p.desbaste);if(r)S.strat.roughTool=r.id;else{S.strat.roughTool=0;avisos.push(`no encontré la fresa de desbaste «${p.desbaste.name}» (${nf(p.desbaste.D,2)} mm): el desbaste usará la misma fresa`);}}else S.strat.roughTool=0;
+  S.strat.dos.rt=0; // la fresa de los barrenos de registro se vuelve a elegir sola
+  {const d=S.strat.dos,q=dosOf({kind:'top3',dos:Object.assign({},d,{on:true})});for(const k of ['plano','pasa','pa','pg','calle','marco','rd','rp'])d[k]=q[k];d.n=q.n;} // números de dos caras dentro de sus topes
+  const necesita=S.strat.kind==='top3'?['xyz']:S.strat.kind==='rot4'?['xyza','ab_mixed']:null;
+  if(necesita&&!necesita.includes(S.machine.kin))applyPreset(S.strat.kind==='top3'?'r3':'r4');
+  return avisos;}
+function mpPintar(){const caja=$('#mp_lista');if(!caja)return;const l=mpLeer();
+  caja.innerHTML=l.length?l.map(p=>`<div class="row" data-mp="${esc(p.id)}" style="align-items:center;margin:6px 0"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(p.nombre)}</b> <span class="hint" style="display:inline">· ${esc(p.fresa?p.fresa.name:'')}</span></span><button type="button" class="btn" data-mp-ap="${esc(p.id)}">Aplicar</button><button type="button" class="btn" data-mp-del="${esc(p.id)}" aria-label="Borrar la plantilla ${esc(p.nombre)}">Borrar</button></div>`).join(''):'<p class="hint">Todavía no guardas ninguna.</p>';}
+function initMisPlantillas(){const caja=$('#mp_lista'),btn=$('#mp_guardar');if(!caja||!btn)return;
+  btn.addEventListener('click',()=>{const nombre=$('#mp_nombre').value.trim();if(!nombre){toast('Ponle un nombre a la plantilla');return;}
+    const l=mpLeer(),i=l.findIndex(p=>p.nombre.toLowerCase()===nombre.toLowerCase()),nueva=mpTomar(nombre);
+    if(i>=0)l[i]=nueva;else{if(l.length>=MP_MAX){toast(`Ya tienes ${MP_MAX} plantillas: borra una para guardar otra`);return;}l.unshift(nueva);}
+    if(!mpEscribir(l)){toast('No se pudo guardar: el navegador no deja escribir');return;}
+    $('#mp_nombre').value='';mpPintar();toast(i>=0?`Plantilla «${nombre}» actualizada`:`Plantilla «${nombre}» guardada`);});
+  caja.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const l=mpLeer();
+    if(b.dataset.mpDel){const p=l.find(x=>x.id===b.dataset.mpDel);if(!p)return;mpEscribir(l.filter(x=>x.id!==p.id));mpPintar();toast(`Plantilla «${p.nombre}» borrada`);return;}
+    if(b.dataset.mpAp){if(S.busy)return;const p=l.find(x=>x.id===b.dataset.mpAp);if(!p)return;const av=mpAplicar(p);
+      renderToolList();syncToolForm();syncStratUI();if(typeof syncExtrasUI==='function')syncExtrasUI();updateFeedsUI();buildToolMesh();S.partDirty=true;markStale();if(S.rawPos)reprep();
+      toast(`Plantilla «${p.nombre}» aplicada.`+(av.length?' Ojo: '+av.join('; ')+'.':' Pulsa «Calcular trayectoria».'));}});
+  mpPintar();}
 function initPlantillas(){
   const sel=$('#pl_madera'),btn=$('#pl_aplicar');if(!sel||!btn)return;
   sel.innerHTML=Object.entries(MADERAS_ESCULTURA).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');sel.value='blanda';
@@ -553,7 +589,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  initPlantillas();initPartes();
+  initPlantillas();initMisPlantillas();initPartes();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}

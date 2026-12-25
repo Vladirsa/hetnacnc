@@ -13,6 +13,7 @@
 // La geometría vive en lib/disenador/geometria.ts (con pruebas). Al terminar, el
 // diseño va al CAM 2D con una operación por capa, o directo a cotizar con talleres.
 // Se guarda solo en este navegador mientras se dibuja.
+import { MAX_HOJAS, agregarHoja, borrarHoja, cambiarHoja, duplicarHoja, figurasPorHoja, hojasDe, renombrarHoja } from "@/lib/disenador/hojas"
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
@@ -1985,6 +1986,19 @@ export function DisenadorVectorial() {
     agregar([f])
     setHerr("seleccionar")
   }
+  // varias hojas: el dibujo de la hoja activa es doc.formas; las demás esperan en doc.hojas (ver lib/disenador/hojas.ts)
+  const hojas = useMemo(() => hojasDe(doc), [doc])
+  const figurasHoja = useMemo(() => figurasPorHoja(doc), [doc])
+  const irAHoja = (k: number) => {
+    if (k === hojas.activa) return
+    cambiar((d) => cambiarHoja(d, k))
+    setSel([])
+    setTimeout(() => ajustarVista(), 30)
+  }
+  const renombrarLaHoja = (k: number) => {
+    const nombre = window.prompt(t("Nombre de la hoja"), hojas.lista[k].nombre)
+    if (nombre) cambiar((d) => renombrarHoja(d, k, nombre))
+  }
   // archivos: guardar y abrir el diseño (.hetna), y copias con nombre en este navegador
   const LLAVE_GUARDADOS = "hetna_disenador_guardados_v1"
   const leerGuardados = (): Record<string, { fecha: string; doc: Documento }> => {
@@ -2141,12 +2155,55 @@ export function DisenadorVectorial() {
       setMecanizado({ estado: "error", mensaje: "No se pudo calcular: revisa tu conexión e intenta de nuevo." })
     }
   }
+  // Varias hojas: el mismo cálculo, una hoja tras otra, para saber cuánto tarda el trabajo completo
+  const [todasHojas, setTodasHojas] = useState<{ estado: "nada" | "calculando" | "listo"; filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] }>({ estado: "nada", filas: [] })
+  const calcularTodasLasHojas = async () => {
+    const lista = hojasDe(doc).lista, filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] = []
+    setTodasHojas({ estado: "calculando", filas: [] })
+    for (let k = 0; k < lista.length; k++) {
+      const dk = cambiarHoja(doc, k), d = aDibujo(dk), capas = [...new Set(d.trazos.map((x) => x.capa))]
+      const fila: { nombre: string; minutos?: number; figuras: number; nota?: string } = { nombre: lista[k].nombre, figuras: d.trazos.length }
+      if (!d.trazos.length) fila.nota = "Vacía"
+      else {
+        const cfg = configMecanizado(capas, doc.hoja.espesor, leerProyecto().ceroZ === "cama" ? "cama" : "superficie")
+        if (!cfg.operaciones.length) fila.nota = "Sin operación en sus capas"
+        else {
+          try {
+            const form = new FormData()
+            form.append("dxf", new Blob([dibujoDXF(d, undefined, [0, 0], [0, 0])], { type: "application/dxf" }), "pieza.dxf")
+            form.append("material", leerProyecto().material || "mdf")
+            form.append("espesor", String(doc.hoja.espesor))
+            form.append("config", JSON.stringify(cfg))
+            const r = await (await fetch("/api/cam/gcode", { method: "POST", body: form })).json()
+            if (r.ok && r.plan) fila.minutos = Number(r.plan.tiempo_estimado_min) || 0
+            else fila.nota = String(r.mensaje || "No se pudo calcular").slice(0, 90)
+          } catch {
+            fila.nota = "No se pudo calcular"
+          }
+        }
+      }
+      filas.push(fila)
+      setTodasHojas({ estado: "calculando", filas: [...filas] })
+    }
+    setTodasHojas({ estado: "listo", filas })
+  }
   const mandarAlCam = async () => {
     const d = dibujoSalida()
     if (!d) return
     const abiertasEnCorte = doc.formas.some((f) => !f.cerrada && f.capa !== "guia" && ["corte", "cajeado"].includes(f.capa))
     if (abiertasEnCorte && !window.confirm(t("Hay líneas abiertas en Corte o Cajeado: esas operaciones sólo usan formas cerradas. ¿Mandar de todos modos?"))) return
     const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(d), locale, { espesor: doc.hoja.espesor, porCapas: true })
+    if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
+  }
+  // Varias hojas: a Maquinar van todas, para bajar un programa por hoja
+  const mandarHojasAlCam = async () => {
+    const hojasDibujo = hojasDe(doc).lista.map((h, k) => ({ nombre: h.nombre, dk: cambiarHoja(doc, k) })).map(({ nombre, dk }) => ({ nombre, dk, d: aDibujo(dk) }))
+    const conDibujo = hojasDibujo.filter((h) => h.d.trazos.length)
+    if (!conDibujo.length) return setAviso("No hay nada que maquinar: dibuja algo en una capa que se maquine.")
+    const abiertas = hojasDibujo.some((h) => h.dk.formas.some((f) => !f.cerrada && f.capa !== "guia" && ["corte", "cajeado"].includes(f.capa)))
+    if (abiertas && !window.confirm(t("Hay líneas abiertas en Corte o Cajeado: esas operaciones sólo usan formas cerradas. ¿Mandar de todos modos?"))) return
+    const hojasLote = hojasDibujo.map((h) => ({ nombre: h.nombre, dxf: dibujoDXF(h.d) }))
+    const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(conDibujo[0].d), locale, { espesor: doc.hoja.espesor, porCapas: true, hojas: hojasLote })
     if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
   }
   const mandarAMaquilar = () => {
@@ -3032,6 +3089,19 @@ export function DisenadorVectorial() {
         {n}
       </button>
     ))}
+  </div>
+  {/* hojas del diseño: cada una con su dibujo; comparten material y capas */}
+  <div role="tablist" aria-label={t("Hojas del diseño")} data-testid="hojas" className="mr-1 flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[#0B0F15] p-0.5">
+    {hojas.lista.map((h, k) => (
+      <button key={h.id} type="button" role="tab" aria-selected={k === hojas.activa} data-testid={`hoja-${k}`} onClick={() => irAHoja(k)} onDoubleClick={() => renombrarLaHoja(k)} title={`${h.nombre} · ${figurasHoja[k] ?? 0} ${t("figuras")}. ${t("Doble clic para cambiarle el nombre")}`} className={`h-7 max-w-[120px] shrink-0 truncate rounded-[6px] px-2 text-[12px] font-semibold ${k === hojas.activa ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-[#1C2431]"}`}>
+        {h.nombre}
+      </button>
+    ))}
+    <button type="button" data-testid="hoja-nueva" onClick={() => { cambiar(agregarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Agregar una hoja vacía")} className="h-7 w-7 shrink-0 rounded-[6px] text-[15px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">+</button>
+    <button type="button" data-testid="hoja-duplicar" onClick={() => { cambiar(duplicarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Duplicar esta hoja con su dibujo")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">⧉</button>
+    {hojas.lista.length > 1 && (
+      <button type="button" data-testid="hoja-borrar" onClick={() => { if (window.confirm(`${t("¿Borrar la hoja")} «${hojas.lista[hojas.activa].nombre}» ${t("con todo su dibujo? Se puede deshacer con Ctrl+Z.")}`)) { cambiar((d) => borrarHoja(d, hojasDe(d).activa)); setSel([]) } }} title={t("Borrar esta hoja")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#3A1D1D]">✕</button>
+    )}
   </div>
   <button type="button" data-testid="pantalla-completa" aria-pressed={completa} onClick={alternarCompleta} title={t(completa ? "Salir de pantalla completa (Ctrl+Mayús+F)" : "Pantalla completa: esconde las barras de arriba y deja todo el espacio al dibujo (Ctrl+Mayús+F)")} aria-label={t(completa ? "Salir de pantalla completa" : "Pantalla completa")} className={`mr-1 h-7 min-w-7 shrink-0 rounded-[7px] px-1.5 text-[15px] font-bold ${completa ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
     {completa ? "⤡" : "⛶"}
@@ -4312,6 +4382,36 @@ export function DisenadorVectorial() {
                   <T>Ver el recorrido sobre el dibujo (verde = corte, amarillo = en el aire)</T>
                 </label>
               </>
+            )}
+            {hojas.lista.length > 1 && (
+              <div data-testid="mecanizado-hojas" className="flex flex-col gap-1.5 border-t border-[#F28A3C]/25 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <b className="text-[12.5px] text-white"><T>Todas las hojas</T></b>
+                  <button type="button" data-testid="calcular-todas-hojas" onClick={calcularTodasLasHojas} disabled={todasHojas.estado === "calculando"} className="rounded-[7px] border border-[#F28A3C] px-2.5 py-1 text-[12px] font-bold text-[#F6B27A] hover:bg-[#F28A3C]/15 disabled:opacity-60">
+                    <T>{todasHojas.estado === "calculando" ? "Calculando…" : "Calcular el trabajo completo"}</T>
+                  </button>
+                </div>
+                {todasHojas.filas.length > 0 && (
+                  <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                    {todasHojas.filas.map((f, i) => (
+                      <li key={i} data-testid={`fila-hoja-${i}`} className="flex items-baseline justify-between gap-2 rounded-[6px] bg-[#151C27] px-2 py-1 text-[12px]">
+                        <span className="min-w-0 truncate"><b>{f.nombre}</b> <span className="text-[#8A97AB]">· {f.figuras} <T>figura(s)</T></span></span>
+                        <span className={`shrink-0 font-mono ${f.minutos === undefined ? "text-[#F6C79B]" : "text-[#C9D2E0]"}`}>{f.minutos === undefined ? <T>{f.nota || "…"}</T> : `${f.minutos.toFixed(1)} min`}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {todasHojas.estado === "listo" && (
+                  <div className="flex items-baseline justify-between text-[12.5px]">
+                    <span className="text-[#8A97AB]"><T>Total del trabajo</T></span>
+                    <b data-testid="total-hojas" className="font-mono text-[15px] text-white">{todasHojas.filas.reduce((a, f) => a + (f.minutos ?? 0), 0).toFixed(1)} min</b>
+                  </div>
+                )}
+                <button type="button" data-testid="mandar-hojas" onClick={mandarHojasAlCam} className="min-h-[36px] rounded-[7px] bg-[#C2560A] px-2.5 py-1.5 text-[12.5px] font-bold text-white hover:brightness-110">
+                  <T>Mandar todas las hojas a Maquinar →</T>
+                </button>
+                <Nota>Allá eliges las fresas una vez y bajas un .zip con un programa por hoja. El total no incluye cambiar de tablero entre hojas.</Nota>
+              </div>
             )}
             <Nota>Para elegir fresas, pestañas y máquina, y bajar el G-code, usa el botón «Maquinar →» de arriba: abre Maquinar con este mismo dibujo.</Nota>
           </div>

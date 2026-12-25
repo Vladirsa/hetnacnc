@@ -9,6 +9,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_SUBIDA, asegurarSubidas } from "../../../../lib/archivo-seguro"
+import { aceptoAlEnviar } from "../../../../lib/contratos/cliente"
 import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, esClaveDeSolicitud, folioTexto, nuevoId, nuevoToken } from "../../../../lib/licitacion"
 import { asegurarPrivacidad } from "../../../../lib/licitacion-privacidad"
 import { asegurarPropuestaFormal } from "../../../../lib/licitacion-propuesta"
@@ -93,6 +94,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     const clienteId = (req as any).auth_context?.actor_id
     if (clienteId) await ligarCliente(knex, r.s.id, clienteId).catch(() => {})
     await cambiarEtapa(knex, r.s, "nueva", { actor: "cliente", nota: `Precio firme de ${taller.name}.`, correo: false }).catch(() => {})
+    await aceptoAlEnviar(knex, req, { solicitud: r.s.id, folio: folioTexto(r.s.folio), contacto })
     logger.info(`[precio-firme] ${folioTexto(r.s.folio)}: ${taller.name} $${o.total}`)
     res.json({ token: r.s.token, propuesta_id: r.pid, folio: folioTexto(r.s.folio) })
   } catch (e) {

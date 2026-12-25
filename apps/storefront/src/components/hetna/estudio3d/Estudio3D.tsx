@@ -11,6 +11,7 @@
 // Carga un STL desde `urlStl` (una ruta del propio sitio: no se exponen
 // enlaces firmados de almacenamiento) o una malla ya armada en `tris`.
 import { mensajeAmable } from "@/lib/hetna/accion-vieja"
+import { useEscritorio } from "@/lib/hetna/useEscritorio"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
@@ -136,6 +137,7 @@ export function Estudio3D({
   pie,
   notaPrecio = "Bajar el archivo: gratis con tu cuenta · no gasta créditos.",
   barraFabricar,
+  precio,
 }: {
   titulo: string
   subtitulo?: string
@@ -184,7 +186,11 @@ export function Estudio3D({
   notaPrecio?: string
   // barra debajo de la vista, sólo en computadora (p. ej. precio y "Mandar a fabricar")
   barraFabricar?: React.ReactNode
+  // precio y "Mandar a fabricar" (PrecioTrabajo): debajo de la vista en computadora y
+  // al empezar el panel en el celular. Una sola copia, para pedir el precio una vez
+  precio?: React.ReactNode
 }) {
+  const escritorio = useEscritorio()
   const contRef = useRef<HTMLDivElement>(null)
   const marcoRef = useRef<HTMLDivElement>(null)
   const estado = useRef<{
@@ -806,6 +812,9 @@ export function Estudio3D({
           </div>
         </div>
 
+        {/* En el celular el precio abre el panel (no va en la vista, que se queda pegada y taparía los controles) */}
+        {precio && escritorio === false && <div className="-mx-4 -mt-1 border-b border-[#1F2937]">{precio}</div>}
+
         {panel}
 
         {panelDerecho ? <div className="flex flex-col gap-5 xl:hidden">{columnaDerecha}</div> : ajustesVista}
@@ -1071,6 +1080,7 @@ export function Estudio3D({
           {barra}
         </div>
         {barraFabricar && <div className="hidden lg:block">{barraFabricar}</div>}
+        {precio && escritorio && precio}
       </div>
 
       {/* ---- Columna derecha (pantallas anchas): extras, avanzado y ajustes de la vista ---- */}

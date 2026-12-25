@@ -464,7 +464,12 @@ Todo esto está en la pestaña **Configuración**, arriba, en la sección "Redes
 3. Entra con la cuenta de HETNA y acepta.
 4. Cuando la página diga "TikTok conectado", regresa y aprieta **Probar**. Debe decir "✓ Conectado como …".
 5. Botones extra: **Volver a conectar** y **Desconectar**.
-6. Importante: el video llega como **borrador** a la bandeja de la app de TikTok. El texto para pegar te llega **por Telegram** (necesitas tener Telegram vinculado, ver 4.7).
+6. Importante: lo automático llega como **borrador** a la bandeja de la app de TikTok. El texto para pegar te llega **por Telegram** (necesitas tener Telegram vinculado, ver 4.7).
+7. **Publicar un video** abre la pantalla para publicar directo: eliges un video del Social Hub o subes uno, escribes el texto, eliges quién lo ve y aprietas publicar. Mientras TikTok no apruebe la auditoría, sólo se puede en «Sólo yo» y con la cuenta en privado.
+8. Los videos que hace el sistema llevan el logo de HETNA, y TikTok no permite publicar directo videos con logos promocionales: la pantalla te avisa. Mándalos como borrador o usa una versión sin logo.
+9. **Sandbox** sólo aparece si el servidor tiene las llaves de prueba. Es una conexión aparte, para ensayar. Cómo pedir la aprobación y grabar el video: `docs/tiktok/`.
+
+Los talleres tienen su propia página **TikTok** en su panel, con su propia cuenta. HETNA no ve sus contraseñas ni publica por ellos.
 
 **Pinterest**
 1. El servidor necesita `PINTEREST_APP_ID` y `PINTEREST_APP_SECRET`. Si faltan, la tarjeta te dice también qué "URI de redireccionamiento" poner en la app de Pinterest.
@@ -977,6 +982,9 @@ Estas variables van en el archivo **`packages/api/.env` del servidor**. Después
 | `IA_MODELO` | Qué modelo de IA se usa | `claude-haiku-5-5` |
 | `THREADS_TOKEN` | Token de Threads. Con él, Threads publica solo | Ninguno (Threads a mano) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Llaves de la app de TikTok para el botón Conectar TikTok | Ninguno |
+| `TIKTOK_AUDITADA` | `1` cuando TikTok apruebe publicar directo: abre todas las opciones de privacidad. No la pongas antes | Apagada (sólo «Sólo yo») |
+| `TIKTOK_SANDBOX_CLIENT_KEY`, `TIKTOK_SANDBOX_CLIENT_SECRET` | Llaves del Sandbox de TikTok, para ensayar y grabar el video de la solicitud | Ninguno |
+| `TALLERES_PRUEBA_EMAILS` | Correos (separados por coma) de talleres de prueba. Ponla antes de registrarlos: no se anuncian, no salen en el directorio, no reciben trabajos y usan TikTok con Sandbox | Ninguno |
 | `TIKTOK_REDIRECT_URI` | Dirección de regreso de TikTok | `https://hetnacnc.com/r/tiktok-callback` |
 | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | Llaves de la app de Pinterest | Ninguno |
 | `PINTEREST_REDIRECT_URI` | Dirección de regreso de Pinterest | `https://hetnacnc.com/r/pinterest-callback` |

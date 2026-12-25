@@ -58,7 +58,16 @@ export function filasDeResultados(dias: number, compra: any | null, lic: any | n
           `diseñan ${h.diseno}; ven precio ${h.precio}; descargan ${h.descarga}; cotizan ${h.cotizar}; fabrican ${h.fabricar}; correo ${h.correo}; solicitudes ${h.solicitudes}`,
         ])
     }
-    f.push(...filasEmbudo("Tienda (carritos)", compra.tienda))
+    // Hasta el 25 dic 2026 esta sección se llamaba «Tienda (carritos)» y contaba carritos
+    f.push(...filasEmbudo("Tienda (personas)", compra.tienda))
+    const t2 = compra.tienda
+    if (t2)
+      f.push(
+        ["Tienda: en piezas", "Carritos con productos", num(t2.carritos)],
+        ["Tienda: en piezas", "De WhatsApp", num(t2.de_whatsapp)],
+        ["Tienda: en piezas", "Pedidos pagados", num(t2.pedidos_pagados)],
+        ["Tienda: en piezas", "Carritos de la casa (no se cuentan)", num(t2.de_casa)]
+      )
   }
   if (lic) {
     const etiquetas: Record<string, string> = {

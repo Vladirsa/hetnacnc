@@ -8,6 +8,8 @@
 import { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { esCorreoDePrueba } from "../lib/taller-prueba"
+
 export default async function prospectoRegistradoN8n({ event, container }: SubscriberArgs<{ id: string }>) {
   const url = process.env.N8N_PROSPECTOS_REGISTRO_URL
   if (!url) return
@@ -36,7 +38,7 @@ export default async function prospectoRegistradoN8n({ event, container }: Subsc
       email = c.email || ""
       nombre = (c as any).company_name || c.first_name || ""
     }
-    if (!email) return
+    if (!email || esCorreoDePrueba(email)) return
 
     await fetch(url, {
       method: "POST",

@@ -35,6 +35,36 @@ export async function talleresConPropuesta(knex: any): Promise<Set<string>> {
   return new Set(filas.map((f) => f.seller_id))
 }
 
+/**
+ * De estos talleres, a cuáles hay que decirles en el aviso de una solicitud que su
+ * primera propuesta no pide tarjeta: no la han verificado y todavía no mandan
+ * ninguna. El valor dice si también les falta aceptar los Términos. Si no se puede
+ * revisar, vacío: no se promete lo que no se sabe.
+ */
+export async function avisarPrimeraSinTarjeta(knex: any, sellerIds: (string | null | undefined)[]): Promise<Map<string, { faltanTerminos: boolean }>> {
+  const salida = new Map<string, { faltanTerminos: boolean }>()
+  const ids = [...new Set(sellerIds.filter(Boolean))] as string[]
+  if (!ids.length) return salida
+  try {
+    const conPropuesta = new Set(
+      ((await propias(knex).whereIn("p.seller_id", ids).distinct("p.seller_id")) as { seller_id: string }[]).map((f) => f.seller_id)
+    )
+    const talleres = (await knex("seller").whereIn("id", ids).select("id", "email", "metadata")) as any[]
+    for (const s of talleres) {
+      const e = estadoRequisitos(s)
+      if (e.exento || e.tarjeta.ok || conPropuesta.has(s.id)) continue
+      salida.set(s.id, { faltanTerminos: !e.terminos.ok })
+    }
+  } catch {
+    salida.clear()
+  }
+  return salida
+}
+
+/** El renglón del aviso. Pura. */
+export const textoPrimeraSinTarjeta = (o: { faltanTerminos: boolean }) =>
+  `Tu primera propuesta no pide tarjeta: manda tu precio hoy y la verificas después.${o.faltanTerminos ? " Sólo tienes que aceptar los Términos en tu panel." : ""}`
+
 /** ¿Puede mandar una propuesta ahora? (términos, y tarjeta sólo desde la segunda). La aprobación de la tienda se revisa aparte. */
 export function puedeCotizar(seller: any, primeraLibre: boolean): boolean {
   const e = estadoRequisitos(seller)

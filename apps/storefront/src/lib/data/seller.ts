@@ -4,6 +4,7 @@ import { sdk } from '../client';
 
 const SELLER_FIELDS =
   'id,name,handle,description,logo,banner,is_premium,metadata,created_at';
+// Los talleres de prueba (metadata.prueba) no tienen página pública.
 // Sin correo ni teléfono: la API pública ya no los da (api/store/proteger-vendedores.ts)
 
 export const getSellerByHandle = async (
@@ -16,6 +17,6 @@ export const getSellerByHandle = async (
       fetchOptions: { cache: 'no-cache' },
     } as never) as unknown as Promise<{ sellers: SellerDTO[] }>
   )
-    .then(({ sellers }) => sellers.find((s) => s.handle === handle) ?? null)
+    .then(({ sellers }) => sellers.find((s) => s.handle === handle && s.metadata?.prueba !== true) ?? null)
     .catch(() => null);
 };

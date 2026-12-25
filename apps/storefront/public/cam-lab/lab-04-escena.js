@@ -171,12 +171,43 @@ function buildCompareMesh(){
   geo.computeVertexNormals(); // con luz, para que se siga leyendo la forma de la pieza
   cmpMesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));cmpMesh.renderOrder=3;workGroup.add(cmpMesh);applyVisibility();
 }
-const VIS={part:true,stock:true,path:true,needles:false,holder:true,machine:false,compare:false};
+/* ---------------- Dos caras: la pieza terminada (lo que dejan la cara A y la cara B juntas) ----------------
+   Al calcular la cara A se guarda lo que quedó del material visto desde arriba. Al calcular la cara B se voltea ese mapa
+   (pasa a ser el lado de abajo) y se junta con el de la cara B: lo que queda entre los dos es la pieza con su marco y puentes. */
+let dosMesh=null;
+function dosFirma(dos){const k=S.stock;return[S.partName,k.min.map(v=>v.toFixed(2)),k.max.map(v=>v.toFixed(2)),dos.eje,dos.plano,S.scale,S.rotSeq.join('')].join('|');}
+function dosGuardarOArmar(B){
+  if(dosMesh){workGroup.remove(dosMesh);dosMesh.geometry.dispose();dosMesh.material.dispose();dosMesh=null;}
+  const bt=document.querySelector('#viewToggles [data-v="dos"]');const fin=()=>{if(bt){bt.hidden=!dosMesh;if(!dosMesh){VIS.dos=false;bt.classList.remove('on');}}applyVisibility();};
+  const dos=S.strat.kind==='top3'&&S.dosInfo?dosOf(S.strat):null;if(!dos||!B||!S.stock||S.stock.type!=='box'){if(!dos)S.dosA=null;return fin();}
+  const G=B.grid(),firma=dosFirma(dos);
+  if(dos.lado==='A'){S.dosA={H:Float32Array.from(G.H),nx:G.nx,ny:G.ny,firma};return fin();}
+  const A=S.dosA;if(!A||A.firma!==firma||A.nx!==G.nx||A.ny!==G.ny)return fin();
+  const nx=G.nx,ny=G.ny,n=nx*ny,zT=S.stock.max[2],zB=S.stock.min[2],ejeY=dos.eje==='y';
+  const top=new Float32Array(n),bot=new Float32Array(n),hay=new Uint8Array(n);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,ca=ejeY?j*nx+(nx-1-i):(ny-1-j)*nx+i;
+    let t=Math.min(zT,Math.max(zB,G.H[c])),b=Math.min(zT,Math.max(zB,zT+zB-A.H[ca])); // los barrenos de registro pasan del material hacia la cama: aquí sólo cuenta lo que queda dentro del bloque
+    if(t>b+0.05)hay[c]=1;else t=b=(t+b)/2; // donde las dos caras se encontraron no queda material: las dos pieles se juntan ahí
+    top[c]=t;bot[c]=b;}
+  const pos=new Float32Array(n*6),idx=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,x=G.x0+(i+0.5)*G.cell,y=G.y0+(j+0.5)*G.cell;
+    pos[c*3]=x;pos[c*3+1]=y;pos[c*3+2]=top[c];pos[(n+c)*3]=x;pos[(n+c)*3+1]=y;pos[(n+c)*3+2]=bot[c];}
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;if(!(hay[a]||hay[b]||hay[c]||hay[d]))continue;
+    idx.push(a,b,d,a,d,c,n+a,n+d,n+b,n+a,n+c,n+d);}
+  // orillas del bloque: se cierran con paredes
+  const pared=(a,b)=>{if(hay[a]||hay[b])idx.push(a,n+a,n+b,a,n+b,b);};
+  for(let i=0;i<nx-1;i++){pared(i,i+1);pared((ny-1)*nx+i+1,(ny-1)*nx+i);}for(let j=0;j<ny-1;j++){pared((j+1)*nx,j*nx);pared(j*nx+nx-1,(j+1)*nx+nx-1);}
+  if(!idx.length)return fin();
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(new THREE.Uint32BufferAttribute(idx,1));geo.computeVertexNormals();
+  dosMesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0xc9a26b,side:THREE.DoubleSide}));workGroup.add(dosMesh);
+  let celdas=0;for(let c=0;c<n;c++)celdas+=hay[c];S.dosVista={celdas,total:n};
+  fin();}
+const VIS={part:true,stock:true,path:true,needles:false,holder:true,machine:false,compare:false,dos:false};
 function applyVisibility(){
   // con «Comparar» encendido se esconden la pieza y el bruto: taparían el mapa (el bruto empieza entero) o se encimarían con él
-  const cmpOn=VIS.compare&&!!cmpMesh;
-  if(partMesh)partMesh.visible=VIS.part&&!cmpOn;if(stockMesh)stockMesh.visible=VIS.stock&&!cmpOn;if(cmpMesh)cmpMesh.visible=VIS.compare;
-  document.querySelectorAll('#legend span').forEach(e=>{e.hidden=e.hasAttribute('data-cmp')?!cmpOn:cmpOn;});pathGroup.visible=VIS.path;if(needleObj)needleObj.visible=VIS.needles;
+  const dosOn=VIS.dos&&!!dosMesh,cmpOn=(VIS.compare&&!!cmpMesh)||dosOn;
+  if(partMesh)partMesh.visible=VIS.part&&!cmpOn;if(stockMesh)stockMesh.visible=VIS.stock&&!cmpOn;if(cmpMesh)cmpMesh.visible=VIS.compare&&!dosOn;if(dosMesh)dosMesh.visible=dosOn;
+  {const leyCmp=VIS.compare&&!!cmpMesh&&!dosOn;document.querySelectorAll('#legend span').forEach(e=>{e.hidden=e.hasAttribute('data-cmp')?!leyCmp:leyCmp;});}pathGroup.visible=VIS.path;if(needleObj)needleObj.visible=VIS.needles;
   (toolGroup.userData.holder||[]).forEach(o=>o.visible=VIS.holder);
 }
 function fitView(kind){
@@ -261,7 +292,7 @@ function updateDRO(pose){
   const rows=[['X',ry?-pm[1]:pm[0]],['Y',ry?pm[0]:pm[1]],['Z',pm[2]],...axes.map((a,q)=>[ry?(m.rotLetter==='B'?'B':'A'):a,(pose.ang?.[q]||0)*(m.inv[q]?-1:1)])];
   const mv=S.moves[pose.i];const F=mv?.t==='R'?'RÁPIDO':(mv?.t==='P'?fd.plunge:fd.feed);
   rows.push(['F',F],['S',fd.rpm]);
-  $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
+  $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(!Number.isFinite(v)?'—':k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
   $('#droMode').textContent=`T${tl.num} · ${tcp?'TCP':'MÁQ'}`;
   const lo=S.gcode&&S.gcode.lineOf,ln=lo&&lo.length===S.moves.length?lo[pose.i]+1:0; // línea del archivo en la que va
   $('#droLine').textContent=mv?(mv.t==='R'?'G0 · traslado rápido':mv.t==='P'?'G1 · entrada':'G1 · corte')+(ln?` · línea ${ln.toLocaleString('es-MX')}`:''):'—';
@@ -303,6 +334,8 @@ async function compute(){
         const rd=await gen(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
         rd.passes.forEach(p=>{p.tid=dt.id;if(rd.linkOK)p.lk=rd.linkOK;p.detail=true;});
         res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null};}}
+    if(st.kind==='top3'&&S.dosInfo&&S.dosInfo.falta){const f=S.dosInfo.falta;toast(`Dos caras: el plano de unión deja ${nf(f.area/100,1)} cm² sin maquinar. Prueba con ${nf(f.pct,1)} %.`);}
+    if(typeof syncExtrasUI==='function')try{syncExtrasUI();}catch(e){}
     // dos caras: los barrenos de registro van primero y sólo en la cara A
     {const dos=st.kind==='top3'?dosOf(st):null;S.registro=null;if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};S.registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}}
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
@@ -312,7 +345,8 @@ async function compute(){
     {// por tandas: con la fresa inclinada y muchos movimientos tarda, y así la pantalla sigue viva
       const B=cutCompareReady()?stockTracker(S.stock):null;let tilted=0,t1=now();
       if(B)for(let q=1;q<moves.length;q+=1500){tilted+=cutReplay(B,moves,q,q+1500);if(now()-t1>120){setBusy('Comparando lo cortado contra la pieza…',0.9+0.09*q/moves.length);await tick();t1=now();}}
-      S.cmp=cutCompare(moves,B?{B,tilted}:undefined);}
+      S.cmp=cutCompare(moves,B?{B,tilted}:undefined);
+      try{dosGuardarOArmar(B);}catch(e){console.error(e);}}
     setBusy('Revisando el portaherramienta contra el material…',0.995);await tick();S.hold=holderStockCheck(moves);
     buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};

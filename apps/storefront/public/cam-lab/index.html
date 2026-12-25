@@ -354,6 +354,9 @@ label.c input{width:17px;height:17px}
   body.noside{--L:0px}body.noside .side{display:none}
   body.noreport{--R:0px}body.noreport .report{display:none}
 }
+/* Dentro del sitio, el botón «Precios del servicio» flota abajo a la derecha: el panel le deja su lugar */
+@media (min-width:1241px){body.embed .report{margin-bottom:62px}}
+@media (min-width:640px) and (max-width:1240px){body.embed .report{padding-bottom:68px}}
 @media (max-width:1240px){.icob.lay{display:none}.topbar{margin-top:10px}.steps button{font-size:10.5px;letter-spacing:0;white-space:nowrap}}
 @media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd{display:none}.simbar .goline{font-size:0}.simbar .goline input{font-size:12px;width:54px}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -726,6 +729,15 @@ label.c input{width:17px;height:17px}
           <button type="button" class="btn" id="pl_aplicar">Aplicar la plantilla</button>
           <p class="hint">Crea o actualiza las dos fresas con sus avances, elige «4 ejes · simultáneo» en espiral, activa el desbaste previo y deja 12 mm de material de sobra en cada extremo, para que la bola de 12 mm no llegue al plato ni al contrapunto. Si tu pieza no trae espigas de agarre, actívalas en «Material». Después puedes cambiar cualquier valor.</p>
         </details>
+        <details class="group" id="misPlantillas">
+          <summary><b>Mis plantillas</b> · guarda los ajustes de esta estrategia y vuelve a usarlos en otra pieza</summary>
+          <div class="row">
+            <label class="f">Nombre<input id="mp_nombre" type="text" maxlength="40" placeholder="ej. Relieve en cedro, bola de 3"></label>
+            <button type="button" class="btn" id="mp_guardar">Guardar los ajustes de ahora</button>
+          </div>
+          <div id="mp_lista"></div>
+          <p class="hint">Se guarda la estrategia completa (patrón, pasos, desbaste, dos caras…) y qué fresas usa. No guarda la pieza ni el material. Quedan en este navegador.</p>
+        </details>
         <div class="cards" id="stratCards">
           <button class="card" data-kind="top3"><b>3 ejes · paralelo</b><span>Relieves y superficies vistas desde arriba</span></button>
           <button class="card" data-kind="rot4"><b>4 ejes · simultáneo</b><span>La pieza gira mientras la fresa corta: columnas, patas, esculturas</span></button>
@@ -928,6 +940,7 @@ label.c input{width:17px;height:17px}
         <button data-v="needles">Ejes</button>
         <button data-v="holder" class="on">Porta</button>
         <button data-v="compare" hidden title="Compara lo cortado contra la pieza. Verde: igual a la pieza. Azul: sobra material (más azul, más sobra). Rojo: el programa cortó de más.">Comparar</button>
+        <button data-v="dos" hidden title="Dos caras: la pieza como queda después de maquinar la cara A y la cara B, con su marco y sus puentes. Gírala para verla por abajo.">Pieza A + B</button>
         <button data-v="machine">Vista máquina</button>
       </div>
       <div class="vt">
@@ -971,8 +984,8 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r11"></script>
 <script src="lab-02-estrategias.js?v=r26"></script>
-<script src="lab-04-escena.js?v=r23"></script>
-<script src="lab-05-interfaz.js?v=r23"></script>
+<script src="lab-04-escena.js?v=r27"></script>
+<script src="lab-05-interfaz.js?v=r28"></script>
 <script src="lab-06-bibliotecas.js?v=r17"></script>
 <script src="lab-07-proyectos.js?v=r5"></script>
 <script>

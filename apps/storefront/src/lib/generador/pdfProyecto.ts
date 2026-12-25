@@ -11,7 +11,7 @@ export type DatosPdf = {
   imagen?: { bytes: Uint8Array; tipo: "png" | "jpg" }
   muebles: MueblePdf[]
   acabados: [string, string][]
-  resumen: { muebles: number; piezas: number; hojas: number; tableros: number; herrajes: number; total: number; aparte: string[] }
+  resumen: { muebles: number; piezas: number; hojas: number; tableros: number; herrajes: number; canto?: number; total: number; aparte: string[] }
   /** precio al cliente (mano de obra y ganancia del taller): si viene, la portada lo enseña en lugar del costo del material */
   venta?: { subtotal: number; iva: number; total: number; conIva: boolean; taller: string; telefono: string; condiciones: string[] }
   compras: { nombre: string; cantidad: number }[]
@@ -152,9 +152,9 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
     const v = d.venta
     cajaPrecio(v.conIva ? "Precio, IVA incluido" : "Precio", v.total, [...(v.conIva ? [`Subtotal: ${pesos(v.subtotal)}`, `IVA (16%): ${pesos(v.iva)}`] : ["Precio sin IVA"]), ...v.condiciones, ...(d.resumen.aparte.length ? [`Se cotiza aparte: ${d.resumen.aparte.join(", ")}`] : [])])
     if (v.taller || v.telefono) texto([v.taller, v.telefono].filter(Boolean).join(" · "), { tam: 9, f: negrita })
-    texto("Incluye materiales, herrajes y fabricación. Precio sujeto a confirmar medidas en sitio.", { tam: 8, color: GRIS })
+    texto(`Incluye materiales, herrajes y fabricación${d.resumen.aparte.length ? ", menos lo que se cotiza aparte" : ""}. Precio sujeto a confirmar medidas en sitio.`, { tam: 8, color: GRIS })
   } else {
-    cajaPrecio("Tableros y herrajes, aproximado", d.resumen.total, [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])])
+    cajaPrecio("Tableros y herrajes, aproximado", d.resumen.total, [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.canto ? [`Canto: ${pesos(d.resumen.canto)}`] : []), ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])])
     texto(d.leyenda, { tam: 8, color: GRIS })
     texto("No incluye corte, enchapado de cantos, armado, flete ni instalación: eso lo cotiza el taller.", { tam: 8, color: GRIS })
   }

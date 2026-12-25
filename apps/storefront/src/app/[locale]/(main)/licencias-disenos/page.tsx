@@ -68,7 +68,7 @@ export default function LicenciasDisenos() {
       <p>
         <TS>Las devoluciones de archivos siguen la</TS><TS>{" "}</TS>
         <LocalizedClientLink href="/devoluciones"><TS>política de devoluciones</TS></LocalizedClientLink><TS>, y el uso de la tienda los</TS><TS>{" "}</TS>
-        <LocalizedClientLink href="/terminos-y-condiciones"><TS>términos y condiciones</TS></LocalizedClientLink> <TS>(cláusula 8).</TS>
+        <LocalizedClientLink href="/terminos-y-condiciones"><TS>términos y condiciones</TS></LocalizedClientLink> <TS>(cláusula 12).</TS>
       </p>
     </PaginaInfo>
   )

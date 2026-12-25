@@ -81,7 +81,9 @@ export function camaCajones(o: { colchonAncho: number; colchonLargo: number; alt
     t.push({ nombre: `${nom}: trasera`, plano: "frontal", rol: "cajon", x0: bx0 + g, x1: bx1 - g, y0: by1 - g, y1: by1, z0: bz0, z1: bz1 })
     t.push({ nombre: `${nom}: fondo`, plano: "horizontal", rol: "cajon", material: "hdf", x0: bx0, x1: bx1, y0: by0, y1: by1, z0: bz0 - 3, z1: bz0 })
   })
-  return t
+  // el motor pone el frente de la estructura en y = 0 y deja los cajones donde están: todo se recorre
+  // un grosor para que los frentes queden delante de los costados (y las correderas, en su lugar)
+  return t.map((x) => ({ ...x, y0: r1(x.y0 - e), y1: r1(x.y1 - e) }))
 }
 
 /** Escritorio: cubierta, dos costados, pedestal con repisa y faldón trasero. */

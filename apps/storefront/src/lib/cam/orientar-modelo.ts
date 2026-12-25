@@ -67,7 +67,7 @@ export function medidasDeSTL(buf: ArrayBuffer): [number, number, number] | null 
   return d.every((v) => Number.isFinite(v) && v >= 0) && d.some((v) => v > 0) ? (d as [number, number, number]) : null
 }
 
-export type MaterialModelo = { tipo: "plano"; ancho?: number; alto?: number; espesor?: number } | { tipo: "giratorio"; diametro?: number; largo?: number }
+export type MaterialModelo = { tipo: "plano"; ancho?: number; alto?: number; espesor?: number } | { tipo: "giratorio"; diametro?: number; largo?: number; /** barra cuadrada: medida del lado (en vez de diámetro) */ lado?: number }
 
 /**
  * Escala para que el modelo (ya girado, en mm) quepa justo en el material. En giratorio el largo va sobre X
@@ -86,7 +86,11 @@ export function escalaParaMaterial(m: [number, number, number], mat: MaterialMod
     meter(mat.espesor, z)
   } else {
     meter(mat.largo, x)
-    meter(mat.diametro, Math.hypot(y, z))
+    if (mat.lado) {
+      // barra cuadrada: la caja del modelo va alineada con sus caras, así que basta con que quepa de alto y de ancho
+      meter(mat.lado, y)
+      meter(mat.lado, z)
+    } else meter(mat.diametro, Math.hypot(y, z))
   }
   if (!razones.length) return null
   return Math.max(0.001, Math.min(1000, Math.min(...razones)))
@@ -101,7 +105,9 @@ export function loQueNoCabe(m: [number, number, number], mat: MaterialModelo): s
     if (mat.espesor && m[2] > mat.espesor + tol) out.push("espesor")
   } else {
     if (mat.largo && m[0] > mat.largo + tol) out.push("largo")
-    if (mat.diametro && Math.hypot(m[1], m[2]) > mat.diametro + tol) out.push("diámetro")
+    if (mat.lado) {
+      if (m[1] > mat.lado + tol || m[2] > mat.lado + tol) out.push("lado de la barra")
+    } else if (mat.diametro && Math.hypot(m[1], m[2]) > mat.diametro + tol) out.push("diámetro")
   }
   return out
 }

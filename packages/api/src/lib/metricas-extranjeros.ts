@@ -17,6 +17,7 @@ import { PAISES_LATAM, T_LATAM, conteoLatam } from "./latam"
 import { cargarNombresPlanos, todosLosSlugs } from "./planos-correo"
 import { estaDeBaja, ligaBaja } from "./baja"
 import { sendEmail } from "./resend"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_METRICAS_ENVIO = "hetna_metricas_envio"
 const T_PROSPECTO = "hetna_taller_prospecto"
@@ -46,8 +47,8 @@ async function contar(knex: any, q: () => Promise<any>) {
 export async function leerMetricas(knex: any): Promise<Metricas> {
   const hace30 = knex.raw("now() - interval '30 days'")
   const [talleres, talleres_nuevos_30, productos, solicitudes_30, solicitudes_total] = await Promise.all([
-    contar(knex, () => knex("seller").whereNull("deleted_at").where("status", "open").count({ n: "*" }).first()),
-    contar(knex, () => knex("seller").whereNull("deleted_at").where("status", "open").where("created_at", ">=", hace30).count({ n: "*" }).first()),
+    contar(knex, () => knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).where("status", "open").count({ n: "*" }).first()),
+    contar(knex, () => knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).where("status", "open").where("created_at", ">=", hace30).count({ n: "*" }).first()),
     contar(knex, () => knex("product").whereNull("deleted_at").where("status", "published").count({ n: "*" }).first()),
     contar(knex, () => knex(T_SOLICITUD).where("created_at", ">=", hace30).whereNot("estado", "cancelada").count({ n: "*" }).first()),
     contar(knex, () => knex(T_SOLICITUD).whereNot("estado", "cancelada").count({ n: "*" }).first()),

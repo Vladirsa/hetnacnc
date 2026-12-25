@@ -193,13 +193,19 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
   const id = nuevoId("estudio")
   await knex(E.T_ESTUDIO).insert({ id, dia: E.diaMx(), tipo: "real", estado: "haciendo" })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-real-"))
+  const I = require("./estudio-ideas")
+  let idea: any = null
   try {
     // 1. Guion corto: gancho → 2-3 golpes → CTA. Con «tres ganchos» la misma llamada
     //    trae las aperturas alternativas de la escena 1 (una por red).
     const A = require("./estudio-aprendizaje")
     const cfg = await E.leerEstudioCfg(knex)
     const quiere = cfg.tres_ganchos !== false ? Math.min(A.MAX_VARIANTES, A.REDES_VIDEO.length) : 1
-    const g = await E.guionista(knex, "educativo", { real: true, variantes: quiere })
+    // La idea que el dueño eligió en «Ideas de la semana» se usa una sola vez; si el video falla, regresa a la lista
+    idea = await I.tomarIdea(knex, id).catch(() => null)
+    const por_tema = Object.fromEntries(TEMAS_CLIP.map((t) => [t, banco.filter((c) => c.tema === t).length]))
+    const g = await E.guionista(knex, "educativo", { real: true, variantes: quiere, curiosidad: cfg.modo_curiosidad !== false && o.tipo !== "novela", por_tema, idea })
+    if (g.revision_gancho) logger?.warn?.(`[estudio-real] ${g.revision_gancho}`)
     g.formato = "real"
     if (o.nota) g.nota = o.nota
     const narr: string[] = g.escenas.map((e: any) => e.narracion).slice(0, 5)
@@ -374,10 +380,12 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
     for (const va of reparto.variantes) if (va.motivo) logger?.warn?.(`[estudio-real] gancho ${va.id} (${va.estilo}): ${va.motivo}`)
     await knex(E.T_ESTUDIO).where({ id }).update({ guion: JSON.stringify(g), video_url: videoUrl, costo_usd: 0, updated_at: new Date() })
     const { post, hora } = await E.publicarVideoEstudio(knex, { id, tipo: "real", guion: g, video_url: videoUrl }, logger)
+    if (idea) await I.cerrarIdea(knex, idea.id, true).catch(() => null)
     logger?.info?.(`[estudio-real] listo: ${g.tema} · clips ${elegidos.length} · ganchos ${reparto.variantes.filter((v: any) => v.video_url).length} · sale a las ${hora}:00`)
     return { hecho: true, id, tipo: "real", tema: g.tema, costo_usd: 0, post, hora }
   } catch (e) {
     await knex(E.T_ESTUDIO).where({ id }).update({ estado: "error", error: (e as Error).message.slice(0, 500), updated_at: new Date() })
+    if (idea) await I.cerrarIdea(knex, idea.id, false).catch(() => null)
     logger?.warn?.(`[estudio-real] ${(e as Error).message}`)
     return { hecho: false, motivo: (e as Error).message }
   } finally {

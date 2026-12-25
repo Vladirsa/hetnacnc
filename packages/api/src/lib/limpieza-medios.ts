@@ -13,7 +13,7 @@ import path from "path"
 import { T_POST, leerConfig } from "./social-hub"
 
 // Sólo archivos con estos prefijos (los pone fabrica/index.subir: "<marca de tiempo>-<prefijo>-…")
-export const GENERADOS = /^\d{10,}-(estudio|plan|promo|temporada|fabrica|tarjeta|semanal|oportunidad|campana)-[\w.-]+\.(mp4|png|jpe?g|webp|wav|mp3)$/i
+export const GENERADOS = /^\d{10,}-(estudio|plan|promo|promov2|temporada|fabrica|tarjeta|tarjetav2|semanal|oportunidad|campana)-[\w.-]+\.(mp4|png|jpe?g|webp|wav|mp3)$/i
 
 export const carpetaArchivos = () => path.resolve(process.env.FILE_UPLOAD_DIR || "static")
 

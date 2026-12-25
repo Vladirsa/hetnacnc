@@ -15,6 +15,7 @@ import { ErrorSuscripcion } from "../../../../lib/cotizador-suscripciones"
 import { LIGA_ALTA_TALLER, sellerDeCorreos, tallerApp } from "../../../../lib/cotizador-solicitudes"
 import { crearCuentaTaller } from "../../../../lib/cuenta-taller"
 import { ipCliente } from "../../../../lib/ip-cliente"
+import { anexoTarifas } from "../../../../lib/contratos/anexo"
 import { TERMINOS_VERSION, aceptarTerminos, estadoRequisitos } from "../../../../lib/requisitos-vendedor"
 import { sendEmail } from "../../../../lib/resend"
 import { responderTaller } from "../../cotizador-catalogo/responder"
@@ -80,6 +81,8 @@ export const POST = (req: MedusaRequest, res: MedusaResponse) =>
         ip: ipCliente(req as any),
         agente: String(req.headers["user-agent"] || ""),
         quien: `${correo} (app Cotizador)`,
+        origen: "app",
+        anexo: await anexoTarifas(req.scope),
       })
       seller = (await sellerDeCorreos(knex, [correo])) || seller
     }
