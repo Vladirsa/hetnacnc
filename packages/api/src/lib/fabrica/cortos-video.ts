@@ -617,7 +617,7 @@ export function conVideoCompleto(texto: string, url?: string | null) {
 // Estado (config del Social Hub, sin tablas nuevas)
 // ---------------------------------------------------------------------
 
-export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number }
+export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null }
 export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean }
 
 const CLAVE = "estudio_cortos"
@@ -1010,6 +1010,75 @@ export async function programarCorto(knex: any, fuente: string, corto: string, l
   return { post, fecha: fecha.toISOString(), estado: cuando.estado }
 }
 
+// --- TikTok: la misma toma, sin la tarjeta final ---
+// TikTok no deja que las apps agreguen logotipos, ligas ni publicidad al video.
+// En un corto todo eso vive en la tarjeta final, así que su versión para TikTok
+// es el corto cortado justo donde empieza el fundido hacia la tarjeta.
+
+/** Segundo en que se corta el corto para quitarle la tarjeta final. */
+export const corteTikTok = (total: number, p: Plantilla = PLANTILLA) => r2(total - p.cierre_seg - 0.05)
+
+export async function versionTikTok(origen: string, salida: string) {
+  const antes = await datosVideo(origen)
+  const T = corteTikTok(antes.duracion)
+  if (!(T >= 3)) throw new Error("Ese corto es demasiado breve para quitarle la tarjeta final.")
+  await correrFf([
+    "-i", origen, "-t", T.toFixed(2), "-map", "0:v:0", "-map", "0:a:0", "-af", `afade=t=out:st=${(T - 0.3).toFixed(2)}:d=0.3`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-maxrate", "10M", "-bufsize", "20M",
+    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", salida,
+  ])
+  const d = await datosVideo(salida)
+  if (!d.video || !d.audio || Math.abs(d.duracion - T) > 0.5) throw new Error("La versión para TikTok no quedó bien. Inténtalo otra vez.")
+  return d
+}
+
+/** Por qué no se puede mandar a TikTok un corto (null = se puede). `previo`: estado de su último envío. */
+export function faltaParaTikTok(c: { estado: string; video_url?: string }, previo?: string | null, repetir = false): string | null {
+  if (!["listo", "programado"].includes(c.estado) || !c.video_url) return "Ese corto todavía no está listo."
+  if (previo === "enviando" || previo === "procesando") return "Ese corto ya se está enviando a TikTok."
+  if (["bandeja", "publicada", "dudoso"].includes(String(previo)) && !repetir) return "Ese corto ya se mandó a TikTok. Confirma si quieres mandarlo otra vez."
+  return null
+}
+
+const A_TIKTOK = new Set<string>()
+/** Manda un corto a la bandeja de TikTok de HETNA, como borrador. Sólo lo llama el botón del panel: nada sale solo. */
+export async function tiktokCorto(scope: any, fuente: string, corto: string, o: { confirmado?: boolean; repetir?: boolean } = {}) {
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  if (o.confirmado !== true) throw new Error("Confirma el envío a TikTok.")
+  // Doble clic: el segundo no prepara ni manda otra copia
+  if (A_TIKTOK.has(corto)) throw new Error("Ese corto ya se está enviando a TikTok.")
+  A_TIKTOK.add(corto)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "corto-tiktok-"))
+  try {
+    const D = require("../tiktok-directo")
+    const { estadoTikTok, HETNA } = require("../tiktok")
+    const c = (await leerFuentes(knex)).find((f) => f.id === fuente)?.cortos.find((x) => x.id === corto)
+    if (!c) throw new Error("No encontré ese corto.")
+    const previo = c.tiktok_id ? (await D.estadosDe(knex, HETNA, [c.tiktok_id]))[0]?.estado : null
+    const falta = faltaParaTikTok(c, previo, o.repetir === true)
+    if (falta) throw new Error(falta)
+    if (!(await estadoTikTok(knex, HETNA)).conectado) throw new Error("Falta conectar TikTok: Marketing → Configuración → TikTok.")
+    // La versión sin tarjeta se arma una vez; si el corto se rehízo, se arma de nuevo
+    let url = c.tiktok_de === c.video_url && c.tiktok_video && rutaLocal(c.tiktok_video) ? c.tiktok_video : null
+    if (!url) {
+      const origen = rutaLocal(c.video_url!)
+      if (!origen) throw new Error("No encontré el archivo de ese corto en el servidor. Rehazlo e inténtalo otra vez.")
+      const salida = path.join(dir, "tiktok.mp4")
+      await versionTikTok(origen, salida)
+      url = (await require("./index").subir(scope, `corto-tiktok-${c.id}.mp4`, "video/mp4", fs.readFileSync(salida))) as string
+      const viejo = c.tiktok_video && rutaLocal(c.tiktok_video)
+      if (viejo) fs.rmSync(viejo, { force: true })
+    }
+    const p = await D.prepararDelHub(knex, url, c.titulo || c.gancho || "Corto", HETNA)
+    // Se guarda antes de enviar: si algo se corta a la mitad, el panel sabe a qué envío preguntar
+    await cambiar(knex, fuente, (f) => { const x = f.cortos.find((y) => y.id === corto); if (x) Object.assign(x, { tiktok_video: url, tiktok_de: c.video_url, tiktok_id: p.id }) }, { tocar: false })
+    await D.mandarBorrador(knex, HETNA, p.id)
+  } finally {
+    A_TIKTOK.delete(corto)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 /** Vuelve a armar un corto (p. ej. ya con el título que escribió el dueño). En segundo plano. */
 export async function rehacerCorto(scope: any, fuente: string, corto: string, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -1052,8 +1121,14 @@ export async function resumenCortos(knex: any) {
   const A = require("./estudio-aprendizaje")
   const programados = fuentes.flatMap((f) => f.cortos).filter((c) => c.post_id).map((c) => ({ id: c.id, post_id: c.post_id }))
   const medidos = programados.length ? await A.medicionSueltos(knex, programados).catch(() => []) : []
+  // En qué va cada corto en TikTok (se le pregunta a TikTok sólo por los que siguen abiertos)
+  const { HETNA } = require("../tiktok")
+  const D = require("../tiktok-directo")
+  const envios = fuentes.flatMap((f) => f.cortos).map((c) => c.tiktok_id).filter(Boolean) as string[]
+  const enTikTok: any[] = envios.length ? await D.publicaciones(knex, HETNA).then(() => D.estadosDe(knex, HETNA, envios)).catch(() => []) : []
   return {
     listo: ffmpegDisponible(),
+    tiktok_en_curso: enTikTok.some((p) => ["enviando", "procesando"].includes(p.estado)),
     transcripcion: require("./runpod").runpodListo(),
     max_cortos: maxCortos(),
     max_minutos: maxMinutos(),
@@ -1069,6 +1144,7 @@ export async function resumenCortos(knex: any) {
         video: c.video_url || null, error: c.error || null, post: c.post_id || null, programada_para: c.programada_para || null,
         liga: c.video_url ? A.ligaVideo(c.id, "youtube") : null,
         medicion: medidos.find((m: any) => m.id === c.id) || null,
+        tiktok: enTikTok.find((p) => p.id === c.tiktok_id) || null,
       })),
     })),
   }
