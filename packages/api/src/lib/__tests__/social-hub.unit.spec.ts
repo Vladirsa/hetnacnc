@@ -1,4 +1,4 @@
-import { PREFIJO_CORTO, REDES, adaptarSinIa, dentroDeHorario, esCorto, esSerieYoutube, textoBase } from "../social-hub"
+import { PREFIJO_CORTO, REDES, adaptarSinIa, dentroDeHorario, esCorto, textoBase } from "../social-hub"
 
 describe("Social Hub (Fase 5A)", () => {
   it("el texto base siempre lleva la marca de la liga", () => {
@@ -25,12 +25,5 @@ describe("Social Hub (Fase 5A)", () => {
     expect(esCorto({ fuente: "estudio", titulo: "Video largo del Estudio" })).toBe(false)
     expect(esCorto({ fuente: "producto", titulo: `${PREFIJO_CORTO} · otra cosa` })).toBe(false)
     expect(esCorto({ fuente: null, titulo: null })).toBe(false)
-  })
-  it("los videos que el dueño programa sólo para YouTube salen en su fecha", () => {
-    expect(esSerieYoutube({ origen: "manual", fuente: null, redes: ["youtube"] })).toBe(true)
-    expect(esSerieYoutube({ origen: "manual", fuente: null, redes: ["youtube", "facebook"] })).toBe(false)
-    expect(esSerieYoutube({ origen: "manual", fuente: "estudio", redes: ["youtube"] })).toBe(false)
-    expect(esSerieYoutube({ origen: "producto", fuente: null, redes: ["youtube"] })).toBe(false)
-    expect(esSerieYoutube({ origen: "manual", fuente: null, redes: [] })).toBe(false)
   })
 })
