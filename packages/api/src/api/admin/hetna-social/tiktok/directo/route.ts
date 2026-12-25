@@ -12,7 +12,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_POST } from "../../../../../lib/social-hub"
 import { desconectarTikTok, HETNA, ligaConectar, SANDBOX, tiktokConfigurado } from "../../../../../lib/tiktok"
-import { accionTikTok, estadoPanel, prepararDelHub, recibirParte, respuestaError, videosDelHub } from "../../../../../lib/tiktok-directo"
+import { visitasPorTaller } from "../../../../../lib/tiktok-perfil"
+import { accionTikTok, estadoPanel, prepararDelHub, recibirParte, respuestaError, tiktokAuditada, videosDelHub } from "../../../../../lib/tiktok-directo"
 import { ErrorTikTok } from "../../../../../lib/tiktok-errores"
 
 const atender = (f: (knex: any, dueno: string, req: AuthenticatedMedusaRequest) => Promise<unknown>) => async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -28,7 +29,7 @@ const atender = (f: (knex: any, dueno: string, req: AuthenticatedMedusaRequest) 
   }
 }
 
-export const GET = atender(async (knex, dueno) => ({ ...(await estadoPanel(knex, dueno)), videos: await videosDelHub(knex, T_POST) }))
+export const GET = atender(async (knex, dueno) => ({ ...(await estadoPanel(knex, dueno)), videos: await videosDelHub(knex, T_POST), visitas_talleres: tiktokAuditada(dueno) ? await visitasPorTaller(knex, dueno) : [] }))
 
 export const POST = atender(async (knex, dueno, req) => {
   const b = (req.body || {}) as Record<string, any>

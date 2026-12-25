@@ -16,6 +16,9 @@
 // ficha de producto no se debe caer porque falló una estadística.
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { contarVisitaTikTok } from "../../../lib/tiktok-perfil"
 import { VISTAS_MODULE } from "../../../modules/vistas"
 
 const diaDeHoy = () => new Date().toISOString().slice(0, 10)
@@ -24,6 +27,12 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const cuerpo = (req.body || {}) as { product_id?: unknown; seller_id?: unknown }
   const productId = typeof cuerpo.product_id === "string" ? cuerpo.product_id : ""
   const sellerId = typeof cuerpo.seller_id === "string" ? cuerpo.seller_id : null
+
+  // { taller_tiktok: <handle> }: alguien abrió el perfil de un taller desde TikTok
+  if (!productId && (cuerpo as any).taller_tiktok) {
+    await contarVisitaTikTok(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), (cuerpo as any).taller_tiktok).catch(() => {})
+    return res.json({ ok: true })
+  }
 
   if (!productId) {
     return res.json({ ok: false })

@@ -982,7 +982,7 @@ Estas variables van en el archivo **`packages/api/.env` del servidor**. Después
 | `IA_MODELO` | Qué modelo de IA se usa | `claude-haiku-5-5` |
 | `THREADS_TOKEN` | Token de Threads. Con él, Threads publica solo | Ninguno (Threads a mano) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Llaves de la app de TikTok para el botón Conectar TikTok | Ninguno |
-| `TIKTOK_AUDITADA` | `1` cuando TikTok apruebe publicar directo: abre todas las opciones de privacidad. No la pongas antes | Apagada (sólo «Sólo yo») |
+| `TIKTOK_AUDITADA` | `1` cuando TikTok apruebe publicar directo: abre todas las opciones de privacidad y pide a los talleres su perfil completo, con liga opcional y visitas medidas. No la pongas antes | Apagada (sólo «Sólo yo») |
 | `TIKTOK_SANDBOX_CLIENT_KEY`, `TIKTOK_SANDBOX_CLIENT_SECRET` | Llaves del Sandbox de TikTok, para ensayar y grabar el video de la solicitud | Ninguno |
 | `TALLERES_PRUEBA_EMAILS` | Correos (separados por coma) de talleres de prueba. Ponla antes de registrarlos: no se anuncian, no salen en el directorio, no reciben trabajos y usan TikTok con Sandbox | Ninguno |
 | `TIKTOK_REDIRECT_URI` | Dirección de regreso de TikTok | `https://hetnacnc.com/r/tiktok-callback` |
