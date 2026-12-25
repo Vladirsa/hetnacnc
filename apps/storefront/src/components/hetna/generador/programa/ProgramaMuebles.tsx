@@ -38,13 +38,14 @@ import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
-import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
+import type { AmbienteVista, ArrastreMueble, RectPantalla } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
 import { DOC_INICIO, FRENTES, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
 import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
+import { TarjetaMueble } from "./TarjetaMueble"
 
 const Mueble3D = dynamic(() => import("../Mueble3D"), { ssr: false, loading: () => <div className="grid h-full place-items-center text-[13px] text-[#8A97AB]">Cargando el 3D…</div> })
 const PlanoEscena = dynamic(() => import("./PlanoEscena"), { ssr: false })
@@ -58,6 +59,8 @@ function tabDeItems(items: ItemEscena[]) {
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
+/** Tamaño de la tarjeta del mueble en computadora (px). */
+const TARJETA = { ancho: 312, alto: 415 }
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 
 
@@ -96,8 +99,21 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   // los de este navegador mandan (con sus medidas al día); los guardados en el proyecto, si este navegador no los tiene
   const herrajesDoc = useMemo(() => [...herrajesLista.todos, ...(doc.herrajes || []).filter((h) => !herrajesLista.todos.some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
   const [selId, setSelId] = useState<string | null>(null)
-  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
+  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un toque elige el mueble; doble clic o «Cambiar una pieza», la pieza
   const [pzSel, setPzSel] = useState<string | null>(null)
+  const [eligiendoPieza, setEligiendoPieza] = useState(false) // el próximo toque en el 3D elige una pieza
+  // tarjeta del mueble elegido: junto a él en computadora, hoja de abajo en celular y tablet
+  const [verTarjeta, setVerTarjeta] = useState(true)
+  const [angosto, setAngosto] = useState(false)
+  const [lugarTarjeta, setLugarTarjeta] = useState<{ x: number; y: number } | null>(null)
+  const ubicar = useRef<((indices: number[]) => RectPantalla | null) | null>(null)
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 1023px)")
+    const f = () => setAngosto(q.matches)
+    f()
+    q.addEventListener("change", f)
+    return () => q.removeEventListener("change", f)
+  }, [])
   const [nombre, setNombre] = useState(NOMBRE_INICIO)
   const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
@@ -280,6 +296,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const elegir = (id: string | null) => {
     setSelId(id)
     setPzSel(null)
+    setEligiendoPieza(false)
+    setVerTarjeta(true)
     const it = id ? items.find((x) => x.id === id) : null
     if (it && paredes.includes(paredDe(it))) {
       setParedActiva(paredDe(it))
@@ -345,9 +363,40 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     const r = v.getBoundingClientRect()
     if (r.bottom < 120 || r.top > window.innerHeight - 120) v.scrollIntoView({ behavior: "smooth", block: "start" })
   }
+  // dónde va la tarjeta: al lado del mueble donde quepa sin taparlo; se queda quieta mientras se edita
+  const sinLugar = !selId || vista !== "3d" || paso !== 1 || angosto
+  const piezasRef = useRef(piezasDe)
+  piezasRef.current = piezasDe
+  useEffect(() => {
+    if (sinLugar || !selId) return setLugarTarjeta(null)
+    const poner = () => {
+      const r = ubicar.current?.(piezasRef.current[selId] || [])
+      if (!r || r.ancho < TARJETA.ancho * 2) return setLugarTarjeta(null) // no cabe: se queda la barra de siempre
+      const der = r.ancho - r.x1, izq = r.x0
+      const x = der >= TARJETA.ancho + 24 || der >= izq ? Math.min(r.x1 + 14, r.ancho - TARJETA.ancho - 8) : Math.max(8, r.x0 - 14 - TARJETA.ancho)
+      const y = Math.max(x < 260 ? 52 : 8, Math.min((r.y0 + r.y1 - TARJETA.alto) / 2, r.alto - TARJETA.alto - 8))
+      setLugarTarjeta({ x, y })
+    }
+    const t = setTimeout(poner, 60) // el 3D ya con el mueble nuevo y la cámara en su lugar
+    window.addEventListener("resize", poner)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener("resize", poner)
+    }
+  }, [sinLugar, selId, paneles.verIzq, paneles.verDer])
+  const conTarjeta = verTarjeta && (angosto || !!lugarTarjeta)
+  const masOpciones = () => {
+    setVerTarjeta(false)
+    setPaneles((p) => ({ ...p, verDer: true }))
+    if (angosto) setTimeout(() => document.querySelector("[data-panel-propiedades]")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+  }
   const agregar = (modelo: string) => {
     const it = itemNuevo(modelo, paredAgregar)
     if (!it) return
+    // en celular la hoja taparía la biblioteca y no se podrían agregar varios seguidos
+    setVerTarjeta(!angosto)
+    setPzSel(null)
+    setEligiendoPieza(false)
     if (paredAgregar === "isla" && filaDe(it) === "pared") return
     // un alto nuevo toma el ancho del bajo que le queda abajo (si hay)
     if (filaDe(it) === "pared" && paredAgregar !== "izq") {
@@ -420,7 +469,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         e.preventDefault()
         mover(e.key === "ArrowLeft" ? -1 : 1)
       } else if (e.key === "Escape") {
-        if (pzSel) setPzSel(null)
+        if (eligiendoPieza) setEligiendoPieza(false)
+        else if (pzSel) setPzSel(null)
         else setSelId(null)
       }
     }
@@ -779,11 +829,39 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       </div>
     )
 
+  const tarjeta = conTarjeta && sel && selModelo && efectivo && (
+    <TarjetaMueble
+      sel={sel}
+      modelo={selModelo}
+      efectivo={efectivo}
+      editar={editar}
+      colores={coloresGrosor}
+      material={material}
+      pieza={pzSel}
+      ajustarPieza={ajustarPieza}
+      soltarPieza={() => setPzSel(null)}
+      eligiendoPieza={eligiendoPieza}
+      elegirPieza={() => setEligiendoPieza((v) => !v)}
+      puedeMover={puedeMover}
+      mover={mover}
+      deshacer={pasado.length ? deshacer : null}
+      copiar={copiar}
+      quitar={quitar}
+      masOpciones={masOpciones}
+      cerrar={() => elegir(null)}
+    />
+  )
+
   return (
     // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
     // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
-    <div className={`flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
+    <div className={`relative flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
+      {paso === 1 && angosto && tarjeta && (
+        <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="absolute inset-x-0 bottom-0 z-[6] max-h-[50%] overflow-y-auto rounded-t-[16px] border-t border-[#2A3546] bg-[#0B0F15] p-3 shadow-lg md:max-h-[34%]">
+          {tarjeta}
+        </div>
+      )}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
@@ -882,18 +960,23 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               colocacion={escena.colocacion}
               ambiente={ambiente}
               capturar={captura}
+              ubicar={ubicar}
               alSeleccionar={(i) => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
                 const id = p ? itemDeNombre(escena, p.nombre) : null
                 const it = id ? itemPorId.get(id) : null
+                // un toque: el mueble completo. La pieza, sólo si se pidió o si ya se estaba en una de ese mueble
+                const aPieza = eligiendoPieza || (!!pzSel && id === selId)
                 elegir(id)
-                // un clic: la pieza (si es del mueble; las que no son de ninguno, como la cubierta, eligen nada)
-                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
+                if (aPieza && it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
               }}
               arrastreMueble={arrastreMueble}
               alDobleClic={(i) => {
                 const p = m.piezas.find((x) => x.indice === i)
-                elegir(p ? itemDeNombre(escena, p.nombre) : null)
+                const id = p ? itemDeNombre(escena, p.nombre) : null
+                const it = id ? itemPorId.get(id) : null
+                elegir(id)
+                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
               }}
             />
           ) : (
@@ -914,7 +997,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               />
             </div>
           )}
-          {sel && selModelo && (
+          {sel && selModelo && tarjeta && !angosto && lugarTarjeta && (
+            <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="absolute z-[3] max-h-[calc(100%-16px)] overflow-y-auto rounded-[14px] border border-[#2A3546] bg-[#0B0F15] p-3 shadow-lg" style={{ left: lugarTarjeta.x, top: lugarTarjeta.y, width: TARJETA.ancho }}>
+              {tarjeta}
+            </div>
+          )}
+          {sel && selModelo && !tarjeta && (
             <div className="absolute left-1/2 top-12 z-[2] flex -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border border-[#2A3546] bg-[#0B0F15]/95 p-1 shadow-lg lg:top-2 [&>*]:shrink-0" role="toolbar" aria-label="Mueble elegido">
               <span className="px-2 text-[12px] font-semibold text-white">{selModelo.nombre}</span>
               <button type="button" onClick={() => mover(-1)} disabled={!puedeMover(-1)} className="rounded-[8px] px-2 py-1.5 text-[12px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-35">◀ Mover</button>
