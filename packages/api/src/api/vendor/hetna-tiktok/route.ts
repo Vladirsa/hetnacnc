@@ -14,16 +14,17 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { cifradoListo } from "../../../lib/cifrado-llaves"
 import { conectarConCodigo, desconectarTikTok, duenoDeTaller, ligaConectar } from "../../../lib/tiktok"
-import { accionTikTok, estadoPanel, recibirParte, respuestaError } from "../../../lib/tiktok-directo"
+import { exigirPerfil, perfilTikTok } from "../../../lib/tiktok-perfil"
+import { accionTikTok, estadoPanel, recibirParte, respuestaError, tiktokAuditada } from "../../../lib/tiktok-directo"
 import { ErrorTikTok } from "../../../lib/tiktok-errores"
 
-const atender = (f: (knex: any, dueno: string, req: AuthenticatedMedusaRequest) => Promise<unknown>) => async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
+const atender = (f: (knex: any, dueno: string, req: AuthenticatedMedusaRequest, sellerId: string) => Promise<unknown>) => async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const sellerId = (req as any).seller_context?.seller_id as string | undefined
   if (!sellerId) return res.status(401).json({ message: "Vuelve a iniciar sesión.", message_en: "Please sign in again." })
   try {
     const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
     // Los talleres de prueba van con Sandbox; todos los demás, con producción
-    res.json(await f(knex, await duenoDeTaller(knex, sellerId), req))
+    res.json(await f(knex, await duenoDeTaller(knex, sellerId), req, sellerId))
   } catch (e) {
     const r = respuestaError(e)
     if (r.estado === 500) (req.scope.resolve(ContainerRegistrationKeys.LOGGER) as any).error(`[tiktok] panel del taller: ${(e as Error).message}`)
@@ -31,13 +32,16 @@ const atender = (f: (knex: any, dueno: string, req: AuthenticatedMedusaRequest) 
   }
 }
 
-export const GET = atender(async (knex, dueno) => {
+export const GET = atender(async (knex, dueno, _req, sellerId) => {
   const e = await estadoPanel(knex, dueno)
-  return { ...e, disponible: e.disponible && cifradoListo() }
+  // Con la auditoría aprobada: perfil completo, liga opcional y visitas (lib/tiktok-perfil.ts)
+  const perfil = tiktokAuditada(dueno) ? await perfilTikTok(knex, sellerId) : null
+  return { ...e, perfil, disponible: e.disponible && cifradoListo() }
 })
 
-export const POST = atender(async (knex, dueno, req) => {
+export const POST = atender(async (knex, dueno, req, sellerId) => {
   const b = (req.body || {}) as Record<string, any>
+  if (["conectar", "subir"].includes(b.accion) && tiktokAuditada(dueno)) exigirPerfil((await perfilTikTok(knex, sellerId))?.faltan || [])
   if (b.accion === "conectar") return { url: await ligaConectar(knex, dueno) }
   if (b.accion === "conectar_celular") return { url: await ligaConectar(knex, dueno, true) }
   if (b.accion === "terminar") {

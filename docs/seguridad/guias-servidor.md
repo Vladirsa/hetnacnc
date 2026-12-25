@@ -29,6 +29,21 @@ se pueda deshacer, en Backblaze → **Buckets** → tu bucket → **Lifecycle
 Settings** elige **Keep prior versions for this number of days: 30**. Así un
 archivo borrado se queda 30 días como versión oculta y se puede recuperar.
 
+Mientras esos 30 días corren, lo borrado puede seguir ocupando espacio.
+
+**Si el espacio de Backblaze se llena**, no vacíes el bucket a mano: el último
+respaldo depende de archivos de los anteriores. Esto informa sin cambiar nada:
+
+```bash
+bash /root/hetnacnc/scripts/limpiar-respaldos.sh
+```
+
+Y esto libera lo repetido, sin tocar la copia más reciente de cada día:
+
+```bash
+bash /root/hetnacnc/scripts/limpiar-respaldos.sh limpiar
+```
+
 **Guarda la contraseña de restic** (`RESTIC_PASSWORD` de `/root/.respaldo.env`)
 también en tu gestor de contraseñas: sin ella los respaldos no sirven.
 

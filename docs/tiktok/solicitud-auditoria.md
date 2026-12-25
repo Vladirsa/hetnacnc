@@ -54,3 +54,5 @@ HETNA también usa la misma pantalla para su propia cuenta desde su panel de adm
 - Las publicaciones automáticas de HETNA se siguen yendo a borrador, también después de la aprobación.
 
 **Cuando TikTok apruebe:** poner `TIKTOK_AUDITADA=1` en el `.env` de `packages/api` y reiniciar. No antes: TikTok rechazaría las publicaciones públicas.
+
+Esa misma variable enciende para los talleres (`packages/api/src/lib/tiktok-perfil.ts`): perfil público completo para subir videos, botón opcional «Agregar mi perfil de HETNA» y conteo de visitas desde TikTok. La liga nunca se agrega sola ni es obligatoria para publicar.
