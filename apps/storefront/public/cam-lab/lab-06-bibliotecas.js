@@ -216,7 +216,7 @@ function initExtrasUI(){
   ['stk_margin','stk_top'].forEach(id=>$('#'+id).addEventListener('change',dirty));
   [['stk_sx','sx'],['stk_sy','sy'],['stk_sz','sz'],['stk_sd','sd'],['stk_sl','sl']].forEach(([id,k])=>numIn(id,v=>S.stk[k]=v,dirty,0));
   [['stk_ox','ox'],['stk_oy','oy'],['stk_oz','oz']].forEach(([id,k])=>numIn(id,v=>S.stk[k]=v,dirty));
-  [['p_sx',0],['p_sy',1],['p_sz',2]].forEach(([id,q])=>numIn(id,v=>S.scl[q]=v,dirty,0.01,1000));
+  [['p_sx',0],['p_sy',1],['p_sz',2]].forEach(([id,q])=>numIn(id,v=>{montarGuarda();S.scl[q]=v;},()=>{dirty();montarPinta();},0.01,1000));
   [['sup_l','l'],['sup_r','r'],['sup_tabs','tabs']].forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{S.sup[k].on=e.target.checked;dirty();}));
   [['sup_llen','l','len'],['sup_ld','l','d'],['sup_rlen','r','len'],['sup_rd','r','d'],['sup_tw','tabs','w'],['sup_tt','tabs','t']].forEach(([id,k,f])=>numIn(id,v=>S.sup[k][f]=v,()=>{if(S.sup[k].on)dirty();},0.5,2000));
   const zero=()=>{buildGrid();refreshPostIfAny();};
@@ -302,7 +302,7 @@ function syncPostExtras(){$('#p_pre').value=S.post.pre;$('#p_end').value=S.post.
 
 /* ---------------- Modo guiado ---------------- */
 const GUIDE={
-  part:['Paso 1 de 6 · Tu pieza','Sube tu modelo 3D o elige una pieza de muestra. Si aparece acostada o de cabeza, gírala con los botones hasta verla como quedará en la máquina.','stock','Siguiente: material'],
+  part:['Paso 1 de 6 · Tu pieza','Sube tu modelo 3D o elige una pieza de muestra. También puedes arrastrar el archivo a cualquier parte de la pantalla. Con «Montar pieza» la acomodas, la giras y le das su medida en milímetros.','stock','Siguiente: material'],
   stock:['Paso 2 de 6 · El material','Dinos de qué bloque o barra vas a cortar. Si no estás seguro, deja "Ajustado a la pieza": el programa calcula el tamaño mínimo. Aquí también eliges dónde pones el cero y si quieres soportes.','machine','Siguiente: máquina'],
   machine:['Paso 3 de 6 · Tu máquina','Elige la que más se parezca a la tuya y el controlador que usa (Mach3, GRBL, LinuxCNC…). De eso depende el formato del G-code.','tool','Siguiente: herramienta'],
   tool:['Paso 4 de 6 · La herramienta','Elige la fresa de la biblioteca y el material que vas a cortar: las revoluciones y el avance se calculan solos.','strat','Siguiente: estrategia'],
