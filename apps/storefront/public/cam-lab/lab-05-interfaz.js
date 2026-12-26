@@ -318,7 +318,12 @@ function initPostUI(){
   refreshCupo();
 }
 /* pestañas y vista */
-function showTab(k){$$('.steps button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
+function showTab(k){
+  const antes=($$('.steps button').find(b=>b.classList.contains('on'))||{dataset:{}}).dataset.tab;
+  $$('.steps button').forEach(b=>{const on=b.dataset.tab===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);
+  // al cambiar de paso el panel empieza arriba: se quedaba a media página del paso anterior y no se veía por dónde empezar
+  if(antes!==k){const P=$('.panes');if(P)P.scrollTop=0;}
+  if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
 function initChrome(){
   $$('.steps button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();
