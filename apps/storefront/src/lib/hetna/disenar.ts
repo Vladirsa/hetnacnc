@@ -212,6 +212,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     imagen: "/img/partir-3d/esfera-piezas.webp",
   },
   {
+    slug: "stl-a-bloques",
+    nombre: "De STL a bloques para armar",
+    texto: "Tu modelo o tu foto convertidos en bloques que se imprimen y se arman, con instructivo.",
+    icono: "partir",
+    acceso: "gratis",
+    titulo: "Convertir STL en bloques para armar e imprimir en 3D, gratis",
+    descripcion:
+      "Sube un STL, OBJ o STEP, o una foto, y sale convertido en bloques para armar. Eliges el tamaño del bloque (8 mm estándar, 12, 16, 20 o el que quieras), la unión (botones a presión, espiga, pernos, imanes o para pegar) y los colores. Descargas las camas acomodadas por color, un STL por tipo de bloque, la prueba de ajuste y el instructivo capa por capa.",
+    meta: "Convierte gratis tu STL o tu foto en bloques para armar que se imprimen en 3D: elige tamaño, unión y colores. Camas listas e instructivo.",
+  },
+  {
     slug: "moldes-3d",
     nombre: "Generador de moldes 3D",
     texto: "Tu pieza en un molde para resina, yeso, concreto, jabón o silicona, listo para imprimir.",
@@ -235,12 +246,12 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "modelos-3d",
     nombre: "Modelos 3D a tu medida",
-    texto: "43 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.",
+    texto: "Más de 100 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.",
     icono: "partir",
     acceso: "gratis",
     titulo: "Modelos 3D paramétricos para imprimir gratis",
     descripcion:
-      "Elige uno de 43 modelos para impresión 3D (caja para Arduino, ESP32 o Raspberry, bisagra, buje con brida, eje para carrete de filamento, organizador de llaves Allen, pasacables, sujetador de mesa CNC, guía para espigas, polea en V, rueda, prueba de holguras, contenedor apilable, organizador de fresas, soporte de motor NEMA 17/23, soporte de spindle, chumacera para rodamiento, tapones para PTR y tubo redondo, perilla con tuerca, abrazadera, espaciador, brida, escuadra, charola con divisiones, caja con tapa, canaleta, porta puntas, maceta, ménsula para repisa y más), ajusta sus medidas con deslizadores, míralo en 3D y descarga el STL cerrado, listo para tu impresora. O pide que un taller de HETNA te lo imprima. Sin saber CAD.",
+      "Elige uno de más de 100 modelos para impresión 3D (caja para Arduino, ESP32 o Raspberry, bisagra, buje con brida, eje para carrete de filamento, organizador de llaves Allen, pasacables, sujetador de mesa CNC, guía para espigas, polea en V, rueda, prueba de holguras, contenedor apilable, organizador de fresas, soporte de motor NEMA 17/23, soporte de spindle, chumacera para rodamiento, tapones para PTR y tubo redondo, perilla con tuerca, abrazadera, espaciador, brida, escuadra, charola con divisiones, caja con tapa, canaleta, porta puntas, maceta, ménsula para repisa y más), ajusta sus medidas con deslizadores, míralo en 3D y descarga el STL cerrado, listo para tu impresora. O pide que un taller de HETNA te lo imprima. Sin saber CAD.",
     meta: "Modelos 3D paramétricos gratis: ajusta las medidas de organizadores, soportes NEMA, abrazaderas, cajas y macetas y descarga el STL listo para imprimir.",
   },
   {
@@ -767,6 +778,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Piezas para mascotas para impresión 3D con su nombre: base para plato, pala de croquetas, porta bolsas, perchero, casita y más. STL gratis.",
   },
   {
+    slug: "trofeos-3d",
+    nombre: "Trofeos y medalleros para imprimir en 3D",
+    texto: "Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte, con el nombre de quien gana.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Trofeos, medalleros y cajas para medallas en 3D: STL gratis con nombre",
+    descripcion:
+      "Ocho modelos a tu medida: copa con asas, copa en espiral, trofeo de primer, segundo o tercer lugar, trofeo de estrella, medalla que gira, medallero de pared con ganchos, caja redonda para medalla y soporte de mesa. A todos les pones un nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Trofeos y medalleros para impresión 3D con nombre: copa, espiral, primer lugar, estrella, medalla que gira, caja y soporte. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -922,6 +944,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "armazones-lentes", corto: "Armazones de lentes" },
       { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
       { slug: "mascotas-3d", corto: "Mascotas" },
+      { slug: "trofeos-3d", corto: "Trofeos y medallas" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -929,6 +952,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "ferulas-3d", corto: "Férulas" },
       { slug: "patrones-3d", corto: "Patrones paramétricos" },
       { slug: "partir-3d", corto: "Partir modelo" },
+      { slug: "stl-a-bloques", corto: "STL a bloques" },
       { slug: "moldes-3d", corto: "Moldes" },
     ],
   },
@@ -1047,8 +1071,8 @@ export const MODULOS_3D: Modulo[] = [
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
-  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
-  { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
+  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 
 export const MODULOS: Record<Estudio, Modulo[]> = { "3d": MODULOS_3D, "2d": MODULOS_2D }

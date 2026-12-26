@@ -101,6 +101,8 @@ export function firme(c: Ctx, f: P[][]): P[][] {
   const r = c.m.minimo * 0.51
   return desplazarC(desplazarC(desplazarC(desplazarC(f, r), -2 * r), r), 0).filter((p) => Math.abs(area(p)) > c.m.minimo ** 2)
 }
+/** Una figura grabada tal cual; calada, sin rendijas y sin islas sueltas (se quedan sus huecos llenos). */
+export const figuraFirme = (c: Ctx, f: P[][]): P[][] => (c.m.calado ? firme(c, exteriores(f)) : f)
 /** En la vista, las primeras piezas de una serie puestas en la pared, en renglones. */
 export const enPared = (i: number, n: number, W: number, H: number, sep = Math.min(W, H) * 0.25): Lugar[] => {
   const cols = Math.ceil(Math.sqrt((Math.min(n, 12) * H * 1.5) / W)), k = Math.min(n, 12)

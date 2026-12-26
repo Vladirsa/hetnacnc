@@ -33,15 +33,19 @@ import { EN_MIS_MATERIALES, REGLAS_MIS_MATERIALES } from "./en-mis-materiales"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
 import { EN_OFERTAS } from "./en-ofertas"
+import { EN_BLOQUES, REGLAS_BLOQUES } from "./en-bloques"
 import { EN_MASCOTAS } from "./en-mascotas"
+import { EN_TROFEOS } from "./en-trofeos"
 import { EN_LENTES_COCINA, REGLAS_LENTES_COCINA } from "./en-lentes-cocina"
 import { EN_CELULAR_DRON, REGLAS_CELULAR_DRON } from "./en-celular-dron"
 import { EN_DISENOS2D, REGLAS_DISENOS2D } from "./en-disenos2d"
 import { EN_DISENOS2D_AVISOS } from "./en-disenos2d-avisos"
 
 export const EN: Record<string, string> = {
+  ...EN_BLOQUES,
   ...EN_ASISTENTE,
   ...EN_MASCOTAS,
+  ...EN_TROFEOS,
   ...EN_LENTES_COCINA,
   ...EN_DISENOS2D,
   ...EN_DISENOS2D_AVISOS,
@@ -75,4 +79,4 @@ export const EN: Record<string, string> = {
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D, ...REGLAS_ASISTENTE]
+export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D, ...REGLAS_BLOQUES, ...REGLAS_ASISTENTE]

@@ -42,7 +42,7 @@ export const EN_R21_B: Record<string, string> = {
   "Árbol de mesa que se imprime en una sola pieza.": "Tabletop tree printed in one piece.",
   "Casita para vela LED": "House for an LED candle",
   "Con ventanas caladas para que salga la luz.": "With cut-out windows to let the light through.",
-  "Más de 40 modelos para imprimir en 3D que ajustas con deslizadores: cajas para electrónica, soportes de motor, organizadores, macetas y más. Ves el modelo en 3D y descargas el STL, sin saber CAD.": "Over 40 models to 3D print that you adjust with sliders: electronics boxes, motor mounts, organizers, planters and more. See the model in 3D and download the STL, no CAD needed.",
+  "Más de 100 modelos para imprimir en 3D que ajustas con deslizadores: cajas para electrónica, soportes de motor, organizadores, macetas y más. Ves el modelo en 3D y descargas el STL, sin saber CAD.": "Over 100 models to 3D print that you adjust with sliders: electronics boxes, motor mounts, organizers, planters and more. See the model in 3D and download the STL, no CAD needed.",
   "Elige un modelo del catálogo": "Choose a model from the catalog",
   "Ajusta sus medidas": "Adjust its sizes",
   "Caja para Arduino o ESP32": "Box for Arduino or ESP32",

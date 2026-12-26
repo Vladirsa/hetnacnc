@@ -809,6 +809,7 @@ export const GUIAS: Guia[] = [
     ],
     enlaces: [
       { href: "/disenar/partir-3d", texto: "Partir modelo 3D", detalle: "Para piezas más grandes que la cama" },
+      { href: "/disenar/stl-a-bloques", texto: "De STL a bloques para armar", detalle: "Tu modelo o tu foto en bloques, con instructivo" },
       { href: "/disenar/moldes-3d", texto: "Generador de moldes", detalle: "De tu STL a molde para resina o silicona" },
       { href: "/disenar/modelos-3d", texto: "Modelos 3D a tu medida", detalle: "Gratis, listos para imprimir" },
       { href: "/cotizar/impresion-3d", texto: "Precio de impresión 3D", detalle: "Propuestas de talleres" },

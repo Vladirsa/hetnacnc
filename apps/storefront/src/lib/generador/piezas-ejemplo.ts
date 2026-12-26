@@ -56,6 +56,23 @@ export function jarronDeEjemplo(): Malla {
   )
 }
 
+/** Corazón inflado de 80 mm, de pie sobre su punta recortada: para probar los bloques. */
+export function corazonDeEjemplo(): Malla {
+  // esfera deformada: el contorno es la curva del corazón y se adelgaza hacia la orilla
+  const N = 72, M = 24, tris: number[] = []
+  const p = (i: number, j: number) => {
+    const t = (2 * Math.PI * i) / N, f = (Math.PI * j) / M, r = Math.sin(f), y = 15 * Math.cos(f)
+    const cx = 16 * Math.sin(t) ** 3, cz = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [cx * r * 2.5, y, Math.max(-36, cz * r * 2.5)]
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const a = p(i, j), b = p((i + 1) % N, j), c = p((i + 1) % N, j + 1), d = p(i, j + 1)
+    if (j) tris.push(...a, ...b, ...c)
+    if (j < M - 1) tris.push(...a, ...c, ...d)
+  }
+  return { tris, avisos: [] }
+}
+
 export function archivoSTL(nombre: string, m: Malla): File {
   return new File([mallaSTL(m)], nombre, { type: "model/stl" })
 }
