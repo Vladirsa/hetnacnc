@@ -165,6 +165,7 @@ dl.kv dd{margin:0;font:500 12.5px/1.5 var(--f-mono);text-align:right;font-varian
 .busy .bar{height:6px;border-radius:9px;background:var(--panel-2);overflow:hidden}
 .busy .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
 .busy span{font-size:13px;color:var(--ink-2)}
+.busy #busyCancel{align-self:flex-end;padding:6px 14px;font-size:13px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:9px;font-weight:600;z-index:20;box-shadow:var(--shadow)}
 /* report */
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -358,7 +359,40 @@ label.c input{width:17px;height:17px}
 @media (min-width:1241px){body.embed .report{margin-bottom:62px}}
 @media (min-width:640px) and (max-width:1240px){body.embed .report{padding-bottom:68px}}
 @media (max-width:1240px){.icob.lay{display:none}.topbar{margin-top:10px}.steps button{font-size:10.5px;letter-spacing:0;white-space:nowrap}}
-@media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd{display:none}.simbar .goline{font-size:0}.simbar .goline input{font-size:12px;width:54px}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
+@media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd,.simbar #simCal{display:none}.simbar .goline{font-size:0}.simbar .goline input{font-size:12px;width:54px}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
+/* Celular: la barra de simulación va en dos renglones. Antes la barra para recorrer el corte medía 60 px, el tiempo salía
+   cortado y no había botón para ir al final. Arriba, la barra de recorrido a todo lo ancho; abajo, los botones y el tiempo. */
+@media (max-width:560px){.simbar{flex-wrap:wrap;row-gap:2px;padding:8px 12px}.simbar input[type=range]{order:-1;flex:1 0 100%;margin:10px 2px 8px}.simbar #simEnd{display:grid}.simbar .goline{display:none}.simbar .time{margin-left:auto}}
+/* Con el dedo: los botones de vista eran de 26 px de alto */
+@media (max-width:860px){.vt button{padding:10px 11px}}
+/* Los rótulos de los pasos nunca se parten en dos renglones («G-» / «code») */
+.steps button{white-space:nowrap}
+/* ---- Montar la pieza ---- */
+.montar{display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:4;flex-direction:column;gap:8px;padding:10px 14px;border:1px solid var(--edge);border-radius:16px;background:color-mix(in srgb,var(--panel) 96%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.22)}
+body.montando .montar{display:flex}
+body.montando #viewToggles,body.montando .simbar,body.montando .legend,body.montando .dro{display:none}
+.mtrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mtrow .btn{min-height:36px}
+.mtrow .btn.on{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent-hi)}
+.mtrow .btn.sug{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.mtrow label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)}
+.mtrow input{width:84px;min-height:36px;padding:6px 8px;border:1px solid var(--edge);border-radius:9px;background:var(--field);color:var(--ink);font:500 13px var(--f-mono);text-align:right}
+.mtrow .mtgira{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2)}
+.mtrow .mtgira input{width:60px}
+.mtrow .mtgira .btn{padding:6px 12px}
+.mtrow .mtu{font-size:12.5px;color:var(--ink-3)}
+.mtrow .sp{flex:1}
+.mthint{margin:0;font-size:13px;color:var(--ink-2)}
+.mthint.warn{color:var(--warn)}
+#mt_undo,#mt_redo{font-size:18px;padding:4px 11px}
+.bmontar.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent-hi)}
+.eligecara canvas{cursor:crosshair}
+.soltar{display:none;position:fixed;inset:12px;z-index:60;border:3px dashed var(--accent);border-radius:20px;background:color-mix(in srgb,var(--bg) 82%,transparent);flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+.soltar b{font-size:24px}
+body.soltando .soltar{display:flex}
+@media (min-width:1241px){.montar{left:calc(var(--L) + 14px);right:calc(var(--R) + 14px);bottom:14px}}
+@media (min-width:861px) and (max-width:1240px){.view{position:sticky;top:10px;align-self:start;height:calc(100vh - 100px);min-height:420px}}
+@media (max-width:860px){body.montando .view{height:88vh}.montar{left:6px;right:6px;bottom:6px;padding:9px 10px;gap:7px}.mtrow{gap:6px}.mtrow input{width:66px}.mtrow label{flex-direction:column;align-items:flex-start;gap:2px;font-size:11.5px}.mtrow .mtu,.mtrow .sp{display:none}.mtrow #mt_junto{align-self:flex-end;padding:6px 8px;font-size:12px}#mt_calc{flex:1 1 100%;justify-content:center}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* coordenadas: casi opacas y encima de todo, para que la pieza o el porta de atrás no las tapen */
 .hud.dro{z-index:4;background:color-mix(in srgb,var(--panel) 97%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -382,6 +416,7 @@ label.c input{width:17px;height:17px}
 @media (min-width:1241px){.dro{bottom:122px;max-width:min(560px,calc(100% - var(--L) - var(--R) - 40px))}}
 @media (max-width:1240px){.dro{bottom:120px}}
 @media (max-width:860px){.dro{bottom:84px}.dro .ttl,.dro .gl{display:none}.dro table{font-size:12px}}
+@media (max-width:560px){.dro{bottom:102px}} /* la barra de simulación de dos renglones es más alta */
 </style>
 
 <div id="app">
@@ -933,6 +968,7 @@ label.c input{width:17px;height:17px}
       <button type="button" class="drobtn" id="droBtn" aria-expanded="true" title="Ocultar coordenadas" aria-label="Ocultar coordenadas">✕</button>
     </div>
     <div class="hud viewtools">
+      <div class="vt"><button type="button" id="btnMontar" class="bmontar" aria-pressed="false" title="Acomodar, girar y darle medida a la pieza">Montar pieza</button></div>
       <div class="vt" id="viewToggles">
         <button data-v="part" class="on">Pieza</button>
         <button data-v="stock" class="on">Bruto</button>
@@ -957,16 +993,37 @@ label.c input{width:17px;height:17px}
       <span data-cmp hidden><i style="background:#2e61f2"></i>Sobra material</span>
       <span data-cmp hidden><i style="background:#ed2e29"></i>Cortó de más</span>
     </div>
+    <!-- Montar la pieza: ocupa el lugar de la simulación mientras se acomoda -->
+    <div class="montar" id="montar" role="toolbar" aria-label="Montar la pieza">
+      <p class="mthint" id="mt_hint" role="status"></p>
+      <div class="mtrow">
+        <button class="btn sm" id="mt_open" title="Abrir un archivo STL, OBJ, STEP o IGES">Abrir archivo</button>
+        <button class="btn sm" id="mt_auto" title="Apoya la cara plana más grande y alinea el largo">Acomodar sola</button>
+        <button class="btn sm" id="mt_cara" title="Toca una cara de la pieza para apoyarla">Apoyar cara</button>
+        <span class="mtgira"><span>Girar</span><input id="mt_ang" type="number" step="5" value="90" aria-label="Grados que gira"><span>°</span>
+          <button class="btn sm" data-gira="x">X</button><button class="btn sm" data-gira="y">Y</button><button class="btn sm" data-gira="z">Z</button></span>
+        <button class="btn sm" id="mt_undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button class="btn sm" id="mt_redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
+      </div>
+      <div class="mtrow">
+        <label>Largo X<input id="mt_x" type="number" step="1" min="0.1" inputmode="decimal"></label>
+        <label>Ancho Y<input id="mt_y" type="number" step="1" min="0.1" inputmode="decimal"></label>
+        <label>Alto Z<input id="mt_z" type="number" step="1" min="0.1" inputmode="decimal"></label><span class="mtu">mm</span>
+        <button class="btn sm" id="mt_junto" aria-pressed="true" title="Con proporción fija, al cambiar una medida cambian las tres"></button>
+        <span class="sp"></span><button class="btn sm primary" id="mt_calc">Calcular trayectoria</button>
+      </div>
+    </div>
+    <div class="soltar" aria-hidden="true"><b>Suelta tu archivo aquí</b><span>STL, OBJ, STEP o IGES</span></div>
     <div class="simbar">
       <button class="ib" id="simReset" aria-label="Reiniciar simulación"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
       <button class="ib play" id="simPlay" aria-label="Reproducir"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2l10 6-10 6z"/></svg></button>
       <button class="ib" id="simEnd" aria-label="Ir al final"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
       <input type="range" id="simScrub" min="0" max="1000" value="0" aria-label="Posición de la simulación">
       <select id="simSpeed" aria-label="Velocidad"><option value="5">×5</option><option value="20">×20</option><option value="60" selected>×60</option><option value="200">×200</option><option value="600">×600</option></select>
+      <select id="simCal" aria-label="Calidad del material simulado" title="Qué tan fino se dibuja el material que va quedando. «Máxima» enseña las crestas entre pasadas; si tu equipo se pone lento, baja a «Rápida»."><option value="rapida">Rápida</option><option value="alta">Alta</option><option value="maxima">Máxima</option></select>
       <label class="goline" title="Escribe el número de línea donde se detuvo el programa y la simulación salta a ese punto">Línea<input id="simLine" inputmode="numeric" autocomplete="off" aria-label="Ir a la línea del programa"></label>
       <span class="time" id="simTime">0:00 / 0:00</span>
     </div>
-    <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div></div></div>
+    <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div><button type="button" class="btn" id="busyCancel" hidden>Cancelar</button></div></div>
   </main>
 
   <section class="report">
@@ -982,12 +1039,13 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r11"></script>
-<script src="lab-02-estrategias.js?v=r26"></script>
-<script src="lab-04-escena.js?v=r27"></script>
-<script src="lab-05-interfaz.js?v=r28"></script>
-<script src="lab-06-bibliotecas.js?v=r17"></script>
-<script src="lab-07-proyectos.js?v=r5"></script>
+<script src="lab-01-motor.js?v=r12"></script>
+<script src="lab-02-estrategias.js?v=r28"></script>
+<script src="lab-04-escena.js?v=r30"></script>
+<script src="lab-05-interfaz.js?v=r31"></script>
+<script src="lab-08-montar.js?v=r1"></script>
+<script src="lab-06-bibliotecas.js?v=r18"></script>
+<script src="lab-07-proyectos.js?v=r6"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */
 (function(){

@@ -10,7 +10,7 @@ import { JsonLd } from "@/components/hetna/JsonLd"
 import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { CATEGORIAS, MODELOS, modeloPorId, type Modelo3D } from "@/lib/generador/modelos3d"
+import { CATEGORIAS, MODELOS, consejoImpresion, modeloPorId, type Modelo3D } from "@/lib/generador/modelos3d"
 import { migas } from "@/lib/hetna/schema"
 
 // Una página por modelo 3D paramétrico (25 nov 2026): cada uno es una entrada
@@ -95,8 +95,7 @@ export default async function PaginaModelo3D({ params }: Props) {
             ))}
           </ul>
           <p className="m-0 mt-3 text-[14px] leading-relaxed">
-            <TS>El STL sale cerrado y apoyado en la cama, sin errores de malla. Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y
-            30% de relleno. Descargarlo es gratis.</TS>
+            <TS>El STL sale cerrado y apoyado en la cama, sin errores de malla. Descargarlo es gratis.</TS> <TS>{consejoImpresion(m)}</TS>
           </p>
           <p className="m-0 mt-1.5 text-[14px]">
             <LocalizedClientLink href="/cnc/impresion-3d" className="font-semibold text-[#FF8A47] hover:text-white">

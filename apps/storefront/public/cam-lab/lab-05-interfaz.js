@@ -54,7 +54,10 @@ function renderRotTest(){
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
 /* Velocidad y aceleración de la máquina del usuario: se guardan en su navegador (son de su máquina, no del proyecto). */
 function syncDinUI(){const d=S.din||(S.din=dinLeer());for(const k of ['vxy','vz','va','axy','az','aa','tol'])$('#d_'+k).value=d[k];$('#d_k').value=+d.k.toFixed(3);$('#d_cv').value=d.cv?'1':'0';
-  const js=S.jobStats;$('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:''):'Calcula una trayectoria para ver el tiempo.';}
+  const js=S.jobStats;const mil=v=>Math.round(v).toLocaleString('es-MX');
+  $('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:'')
+    +(js.rotPide>0?` Giro: en ${mil(js.rotPide)} tramos el programa pide hasta ${mil(js.rotMax)} °/min y el eje giratorio que tienes capturado da ${mil(js.rotTope)} °/min; ahí tu control lo frena solo y el tiempo de arriba ya lo cuenta. Si tu eje da más, escríbelo arriba.`:'')
+    +(js.rot&&js.rotPedido>GIRO_PEDIDO?` El programa aprovecha tu eje giratorio: pide hasta ${mil(js.rotPedido)} °/min.`:''):'Calcula una trayectoria para ver el tiempo.';}
 function initDinUI(){
   const cambio=()=>{dinGuardar(S.din);refreshPostIfAny();syncDinUI();};
   for(const k of ['vxy','vz','va','axy','az','aa','tol','k'])$('#d_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)&&v>0)S.din[k]=v;dinGuardar(S.din);S.din=dinLeer();cambio();});
@@ -201,7 +204,7 @@ async function packJob(clase,descargar){
   const tls=[tool()],ix=new Map([[tool().id,0]]);
   for(const q of mv)if(q.tid!==undefined&&!ix.has(q.tid)&&tls.length<8){ix.set(q.tid,tls.length);tls.push(toolById(q.tid));}
   const soloFresa=clase==='gcode'&&parteG&&ix.has(parteG)?ix.get(parteG):undefined;
-  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:m,tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
+  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:{...m,rotVel:giroDelPrograma()},tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
   const P=new Float32Array(n*3),A=new Float64Array(n*rot),T=new Uint8Array(n);
   for(let i=0;i<n;i++){const q=mv[i];P[i*3]=q.p[0];P[i*3+1]=q.p[1];P[i*3+2]=q.p[2];for(let k=0;k<rot;k++)A[i*rot+k]=q.ang[k];T[i]=(q.t==='R'?0:q.t==='P'?1:2)|(q.kfail?4:0)|((ix.get(q.tid)||0)<<3);}
   const raw=new Blob([new Uint32Array([head.length]),head,P,A,T]);
@@ -329,7 +332,13 @@ function initChrome(){
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
-  $('#simEnd').addEventListener('click',async()=>{if(!S.moves)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;while(!advanceCut(pose.i,pose.f,20000)&&guard++<5000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}setBusy(null);});
+  // «Cancelar» en el letrero de cálculo: la estrategia se corta en su siguiente pausa (décimas de segundo)
+  $('#busyCancel').addEventListener('click',()=>{if(!S.cancelable)return;S.cancelar=true;$('#busyText').textContent='Cancelando…';});
+  $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
+    SIM.alFinal=true; // mientras llega al final la pantalla se redibuja unas cuantas veces por segundo: el tiempo se va en cortar, no en dibujar
+    try{while(!advanceCut(pose.i,pose.f,240)&&guard++<20000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}}finally{SIM.alFinal=false;setBusy(null);}});
+  // calidad del material simulado: se guarda en este navegador
+  {const sq=$('#simCal');if(sq){sq.value=SIMQ.q;sq.addEventListener('change',()=>{simCalidad(sq.value);sq.blur();});}}
   // «Ir a la línea»: el número que marca el control o el editor de texto cuando el programa se detiene
   const gl=$('#simLine');const irLinea=()=>{const v=parseInt(String(gl.value).replace(/[^0-9]/g,''),10);if(!v)return;gl.classList.toggle('bad',!gotoLine(v));};
   gl.addEventListener('change',irLinea);gl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();irLinea();gl.blur();}});
@@ -341,12 +350,11 @@ function initChrome(){
   $('#simSpeed').addEventListener('change',e=>SIM.mult=+e.target.value);
   // archivos
   const fi=$('#fileIn'),drop=$('#drop');fi.addEventListener('change',()=>{if(fi.files[0])loadFile(fi.files[0]);fi.value='';});
-  const view=$('.view');
-  [drop,view].forEach(el=>{el.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});el.addEventListener('dragleave',()=>drop.classList.remove('over'));el.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)loadFile(f);});});
+  drop.addEventListener('dragover',()=>drop.classList.add('over'));['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over'))); // el archivo lo recibe initMontar, en toda la pantalla
   $('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-sample]');if(b)loadSample(b.dataset.sample);});
-  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.rot==='reset')S.rotSeq=[];else S.rotSeq.push(b.dataset.rot);S.partDirty=true;reprep();}));
-  $('#p_units').addEventListener('change',e=>{S.units=+e.target.value;S.partDirty=true;reprep();});
-  $('#p_scale').addEventListener('change',e=>{S.scale=Math.max(0.01,+e.target.value||1);S.partDirty=true;reprep();});
+  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>montarCambio(()=>{if(b.dataset.rot==='reset'){S.rotSeq=[];S.scale=1;S.scl=[1,1,1];}else ponGiro(b.dataset.rot);})));
+  $('#p_units').addEventListener('change',e=>{const v=+e.target.value;montarCambio(()=>{S.units=v;});});
+  $('#p_scale').addEventListener('change',e=>{const v=Math.max(0.001,+e.target.value||1);montarCambio(()=>{S.scale=v;});});
 }
 async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML=''; // las coordenadas de la trayectoria anterior ya no valen
 renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
@@ -381,6 +389,7 @@ async function loadFile(file,pre){
         if(!HETNA_ON)throw new Error('No se pudo convertir el archivo en este navegador ('+e.message+'). Exporta la pieza como STL.');
         setBusy('Convirtiendo en el servidor…',0.1);pos=await convertOnServer(file);}
     }
+    else if(['dxf','svg','dwg','ai','pdf'].includes(ext))throw new Error('Ese archivo es un dibujo plano, no una pieza 3D. Ábrelo en «Diseñar» y de ahí mándalo a maquinar.');
     else throw new Error('Formato no soportado. Usa STL, OBJ o STEP.');
     if(!pos||pos.length<9)throw new Error('El archivo no contiene triángulos.');
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
@@ -389,7 +398,11 @@ async function loadFile(file,pre){
     const sz=[0,1,2].map(c=>{let a=Infinity,b=-Infinity;for(let i=c;i<pos.length;i+=3){if(pos[i]<a)a=pos[i];if(pos[i]>b)b=pos[i];}return b-a;});
     if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
-    setBusy(null);await compute();
+    setBusy(null);montarNueva();
+    // si la orientación ya se eligió en «Nuevo trabajo» se calcula de una vez; si no, primero se revisa cómo quedó montada
+    if(pre){await compute();return;}
+    markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';renderIssues([{sev:'info',title:'Pieza lista para montar',cause:'Revisa cómo quedó apoyada y su medida en la barra de abajo. Después pulsa Calcular trayectoria.',fix:''}]);
+    montarAbrio();
   }catch(e){console.error(e);setBusy(null);S.busy=false;renderIssues([{sev:'err',title:'No se pudo abrir el archivo',cause:e.message,fix:''}]);toast('No se pudo abrir el archivo');}
 }
 async function loadSample(k){
@@ -397,7 +410,7 @@ async function loadSample(k){
   $('#stk_margin').value=sm.margin??3;
   applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));
-  S.M=null;await compute();
+  S.M=null;montarNueva();montarModo(false);await compute();montarPinta();
 }
 
 /* ---------------- Pedido a la tienda ---------------- */
@@ -589,7 +602,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  initPlantillas();initMisPlantillas();initPartes();
+  initPlantillas();initMisPlantillas();initPartes();initMontar();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}

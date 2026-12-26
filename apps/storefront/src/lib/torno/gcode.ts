@@ -70,8 +70,8 @@ export interface ParametrosRpm {
 export type OrigenPunto = "mandril" | "contrapunto";
 /** Eje lineal que recorre el largo de la pieza (el eje A gira sobre él). */
 export type EjeLargo = "X" | "Y";
-import { CONTROLES_TORNO, controlTornoDe, type ControlTorno, type ModoAvance } from "./controles";
-export { CONTROLES_TORNO, controlTornoDe, type ControlTorno, type ModoAvance };
+import { CONTROLES_TORNO, RITMOS, controlTornoDe, type ControlTorno, type ModoAvance, type RitmoTorno } from "./controles";
+export { CONTROLES_TORNO, RITMOS, controlTornoDe, type ControlTorno, type ModoAvance, type RitmoTorno };
 export interface EntradaGCode {
   segmentos: Segmento[];
   material: string;
@@ -92,6 +92,23 @@ export interface EntradaGCode {
   numPasadasDesbaste?: number;
   /** Estrías y espiral, que se cortan después del acabado */
   tallados?: Tallados;
+  /** Cuánto material se quita por pasada y por vuelta al escuadrar y desbastar. Sin dato: «cuidadoso», el de siempre. */
+  ritmo?: RitmoTorno;
+  /**
+   * Cómo se desbasta. «techo» (el de siempre): todas las pasadas recorren la pieza entera, bajando en proporción.
+   * «niveles»: se baja por capas y cada capa sólo recorre los tramos donde todavía falta quitar material.
+   */
+  desbaste?: "techo" | "niveles";
+  /**
+   * Giro automático: las RPM capturadas valen para lo más grueso de cada etapa; donde la pieza es más delgada gira más
+   * rápido, de modo que la superficie pasa bajo la fresa a la misma velocidad. Nunca gira más lento que con RPM fijas.
+   */
+  giro?: GiroAutomatico;
+}
+
+export interface GiroAutomatico {
+  /** lo más que se le pide al eje A, en vueltas por minuto de la pieza */
+  rpmTope: number;
 }
 
 export interface ResultadoGCode {
@@ -103,6 +120,10 @@ export interface ResultadoGCode {
   minutosEstimados: number;
   /** Avisos para el usuario (datos que no cuadran, cosas por revisar) */
   avisos: string[];
+  /** En qué se va el tiempo de corte: minutos de cada etapa */
+  minutosPorEtapa: { cilindrado: number; desbaste: number; acabado: number; tallados: number };
+  /** Lo más que se le pide girar a la pieza en cada etapa (rpm) */
+  rpmPico: { cilindrado: number; desbaste: number; acabado: number };
 }
 
 // ── Límites de lo que acepta el generador ──────────────────────────────
@@ -217,6 +238,15 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
     ? Math.min(LIMITES.maxPasadasDesbaste, Math.max(1, Math.round(num(b.numPasadasDesbaste))))
     : undefined;
 
+  const ritmo: RitmoTorno | undefined = typeof b.ritmo === "string" && b.ritmo in RITMOS ? (b.ritmo as RitmoTorno) : undefined;
+  const desbaste = b.desbaste === "niveles" ? ("niveles" as const) : undefined;
+  let giro: GiroAutomatico | undefined;
+  if (b.giro && typeof b.giro === "object") {
+    const tope = num(b.giro.rpmTope);
+    if (!Number.isFinite(tope) || tope < rMin || tope > rMaxRpm) return { ok: false, error: `El giro máximo de la pieza debe estar entre ${rMin} y ${rMaxRpm} RPM.` };
+    giro = { rpmTope: tope };
+  }
+
   const largoPieza = Math.max(...segmentos.map((x) => x.finY));
   const t = (b.tallados ?? {}) as Record<string, any>;
   const tallados: Tallados = {};
@@ -314,7 +344,7 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
 
   return {
     ok: true,
-    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, control, ...(radioMach3 ? { radioMach3 } : {}), numPasadasDesbaste, tallados },
+    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, control, ...(radioMach3 ? { radioMach3 } : {}), numPasadasDesbaste, tallados, ...(ritmo ? { ritmo } : {}), ...(desbaste ? { desbaste } : {}), ...(giro ? { giro } : {}) },
   };
 }
 
@@ -455,75 +485,142 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   let aAcum = 0; // ángulo A acumulado dentro de la pasada
   let minutos = 0;
 
+  type Etapa = "cilindrado" | "desbaste" | "acabado";
+  const giroAuto = entrada.giro ?? null;
+  const porNiveles = entrada.desbaste === "niveles";
+  const ritmo = RITMOS[entrada.ritmo ?? "cuidadoso"];
+  const minEtapa = { cilindrado: 0, desbaste: 0, acabado: 0 };
+  const rpmPico = { cilindrado: 0, desbaste: 0, acabado: 0 };
+  /**
+   * RPM de la pieza en un tramo. Fijas (las que capturó el usuario) o, con giro automático, esas mismas RPM en lo más
+   * grueso de la etapa (la esquina del bloque al escuadrar, el radio máximo después) y más donde el material que se
+   * corta queda a menos radio: la superficie pasa bajo la fresa a la misma velocidad que en lo grueso. Hasta el tope.
+   */
+  const rGrueso: Record<Etapa, number> = { cilindrado: Math.max(rEsquina, rMax), desbaste: rMax, acabado: rMax };
+  const rpmDe = (fijas: number, etapa: Etapa, rFuera: number): number =>
+    giroAuto ? Math.min(giroAuto.rpmTope, fijas * Math.max(1, rGrueso[etapa] / Math.max(rFuera, 1))) : fijas;
+  const enPieza = (y: number) => Math.min(Math.max(y, 0), largo);
+
   /**
    * Una pasada en espiral. radioFn(y) da el radio de corte en cada Y.
    * lead = cuánto avanza Y por cada vuelta completa de la pieza (mm/vuelta).
+   * rFuera(y) = hasta qué radio llega el material que se va a quitar (para el giro automático).
+   * tramos = de dónde a dónde se corta; entre un tramo y el siguiente la fresa salta por arriba.
+   * acercar(y) = radio hasta el que se puede bajar en rápido antes de hundir (sin dato, se hunde desde el retiro).
    */
   function pasadaEspiral(
     titulo: string,
-    rpmPieza: number,
+    etapa: Etapa,
+    rpmFijas: number,
     lead: number,
     radioFn: (y: number) => number,
-    yIni: number,
-    yFin: number,
-    paso: number | null = null
+    rFuera: (y: number) => number,
+    tramos: [number, number][],
+    paso: number | null = null,
+    acercar: ((y: number) => number) | null = null
   ) {
     lines.push(`(--- ${titulo} ---)`);
     lines.push(`G0 Z${zSeguro.toFixed(3)}`);
-    lines.push(`G0 ${L}${yIni.toFixed(3)}`);
+    lines.push(`G0 ${L}${tramos[0][0].toFixed(3)}`);
     lines.push("G92 A0 (contador del eje A a cero, sin girar)");
     aAcum = 0;
-    let zPrev = radioFn(Math.max(0, yIni));
-    lines.push(`G1 Z${zPrev.toFixed(3)} F250 (hundir)`);
-    minutos += Math.abs(zSeguro - zPrev) / 250; // la bajada también tarda: sin contarla el tiempo salía ~8 % corto
-    if (g93) lines.push("G93 (avance en tiempo inverso)");
+    let zArriba = zSeguro; // dónde está la punta antes de hundir
+    tramos.forEach(([ya, yb], q) => {
+      if (q > 0) {
+        lines.push(`G0 Z${zSalto.toFixed(3)} (saltar el tramo que ya quedo a su medida)`);
+        lines.push(`G0 ${L}${ya.toFixed(3)}`);
+        zArriba = zSalto;
+      }
+      let zPrev = radioFn(enPieza(ya));
+      if (acercar) {
+        // Donde arranca la pasada (el extremo del bloque) cada espiral deja sin tocar una franja angosta, del ancho de un
+        // avance por vuelta, que sigue siendo bloque entero en casi todos los ángulos: ahí sólo se baja en rápido hasta
+        // la esquina del bloque. En los demás arranques la fresa cae sobre lo que ya quedó a su medida.
+        const za = Math.min(zArriba, ya <= yIni + 1e-9 ? rEsquina + 2 : acercar(ya));
+        if (za < zArriba - 0.5 && za > zPrev + 0.5) {
+          lines.push(`G0 Z${za.toFixed(3)} (acercar)`);
+          zArriba = za;
+        }
+      }
+      lines.push(`G1 Z${zPrev.toFixed(3)} F250 (hundir)`);
+      const tHundir = Math.abs(zArriba - zPrev) / 250; // la bajada también tarda: sin contarla el tiempo salía ~8 % corto
+      minutos += tHundir;
+      minEtapa[etapa] += tHundir;
+      if (g93) lines.push("G93 (avance en tiempo inverso)");
 
-    let yPrev = yIni;
-    // con `paso`, puntos parejos; sin él, los nodos del perfil
-    const puntos: number[] = [];
-    if (paso) for (let y = yIni + paso; y < yFin; y += paso) puntos.push(y);
-    else for (const y of nodos) if (y > yIni + 1e-6 && y < yFin - 1e-6) puntos.push(y);
-    puntos.push(yFin);
+      let yPrev = ya;
+      // con `paso`, puntos parejos; sin él, los nodos del perfil
+      const puntos: number[] = [];
+      if (paso) for (let y = ya + paso; y < yb; y += paso) puntos.push(y);
+      else for (const y of nodos) if (y > ya + 1e-6 && y < yb - 1e-6) puntos.push(y);
+      puntos.push(yb);
 
-    for (const y of puntos) {
-      const dy = y - yPrev;
-      if (dy <= 0) continue;
-      const z = radioFn(Math.min(Math.max(y, 0), largo));
-      // tiempo del bloque (min) = vueltas / rpm  ->  F = 1 / tiempo. En una
-      // pared la fresa sube o baja casi sin avanzar: se le da el tiempo que
-      // necesita para no moverse en radio más rápido que su avance, y la pieza
-      // sigue girando a sus rpm mientras tanto.
-      const t = Math.max(dy / lead / rpmPieza, Math.abs(z - zPrev) / avanceRadial);
-      const dA = t * rpmPieza * 360; // grados que gira la pieza en este tramo
-      aAcum += dA;
-      minutos += t;
-      const f = g93 ? (1 / t).toFixed(4) : String(fEquivalente(dy, z - zPrev, dA, t));
-      lines.push(`G1 ${L}${y.toFixed(3)} Z${z.toFixed(3)} A${aAcum.toFixed(2)} F${f}`);
-      yPrev = y;
-      zPrev = z;
-    }
-    if (g93) lines.push("G94");
+      // Junto a una pared (un escalón) la espiral no alcanza a dar la vuelta entera a su profundidad: quedaba una rampa
+      // de material del ancho de un avance por vuelta, pegada al escalón. Con el programa nuevo la pieza da una vuelta
+      // completa sin avanzar antes de subir una pared y después de bajarla, y el anillo queda parejo.
+      let subiendo = false, bajando = false;
+      const vueltaCompleta = (rFueraAqui: number) => {
+        const rpmV = rpmDe(rpmFijas, etapa, rFueraAqui);
+        const tV = 1 / rpmV;
+        aAcum += 360;
+        minutos += tV;
+        minEtapa[etapa] += tV;
+        lines.push(`G1 A${aAcum.toFixed(2)} F${g93 ? (1 / tV).toFixed(4) : String(fEquivalente(0, 0, 360, tV))} (vuelta completa junto al escalon)`);
+      };
+      for (const y of puntos) {
+        const dy = y - yPrev;
+        if (dy <= 0) continue;
+        const z = radioFn(enPieza(y));
+        if (porNiveles) {
+          const pared = Math.abs(z - zPrev) > Math.max(0.3, 4 * dy);
+          if (pared && z > zPrev && !subiendo) vueltaCompleta(Math.max(rFuera(enPieza(yPrev)), zPrev));
+          if (!pared && bajando) vueltaCompleta(Math.max(rFuera(enPieza(yPrev)), zPrev));
+          subiendo = pared && z > zPrev;
+          bajando = pared && z < zPrev;
+        }
+        const rpmPieza = rpmDe(rpmFijas, etapa, Math.max(rFuera(enPieza(yPrev)), rFuera(enPieza(y)), z, zPrev));
+        if (rpmPieza > rpmPico[etapa]) rpmPico[etapa] = rpmPieza;
+        // tiempo del bloque (min) = vueltas / rpm  ->  F = 1 / tiempo. En una
+        // pared la fresa sube o baja casi sin avanzar: se le da el tiempo que
+        // necesita para no moverse en radio más rápido que su avance, y la pieza
+        // sigue girando a sus rpm mientras tanto.
+        const t = Math.max(dy / lead / rpmPieza, Math.abs(z - zPrev) / avanceRadial);
+        const dA = t * rpmPieza * 360; // grados que gira la pieza en este tramo
+        aAcum += dA;
+        minutos += t;
+        minEtapa[etapa] += t;
+        const f = g93 ? (1 / t).toFixed(4) : String(fEquivalente(dy, z - zPrev, dA, t));
+        lines.push(`G1 ${L}${y.toFixed(3)} Z${z.toFixed(3)} A${aAcum.toFixed(2)} F${f}`);
+        yPrev = y;
+        zPrev = z;
+      }
+      if (g93) lines.push("G94");
+    });
     lines.push(`G0 Z${zSeguro.toFixed(3)} (retirar)`);
     lines.push("");
   }
 
   const yIni = -maquina.startOffsetMm;
   const yFin = largo + maquina.endOffsetMm;
-  const profCorte = Math.max(0.5, herramienta.toolDiameterMm * 0.25); // profundidad por pasada
+  const todo: [number, number][] = [[yIni, yFin]];
+  const profTallado = Math.max(0.5, herramienta.toolDiameterMm * 0.25); // los tallados entran siempre con cuidado
+  const profCorte = Math.max(0.5, herramienta.toolDiameterMm * ritmo.prof); // profundidad por pasada
+  // Ya escuadrado, todo el material queda dentro del radio máximo: por ahí arriba se salta de un tramo a otro
+  const zSalto = Math.min(zSeguro, rMax + 3);
 
   // Desbaste: las pasadas que pidió el usuario, pero nunca menos de las que
   // hacen falta para no quitar más de `profCorte` por pasada en lo más hondo.
   const necesarias = Math.ceil((rMax - rMinPerfil) / profCorte);
   const pedidas = entrada.numPasadasDesbaste ?? 3;
   const numPasadasDesbaste = Math.min(LIMITES.maxPasadasDesbaste, Math.max(1, pedidas, necesarias));
-  if (numPasadasDesbaste > pedidas) {
+  if (!porNiveles && numPasadasDesbaste > pedidas) {
     avisos.push(
       `Se usaron ${numPasadasDesbaste - 1} pasadas de desbaste para no quitar más de ${profCorte.toFixed(1)}mm por pasada.`
     );
   }
 
   // Pasos en Y por vuelta (lead): más grueso al desbastar, fino al acabar.
-  const leadDesbaste = herramienta.toolDiameterMm * 0.4;
+  const leadDesbaste = herramienta.toolDiameterMm * ritmo.lead;
   const leadAcabado = Math.max(0.5, herramienta.toolDiameterMm * 0.15);
 
   lines.push("(HETNA TURN STUDIO - Torneado de perfil)");
@@ -538,6 +635,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
         ? `(*** Avance G94 para Mach3 con Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = ${rMach3} mm ***)`
         : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 con Use Radius for Feedrate APAGADO ***)"
   );
+  if (giroAuto) lines.push(`(*** Giro automatico: mas vueltas donde la pieza es mas delgada, hasta ${giroAuto.rpmTope} rpm ***)`);
   lines.push("(*** PRUEBA PRIMERO EN AIRE o con material de descarte ***)");
   lines.push("");
   lines.push("G92.1 (borra cualquier desfase G92 que haya quedado de otro programa)");
@@ -550,9 +648,11 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   let zActual = rEsquina;
   let n = 1;
   while (zActual > rMax) {
+    const zAntes = zActual;
     zActual = Math.max(rMax, zActual - profCorte);
     const zFijo = zActual;
-    pasadaEspiral(`ETAPA 1: Escuadrado pasada ${n}`, rpm.rpmCilindrado, leadDesbaste, () => zFijo, yIni, yFin, PASO_RECTO);
+    // desde la segunda pasada se sabe hasta dónde llega el material (la pasada anterior): se baja en rápido hasta 2 mm antes
+    pasadaEspiral(`ETAPA 1: Escuadrado pasada ${n}`, "cilindrado", rpm.rpmCilindrado, leadDesbaste, () => zFijo, () => zAntes, todo, PASO_RECTO, porNiveles && n > 1 ? () => zAntes + 2 : null);
     n++;
     if (n > 200) {
       avisos.push("Escuadrado cortado a 200 pasadas: revisa el diámetro de fresa.");
@@ -560,24 +660,81 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
     }
   }
 
-  // ETAPA 2: desbaste con techo decreciente hacia el perfil
-  for (let p = 1; p < numPasadasDesbaste; p++) {
-    const factor = p / numPasadasDesbaste;
-    pasadaEspiral(
-      `ETAPA 2: Desbaste ${p}/${numPasadasDesbaste - 1}`,
-      rpm.rpmDesbaste,
-      leadDesbaste,
-      (y) => {
-        const rPerfil = radioPunta(y);
-        return rMax - (rMax - rPerfil) * factor;
-      },
-      yIni,
-      yFin
-    );
-  }
+  if (!porNiveles) {
+    // ETAPA 2: desbaste con techo decreciente hacia el perfil
+    for (let p = 1; p < numPasadasDesbaste; p++) {
+      const factor = p / numPasadasDesbaste;
+      const antes = (p - 1) / numPasadasDesbaste;
+      pasadaEspiral(
+        `ETAPA 2: Desbaste ${p}/${numPasadasDesbaste - 1}`,
+        "desbaste",
+        rpm.rpmDesbaste,
+        leadDesbaste,
+        (y) => {
+          const rPerfil = radioPunta(y);
+          return rMax - (rMax - rPerfil) * factor;
+        },
+        (y) => rMax - (rMax - radioPunta(y)) * antes,
+        todo
+      );
+    }
 
-  // ETAPA 3: acabado, sigue el perfil exacto
-  pasadaEspiral("ETAPA 3: Acabado, perfil exacto", rpm.rpmAcabado, leadAcabado, radioPunta, yIni, yFin);
+    // ETAPA 3: acabado, sigue el perfil exacto
+    const antes = (numPasadasDesbaste - 1) / numPasadasDesbaste;
+    pasadaEspiral("ETAPA 3: Acabado, perfil exacto", "acabado", rpm.rpmAcabado, leadAcabado, radioPunta, (y) => rMax - (rMax - radioPunta(y)) * antes, todo);
+  } else {
+    // ETAPA 2 por niveles: se baja por capas parejas y cada capa sólo recorre los tramos donde todavía hay material
+    // arriba de la medida. Lo que ya quedó a su medida se salta por arriba, en rápido.
+    const sobre = Math.min(0.5, profCorte / 3); // lo que se deja para el acabado
+    const objetivo = (y: number) => radioPunta(y) + sobre;
+    let fondo = Infinity;
+    for (let i = 0; i <= nRej; i++) if (seguro[i] < fondo) fondo = seguro[i];
+    fondo += sobre;
+    // lo más alto que puede estar el material bajo el ancho de la fresa, ya desbastado a su medida
+    const techoBajoFresa = (y: number) => {
+      const i0 = Math.max(0, Math.floor((enPieza(y) - rFresa) / hRej) - 1), i1 = Math.min(nRej, Math.ceil((enPieza(y) + rFresa) / hRej) + 1);
+      let m = 0;
+      for (let i = i0; i <= i1; i++) if (seguro[i] > m) m = seguro[i];
+      return m + sobre;
+    };
+    const capas = rMax - fondo > 1e-6 ? Math.ceil((rMax - fondo) / profCorte - 1e-9) : 0;
+    const bajada = capas ? (rMax - fondo) / capas : 0;
+    const margen = rFresa + 1; // cada tramo empieza y termina un poco antes y después, sobre lo ya cortado
+    const brinco = Math.max(8, herramienta.toolDiameterMm * 3); // huecos más cortos que esto no vale la pena saltarlos
+    for (let k = 1; k <= capas; k++) {
+      const anterior = rMax - (k - 1) * bajada, nivel = k === capas ? fondo : rMax - k * bajada;
+      const tramos: [number, number][] = [];
+      let desde = -1;
+      for (let i = 0; i <= nRej + 1; i++) {
+        const falta = i <= nRej && seguro[i] + sobre < anterior - 1e-4; // aquí todavía hay material arriba de la medida
+        if (falta && desde < 0) desde = i;
+        if (!falta && desde >= 0) {
+          let ya = desde === 0 ? yIni : Math.max(yIni, desde * hRej - margen);
+          if (ya - yIni < brinco) ya = yIni; // tan cerca del arranque no vale la pena (ni es seguro) empezar a medio camino
+          const yb = i - 1 >= nRej ? yFin : Math.min(yFin, (i - 1) * hRej + margen);
+          const ultimo = tramos[tramos.length - 1];
+          if (ultimo && ya - ultimo[1] < brinco) ultimo[1] = yb;
+          else tramos.push([ya, yb]);
+          desde = -1;
+        }
+      }
+      if (!tramos.length) continue;
+      pasadaEspiral(
+        `ETAPA 2: Desbaste nivel ${k}/${capas}`,
+        "desbaste",
+        rpm.rpmDesbaste,
+        leadDesbaste,
+        (y) => Math.max(nivel, objetivo(y)),
+        () => anterior,
+        tramos,
+        null,
+        (y) => Math.max(anterior, techoBajoFresa(y)) + 2
+      );
+    }
+
+    // ETAPA 3: acabado, sigue el perfil exacto y se lleva lo que dejó el desbaste
+    pasadaEspiral("ETAPA 3: Acabado, perfil exacto", "acabado", rpm.rpmAcabado, leadAcabado, radioPunta, (y) => radioPunta(y) + sobre, todo, null, (y) => Math.max(capas ? 0 : rMax, techoBajoFresa(y)) + 2);
+  }
 
   // ETAPA 4 y 5: tallados (estrías y espiral), con la pieza ya en su perfil.
   // El ángulo de cada canal se toma desde donde quedó la pieza al terminar el
@@ -595,7 +752,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
       if (Math.abs(equiv - aActual) > 1e-6) lines.push(`G92 A${equiv.toFixed(3)}`);
       aActual = equiv;
     };
-    const pasadasDe = (prof: number) => Math.max(1, Math.ceil(prof / profCorte));
+    const pasadasDe = (prof: number) => Math.max(1, Math.ceil(prof / profTallado));
     const anchoCanal = (prof: number) => {
       const r = herramienta.toolDiameterMm / 2;
       return prof >= r ? 2 * r : 2 * Math.sqrt(r * r - (r - prof) ** 2);
@@ -810,6 +967,8 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
     radioMaximoMm: rMax,
     minutosEstimados: minutos,
     avisos,
+    minutosPorEtapa: { ...minEtapa, tallados: Math.max(0, minutos - minEtapa.cilindrado - minEtapa.desbaste - minEtapa.acabado) },
+    rpmPico,
   };
 }
 

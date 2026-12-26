@@ -183,3 +183,155 @@ describe("tiempo real del programa del torno", () => {
     expect(floja).toBeGreaterThan(normal * 1.05)
   })
 })
+
+// ---------------- torno más rápido: desbaste por niveles, ritmo y giro automático ----------------
+import { estadoPista, pistaSimulacion } from "./pista"
+
+describe("torno más rápido: mismo cuidado con la pieza, menos tiempo", () => {
+  // un balaustre con partes gruesas y delgadas: ahí es donde el desbaste de siempre pasea la fresa por tramos que ya están a su medida
+  const BALAUSTRE = seg([
+    { tipo: "cilindro", inicioY: 0, finY: 30, radioInicio: 19, radioFin: 19 },
+    { tipo: "cova", inicioY: 30, finY: 70, radioInicio: 19, radioFin: 9 },
+    { tipo: "esfera", inicioY: 70, finY: 110, radioInicio: 10, radioFin: 19 },
+    { tipo: "cono", inicioY: 110, finY: 170, radioInicio: 10, radioFin: 7 },
+    { tipo: "cilindro", inicioY: 170, finY: 200, radioInicio: 18, radioFin: 18 },
+  ])
+  const TODAS: Record<string, Segmento[]> = { ...PIEZAS, balaustre: BALAUSTRE }
+  // Lo que deja sin cortar el programa de siempre en cada pieza: donde la fresa no cabe (junto a un escalón, en una
+  // cintura cerrada) queda material con cualquier programa. El nuevo no puede dejar más que eso.
+  const sobranteDeSiempre = new Map<string, number>()
+  const revisar = (p: ReturnType<typeof preparar>, segmentos: Segmento[], tipo: string, nombre: string, rpmMax: number) => {
+    const largo = segmentos[segmentos.length - 1].finY
+    const r = simular(caso(p.entrada, p.gcode))
+    expect(r.errores).toEqual([])
+    expect(r.cortoDeMas).toBeLessThan(0.05) // no se come la pieza
+    expect(r.rapidos).toBe(0) // ni los saltos ni las bajadas en rápido tocan material
+    expect(r.sobrante95).toBeLessThan(0.3)
+    const clave = `${nombre}|${tipo}|${p.entrada.origenPunto}`
+    if (!sobranteDeSiempre.has(clave)) {
+      const viejo = preparar(segmentos, { herramienta: { toolDiameterMm: 6, tipo }, origenPunto: p.entrada.origenPunto, ejeLargo: p.entrada.ejeLargo, control: p.entrada.control })
+      sobranteDeSiempre.set(clave, simular(caso(viejo.entrada, viejo.gcode)).sobranteMax)
+    }
+    expect(r.sobranteMax).toBeLessThan(Math.max(0.6, sobranteDeSiempre.get(clave)! + 0.05))
+    expect(Math.abs(p.minutosEstimados - r.minutos) / r.minutos).toBeLessThan(0.02) // el tiempo anunciado es el real
+    expect(r.gradosMinMax).toBeLessThanOrEqual(rpmMax * 360 * 1.01)
+    expect(r.largoMin).toBeGreaterThanOrEqual(-MARGEN - 1e-6)
+    expect(r.largoMax).toBeLessThanOrEqual(largo + MARGEN + 1e-6)
+    expect(r.cruzadoMax).toBe(0)
+    expect(r.zMin).toBeGreaterThanOrEqual(Math.min(...segmentos.flatMap((s) => [s.radioInicio, s.radioFin])) - 0.01)
+    expect(r.zFinal).toBeGreaterThan(BLOQUE / 2 + RETIRO)
+    const v = verificarPrograma(p.gcode, p.entrada)
+    expect(v.revisado).toBe(true)
+    expect(v.cortoDeMas).toBeLessThan(0.05)
+    expect(v.rapidos).toBe(0)
+    // la suma por etapas es el total
+    const e = p.minutosPorEtapa
+    expect(e.cilindrado + e.desbaste + e.acabado + e.tallados).toBeCloseTo(p.minutosEstimados, 6)
+    return r
+  }
+
+  let i = 0
+  for (const [nombre, segmentos] of Object.entries(TODAS))
+    for (const tipo of ["plana", "bola"] as const) {
+      const cfg = i++ % 2 ? { ejeLargo: "Y", origenPunto: "contrapunto", control: "linuxcnc" } : { ejeLargo: "X", origenPunto: "mandril", control: "mach3" }
+      test(`${nombre} con fresa ${tipo}: por niveles sale la misma pieza y nunca tarda más`, () => {
+        const base = { ...cfg, herramienta: { toolDiameterMm: 6, tipo } }
+        const antes = preparar(segmentos, base)
+        const p = preparar(segmentos, { ...base, desbaste: "niveles" })
+        revisar(p, segmentos, tipo, nombre, 60)
+        // el desbaste (lo que cambia) no tarda más que antes; el escuadrado gana las bajadas en rápido
+        expect(p.minutosPorEtapa.desbaste).toBeLessThanOrEqual(antes.minutosPorEtapa.desbaste * 1.02)
+        expect(p.minutosPorEtapa.cilindrado).toBeLessThanOrEqual(antes.minutosPorEtapa.cilindrado + 1e-9)
+      }, 120_000)
+    }
+
+  test("balaustre: por niveles el desbaste baja a menos de dos tercios y el programa salta lo que ya está a su medida", () => {
+    const antes = preparar(BALAUSTRE, { herramienta: { toolDiameterMm: 6, tipo: "plana" } })
+    const p = preparar(BALAUSTRE, { herramienta: { toolDiameterMm: 6, tipo: "plana" }, desbaste: "niveles" })
+    expect(p.minutosPorEtapa.desbaste).toBeLessThan(antes.minutosPorEtapa.desbaste * 0.67)
+    expect(p.gcode).toContain("(saltar el tramo que ya quedo a su medida)")
+    expect(p.gcode).toContain("(acercar)")
+    // todos los controles: misma pieza
+    for (const control of ["mach3", "linuxcnc", "grblhal", "syntec"]) {
+      const q = preparar(BALAUSTRE, { herramienta: { toolDiameterMm: 6, tipo: "plana" }, desbaste: "niveles", control })
+      const r = simular(caso(q.entrada, paraControl(q.gcode, q.entrada.control).gcode))
+      expect(r.errores).toEqual([])
+      expect(r.cortoDeMas).toBeLessThan(0.05)
+      expect(r.rapidos).toBe(0)
+    }
+  }, 180_000)
+
+  for (const ritmo of ["normal", "rapido"] as const)
+    for (const tipo of ["plana", "bola"] as const)
+      test(`ritmo ${ritmo} con fresa ${tipo}: menos pasadas, misma pieza`, () => {
+        const base = { herramienta: { toolDiameterMm: 6, tipo }, desbaste: "niveles" }
+        const cuidadoso = preparar(BALAUSTRE, base)
+        const p = preparar(BALAUSTRE, { ...base, ritmo })
+        revisar(p, BALAUSTRE, tipo, "balaustre", 60)
+        expect(p.minutosEstimados).toBeLessThan(cuidadoso.minutosEstimados * (ritmo === "rapido" ? 0.55 : 0.75))
+      }, 120_000)
+
+  test("giro automático: gira más donde la pieza es delgada, sin pasar la velocidad de corte de lo grueso ni el tope del eje A", () => {
+    for (const tipo of ["plana", "bola"] as const) {
+      const base = { herramienta: { toolDiameterMm: 6, tipo }, desbaste: "niveles" }
+      const fijo = preparar(BALAUSTRE, base)
+      const giro = { rpmTope: 90 }
+      const p = preparar(BALAUSTRE, { ...base, giro })
+      const r = revisar(p, BALAUSTRE, tipo, "balaustre", giro.rpmTope)
+      // la superficie de la pieza nunca pasa bajo la fresa más rápido que con las RPM fijas en lo más grueso de cada etapa:
+      // la esquina del bloque al escuadrar y el radio máximo de la pieza después
+      const esquina = (BLOQUE * Math.SQRT2) / 2, rMax = 19
+      const tope = 2 * Math.PI * Math.max(esquina * RPM.rpmCilindrado, rMax * RPM.rpmDesbaste, rMax * RPM.rpmAcabado)
+      expect(r.superficieMax).toBeLessThanOrEqual(tope * 1.01)
+      // en lo delgado pide más vueltas que las capturadas, hasta el tope
+      expect(p.rpmPico.acabado).toBeGreaterThan(RPM.rpmAcabado * 1.5)
+      expect(p.rpmPico.desbaste).toBeGreaterThan(RPM.rpmDesbaste * 1.5)
+      expect(Math.max(p.rpmPico.cilindrado, p.rpmPico.desbaste, p.rpmPico.acabado)).toBeLessThanOrEqual(giro.rpmTope + 1e-9)
+      // y nunca tarda más: en cada etapa gira igual o más rápido
+      for (const k of ["cilindrado", "desbaste", "acabado"] as const) expect(p.minutosPorEtapa[k]).toBeLessThan(fijo.minutosPorEtapa[k])
+      expect(p.gcode).toContain("Giro automatico")
+    }
+    // con un eje A lento el tope manda en todo el programa y el tiempo anunciado es el que da la máquina
+    const lento = preparar(BALAUSTRE, { desbaste: "niveles", giro: { rpmTope: 12.5 } })
+    const r = simular(caso(lento.entrada, lento.gcode))
+    expect(r.gradosMinMax).toBeLessThanOrEqual(12.5 * 360 * 1.01)
+    expect(Math.abs(lento.minutosEstimados - r.minutos) / r.minutos).toBeLessThan(0.02)
+  }, 180_000)
+
+  test("giro automático también con el desbaste de siempre y en todos los controles", () => {
+    const giro = { rpmTope: 80 }
+    const res = (["mach3", "linuxcnc", "grblhal", "syntec"] as const).map((control) => {
+      const p = preparar(PIEZAS.bola, { control, giro })
+      return { estimado: p.minutosEstimados, ...simular(caso(p.entrada, paraControl(p.gcode, p.entrada.control).gcode)) }
+    })
+    for (const r of res) {
+      expect(r.errores).toEqual([])
+      expect(r.cortoDeMas).toBeLessThan(0.05)
+      expect(r.rapidos).toBe(0)
+      expect(r.gradosMinMax).toBeLessThanOrEqual(giro.rpmTope * 360 * 1.01)
+      expect(Math.abs(r.minutos - res[0].minutos) / res[0].minutos).toBeLessThan(0.02)
+      expect(Math.abs(r.estimado - r.minutos) / r.minutos).toBeLessThan(0.02)
+    }
+  }, 180_000)
+
+  test("la simulación en pantalla no «corta» por donde la fresa saltó", () => {
+    const p = preparar(BALAUSTRE, { herramienta: { toolDiameterMm: 6, tipo: "plana" }, desbaste: "niveles" })
+    const pista = pistaSimulacion(p.gcode, p.entrada)!
+    expect(pista).not.toBeNull()
+    const fin = estadoPista(pista, 1)
+    // al terminar, en ninguna muestra el material queda por debajo de la pieza
+    for (let k = 0; k < fin.radios.length; k++) {
+      const y = pista.desde + k * fin.paso
+      if (y < 0 || y > 200 || !Number.isFinite(fin.radios[k])) continue
+      const alrededor = Math.min(radioEn(Math.max(0, y - fin.paso), BALAUSTRE), radioEn(y, BALAUSTRE), radioEn(Math.min(200, y + fin.paso), BALAUSTRE))
+      expect(fin.radios[k]).toBeGreaterThan(alrededor - 0.6) // la vista resume la pasada a unos cientos de puntos: medio milímetro es su precisión
+    }
+  })
+
+  test("los tallados entran con el mismo cuidado aunque el ritmo sea rápido", () => {
+    const tallados = { estrias: { activo: true, cantidad: 6, profundidad: 2, yDesde: 15, yHasta: 45 }, espiral: { activo: false } }
+    const a = preparar(PIEZAS.cilindro, { herramienta: { toolDiameterMm: 6, tipo: "bola" }, tallados })
+    const b = preparar(PIEZAS.cilindro, { herramienta: { toolDiameterMm: 6, tipo: "bola" }, tallados, ritmo: "rapido", desbaste: "niveles" })
+    expect(b.minutosPorEtapa.tallados).toBeCloseTo(a.minutosPorEtapa.tallados, 6)
+  })
+})

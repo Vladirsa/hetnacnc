@@ -22,6 +22,8 @@ export type DatosHojaTorno = {
   material: string
   fresa: string
   rpm: { cilindrado: number; desbaste: number; acabado: number }
+  /** con giro automático, `rpm` trae lo MÁS que se le pide a la pieza en cada etapa (en lo delgado); en lo grueso gira menos */
+  giroAuto?: boolean
   ejeLargo: "X" | "Y"
   origen: "mandril" | "contrapunto"
   invertirGiro: boolean
@@ -131,7 +133,7 @@ svg{max-width:100%;height:auto;max-height:190px;display:block;margin:0 auto}.bar
 <tr><td>${esc(tr("Márgenes"))}</td><td>${d.margenInicio} mm ${esc(tr("al inicio"))} · ${d.margenFin} mm ${esc(tr("al final"))}</td></tr>
 <tr><td>${esc(tr("Retiro seguro"))}</td><td>Z ${zRetiro(d.bloque, d.retiroZ).toFixed(1)} mm ${esc(tr("medido desde el centro"))} (${d.retiroZ} mm ${esc(tr("sobre la esquina del bloque cuadrado"))})</td></tr></table>
 <h2>${esc(tr("Lo que el programa le pide al eje A"))}</h2>
-<table><tr><th>${esc(tr("Etapa"))}</th><th>${esc(tr("Vueltas de la pieza"))}</th><th>${esc(tr("Grados por minuto del eje A"))}</th></tr>
+<table><tr><th>${esc(tr("Etapa"))}</th><th>${esc(tr(d.giroAuto ? "Vueltas de la pieza (lo más que pide; el giro es automático)" : "Vueltas de la pieza"))}</th><th>${esc(tr("Grados por minuto del eje A"))}</th></tr>
 ${etapas.map((e) => `<tr><td>${esc(tr(e.etapa))}</td><td class="n">${e.rpm} rpm</td><td class="n" data-dato="grados-min">${e.gradosMin.toLocaleString("es-MX")} °/min</td></tr>`).join("")}</table>
 <h2>${esc(tr("En el control"))}</h2><ul>${ajustes.map((a) => `<li>${esc(tr(a))}</li>`).join("")}</ul>
 ${d.avisos.length ? `<h2>${esc(tr("Avisos"))}</h2><ul>${d.avisos.map((a) => `<li>${esc(tr(a))}</li>`).join("")}</ul>` : ""}

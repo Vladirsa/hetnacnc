@@ -81,6 +81,7 @@ export type ConfigSocial = {
   solo_imagenes: boolean // 1 dic 2026: el dueño pidió no hacer videos automáticos (cuestan y salían malos); sólo imágenes. Los videos los hace él a mano
   video_animado: boolean // videos del plan con HyperFrames (estilo «¿Máquina parada?»); apagado hasta que el dueño lo apruebe
   youtube_auto: boolean // YouTube conectado en n8n: los videos verticales salen solos como Shorts
+  cortos_dia: number // cortos del Estudio al día (1 a 3), en su propio turno
   auto_respuestas: boolean // la IA contesta sola las preguntas frecuentes y los elogios en comentarios
 }
 const CONFIG_INICIAL: ConfigSocial = {
@@ -103,6 +104,7 @@ const CONFIG_INICIAL: ConfigSocial = {
   solo_imagenes: true,
   video_animado: false,
   youtube_auto: false,
+  cortos_dia: 1,
   auto_respuestas: false,
 }
 
@@ -177,6 +179,9 @@ export async function asegurarSocial(knex: any) {
 // Configuración
 // ---------------------------------------------------------------------
 
+/** Cortos al día: 1, 2 o 3. */
+export const limpiarCortosDia = (x: unknown) => Math.max(1, Math.min(3, Math.round(Number(x)) || 1))
+
 export async function leerConfig(knex: any): Promise<ConfigSocial> {
   await asegurarSocial(knex)
   const r = await knex(T_CONFIG_S).where({ clave: "general" }).first()
@@ -203,6 +208,7 @@ export async function leerConfig(knex: any): Promise<ConfigSocial> {
     solo_imagenes: v.solo_imagenes != null ? !!v.solo_imagenes : true,
     video_animado: !!v.video_animado,
     youtube_auto: !!v.youtube_auto,
+    cortos_dia: limpiarCortosDia(v.cortos_dia),
     auto_respuestas: !!v.auto_respuestas,
   }
 }
@@ -268,6 +274,7 @@ export async function guardarConfig(knex: any, c: Partial<ConfigSocial>) {
     cuentas_mercado: c.cuentas_mercado != null ? limpiarCuentas(c.cuentas_mercado) : actual.cuentas_mercado,
     solo_imagenes: c.solo_imagenes != null ? !!c.solo_imagenes : actual.solo_imagenes,
     video_animado: c.video_animado != null ? !!c.video_animado : actual.video_animado,
+    cortos_dia: c.cortos_dia != null ? limpiarCortosDia(c.cortos_dia) : actual.cortos_dia,
     youtube_auto: c.youtube_auto != null ? !!c.youtube_auto : actual.youtube_auto,
     auto_respuestas: c.auto_respuestas != null ? !!c.auto_respuestas : actual.auto_respuestas,
   }
@@ -648,9 +655,19 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       resultado[red] = { ...(await terminarContenedorIg(resultado[red].contenedor, resultado[red].creado)), en: new Date().toISOString() }
       continue
     }
+    // Un video completo tarda más en llegar y procesarse que un corto
+    const largo = esLargo(p) && !!videoRed
+    let videoN8n = videoRed
+    if (red === "telegram" && videoRed && require("./fabrica/cortos-video").pesoLocal(videoRed) > TELEGRAM_MAX) {
+      videoN8n = ""
+      const yt = resultado.youtube?.ok && resultado.youtube.url
+      if (yt) texto = `${texto}\n\n▶️ ${yt}`
+    }
     let r: any =
       red === "threads"
-        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes })
+        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes, ...(largo ? { topeSeg: 600 } : {}) })
+        : red === "tiktok" && esCorto(p)
+        ? await require("./fabrica/cortos-video").tiktokProgramado(knex, p.id)
         : red === "tiktok"
         ? await borradorTikTok(knex, videoRed)
         : red === "pinterest"
@@ -659,7 +676,8 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
         ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, videoRed, { largo: medioRed?.formato === "horizontal" }), mercado: p.mercado || "mx" })
         : red === "instagram_historia"
         ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: videoRed ? "" : imagen || imagenes[0] || "", video: videoRed, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
-        : await enviarAN8n({ red, texto, imagen, video: videoRed, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
+        : await enviarAN8n({ red, texto, imagen, video: videoN8n, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" }, largo ? { topeMs: 5 * 60_000 } : {})
+    if (largo && r.sin_respuesta) r = { ...r, error: `No llegó respuesta (${String(r.error || "sin detalle").slice(0, 120)}). El video pudo haber salido: revisa ${REDES[red].nombre} antes de reintentar.` }
     if (esIg && r.pendiente && r.contenedor) {
       // Instagram procesa el archivo: fotos en segundos, reels hasta unos minutos.
       // Se espera un poco aquí; si no termina, el job lo publica después.
@@ -742,10 +760,14 @@ export async function descartarVencidas(knex: any, logger?: any) {
 
 /** Título con el que los cortos del Estudio llegan al Social Hub (lib/fabrica/cortos-video.ts). */
 export const PREFIJO_CORTO = "✂️ Corto"
-/** Cortos al día. Van en su propio turno: ni gastan ni esperan el tope general. */
-export const CORTOS_AL_DIA = 1
+/** Título con el que un video completo llega al Social Hub para las otras redes. */
+export const PREFIJO_LARGO = "🎥 Video completo"
 
 export const esCorto = (p: { fuente?: string | null; titulo?: string | null }) => p.fuente === "estudio" && String(p.titulo || "").startsWith(PREFIJO_CORTO)
+export const esLargo = (p: { fuente?: string | null; titulo?: string | null }) => p.fuente === "estudio" && String(p.titulo || "").startsWith(PREFIJO_LARGO)
+
+/** Telegram baja por liga videos de hasta 20 MB; si pesa más, sale el texto con su liga. */
+export const TELEGRAM_MAX = 20 * 1024 * 1024
 
 /** Job: publica las programadas que ya tocan. */
 export async function publicarPendientes(knex: any, logger?: any) {
@@ -779,17 +801,18 @@ export async function publicarPendientes(knex: any, logger?: any) {
     // una solicitud que sale al día siguiente ya llegó tarde (los talleres cotizan en horas).
     const soloHistoria = Array.isArray(redes) && redes.length > 0 && redes.every((r: string) => r === "instagram_historia")
     // Los cortos se programan con semanas de anticipación, uno por día: si esperaran turno con
-    // lo demás, casi todos se descartarían por «viejos». Tienen su propio turno y nunca se descartan.
+    // lo demás, casi todos se descartarían por «viejos». Tienen su propio turno (cortos_dia) y nunca se descartan.
+    // Los videos completos los programa el dueño uno por uno: tampoco esperan turno ni se descartan.
     const corto = esCorto({ fuente, titulo })
     if (corto) {
       const zonaCorto = zonaDe(mercado)
       const salidos = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaCorto, zonaCorto])).whereIn("estado", ["publicada", "parcial"]).where({ fuente: "estudio" }).where("titulo", "like", `${PREFIJO_CORTO}%`).select("id")
-      if (salidos.length >= CORTOS_AL_DIA) {
+      if (salidos.length >= cfg.cortos_dia) {
         await knex(T_POST).where({ id }).update({ programada_para: dentroDeHorario(new Date(Date.now() + 24 * 3600_000), cfg.horario, zonaCorto) })
         continue
       }
     }
-    if (!corto && !soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
+    if (!corto && !esLargo({ fuente, titulo }) && !soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
       const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").where((q: any) => q.whereNull("titulo").orWhere("titulo", "not like", `${PREFIJO_CORTO}%`)).whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
       const ultima = hoy[0]?.publicada_en ? new Date(hoy[0].publicada_en).getTime() : 0
       const espera = ultima + ritmo.separacion * 3600_000 - Date.now()

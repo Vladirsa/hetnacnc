@@ -25,7 +25,7 @@ export const MIN_MEDIDOS = 5
 export const EXPLORACION = 0.25
 export const REDES_VIDEO = ["youtube", "instagram", "tiktok", "facebook"] as const
 // Redes de las que sí se leen las vistas (social-estadisticas.ts)
-const REDES_CON_VISTAS = ["instagram"]
+const REDES_CON_VISTAS = ["instagram", "youtube"]
 
 /** Tipos de gancho, en el mismo orden que FORMULAS.ganchos (estudio.ts). */
 export const GANCHOS = ["error", "pregunta", "resultado", "contradiccion", "numero", "suspenso"] as const

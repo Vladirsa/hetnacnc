@@ -6,6 +6,7 @@
 import { EN as EN_SITIO, REGLAS as REGLAS_SITIO } from "./diccionario"
 import { EN_S, REGLAS_S } from "./en-s"
 import { EN_S_IMAGEN3D, REGLAS_S_IMAGEN3D } from "./en-s-imagen3d"
+import { EN_S_CELULAR_DRON } from "./en-s-celular-dron"
 import { EN_META_A } from "./en-meta-a"
 import { EN_META_B } from "./en-meta-b"
 import { EN_META_C } from "./en-meta-c"
@@ -17,5 +18,5 @@ import { REGLAS_SIN_PRECIO } from "./en-sin-precio"
 // Metadata de las páginas (títulos y descripciones para Google): sólo en el servidor
 const EN_META = { ...EN_META_A, ...EN_META_B, ...EN_META_C, ...EN_META_D, ...EN_META_E, ...EN_META_F }
 
-export const EN: Record<string, string> = { ...EN_S, ...EN_S_IMAGEN3D, ...EN_META, ...EN_SITIO }
+export const EN: Record<string, string> = { ...EN_S, ...EN_S_IMAGEN3D, ...EN_S_CELULAR_DRON, ...EN_META, ...EN_SITIO }
 export const REGLAS: [RegExp, string][] = [...REGLAS_SITIO, ...REGLAS_S, ...REGLAS_S_IMAGEN3D, ...REGLAS_SIN_PRECIO]

@@ -1,6 +1,6 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
-import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
+import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador, esIdPropio, materialDe } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, maxAncho, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
 import { esAccesorio, hexValido, leerOfertaItem } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
@@ -20,12 +20,15 @@ export const FRENTES: { id: Frente; nombre: string }[] = [
 export const GROSORES_PROYECTO = [12, 15, 16, 18, 19, 25]
 /** El grosor que sí tiene ese material, el más cercano al pedido. */
 export const grosorPara = (material: string, pedido: number) => {
-  const g = MATERIALES.find((x) => x.id === material)?.grosores.filter((n) => GROSORES_PROYECTO.includes(n)) || []
+  // un tablero propio del taller («Mis materiales») trae un solo grosor: el nominal más cercano al que midieron
+  const g = (MATERIALES.find((x) => x.id === material) ?? (esIdPropio(material) ? materialDe(material) : undefined))?.grosores.filter((n) => GROSORES_PROYECTO.includes(n)) || []
   return g.length ? g.reduce((a, b) => (Math.abs(b - pedido) < Math.abs(a - pedido) ? b : a)) : 16
 }
 
 // todo lo que se diseña (lo que se deshace, se guarda en el navegador y abre el paso 2)
-const matValido = (v: unknown) => (typeof v === "string" && MATERIALES.some((x) => x.id === v) ? v : undefined)
+// los tableros propios se aceptan por su id aunque todavía no lleguen de la cuenta: si ya no existen, el programa lo dice
+const esMaterial = (v: unknown): v is string => typeof v === "string" && (MATERIALES.some((x) => x.id === v) || esIdPropio(v))
+const matValido = (v: unknown) => (esMaterial(v) ? v : undefined)
 /** Cambios a piezas de un mueble: material conocido, quitar u orillas con canto, con nombres cortos (máx. 80 piezas). */
 function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined
@@ -125,7 +128,7 @@ export function leerDoc(g: unknown): Doc | null {
   }
   return {
     items,
-    material: typeof d.material === "string" && MATERIALES.some((x) => x.id === d.material) ? d.material : "melamina-blanca",
+    material: esMaterial(d.material) ? d.material : "melamina-blanca",
     tirador: TIRADORES.some((x) => x.id === d.tirador) ? (d.tirador as Tirador) : "jaladera",
     disenoFrente: DISENOS_FRENTE.some((x) => x.id === d.disenoFrente) ? (d.disenoFrente as DisenoFrente) : "liso",
     cubierta: d.cubierta !== false,

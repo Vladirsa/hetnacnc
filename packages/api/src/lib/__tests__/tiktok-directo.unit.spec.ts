@@ -392,6 +392,24 @@ describe("video y envío", () => {
     expect((await D.publicaciones(knex, A))[0]).toMatchObject({ estado: "error", modo: "borrador" })
   })
 
+  conVideo("un borrador en la bandeja pasa a publicada, y ningún otro aviso lo mueve", async () => {
+    await conectar(A)
+    const v = await subir(A)
+    await knex(D.T_PUB).where({ id: v.id }).update({ estado: "bandeja", publish_id: "v_inbox", enviado_en: new Date(), revisado_en: null })
+    contesta["/post/publish/status/fetch/"] = () => ok({ status: "FAILED", fail_reason: "internal" })
+    expect((await D.publicaciones(knex, A))[0].estado).toBe("bandeja")
+    contesta["/post/publish/status/fetch/"] = () => ok({ status: "PUBLISH_COMPLETE" })
+    await knex(D.T_PUB).where({ id: v.id }).update({ revisado_en: null })
+    await D.publicaciones(knex, A)
+    expect(await D.estadosDe(knex, A, [v.id])).toMatchObject([{ id: v.id, estado: "publicada" }])
+    expect(await D.estadosDe(knex, B, [v.id])).toEqual([])
+  })
+
+  it("la versión para TikTok de un corto no se marca con logo", () => {
+    expect(D.SIN_LOGO.test("1797265696457-corto-tiktok-corto_1.mp4")).toBe(true)
+    expect(D.SIN_LOGO.test("1797265696457-corto-corto_1.mp4")).toBe(false)
+  })
+
   conVideo("la limpieza borra videos viejos de talleres y nunca los del Social Hub", async () => {
     const v = await subir(A)
     const archivoA = decodeURIComponent(v.video!.split("/").pop()!)

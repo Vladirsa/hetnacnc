@@ -3,10 +3,12 @@
 // (localStorage "hetna-precios" y "hetna-presupuesto"), así el PDF sale igual en
 // los tres modos. Lo que no tenga precio no se suma (el PDF lo dice como "falta").
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
-import { materialDe } from "@/lib/generador/componentes"
+import { esIdPropio, largoOrilla, materialDe } from "@/lib/generador/componentes"
 import type { DatosPresupuesto } from "@/lib/generador/planosTaller"
+import type { LadoCanto } from "@/lib/generador/tableros"
 
-type Pieza = { material: string; grosor: number }
+// contorno y cantoLados (las orillas con canto) sólo hacen falta para cobrar el canto por tablero
+type Pieza = { material: string; grosor: number; contorno?: [number, number][]; cantoLados?: LadoCanto[] }
 type Compra = { nombre: string; cantidad: number; precio?: number }
 export type MuebleParaPrecio = { piezas: Pieza[]; compras: Compra[] }
 
@@ -29,6 +31,27 @@ export const PRESUPUESTO_INICIO: AjustesPresupuesto = {
 const numero = (x: unknown) => {
   const n = typeof x === "number" ? x : parseFloat(String(x ?? "").replace(/[$,\s]/g, ""))
   return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+// ---- claves de precio («Mis materiales») -------------------------------------------------
+//   melamina-blanca|16             la hoja de 1.22 × 2.44 (la clave de siempre)
+//   melamina-blanca|16|2440x1830   la misma melamina en otra medida de hoja: tiene su propio precio
+//   c:melamina-blanca              el canto de ese tablero, por metro (si no, vale el precio «canto»)
+/** La medida de hoja de los precios de siempre y de los precios de referencia. */
+export const HOJA_BASE = "2440x1220"
+export const esHojaBase = (hoja?: string) => !hoja || hoja === HOJA_BASE
+export const claveHoja = (k: string, hoja?: string) => (esHojaBase(hoja) ? k : `${k}|${hoja}`)
+export const claveCanto = (material: string) => `c:${material}`
+/** "2440x1830" → "1.83 × 2.44 m", como se le dice a la hoja en la maderería. */
+export function medidaHoja(hoja: string): string {
+  const [largo, ancho] = hoja.split("x").map(Number)
+  return largo > 0 && ancho > 0 ? `${(Math.min(largo, ancho) / 1000).toFixed(2)} × ${(Math.max(largo, ancho) / 1000).toFixed(2)} m` : hoja
+}
+/** Un tablero propio tiene un solo grosor, el medido: su precio se guarda con ése aunque el cuarto se dibuje con el nominal. */
+export function clavePrecio(k: string): string {
+  const [id] = k.split("|")
+  const real = esIdPropio(id) ? materialDe(id).grosorReal : undefined
+  return real ? `${id}|${real}` : k
 }
 
 /** Precio inicial por hoja que dio el dueño; solo si la persona no ha puesto el suyo. */
@@ -57,7 +80,48 @@ function claveNominal(k: string, nominal?: number): string | undefined {
   return medido !== nominal && Math.abs(medido - nominal) <= 1.5 ? `${id}|${nominal}` : undefined
 }
 
-export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number) {
+/** Dónde buscar el precio de un grupo de tablero en la medida de hoja con la que se acomodó. */
+function clavesDeGrupo(k: string, grosorNominal: number | undefined, hoja: string | undefined) {
+  const propia = clavePrecio(k)
+  // con el tablero medido, el precio guardado sigue siendo el de la hoja «de 18»; el propio ya tiene su clave
+  const kn = esIdPropio(k.split("|")[0]) ? undefined : claveNominal(k, grosorNominal)
+  // el precio de referencia es de la hoja de 1.22 × 2.44: en otra medida hay que poner el propio
+  return { exacta: claveHoja(propia, hoja), nominal: kn ? claveHoja(kn, hoja) : undefined, inicio: esHojaBase(hoja) ? precioInicialHoja(kn ?? propia) : undefined }
+}
+
+/**
+ * Los metros de canto de la compra (ya con su 10 % extra) repartidos por tablero: los que tienen su
+ * propio precio de canto van aparte; el resto se cobra con el precio general. Sin precios por
+ * tablero queda un solo renglón, como siempre.
+ */
+function repartoCanto(m: MuebleParaPrecio, metros: number, precios: Record<string, unknown>): { k: string; nombre: string; metros: number; precio: number }[] {
+  const general = { k: "canto", nombre: "Canto", metros, precio: numero(precios.canto) }
+  const porTablero = new Map<string, number>()
+  for (const p of m.piezas) {
+    if (!p.contorno || !p.cantoLados?.length || !numero(precios[claveCanto(p.material)])) continue
+    porTablero.set(p.material, (porTablero.get(p.material) || 0) + p.cantoLados.reduce((t, l) => t + largoOrilla({ contorno: p.contorno! }, l), 0))
+  }
+  if (!porTablero.size) return metros > 0 ? [general] : []
+  let total = 0
+  for (const p of m.piezas) if (p.contorno && p.cantoLados?.length) total += p.cantoLados.reduce((t, l) => t + largoOrilla({ contorno: p.contorno! }, l), 0)
+  const lista: { k: string; nombre: string; metros: number; precio: number }[] = []
+  let resto = metros
+  for (const [id, mm] of porTablero) {
+    const parte = Math.min(resto, Math.round(((metros * mm) / total) * 10) / 10)
+    if (parte <= 0) continue
+    resto = Math.round((resto - parte) * 10) / 10
+    lista.push({ k: claveCanto(id), nombre: `Canto de ${materialDe(id).nombre}`, metros: parte, precio: numero(precios[claveCanto(id)]) })
+  }
+  if (resto > 0) lista.push({ ...general, metros: resto })
+  return lista
+}
+
+/** Las claves de precio (material y grosor, sin medida de hoja) de los tableros que lleva el mueble: los que «están en este proyecto». */
+export function basesDePrecio(m: { piezas: Pieza[] }, grosorNominal?: number): string[] {
+  return [...new Set(m.piezas.map((p) => clavesDeGrupo(grupoHoja(p).k, grosorNominal, undefined)).map((c) => c.nominal ?? c.exacta))]
+}
+
+export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: string) {
   const grupos = new Map<string, string>()
   for (const p of m.piezas) {
     const { k, nombre } = grupoHoja(p)
@@ -67,18 +131,16 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
   let faltan = false
   for (const [k, nombre] of grupos) {
     const n = hojas[nombre] || 0
-    // con el tablero medido, el precio guardado sigue siendo el de la hoja «de 18»
-    const kn = claveNominal(k, grosorNominal)
-    const precio = numero(precios[k] ?? (kn ? precios[kn] : undefined) ?? precioInicialHoja(kn ?? k))
+    const c = clavesDeGrupo(k, grosorNominal, hoja)
+    const precio = numero(precios[c.exacta] ?? (c.nominal ? precios[c.nominal] : undefined) ?? c.inicio)
     if (!precio) faltan = true
     else if (n) partidas.push({ concepto: `${nombre} (${n} ${n === 1 ? "hoja" : "hojas"})`, importe: n * precio })
   }
   // igual que el panel de costos: los metros de la compra «Canto de PVC» (ya con su 10 % extra)
   const cantoCompra = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad
   metrosCanto = cantoCompra ?? metrosCanto
-  const pCanto = numero(precios.canto)
-  if (metrosCanto > 0) {
-    if (pCanto) partidas.push({ concepto: `Canto (${metrosCanto} m)`, importe: metrosCanto * pCanto })
+  for (const c of repartoCanto(m, metrosCanto, precios)) {
+    if (c.precio) partidas.push({ concepto: `${c.nombre} (${c.metros} m)`, importe: c.metros * c.precio })
     else faltan = true
   }
   let herr = 0
@@ -107,24 +169,42 @@ export type RenglonCosto = {
 }
 
 /** Lo mismo que suma costoMaterial, renglón por renglón. */
-export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number): RenglonCosto[] {
+export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: string): RenglonCosto[] {
   const lista: RenglonCosto[] = []
   const poner = (k: string, nombre: string, cantidad: number, unidad: RenglonCosto["unidad"], guardado: number, otro: number, deOtro: "inicio" | "herraje") => {
     const precio = guardado || otro
     lista.push({ k, nombre, cantidad, unidad, precio, importe: cantidad * precio, origen: guardado ? "guardado" : otro ? deOtro : "falta" })
   }
   const vistos = new Set<string>()
+  // un renglón por precio: el mismo tablero puede venir en dos grupos (el cuerpo con su grosor medido
+  // y las cajas de cajón con el cerrado) que se compran y se pagan igual
+  const porClave = new Map<string, { fila: RenglonCosto; mayor: number }>()
   for (const p of m.piezas) {
     const { k, nombre } = grupoHoja(p)
     if (vistos.has(k)) continue
     vistos.add(k)
-    const kn = claveNominal(k, grosorNominal)
-    const clave = precios[k] !== undefined ? k : (kn ?? k)
+    const c = clavesDeGrupo(k, grosorNominal, hoja)
+    const clave = precios[c.exacta] !== undefined ? c.exacta : (c.nominal ?? c.exacta)
     const puesto = precios[clave] !== undefined
-    poner(clave, nombre, hojas[nombre] || 0, "hoja", numero(precios[clave]), puesto ? 0 : numero(precioInicialHoja(kn ?? k)), "inicio")
+    // en otra medida de hoja el renglón lo dice: su precio no es el de la hoja de 1.22 × 2.44
+    const visible = esHojaBase(hoja) ? nombre : `${nombre}, hoja de ${medidaHoja(hoja!)}`
+    const n = hojas[nombre] || 0
+    const ya = porClave.get(clave)
+    if (ya) {
+      // lleva el nombre del grupo con más hojas
+      if (n > ya.mayor) {
+        ya.mayor = n
+        ya.fila.nombre = visible
+      }
+      ya.fila.cantidad += n
+      ya.fila.importe = ya.fila.cantidad * ya.fila.precio
+      continue
+    }
+    poner(clave, visible, n, "hoja", numero(precios[clave]), puesto ? 0 : numero(c.inicio), "inicio")
+    porClave.set(clave, { fila: lista[lista.length - 1], mayor: n })
   }
   const metros = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad ?? metrosCanto
-  if (metros > 0) poner("canto", "Canto", metros, "m", numero(precios.canto), 0, "inicio")
+  for (const c of repartoCanto(m, metros, precios)) poner(c.k, c.nombre, c.metros, "m", c.precio, 0, "inicio")
   for (const c of m.compras) {
     if (/^Canto/.test(c.nombre)) continue
     const k = `h:${c.nombre}`
@@ -144,9 +224,9 @@ export function leerGuardado<T extends object>(clave: string, inicio: T): T {
   }
 }
 
-export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = "", grosorNominal?: number): DatosPresupuesto & { faltan: boolean } {
+export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = "", grosorNominal?: number, hoja?: string): DatosPresupuesto & { faltan: boolean } {
   const a = { ...PRESUPUESTO_INICIO, ...ajustes }
-  const c = costoMaterial(m, hojas, metrosCanto, precios, grosorNominal)
+  const c = costoMaterial(m, hojas, metrosCanto, precios, grosorNominal, hoja)
   return {
     taller: String(a.taller || ""),
     telefono: String(a.telefono || ""),

@@ -377,6 +377,25 @@ function toolH(tl,d){ // altura del filo sobre la punta a distancia radial d (he
   }
   return Math.min(h,tl.fluteLen);
 }
+/* El mismo perfil, listo para usarse cientos de millones de veces: devuelve h(d) con las constantes de la fresa ya
+   calculadas (toolH repite senos, cosenos y tangentes en cada llamada). Da exactamente los mismos números que toolH.
+   Se guarda por fresa y se rehace si le cambian una medida. */
+const PERFIL_FRESA=new WeakMap();
+function perfilFresa(tl){
+  const c=PERFIL_FRESA.get(tl);
+  if(c&&c.type===tl.type&&c.D===tl.D&&c.r===tl.r&&c.angle===tl.angle&&c.tipD===tl.tipD&&c.taper===tl.taper&&c.fluteLen===tl.fluteLen)return c.h;
+  const R=tl.D/2,fl=tl.fluteLen,lim=R+1e-9;let h;
+  switch(tl.type){
+    case 'ball':{const R2=R*R;h=d=>d>lim?Infinity:Math.min(R-Math.sqrt(Math.max(0,R2-d*d)),fl);break;}
+    case 'bull':{const r=Math.min(tl.r,R),e=R-r,r2=r*r;h=d=>{if(d>lim)return Infinity;if(d<=e)return Math.min(0,fl);const q=d-e;return Math.min(r-Math.sqrt(Math.max(0,r2-q*q)),fl);};break;}
+    case 'vbit':case 'drill':{const t=Math.tan(clamp(tl.angle,1,179)/2*DEG);h=d=>d>lim?Infinity:Math.min(d/t,fl);break;}
+    case 'taperball':{const rt=Math.min(tl.tipD/2,R),a=clamp(tl.taper,0.1,45)*DEG,d0=rt*Math.cos(a),rt2=rt*rt,base=rt-rt*Math.sin(a),ta=Math.tan(a);
+      h=d=>{if(d>lim)return Infinity;return Math.min(d<=d0?rt-Math.sqrt(Math.max(0,rt2-d*d)):base+(d-d0)/ta,fl);};break;}
+    default:h=d=>d>lim?Infinity:Math.min(0,fl); // plana y cualquier otra
+  }
+  PERFIL_FRESA.set(tl,{type:tl.type,D:tl.D,r:tl.r,angle:tl.angle,tipD:tl.tipD,taper:tl.taper,fluteLen:tl.fluteLen,h});
+  return h;
+}
 function toolRadiusAt(tl,h){let lo=0,hi=tl.D/2;if(toolH(tl,hi)<=h)return hi;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(toolH(tl,m)<=h)lo=m;else hi=m;}return lo;}
 function cutterRadii(tl){
   switch(tl.type){case 'ball':return{R:tl.D/2,r:tl.D/2};case 'flat':return{R:tl.D/2,r:0};case 'bull':return{R:tl.D/2,r:Math.min(tl.r,tl.D/2)};case 'taperball':return{R:tl.tipD/2,r:tl.tipD/2};default:return{R:0,r:0};}
@@ -385,6 +404,12 @@ function tipFromContact(P,n,a,tl){
   const {R,r}=cutterRadii(tl);let u=V.sub(n,V.mul(a,V.dot(n,a)));const ul=V.len(u);u=ul>1e-6?V.mul(u,1/ul):[0,0,0];
   return [P[0]+n[0]*r-a[0]*r+u[0]*(R-r),P[1]+n[1]*r-a[1]*r+u[1]*(R-r),P[2]+n[2]*r-a[2]*r+u[2]*(R-r)];
 }
+/* Giro máximo que el programa le pide a los ejes rotativos, en grados por minuto. De fábrica 10 800 (30 vueltas por
+   minuto). Si el usuario capturó un eje más rápido en «Velocidad y aceleración de tu máquina», el laboratorio lo manda en
+   m.rotVel y el programa lo aprovecha. Lo usan el posprocesador y la cuenta de tiempos: antes cada uno traía su número
+   (10 800 y 5 400) y el tiempo que se mostraba no era el del programa. */
+const GIRO_PEDIDO=10800;
+function giroPedido(m){const v=m?+m.rotVel:0;return v>0?clamp(v,360,720000):GIRO_PEDIDO;}
 const toolById=id=>S.tools.find(t=>t.id===id)||tool();
 // Con otra fresa (la de desbaste) se conserva la velocidad de corte y la carga de viruta
 // se escala con el diámetro: una fresa más gruesa admite más avance por filo.

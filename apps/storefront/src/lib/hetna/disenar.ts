@@ -701,6 +701,61 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Árbol de Navidad de encastre: alto, niveles, esferas caladas, espesor y kerf. Se para solo. DXF y SVG gratis para láser o router.",
   },
   {
+    slug: "fundas-celular",
+    nombre: "Fundas de celular personalizadas",
+    texto: "Elige tu celular, ponle tu nombre, un dibujo o tu logo y descarga la funda para imprimirla en 3D.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Funda de celular personalizada para imprimir en 3D: STL gratis",
+    descripcion:
+      "Elige tu modelo (POCO, Redmi, Samsung Galaxy, Motorola, Google Pixel, Honor, OPPO o compatible con iPhone) y la funda sale a su medida. Ponle nombre, ícono, tu imagen o un patrón, hundido, de dos colores o calado, y muévelo con el dedo. Si tu celular no está en la lista, escribe sus medidas o calca la cámara con una foto. Trae una prueba de ajuste rápida para confirmar cámara y botones antes de imprimir la funda completa en TPU flexible.",
+    meta: "Funda de celular a tu medida para impresión 3D: elige tu modelo, ponle nombre, dibujo o logo y descarga el STL gratis, o pide que un taller la imprima.",
+  },
+  {
+    slug: "piezas-dron",
+    nombre: "Piezas para dron para imprimir en 3D",
+    texto: "Chasis, guarda-hélices, patas, monturas de cámara y antena, y organizador de baterías, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Piezas para dron para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Veinte piezas para armar o reparar tu dron: chasis en X, guarda-hélice, protector de brazo, patas, montura inclinada para cámara de acción, portafiltro, soportes de antena, adaptadores de torre y de cámara, base para batería, mástil de GPS, sujetador de hélices, tapa para el conector, organizador de baterías, gancho de pared y base para puertas de práctica. Mide tu dron, ajusta y descarga el STL. O pide que un taller te lo imprima.",
+    meta: "Piezas para dron para impresión 3D a tu medida: chasis, guarda-hélice, patas, monturas de cámara y antena, adaptadores y más. STL gratis.",
+  },
+  {
+    slug: "armazones-lentes",
+    nombre: "Armazones de lentes para imprimir en 3D",
+    texto: "Redondo, rectangular, clásico, aviador, ojo de gato, hexagonal u ovalado, a la medida de tu cara.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Armazones de lentes para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Siete armazones de lentes con varillas que se doblan: redondo, rectangular, clásico, aviador, ojo de gato, hexagonal y ovalado. Pon las medidas de óptica que traen grabadas tus lentes (ancho del lente, puente y varilla), el grueso de tus micas y descarga el frente y las dos varillas. Trae también lente de muestra para la óptica, topes de oreja, estuche y soporte. Los lentes graduados los corta y monta una óptica; no son lentes de seguridad.",
+    meta: "Armazones de lentes para impresión 3D a tu medida: redondo, aviador, ojo de gato y más, con varillas que se doblan. STL gratis.",
+  },
+  {
+    slug: "utensilios-cocina",
+    nombre: "Utensilios de cocina para imprimir en 3D",
+    texto: "Medidores, embudo, abridor, porta tacos, especiero y organizadores, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Utensilios de cocina para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Catorce utensilios a tu medida: cuchara medidora con los mililitros exactos, embudo, medidor de espagueti, abridor de botellas, escalera para especias, porta esponja, descansa cucharas, organizador de tapas, porta tacos, raspador de masa, aros para emparejar masa, tapa para lata, colgador y pala para pastel. Ajusta y descarga el STL. Para alimentos secos o contacto breve, y se lavan a mano.",
+    meta: "Utensilios de cocina para impresión 3D a tu medida: cuchara medidora, embudo, abridor, porta tacos, especiero y más. STL gratis.",
+  },
+  {
+    slug: "mascotas-3d",
+    nombre: "Cosas para mascotas para imprimir en 3D",
+    texto: "Base para el plato, pala de croquetas, porta bolsas, perchero y casita, con el nombre de tu mascota.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cosas para perros y gatos para imprimir en 3D, con su nombre: STL gratis",
+    descripcion:
+      "Diez piezas para tu mascota, a tu medida: base para plato de acero, inserto para que coma despacio, pala medidora de croquetas, porta bolsas para la correa, juguete para esconder premios, perchero para correas, pala para el arenero, marco para la huella, casita para hámster y protector de cable contra mordidas. A seis les pones su nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Piezas para mascotas para impresión 3D con su nombre: base para plato, pala de croquetas, porta bolsas, perchero, casita y más. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -851,6 +906,11 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: ESCANEAR, corto: "Imagen a 3D" },
       { slug: "letras-3d", corto: "Letras 3D" },
       { slug: "llaveros", corto: "Llaveros y placas" },
+      { slug: "fundas-celular", corto: "Fundas de celular" },
+      { slug: "piezas-dron", corto: "Piezas para dron" },
+      { slug: "armazones-lentes", corto: "Armazones de lentes" },
+      { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
+      { slug: "mascotas-3d", corto: "Mascotas" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -972,7 +1032,8 @@ export const MODULOS_2D: Modulo[] = [
 export const MODULOS_3D: Modulo[] = [
   { id: "imagen", nombre: "Imagen a 3D", pestanas: [ESCANEAR] },
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
-  { id: "cocina", nombre: "Cocina y regalos", pestanas: ["cortadores-galletas", "texturizador", "navidad-3d"] },
+  { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
+  { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
   { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
   { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
 ]

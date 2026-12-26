@@ -85,7 +85,7 @@ async function projApply(d){
   const KINDS=['top3','rot4','idx4','top5','rot5','pos5'];if(!d.strat||!KINDS.includes(d.strat.kind))return false;
   S.rawPos=pos;S.rawFile=null;S.sampleKey=d.sample&&SAMPLES[d.sample]?d.sample:null;S.partName=txt(d.partName,'Pieza',80).replace(/[<>]/g,'');
   S.units=d.units===25.4?25.4:1;S.scale=num(d.scale,1,0.001,1000);S.scl=[0,1,2].map(q=>num(d.scl?.[q],1,0.001,1000));
-  S.rotSeq=Array.isArray(d.rotSeq)?d.rotSeq.filter(r=>r==='x'||r==='y'||r==='z').slice(0,40):[];
+  S.rotSeq=Array.isArray(d.rotSeq)?d.rotSeq.filter(giroValido).slice(0,40):[];
   S.stk=projMerge(STK_DEF(),d.stk);S.sup=projMerge(SUP_DEF(),d.sup);projMerge(S.zero,d.zero);
   delete mach.user;S.machine=mach;if(MACHINES[d.presetKey])S.presetKey=d.presetKey;
   Object.assign(S.post,post,{out:'gcode'});
@@ -98,7 +98,7 @@ async function projApply(d){
   if(typeof asegurar3y4==='function'&&asegurar3y4())toast('Este proyecto era de 5 ejes: se abrió con la estrategia de 3 o 4 ejes más parecida');
   $('#m_preset').value=S.presetKey;$$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===S.sampleKey));
   syncMachineUI();syncPostUI();syncPostExtras();renderToolList();syncToolForm();updateFeedsUI();syncStratUI();syncExtrasUI();buildToolMesh();libSave();
-  S.M=null;S.moves=null;S.gcode=null;await compute();
+  S.M=null;S.moves=null;S.gcode=null;montarNueva();montarModo(false);await compute();montarPinta();
   return true;
 }
 

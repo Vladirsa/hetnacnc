@@ -1331,6 +1331,16 @@ export function DisenadorVectorial() {
     setArrastreDibujo({ a, b: a })
   }
 
+  /** Dónde termina la figura que se está arrastrando: con el imán y, con Shift, cuadrada (rectángulo y elipse). */
+  const finDibujo = (inicio: P, p: P, shift: boolean): P => {
+    let b = imantar(p)
+    if (shift && (herr === "rect" || herr === "elipse")) {
+      const s = Math.max(Math.abs(b[0] - inicio[0]), Math.abs(b[1] - inicio[1]))
+      b = [inicio[0] + Math.sign(b[0] - inicio[0] || 1) * s, inicio[1] + Math.sign(b[1] - inicio[1] || 1) * s]
+    }
+    return b
+  }
+
   const alMover = (e: React.PointerEvent<SVGSVGElement>) => {
     const p = aMundo(e.clientX, e.clientY)
     setCursor(p)
@@ -1367,12 +1377,7 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "dibujo") {
-      let b = imantar(p)
-      if (e.shiftKey && (herr === "rect" || herr === "elipse")) {
-        const s = Math.max(Math.abs(b[0] - ar.inicio[0]), Math.abs(b[1] - ar.inicio[1]))
-        b = [ar.inicio[0] + Math.sign(b[0] - ar.inicio[0] || 1) * s, ar.inicio[1] + Math.sign(b[1] - ar.inicio[1] || 1) * s]
-      }
-      setArrastreDibujo({ a: ar.inicio, b })
+      setArrastreDibujo({ a: ar.inicio, b: finDibujo(ar.inicio, p, e.shiftKey) })
       return
     }
     if (ar.tipo === "curva") {
@@ -1507,9 +1512,10 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "caja") {
-      const c = caja
+      // La caja se toma de donde se soltó el puntero, no de la última que se dibujó en pantalla: al soltar muy rápido
+      // (un toque con arrastre corto, un trackpad) esa venía atrasada o vacía y la selección no agarraba nada.
+      const c = { a: ar.inicio, b: aMundo(e.clientX, e.clientY) }
       setCaja(null)
-      if (!c) return
       const x0 = Math.min(c.a[0], c.b[0]), x1 = Math.max(c.a[0], c.b[0]), y0 = Math.min(c.a[1], c.b[1]), y1 = Math.max(c.a[1], c.b[1])
       if ((x1 - x0) * vista.z < 3 && (y1 - y0) * vista.z < 3) {
         if (herr === "nodos") {
@@ -1541,10 +1547,12 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "medir") return
-    if (ar.tipo === "dibujo" && arrastreDibujo) {
-      const f = figuraBorrador(arrastreDibujo.a, arrastreDibujo.b)
+    if (ar.tipo === "dibujo") {
+      // igual: la figura termina donde se soltó (antes, al soltar rápido, no se creaba o quedaba más chica de lo dibujado)
+      const b = finDibujo(ar.inicio, aMundo(e.clientX, e.clientY), e.shiftKey)
+      const f = figuraBorrador(ar.inicio, b)
       setArrastreDibujo(null)
-      if (f && Math.hypot(arrastreDibujo.b[0] - arrastreDibujo.a[0], arrastreDibujo.b[1] - arrastreDibujo.a[1]) * vista.z > 3) agregar([f])
+      if (f && Math.hypot(b[0] - ar.inicio[0], b[1] - ar.inicio[1]) * vista.z > 3) agregar([f])
     }
   }
 
@@ -2956,8 +2964,9 @@ export function DisenadorVectorial() {
                 {mandandoRelieve ? <T>Preparando…</T> : <><T>Maquinar relieve</T> →</>}
               </button>
             )}
-            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Maquilar</T>
+            {/* decía «Maquilar», a una letra de «Maquinar»: parecía el mismo botón dos veces */}
+            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar: pide precio a un taller para que te lo fabrique")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Cotizar maquila</T>
             </button>
     </>
   )
@@ -3017,7 +3026,8 @@ export function DisenadorVectorial() {
       </nav>
 
       {/* Lienzo */}
-      <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+      {/* en celular el lienzo se lleva casi toda la pantalla (antes 60 % del alto, y de eso la mitad eran barras) */}
+      <section className="flex min-h-[78dvh] min-w-0 flex-1 flex-col lg:min-h-[60vh]">
         {/* barra de menús y pestañas de la cinta: una sola franja en pantallas grandes (más alto para el lienzo) */}
         <div className="relative z-30 flex flex-col border-b border-[#1F2937] bg-[#0A0D12] min-[1400px]:flex-row min-[1400px]:items-end">
         <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex shrink-0 items-center gap-0.5 border-b border-[#1F2937] px-2 py-0.5 min-[1400px]:border-b-0 min-[1400px]:border-r min-[1400px]:py-1">

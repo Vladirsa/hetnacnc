@@ -14,6 +14,7 @@ import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/genera
 
 import { Titulo } from "./PiezasUi"
 import { PrecioCliente } from "./PrecioCliente"
+import { abrirMisMateriales } from "./useMisMateriales"
 import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
@@ -47,7 +48,8 @@ export const sinPrecio = (rs: RenglonCosto[]) => rs.filter((r) => r.origen === "
 
 /** El precio de HETNA para un tablero sin precio (MDF, fibracel y triplay), sólo como sugerencia. */
 function sugerido(r: RenglonCosto): number {
-  if (r.unidad !== "hoja") return 0
+  // la referencia es de la hoja de 1.22 × 2.44: en otra medida (clave con medida) no se sugiere
+  if (r.unidad !== "hoja" || r.k.split("|").length > 2) return 0
   const grosor = Number(r.k.split("|")[1])
   const ref = materialReferencia(r.nombre, grosor)
   return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
@@ -112,7 +114,7 @@ const NOTA_CUENTA: Record<EstadoCuenta, string> = {
   fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
 }
 
-export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void }) {
+export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void; /** los tableros del mueble (claves de precio), para «Mis materiales» */ enProyecto?: string[] }) {
   const cuenta = useCuentaPrecios()
   const { locale } = useParams<{ locale: string }>()
   if (!renglones.length) return null
@@ -126,9 +128,14 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
       {faltan > 0 && (
         <p className="m-0 text-[12px] leading-snug text-[#F6B8AE]"><T>{`${faltan} ${faltan === 1 ? "cosa no tiene precio y no está sumada" : "cosas no tienen precio y no están sumadas"}.`}</T></p>
       )}
-      <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">
-        <T>{abierto ? "Ocultar precios" : "Ver y cambiar precios"}</T> {abierto ? "▴" : "▾"}
-      </button>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">
+          <T>{abierto ? "Ocultar precios" : "Ver y cambiar precios"}</T> {abierto ? "▴" : "▾"}
+        </button>
+        <button type="button" onClick={() => abrirMisMateriales({ enProyecto, volver: `/${locale}/cam/muebles?modo=guiado` })} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]" data-testid="costo-mis-materiales">
+          <T>Mis materiales</T>
+        </button>
+      </div>
       {abierto && (
         <>
           <ListaPrecios renglones={renglones} poner={poner} />
