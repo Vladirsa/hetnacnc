@@ -28,6 +28,7 @@ import { EN_ESTUDIO, REGLAS_ESTUDIO } from "./en-estudio"
 import { REGLAS_HERRAMIENTAS } from "./en-herramientas"
 import { EN_LIBROS } from "./en-libros"
 import { EN_REVISOR, REGLAS_REVISOR } from "./en-revisor"
+import { EN_MIS_MATERIALES, REGLAS_MIS_MATERIALES } from "./en-mis-materiales"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
 import { EN_OFERTAS } from "./en-ofertas"
@@ -63,8 +64,9 @@ export const EN: Record<string, string> = {
   ...EN_OFERTAS,
   ...EN_LIBROS,
   ...EN_REVISOR,
+  ...EN_MIS_MATERIALES,
   // Lo de en.ts manda si una frase está en los dos
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR]
+export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES]
