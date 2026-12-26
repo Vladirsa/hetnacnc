@@ -742,6 +742,8 @@ export function textosRedes(g: any) {
 /** Crea el BORRADOR en el Social Hub (nunca programado: lo apruebas tú) y lo manda a Telegram. */
 export async function borradorExplicativo(knex: any, f: { id: string; guion: any; video_url: string; miniatura?: string | null }, logger?: any) {
   const g = f.guion
+  // Aquí todo sale como «no es para niños» y en las redes de HETNA
+  if (g.ninos) throw new Error("Los videos para niños no se publican aquí: descárgalo y súbelo a mano a tu canal para niños.")
   const largo = g.formato === "largo"
   const textos = textosRedes(g)
   const post = await crearPublicacion(knex, {

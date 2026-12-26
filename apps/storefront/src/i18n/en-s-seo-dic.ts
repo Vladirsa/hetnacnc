@@ -68,6 +68,8 @@ export const EN_S_SEO_DIC: Record<string, string> = {
 }
 
 export const REGLAS_S_SEO_DIC: [RegExp, string][] = [
+  [/^Hay 1 trabajo esperando precio\. Regístrate gratis y manda tu propuesta\.$/, "There is 1 job waiting for a price. Sign up free and send your quote."],
+  [/^Hay (\d+) trabajos esperando precio\. Regístrate gratis y manda tu propuesta\.$/, "There are $1 jobs waiting for a price. Sign up free and send your quote."],
   [/^(\d+) talleres y empresas en (.+), y más con envío a (.+)\.$/, "$1 shops and companies in $2, plus more that ship to $3."],
   [/^(\d+) talleres y empresas de corte láser en (.+)\. Sube tu archivo o una foto con medidas y compara precios gratis\. MDF de 3 a 9 mm\.$/, "$1 laser cutting shops and companies in $2. Upload your file or a photo with dimensions and compare prices for free. 3 to 9 mm MDF."],
   [/^Corte láser con envío a (.+)\. Sube tu archivo o una foto con medidas y compara precios gratis\. MDF de 3 a 9 mm\.$/, "Laser cutting shipped to $1. Upload your file or a photo with dimensions and compare prices for free. 3 to 9 mm MDF."],

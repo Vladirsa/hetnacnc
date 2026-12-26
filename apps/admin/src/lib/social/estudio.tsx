@@ -1082,14 +1082,14 @@ function OpcionesHistoria({ v, ocupado, hacer }: { v: any; ocupado: boolean; hac
             <a href={o.miniatura} target="_blank" rel="noreferrer"><img src={o.miniatura} alt={`Miniatura: ${o.texto}`} loading="lazy" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, display: "block" }} /></a>
             <b>{o.titulo}</b>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              {v.opcion === n ? <span style={{ color: C.verde, fontWeight: 600 }}>✓ Elegida</span> : <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void hacer({ accion: "historia_elegir", id: v.id, n }, (x) => `✓ Elegiste «${x.titulo}». ${RESULTADO_OPCION[x.publicacion] || ""}`)}>Usar ésta</button>}
+              {v.opcion === n ? <span style={{ color: C.verde, fontWeight: 600 }}>✓ Elegida</span> : <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void hacer({ accion: "historia_elegir", id: v.id, n }, (x) => `✓ Elegiste «${x.titulo}». ${v.ninos ? "Úsalo cuando lo subas a tu canal para niños." : RESULTADO_OPCION[x.publicacion] || ""}`)}>Usar ésta</button>}
               <a href={o.miniatura} download={`miniatura-${n + 1}.jpg`}>Descargar</a>
               <button type="button" style={boton("normal")} onClick={() => copiar(o.titulo)}>Copiar título</button>
             </div>
           </div>
         ))}
       </div>
-      <div style={{ color: C.tenue, marginTop: 4 }}>El título elegido va en la publicación. La miniatura se sube a mano en YouTube Studio. Ahí también puedes comparar las 3 con la prueba A/B de títulos y miniaturas (sólo en computadora y con el video público).</div>
+      <div style={{ color: C.tenue, marginTop: 4 }}>{v.ninos ? "Usa el título y la miniatura elegidos al subir el video. En videos para niños YouTube no permite la prueba A/B." : <>El título elegido va en la publicación. La miniatura se sube a mano en YouTube Studio. Ahí también puedes comparar las 3 con la prueba A/B de títulos y miniaturas (sólo en computadora y con el video público).</>}</div>
     </div>
   )
 }
@@ -1218,6 +1218,11 @@ export function EstudioDiario() {
         <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer una historia larga.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 1.50 USD (imágenes, voz y guion).\n\nQueda en Pendientes: no se publica sola. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo la historia larga. Tarda entre 20 y 60 minutos; llega a Pendientes y a Telegram con los datos que conviene comprobar." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>📖 Hacer historia larga</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
+        <b>🧒 Video para niños</b>
+        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura con Tuki, un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 1 USD.</span>
+        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 1 USD (imágenes, voz y guion).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Tarda entre 15 y 40 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🎙️ Voz de los videos</b>
         <select value={d.voz || "auto"} disabled={ocupado} onChange={async (e) => { try { setD(await api({ voz: e.target.value })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
           <option value="auto">Automática (ElevenLabs si está configurado)</option>
@@ -1249,14 +1254,19 @@ export function EstudioDiario() {
           {d.videos.map((v: any) => (
             <div key={v.id} style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${C.borde}`, paddingTop: 4 }}>
               <span style={{ color: C.tenue }}>{v.dia}</span>
-              <span>{v.tipo === "real" ? "📱" : v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.historia ? "📖" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
+              <span>{v.tipo === "real" ? "📱" : v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.ninos ? "🧒" : v.historia ? "📖" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
               <b style={{ flex: 1, minWidth: 180 }}>{v.titulo || v.tema || "(guion en proceso)"}</b>
               <span style={{ color: v.estado === "listo" ? C.verde : v.estado === "error" ? C.rojo : C.tenue, fontWeight: 600 }}>{v.estado === "listo" ? "Listo" : v.estado === "error" ? "Error" : "Haciendo…"}</span>
               <span style={{ color: C.tenue }}>{v.costo.toFixed(2)} USD</span>
               {v.video && <a href={v.video} target="_blank" rel="noreferrer">Ver video</a>}
-              {v.historia && v.estado === "listo" && v.video && <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { if (!confirm("Se van a sacar de 3 a 5 cortos verticales de esta historia.\n\nCosto aproximado: 0.25 USD (imágenes verticales nuevas; la voz ya está pagada).\n\nQuedan en «Cortos desde un video» y no se publican solos. ¿Continuar?")) return; setOcupado(true); try { const r = await api({ accion: "corto_historia", id: v.id }); setD((x: any) => ({ ...x, cortos: r.cortos })); setNota({ ok: true, t: "✓ Los cortos de la historia ya están en la cola. Míralos en «Cortos desde un video»." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>✂️ Sacar cortos</button>}
+              {v.historia && !v.ninos && v.estado === "listo" && v.video && <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { if (!confirm("Se van a sacar de 3 a 5 cortos verticales de esta historia.\n\nCosto aproximado: 0.25 USD (imágenes verticales nuevas; la voz ya está pagada).\n\nQuedan en «Cortos desde un video» y no se publican solos. ¿Continuar?")) return; setOcupado(true); try { const r = await api({ accion: "corto_historia", id: v.id }); setD((x: any) => ({ ...x, cortos: r.cortos })); setNota({ ok: true, t: "✓ Los cortos de la historia ya están en la cola. Míralos en «Cortos desde un video»." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>✂️ Sacar cortos</button>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
+              {v.ninos && v.estado === "listo" && v.video && <>
+                <a href={v.video} download="video-ninos.mp4">Descargar</a>
+                <button type="button" style={boton("normal")} onClick={() => copiar(v.descripcion || "")}>Copiar descripción</button>
+                <span style={{ color: C.tenue, width: "100%" }}>Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños». Descárgalo pronto: el servidor borra los videos viejos.</span>
+              </>}
               {v.miniatura && !v.opciones?.length && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}
               {v.historia && v.estado === "listo" && <OpcionesHistoria v={v} ocupado={ocupado} hacer={async (cuerpo, bien) => { setOcupado(true); try { const x = await api(cuerpo); setNota({ ok: true, t: bien(x) }); await cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }} />}
               {v.avisos && <span style={{ color: C.tenue, width: "100%", whiteSpace: "pre-line" }}>{v.avisos}</span>}
