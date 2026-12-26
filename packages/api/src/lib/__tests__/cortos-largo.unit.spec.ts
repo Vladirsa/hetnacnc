@@ -4,7 +4,7 @@ import os from "os"
 import path from "path"
 
 import {
-  LARGOS, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, resultadoLargo, resumenCortos, siguienteLargo, textoConLargo, urlYoutube,
+  LARGOS, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, redesCorto, resultadoLargo, resumenCortos, siguienteLargo, sumarRedesCorto, textoConLargo, textosCorto, urlYoutube,
 } from "../fabrica/cortos-video"
 
 const YT = "dQw4w9WgXcQ"
@@ -268,5 +268,54 @@ describe("cortos: línea «Video completo»", () => {
     expect(await textoConLargo(knex, "post_otro", texto)).toBe(texto)
     const sin = knexFalso([fuente({ cortos: [corto], largo: null })])
     expect(await textoConLargo(sin.knex, "post_1", texto)).toBe(texto)
+  })
+})
+
+describe("cortos a todas las redes", () => {
+  const c = { titulo: "Corta acero limpio", descripcion: "Baja la velocidad.\n\n#cnc #Shorts #láser" }
+  it("sin elegir salen en las tres; sólo se aceptan esas y al menos una", () => {
+    expect(redesCorto(undefined)).toEqual(["youtube", "instagram", "facebook"])
+    expect(redesCorto(["facebook", "tiktok"])).toEqual(["facebook"])
+    expect(() => redesCorto([])).toThrow(/al menos una red/)
+    expect(() => redesCorto(["tiktok"])).toThrow(/al menos una red/)
+  })
+  it("cada red lleva su texto: liga medida en YouTube y Facebook, sin liga ni #shorts en Instagram", () => {
+    const t = textosCorto(c, urlYoutube(YT))
+    expect(t.youtube).toBe(`Corta acero limpio\nBaja la velocidad.\n\nVideo completo: ${urlYoutube(YT)}\n\n#cnc #Shorts #láser\n\n{{liga}}`)
+    expect(t.facebook).toBe("Corta acero limpio\n\nBaja la velocidad.\n\n#cnc #láser\n\n{{liga}}")
+    expect(t.instagram).toBe("Corta acero limpio\n\nBaja la velocidad.\n\n#cnc #láser\n\n🔗 Liga en el perfil")
+    // La liga que el dueño puso en su lugar no se repite
+    expect(textosCorto({ titulo: "A", descripcion: "Entra a {{liga}} hoy" }).facebook).toBe("A\n\nEntra a {{liga}} hoy")
+    expect(textosCorto({ titulo: "A" }).facebook).toBe("A\n\n{{liga}}")
+  })
+  it("programar crea una sola publicación con las redes elegidas", async () => {
+    const corto = { id: "c1", ini: 0, fin: 30, estado: "listo", ...c, gancho: "", falta_texto: false, video_url: "https://hetnacnc.com/static/1-corto-c1.mp4" }
+    const { knex } = knexFalso([fuente({ cortos: [corto] })])
+    const crear = jest.fn(async (..._a: any[]) => "spost_1")
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", crearPublicacion: crear }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19 }) }))
+    const { programarCorto } = require("../fabrica/cortos-video")
+    try {
+      await expect(programarCorto(knex, "fuente_1", "c1", undefined, { redes: [] })).rejects.toThrow(/al menos una red/)
+      await programarCorto(knex, "fuente_1", "c1", undefined, { redes: ["instagram", "youtube"] })
+      expect(crear).toHaveBeenCalledTimes(1)
+      const d: any = crear.mock.calls[0][1]
+      expect(d.redes).toEqual(["youtube", "instagram"])
+      expect(Object.keys(d.textos)).toEqual(["youtube", "instagram"])
+      expect((await leer(knex))[0].cortos[0]).toMatchObject({ estado: "programado", post_id: "spost_1" })
+    } finally { jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules() }
+  })
+  it("sumar redes a uno programado respeta lo editado y no toca lo que ya salió", async () => {
+    const base = knexFalso([fuente({ cortos: [{ id: "c1", estado: "programado", ...c, post_id: "spost_1" }] })])
+    const { T_POST } = require("../social-hub")
+    let post: any = { id: "spost_1", estado: "programada", redes: ["youtube"], textos: { youtube: "Editado por el dueño" } }
+    const k: any = (t: string) => t !== T_POST ? base.knex(t) : { where: () => ({ first: async () => post, whereIn: (_: string, e: string[]) => ({ update: async (d: any) => (e.includes(post.estado) ? (Object.assign(post, d), 1) : 0) }) }) }
+    await sumarRedesCorto(k, "fuente_1", "c1")
+    expect(JSON.parse(post.redes)).toEqual(["youtube", "instagram", "facebook"])
+    expect(JSON.parse(post.textos)).toMatchObject({ youtube: "Editado por el dueño", facebook: expect.stringContaining("{{liga}}") })
+    post = { id: "spost_1", estado: "publicada", redes: ["youtube"], textos: {} }
+    await expect(sumarRedesCorto(k, "fuente_1", "c1")).rejects.toThrow(/ya salió/)
+    expect(post.redes).toEqual(["youtube"])
   })
 })
