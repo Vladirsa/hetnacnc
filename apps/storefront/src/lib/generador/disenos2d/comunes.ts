@@ -2,11 +2,12 @@
 // placa, sus barrenos y los patrones calados.
 import { hacerCelosia, type Patron, PATRONES } from "../celosias"
 import { redondear, siluetaPlaca } from "../marcalugares"
-import { type P, area, caja, circulo, desplazarC, moverC, rect, restarC, unirTexto } from "../poligonos"
+import { type P, area, bez, caja, circulo, dentro, desplazarC, exteriores, moverC, rect, restarC, unirFiguras, unirTexto } from "../poligonos"
 import { codigoQR } from "../qr"
 import { contornos } from "../trazado"
-import { type CampoIni, type Ctx, type Pieza2D, noSale, num, op, txt } from "./kit"
-import { type Lugar, deFrente } from "./solido"
+import { type Figura, capsula, parada, proporcion } from "./figuras"
+import { type CampoIni, type Ctx, type Pieza2D, aliviar, cajon, espigas, noSale, num, op, ranurasX, ranurasY, tabla, txt } from "./kit"
+import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
 // ───────────────────────── QR ─────────────────────────
 type Tipo = "whatsapp" | "liga" | "wifi" | "texto"
@@ -120,4 +121,75 @@ export function huecosDe(c: Ctx, x0: number, y0: number, x1: number, y1: number,
 export const despejar = (c: Ctx, huecos: P[][], zona: P[][]): P[][] => {
   const r = Math.max(c.m.minimo * 0.6, c.m.fresa / 2)
   return desplazarC(desplazarC(restarC(huecos, zona), -r), r).filter((p) => area(p) > 0 && caja([p]).x1 - caja([p]).x0 > 2 * r)
+}
+
+// ───────────────────────── Foto o figura ─────────────────────────
+/** La silueta de la foto (con sus líneas de adentro) o, si no hay foto, la figura; de pie en y0 y centrada en cx. */
+export function fotoEn(c: Ctx, id: Figura, cx: number, y0: number, ancho: number, alto: number): { sil: P[][]; lineas: P[][]; w: number; h: number } {
+  const F = c.figura
+  if (!F) { const k0 = Math.min(alto, ancho / proporcion(id)), sil = parada(id, cx, y0, k0), k = caja(sil); return { sil, lineas: [], w: k.x1 - k.x0, h: k.y1 - k.y0 } }
+  const k = Math.min(ancho / F.ancho, alto / F.alto), pon = (q: P[][]) => q.map((p) => p.map(([x, y]) => [cx + (x - F.ancho / 2) * k, y0 + y * k] as P))
+  return { sil: pon(F.silueta), lineas: pon(F.lineas), w: F.ancho * k, h: F.alto * k }
+}
+/** Quita rendijas y picos más delgados que lo que corta la máquina, y se queda con una sola pieza. */
+export function entera(c: Ctx, sil: P[][]): P[][] {
+  const r = Math.max(c.m.minimo * 0.55, c.m.fresa / 2 + 0.05), q = desplazarC(desplazarC(desplazarC(sil, r), -2 * r), r), fuera = exteriores(q).sort((a, b) => area(b) - area(a))[0]
+  return fuera ? [fuera, ...q.filter((p) => area(p) < 0 && desplazarC([[...p].reverse()], -r).length && dentro(p[0], fuera))] : []
+}
+
+// ───────────────────────── Caja con tapa ─────────────────────────
+/** Caja de medidas interiores X × Y × Z con tapa que se levanta: la tapa lleva pegada por abajo una guía. `abierta`: qué tan arriba se ve la tapa. */
+export function cajaTapa(c: Ctx, X: number, Y: number, Z: number, o: { tapa?: P[][][]; adorno?: P[][]; frente?: P[][][]; abierta?: number } = {}): { piezas: Pieza2D[]; z0: number; a: number; tapa: { x0: number; y0: number; x1: number; y1: number }; alto: number } {
+  const k = cajon(c, X, Y, Z), e = c.e, y0 = -e - k.a, L = Y + 2 * e + 2 * k.a, j = c.h + 0.6, z = k.z0 + Z + (o.abierta ?? 0)
+  const tapa = c.marca("Tapa", redondear([rect(-e, y0, X + e, y0 + L)], 3), o.tapa ?? [], o.adorno ?? [])
+  const frente = o.frente ? { ...k.frente, ...c.marca("Frente", k.frente.corte, o.frente) } : k.frente
+  return {
+    piezas: [k.fondo, frente, k.espalda, k.costados, { ...tapa, en: [acostada(0, 0, z)], tono: "frente" }, { nombre: "Guía de la tapa", corte: [rect(j, j, X - j, Y - j)], en: [acostada(0, 0, z - e)], tono: "fondo" }],
+    z0: k.z0, a: k.a, tapa: { x0: -e, y0, x1: X + e, y1: y0 + L }, alto: k.z0 + Z + e,
+  }
+}
+
+// ───────────────────────── Letreros grandes de pie ─────────────────────────
+/** Dos patas cruzadas para un letrero grande: entran por abajo en las ranuras de la placa (centradas en ±x). */
+export function patas(c: Ctx, sil: P[][], x: number, D: number, H: number): { sil: P[][]; pata: Pieza2D } {
+  const e = c.e, h = c.h, q = Math.max(12, 3 * c.m.minimo, 1.5 * e), ranura = (cx: number, y0: number, y1: number) => rect(cx - e / 2 - h, y0, cx + e / 2 + h, y1)
+  if (H < 2 * q || D < 6 * q) noSale("La pata es muy chica para ese grueso.")
+  const perfil = redondear([[[-D / 2, 0], [-D / 2 + q * 1.6, 0], [-D / 2 + q * 2, q * 0.35], [D / 2 - q * 2, q * 0.35], [D / 2 - q * 1.6, 0], [D / 2, 0], [D / 2, q], [q * 1.4, H], [-q * 1.4, H], [-D / 2, q]]], 1)
+  return {
+    sil: aliviar(c, restarC(sil, [ranura(-x, -9, H / 2 + h), ranura(x, -9, H / 2 + h)])),
+    pata: { nombre: "Pata", corte: aliviar(c, restarC(perfil, [ranura(0, H / 2 - h, H + 9)])), en: [deLado(-x - e / 2, 0, 0), deLado(x - e / 2, 0, 0)], tono: "madera" },
+  }
+}
+
+// ───────────────────────── Árbol sin hojas ─────────────────────────
+/** Un árbol con una rama que llega a cada punta; todas salen del tronco y se adelgazan. */
+export function ramas(cx: number, y0: number, puntas: P[], tronco: number, fino: number): P[][] {
+  const cima = Math.min(...puntas.map((p) => p[1])), alto = Math.max(1, cima - y0), partes: P[][] = [[[cx - tronco * 1.3, y0], [cx + tronco * 1.3, y0], [cx + tronco * 0.6, y0 + alto * 0.35], [cx - tronco * 0.6, y0 + alto * 0.35]]]
+  for (const [x, y] of puntas) {
+    const nace = y0 + alto * 0.3, q = bez([cx, nace], [cx, nace + (y - nace) * 0.55], [x, nace + (y - nace) * 0.35], [x, y], 18)
+    q.slice(1).forEach((b, i) => { const g = (t: number) => tronco * 0.6 + (fino - tronco * 0.6) * Math.min(1, t * 1.25); partes.push(capsula(q[i][0], q[i][1], g(i / 18), b[0], b[1], g((i + 1) / 18))) })
+    // varitas a los lados de cada rama
+    for (const [t, s] of [[11, 1], [14, -1]] as const) { const [a, b] = [q[t], q[t + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, L = alto * 0.16, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], v = [u[0] * 0.75 - u[1] * s * 0.66, u[1] * 0.75 + u[0] * s * 0.66]; partes.push(capsula(a[0], a[1], fino * 1.3, a[0] + v[0] * L, a[1] + v[1] * L, fino * 0.85)) }
+  }
+  return unirFiguras(partes)
+}
+
+// ───────────────────────── Casita de dos aguas ─────────────────────────
+type Muro = { sil: P[][]; /** altura del piso terminado, del muro y ancho total */ z0: number; Hw: number; W: number; G: number }
+/** Casita de encastre: frente y atrás abarcan todo, lados y piso entran en ellos, y el techo va encima. */
+export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; vuelo: number; pata: number; frente: (m: Muro) => Pieza2D; atras: (m: Muro) => Pieza2D }): { piezas: Pieza2D[]; fuera: [number, number, number]; z0: number; Hw: number; W: number } {
+  const e = c.e, { X, Y, Z, G, vuelo } = o, a = Math.max(Math.min(20, X * 0.06), 1.5 * e, 3 * c.m.minimo), zP = Math.max(o.pata, Math.max(5, 2 * c.m.minimo)), W = X + 2 * (e + a), Hw = zP + e + Z, xi = -W / 2
+  const pie: P[] = o.pata >= 20 ? [[-W / 2, 0], [-W * 0.32, 0], [-W * 0.28, zP * 0.6], [W * 0.28, zP * 0.6], [W * 0.32, 0], [W / 2, 0]] : [[-W / 2, 0], [W / 2, 0]]
+  // el lado llega al techo en su cara de afuera
+  const lado = Z + e + (G * a) / (W / 2) - 1, tL = espigas(lado, e), tP = espigas(X, e), m: Muro = { sil: restarC([[...pie, [W / 2, Hw], [0, Hw + G], [-W / 2, Hw]]], [...ranurasY(c, tL, xi + a, zP), ...ranurasY(c, tL, -xi - a - e, zP), ...ranurasX(c, tP, -X / 2, zP)]), z0: zP + e, Hw, W, G }
+  const L = Math.hypot(W / 2, G), cs = W / 2 / L, sn = G / L, Sl = L + vuelo, D = Y + 2 * e + 2 * vuelo, Hr = Hw + G
+  return {
+    piezas: [
+      { ...o.frente(m), en: [deFrente(0, 0, 0)], tono: "frente" }, { ...o.atras(m), en: [deFrente(0, Y + e, 0)] },
+      { nombre: "Lado", corte: tabla(c, Y, lado, { izq: tL, der: tL }), en: [deLado(xi + a, 0, zP), deLado(-xi - a - e, 0, zP)] },
+      { nombre: "Piso", corte: tabla(c, X, Y, { aba: tP, arr: tP }), en: [acostada(-X / 2, 0, zP)], tono: "fondo" },
+      { nombre: "Techo", corte: [rect(0, 0, Sl, D)], en: [{ o: [0, -e - vuelo, Hr], u: [cs, 0, -sn], v: [0, 1, 0] }, { o: [-cs * Sl, -e - vuelo, Hr - sn * Sl], u: [cs, 0, sn], v: [0, 1, 0] }], tono: "acento" },
+    ],
+    fuera: [W + 2 * vuelo * cs, D, Hr], z0: m.z0, Hw, W,
+  }
 }

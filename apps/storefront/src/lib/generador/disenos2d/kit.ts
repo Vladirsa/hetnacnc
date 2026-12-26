@@ -238,7 +238,7 @@ function acomodo(piezas: Pieza2D[], sep: number): { listas: Marca[]; trazos: Tra
   // de más alta a más baja se desperdicia menos; las iguales quedan juntas
   todas.sort((a, b) => b.k.y1 - b.k.y0 - (a.k.y1 - a.k.y0))
   const mayor = Math.max(...todas.map(({ k }) => k.x1 - k.x0)), total = todas.reduce((s, { k }) => s + (k.x1 - k.x0 + sep) * (k.y1 - k.y0 + sep), 0)
-  const limite = Math.max(600, mayor, Math.min(1220, Math.sqrt(total * 1.6)))
+  const limite = Math.max(200, mayor, Math.min(1220, Math.sqrt(total * 1.6)))
   const filas: { y: number; alto: number; x: number }[] = [], trazos: Trazo[] = [], listas: Marca[] = []
   let ancho = 0, y = 0
   for (const { p, i, k } of todas) {

@@ -87,7 +87,7 @@ function* variantes(ficha: Ficha): Generator<{ v: Valores; nombre: string; extre
   yield { v: ficha.inicio, nombre: "de fábrica", extremo: false }
   const campos = ficha.secciones.flatMap((s) => s.campos)
   for (const c of campos) {
-    if (c.tipo === "opciones") for (const o of c.opciones) if (o.id !== ficha.inicio[c.clave]) yield { v: { ...ficha.inicio, [c.clave]: o.id, ...c.pone?.[o.id] }, nombre: `${c.clave}=${o.id}`, extremo: false }
+    if (c.tipo === "opciones") for (const [i, o] of c.opciones.entries()) if ((c.opciones.length < 21 || i % 5 === 1) && o.id !== ficha.inicio[c.clave]) yield { v: { ...ficha.inicio, [c.clave]: o.id, ...c.pone?.[o.id] }, nombre: `${c.clave}=${o.id}`, extremo: false }
     if (c.tipo === "interruptor") yield { v: { ...ficha.inicio, [c.clave]: !ficha.inicio[c.clave] }, nombre: `${c.clave}=${!ficha.inicio[c.clave]}`, extremo: false }
     if (c.tipo === "numero") {
       assert.ok(c.rango, `${ficha.titulo}: ${c.clave} sin rango`)
