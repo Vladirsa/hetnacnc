@@ -12,7 +12,6 @@ import { abrirHueco, duplicar, mover, quitar, quitarHuecos } from "@/lib/generad
 import { ComprasEnTienda } from "../ComprasEnTienda"
 import { claveDiseno } from "../GeneradorEnsamble"
 import { BibliotecaHerrajes } from "../BibliotecaHerrajes"
-import { precioInicialHoja } from "@/lib/generador/presupuestoMueble"
 
 import { medidaTablero } from "./base"
 import { BarraCelular, EnCelular } from "./Celular"
@@ -230,21 +229,22 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               </span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/hoja
-                <input value={precios[f.k] ?? precioInicialHoja(f.k) ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por hoja de ${f.nombre}`} />
+                {/* sin precio del taller, la pista enseña el de referencia con el que se está sumando */}
+                <input value={precios[f.k] ?? ""} placeholder={f.inicio} title={f.inicio ? "Precio de referencia: escribe el tuyo" : undefined} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white placeholder:text-[#8A97AB]" aria-label={`Precio por hoja de ${f.nombre}`} />
               </label>
               <span className="w-20 text-right text-white">{f.precio ? pesos(f.total) : "—"}</span>
             </div>
           ))}
-          {costo.metrosCanto > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1">{costo.metrosCanto} m de canto</span>
+          {costo.cantos.map((c) => (
+            <div key={c.k} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1">{c.metros} m de {c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}</span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/metro
-                <input value={precios.canto ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, canto: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label="Precio por metro de canto" />
+                <input value={precios[c.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [c.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por metro de ${c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}`} />
               </label>
-              <span className="w-20 text-right text-white">{costo.pCanto ? pesos(costo.metrosCanto * costo.pCanto) : "—"}</span>
+              <span className="w-20 text-right text-white">{c.precio ? pesos(c.total) : "—"}</span>
             </div>
-          )}
+          ))}
           {costo.herr.map((h) => (
             <div key={h.nombre} className="flex items-center gap-2">
               <span className="min-w-0 flex-1">

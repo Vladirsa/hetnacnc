@@ -26,7 +26,7 @@ export type { DisenoInicial } from "./editor/base"
 
 export function GeneradorTableros(p: PropsEditor) {
   const g = useEditorMueble(p)
-  const { acomodo, acomodoReal, alPagar, areaM2, avisoCobro, avisos, bajarZip, cabecera, centinela, clave, cobrando, copias, costoCreditos, cotizarMueble, d, enfoque, etiquetas, fondoEscrito, fresaCorte, fresas, herrRanura, herrV, herramientaCobro, hoja, hojasEstimadas, incluidoPlan, laser, locale, m, materialTexto, medidasTxt, nombre, nombreUnion, opciones, pagados, renombrarCapa, setAvisoCobro, setCobrando, setPagados, setRecargaSaldo, vistaInicial } = g
+  const { medidaHojas, acomodo, acomodoReal, alPagar, areaM2, avisoCobro, avisos, bajarZip, cabecera, centinela, clave, cobrando, copias, costoCreditos, cotizarMueble, d, enfoque, etiquetas, fondoEscrito, fresaCorte, fresas, herrRanura, herrV, herramientaCobro, hojasEstimadas, incluidoPlan, laser, locale, m, materialTexto, medidasTxt, nombre, nombreUnion, opciones, pagados, renombrarCapa, setAvisoCobro, setCobrando, setPagados, setRecargaSaldo, vistaInicial } = g
   const panel = (
     <div className="flex flex-col gap-4 max-lg:[&_button]:min-h-[42px] max-lg:[&_input:not([type=checkbox]):not([type=range])]:min-h-[42px] max-lg:[&_select]:min-h-[42px]">
       <PanelElegir g={g} />
@@ -77,9 +77,9 @@ export function GeneradorTableros(p: PropsEditor) {
         ["Nota de medidas", `El fondo que escribes es el del cuerpo (cajón)${fondoEscrito ? `: ${fondoEscrito} mm` : ""}. Fondo total con puertas: ${m.medidas.fondo} mm; con jaladeras la cota del 3D sale un poco mayor.`],
         ["Piezas", String(m.piezas.length)],
         acomodo
-          ? ["Hojas", `${acomodo.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]
+          ? ["Hojas", `${acomodo.hojas.length} de ${medidaHojas} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]
           : acomodoReal && acomodoReal.hojas.length
-            ? ["Hojas", `${acomodoReal.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodoReal.aprovechamiento * 100)}% aprovechado`]
+            ? ["Hojas", `${acomodoReal.hojas.length} de ${medidaHojas} · ${Math.round(acomodoReal.aprovechamiento * 100)}% aprovechado`]
             : ["Tablero", `${areaM2.toFixed(2)} m² · ~${hojasEstimadas} ${hojasEstimadas === 1 ? "hoja" : "hojas"} de ${TABLERO.largo} × ${TABLERO.ancho}`],
         ["Unión", nombreUnion],
         ["Herramientas", laser ? "Láser" : [fresaCorte?.nombre, m.piezas.some((p) => p.ranuras.length) ? fresas.find((f) => f.id === herrRanura)?.nombre : null, etiquetas ? fresas.find((f) => f.id === herrV)?.nombre : null].filter(Boolean).join(" · ")],

@@ -8,6 +8,7 @@ import type { Plano } from "@/lib/generador/ensamble"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { CAPAS_INICIO } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, TIRADORES, MATERIALES, materialDe } from "@/lib/generador/componentes"
+import { CADA_TABLERO } from "@/lib/generador/presupuestoMueble"
 import { SelectorFresa } from "../SelectorFresa"
 
 import { medidaTablero, PLANOS, tableroNuevo } from "./base"
@@ -15,7 +16,7 @@ import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelCorte({ g }: { g: EditorMueble }) {
-  const { cantoCorte, setDescontar, abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hoja, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
+  const { medidaHojas, cantoCorte, setDescontar, abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
   return (
     <>
       <EnCelular g={g} en="fabricar">
@@ -52,12 +53,13 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
         {acomodar && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
-              {[...HOJAS_TABLERO, { id: "propia", nombre: "Otra medida" }].map((h) => (
+              {[{ id: CADA_TABLERO, nombre: "La de cada tablero" }, ...HOJAS_TABLERO, { id: "propia", nombre: "Otra medida" }].map((h) => (
                 <button key={h.id} type="button" aria-pressed={hojaId === h.id} onClick={() => setHojaId(h.id)} className={`rounded-[8px] px-2 py-1.5 text-left text-[11.5px] font-semibold ${hojaId === h.id ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}>
                   {h.nombre}
                 </button>
               ))}
             </div>
+            {hojaId === CADA_TABLERO && <span className="text-[12px] text-[#8A97AB]">Cada tablero va en la hoja en que lo compras (se marca en «Mis materiales», en Muebles). Elige una medida para probar todo en la misma hoja.</span>}
             {hojaId === "propia" && (
               <div className="grid grid-cols-2 gap-2">
                 <CampoNum etiqueta="Largo de la hoja" valor={hojaPropia.largo} cambiar={(x) => setHojaPropia((h) => ({ ...h, largo: x }))} sufijo="mm" />
@@ -98,13 +100,13 @@ export function PanelCorte({ g }: { g: EditorMueble }) {
             {acomodo && (
               <div className="flex flex-col gap-2 rounded-[9px] bg-[#C2560A]/10 px-2.5 py-2 text-[12.5px] text-[#F2D29B]">
                 <span>
-                  {acomodo.piezas} piezas en <b className="text-white">{acomodo.hojas.length} {acomodo.hojas.length === 1 ? "hoja" : "hojas"}</b> de {hoja.largo} × {hoja.ancho} mm · aprovechamiento <b className="text-white">{Math.round(acomodo.aprovechamiento * 100)}%</b>
+                  {acomodo.piezas} piezas en <b className="text-white">{acomodo.hojas.length} {acomodo.hojas.length === 1 ? "hoja" : "hojas"}</b> de {medidaHojas}{/\d$/.test(medidaHojas) ? " mm" : ""} · aprovechamiento <b className="text-white">{Math.round(acomodo.aprovechamiento * 100)}%</b>
                 </span>
                 {acomodo.grupos.length > 1 && (
                   <ul className="m-0 list-none p-0 text-[12px]">
                     {acomodo.grupos.map((g) => (
                       <li key={g.nombre}>
-                        {g.nombre}: <b className="text-white">{g.r.hojas.length} {g.r.hojas.length === 1 ? "hoja" : "hojas"}</b>
+                        {g.nombre}: <b className="text-white">{g.r.hojas.length} {g.r.hojas.length === 1 ? "hoja" : "hojas"}</b> de {g.largo} × {g.ancho}
                       </li>
                     ))}
                   </ul>
