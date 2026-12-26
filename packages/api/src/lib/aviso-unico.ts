@@ -28,3 +28,27 @@ export const errorDefinitivo = (e: unknown) => {
   const s = Number((e as { status?: number })?.status)
   return s === 404 || s === 401 || s === 403
 }
+
+/**
+ * Avisos de suscripciones (falla 23 de la auditoría del 25 dic 2026): ¿sirve de algo
+ * que el proveedor reintente? Si contestó que esa suscripción no existe o no es
+ * nuestra, no. Un 401 es nuestra llave y 408/429/5xx se quitan solos: sí.
+ */
+export const sinRemedio = (e: unknown) => {
+  const s = Number((e as { statusProveedor?: number })?.statusProveedor)
+  return s >= 400 && s < 500 && ![401, 408, 429].includes(s)
+}
+
+/** Contesta un aviso después de procesarlo: 200 si salió o no tiene remedio, 500 para que lo reintenten. */
+export async function contestarAviso(res: any, logger: any, que: string, fn: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await fn()
+    res.status(200).json({ ok: true })
+    return true
+  } catch (e) {
+    const fin = sinRemedio(e)
+    logger.error(`${que}: ${(e as Error).message}${fin ? "; no se reintenta" : ""}`)
+    res.status(fin ? 200 : 500).json({ ok: fin })
+    return false
+  }
+}

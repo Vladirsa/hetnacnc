@@ -30,7 +30,9 @@
 // dentro de otras funciones, así que el ciclo no causa problemas al cargar.
 import { reportarCompraGA4 } from "./ga4-servidor"
 import { cancelarSuscripcionPaypal, sincronizarSuscripcionPaypal } from "./cotizador-paypal"
-import { cancelarStripeAnterior, cancelarSuscripcionStripe, stripeSuscripcionesListas, verificarStripe } from "./cotizador-stripe"
+import { cancelarStripeAnterior, cancelarSuscripcionStripe, stripeSuscripcionesListas, suscripcionVigente, verificarStripe } from "./cotizador-stripe"
+import { reemplazarSuscripcion, yaReemplazada } from "./cotizador-reemplazadas"
+import { unaVezALaVez } from "./aviso-unico"
 import { paypal, paypalListo } from "./paypal-api"
 import { correosDeLaCasa, PLAN_APP_DE_LA_CASA } from "./cuentas-casa"
 import { container } from "@medusajs/framework"
@@ -188,7 +190,9 @@ export async function mp<T = any>(ruta: string, init: RequestInit = {}): Promise
   const cuerpo = (await res.json().catch(() => ({}))) as any
   if (!res.ok) {
     const msg = cuerpo?.message || cuerpo?.error || `HTTP ${res.status}`
-    throw new Error(`Mercado Pago: ${msg}`)
+    // statusProveedor (no `status`): las rutas contestan con e.status, y un 401 de
+    // Mercado Pago no es la sesión del taller
+    throw Object.assign(new Error(`Mercado Pago: ${msg}`), { statusProveedor: res.status })
   }
   return cuerpo as T
 }
@@ -260,29 +264,17 @@ export async function crearSuscripcion(p: { token?: string; plan: string; correo
 
 export type Bitacora = { info: (m: string) => void; error: (m: string) => void }
 
-/** Cancela en PayPal la suscripción anterior del taller (si tenía), al activarse otra. */
+// Al activarse una suscripción se cancela la anterior del taller, sea del proveedor
+// que sea. Queda anotada en cotizador-reemplazadas.ts: si no se logra cancelar, se
+// reintenta cada hora y su aviso ya no puede regresar al taller al plan de antes.
 export async function cancelarPaypalAnterior(negocio: Negocio, nuevaId: string, logger?: Bitacora) {
   const anterior = negocio.pp_suscripcion_id
-  if (!anterior || anterior === nuevaId || !paypalListo()) return
-  try {
-    await paypal(`/v1/billing/subscriptions/${anterior}/cancel`, {
-      method: "POST",
-      body: JSON.stringify({ reason: "Cambio de plan o de forma de pago en el Cotizador HETNA" }),
-    })
-  } catch (e) {
-    logger?.error(`[cotizador] no se pudo cancelar la suscripción de PayPal ${anterior}: ${(e as Error).message}`)
-  }
+  if (anterior && anterior !== nuevaId) await reemplazarSuscripcion(negocio.id, "paypal", anterior, logger)
 }
 
-/** Cancela en Mercado Pago la suscripción anterior del taller (si tenía), al activarse otra. */
 export async function cancelarMercadoPagoAnterior(negocio: Negocio, nuevaId: string, logger?: Bitacora) {
   const anterior = negocio.mp_suscripcion_id
-  if (!anterior || anterior === nuevaId || !mpToken()) return
-  try {
-    await mp(`/preapproval/${anterior}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) })
-  } catch (e) {
-    logger?.error(`[cotizador] no se pudo cancelar la suscripción anterior ${anterior}: ${(e as Error).message}`)
-  }
+  if (anterior && anterior !== nuevaId) await reemplazarSuscripcion(negocio.id, "mercadopago", anterior, logger)
 }
 
 /** Lo ya pagado se respeta: el plan sigue hasta `hasta`; si ya pasó, baja a Gratis. */
@@ -310,57 +302,62 @@ export async function sincronizarSuscripcion(preapprovalId: string, logger?: Bit
   const pre = await mp<Preapproval>(`/preapproval/${preapprovalId}`)
   const ref = leerReferencia(pre.external_reference)
   if (!ref) return null // no es del Cotizador
-  const negocio = await leerNegocio(ref.negocioId)
-  if (!negocio) return null
-  // Lo mínimo aceptado: lista de hoy, la de cuando se suscribió o precio de fundador (lib/precio-plan)
-  const precio = require("./precio-plan").minimoAceptado(ref.plan, "mxn", ref.periodo)
-  const monto = Number(pre.auto_recurring?.transaction_amount || 0)
+  // Uno por uno por taller: dos avisos a la vez (el de la vieja y el de la nueva) leerían el mismo estado
+  return unaVezALaVez(`plan:${ref.negocioId}`, async () => {
+    const negocio = await leerNegocio(ref.negocioId)
+    if (!negocio) return null
+    // Lo mínimo aceptado: lista de hoy, la de cuando se suscribió o precio de fundador (lib/precio-plan)
+    const precio = require("./precio-plan").minimoAceptado(ref.plan, "mxn", ref.periodo)
+    const monto = Number(pre.auto_recurring?.transaction_amount || 0)
 
-  if (pre.status === "authorized") {
-    if (pre.auto_recurring?.currency_id !== "MXN" || monto + 0.01 < precio) {
-      logger?.error(`[cotizador] suscripción ${pre.id} con monto inesperado: ${monto} ${pre.auto_recurring?.currency_id}`)
-      return null
-    }
-    // Si ya tenía otra suscripción activa (cambio de plan o venía de PayPal), se cancela la anterior
-    await cancelarMercadoPagoAnterior(negocio, pre.id, logger)
-    await cancelarPaypalAnterior(negocio, "", logger)
-    await cancelarStripeAnterior(negocio.id, "", logger)
-    await actualizarNegocio(negocio.id, {
-      plan: ref.plan,
-      plan_estado: "activa",
-      plan_renueva: pre.next_payment_date ?? null,
-      plan_vence: null,
-      pago_proveedor: "mercadopago",
-      mp_suscripcion_id: pre.id,
-      pp_suscripcion_id: null,
-      // la pendiente sólo se limpia si es ésta: puede haber otra en camino (cambio de plan)
-      ...(negocio.mp_suscripcion_pendiente === pre.id ? { mp_suscripcion_pendiente: null } : {}),
-    })
-    if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.mp_suscripcion_id !== pre.id) {
-      await anotarEvento({ negocio_id: negocio.id, preapproval_id: pre.id, evento: "activada", plan: ref.plan, estado: pre.status, monto })
-      await atribuirPago(negocio.id, monto, pre.id, { plan: ref.plan, metodo: "mercadopago" })
-      logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (suscripción ${pre.id})`)
-    }
-    return { plan: ref.plan, estado: "activa" }
-  }
-
-  if ((pre.status === "paused" || pre.status === "cancelled") && negocio.mp_suscripcion_id === pre.id) {
-    // Lo ya pagado se respeta: el plan sigue hasta la siguiente fecha de cobro
-    return marcarSuscripcionTerminada(
-      negocio,
-      {
-        id: pre.id,
-        proveedor: "mercadopago",
-        estado: pre.status === "paused" ? "pausada" : "cancelada",
-        hasta: pre.next_payment_date || negocio.plan_renueva,
+    if (pre.status === "authorized") {
+      if (await yaReemplazada(negocio, "mercadopago", pre.id, await suscripcionVigente(negocio), logger))
+        return { plan: negocio.plan, estado: negocio.plan_estado }
+      if (pre.auto_recurring?.currency_id !== "MXN" || monto + 0.01 < precio) {
+        logger?.error(`[cotizador] suscripción ${pre.id} con monto inesperado: ${monto} ${pre.auto_recurring?.currency_id}`)
+        return null
+      }
+      // Si ya tenía otra suscripción activa (cambio de plan o venía de PayPal), se cancela la anterior
+      await cancelarMercadoPagoAnterior(negocio, pre.id, logger)
+      await cancelarPaypalAnterior(negocio, "", logger)
+      await cancelarStripeAnterior(negocio.id, "", logger)
+      await actualizarNegocio(negocio.id, {
         plan: ref.plan,
-        monto,
-      },
-      logger
-    )
-  }
+        plan_estado: "activa",
+        plan_renueva: pre.next_payment_date ?? null,
+        plan_vence: null,
+        pago_proveedor: "mercadopago",
+        mp_suscripcion_id: pre.id,
+        pp_suscripcion_id: null,
+        // la pendiente sólo se limpia si es ésta: puede haber otra en camino (cambio de plan)
+        ...(negocio.mp_suscripcion_pendiente === pre.id ? { mp_suscripcion_pendiente: null } : {}),
+      })
+      if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.mp_suscripcion_id !== pre.id) {
+        await anotarEvento({ negocio_id: negocio.id, preapproval_id: pre.id, evento: "activada", plan: ref.plan, estado: pre.status, monto })
+        await atribuirPago(negocio.id, monto, pre.id, { plan: ref.plan, metodo: "mercadopago" })
+        logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (suscripción ${pre.id})`)
+      }
+      return { plan: ref.plan, estado: "activa" }
+    }
 
-  return { plan: negocio.plan, estado: pre.status }
+    if ((pre.status === "paused" || pre.status === "cancelled") && negocio.mp_suscripcion_id === pre.id) {
+      // Lo ya pagado se respeta: el plan sigue hasta la siguiente fecha de cobro
+      return marcarSuscripcionTerminada(
+        negocio,
+        {
+          id: pre.id,
+          proveedor: "mercadopago",
+          estado: pre.status === "paused" ? "pausada" : "cancelada",
+          hasta: pre.next_payment_date || negocio.plan_renueva,
+          plan: ref.plan,
+          monto,
+        },
+        logger
+      )
+    }
+
+    return { plan: negocio.plan, estado: pre.status }
+  })
 }
 
 /** Social Hub: el plan pagado se atribuye a la publicación por la que llegó el dueño del taller (si llegó por una). */

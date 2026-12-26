@@ -44,7 +44,7 @@ export async function paypal<T = any>(ruta: string, init: RequestInit = {}): Pro
   }
   if (!res.ok) {
     const detalle = cuerpo?.details?.[0]?.description || cuerpo?.message || cuerpo?.name || `HTTP ${res.status}`
-    throw new Error(`PayPal: ${detalle}`)
+    throw Object.assign(new Error(`PayPal: ${detalle}`), { statusProveedor: res.status })
   }
   return cuerpo as T
 }

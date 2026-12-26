@@ -15,7 +15,7 @@ export const stripeListo = () => /^sk_(live|test)_/.test(stripeKey())
 export const stripeModoPrueba = () => stripeKey().startsWith("sk_test_")
 
 export class ErrorStripe extends Error {
-  constructor(mensaje: string, public status = 502, public codigo?: string) { super(mensaje) }
+  constructor(mensaje: string, public status = 502, public codigo?: string, public statusProveedor?: number) { super(mensaje) }
 }
 
 /** Convierte un objeto anidado al formato de formulario de Stripe: a[b][0][c]=1 */
@@ -51,6 +51,6 @@ export async function stripe<T = any>(ruta: string, opciones: { metodo?: "GET" |
     signal: AbortSignal.timeout(20_000),
   })
   const d = (await r.json().catch(() => ({}))) as any
-  if (!r.ok) throw new ErrorStripe(d?.error?.message || `Stripe respondió ${r.status}`, r.status >= 500 ? 502 : 400, d?.error?.code)
+  if (!r.ok) throw new ErrorStripe(d?.error?.message || `Stripe respondió ${r.status}`, r.status >= 500 ? 502 : 400, d?.error?.code, r.status)
   return d as T
 }
