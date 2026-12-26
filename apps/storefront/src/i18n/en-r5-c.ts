@@ -118,6 +118,7 @@ export const EN_R5_C: Record<string, string> = {
   "Recibe trabajos como este": "Get jobs like this one",
   "✓ Pones tu precio y tu tiempo de entrega": "✓ You set your price and delivery time",
   "✓ Si te elige, te paga directo a tu Mercado Pago (o por HETNA si no lo conectas)": "✓ If chosen, the client pays you directly to your Mercado Pago (or through HETNA if you don't connect it)",
+  "✓ Si te elige, paga el 100 % a HETNA y te lo transferimos al confirmar la entrega": "✓ If chosen, the client pays 100% to HETNA and we transfer it to you when delivery is confirmed",
   "✓ Registro gratis": "✓ Free sign-up",
   "Lo necesita para": "Needed by",
   "Envío por paquetería": "Parcel shipping",
