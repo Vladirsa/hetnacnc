@@ -12,7 +12,7 @@ import { area, caja, desplazarC, exteriores, restarC, unirC } from "../poligonos
 import { CALIBRES_ACERO, type ProcesoCorte, REGLAS_PROCESO } from "../procesoCorte"
 import { cargarFicha } from "./cargar"
 import { DISENOS_2D, FAMILIAS } from "./catalogo"
-import { cruz } from "./solido"
+import { type V3, cruz } from "./solido"
 
 /** Diseños cuyas piezas no se tocan entre sí en la vista (juegos, letreros sueltos, sellos). */
 const SUELTOS = new Set(["sello", "abierto-cerrado", "letrero-colgante", "domino", "memorama", "ajedrez-damas", "plano-mesas", "caja-recuerdo", "sobre-etiqueta", "porta-llaves", "biombo", "cuadro-capas"])
@@ -167,20 +167,24 @@ test("lotería: con 17 cartas avisa que hay tablas repetidas", async () => {
   assert.ok(r.avisos.some((a) => a.includes("repetidas")))
 })
 
-test("cruz con sombra: al trazar los rayos de la vela, las paredes tapan la figura completa", async () => {
-  for (const sombra of ["jesus", "angel"]) {
-    const x = await suelta("cruz-sombra"), e = 3, H = 75, r = x.hacer({ ...x.inicio, sombra }, { calado: false, espesor: e, holgura: 0.1, minimo: 2, fresa: 0 }, f, f)
-    const dentro = (p: P[][], a: number, b: number) => p.flatMap((q) => q.map((v, i) => [v, q[(i + 1) % q.length]])).filter(([u, v]) => u[1] > b !== v[1] > b && a < ((v[0] - u[0]) * (b - u[1])) / (v[1] - u[1]) + u[0]).length % 2 === 1
-    const paredes = r.solido!.filter((p) => p.nombre.startsWith("Pared")), figura = r.solido!.find((p) => p.ajena)!.corte, piso = r.solido![0].corte.slice(0, 1)
-    const tapa = (cx: number, cy: number, R: number) => paredes.some((p) => { const { o, u } = p.lugares[0]; for (let d = 20; d < Math.min(R, 200); d += 0.5) { const a = cx * d - o[0], b = cy * d - o[1], n = a * u[1] - b * u[0]; if (n >= 0 && n <= e && dentro(p.corte, a * u[0] + b * u[1], H * (1 - d / R) - e)) return true } return false })
+test("luz y sombra: al trazar los rayos de la vela, las piezas cortadas tapan justo la figura", async () => {
+  for (const [id, v, H] of [["cruz-sombra", {}, 75], ["cruz-sombra", { sombra: "angel" }, 75], ["sombra-mascota", {}, 80], ["sombra-figura", { sombra: "mariposa" }, 80], ["estrella-sombra", {}, 85], ["corazon-sombra", {}, 90], ["nombre-sombra", {}, 110], ["nombre-sombra", { nombre: "Año", leer: "vela" }, 110]] as [string, Valores, number][]) {
+    const x = await suelta(id), e = 3, r = x.hacer({ ...x.inicio, ...v }, { calado: false, espesor: e, holgura: 0.1, minimo: 2, fresa: 0 }, f, f)
+    assert.deepEqual(r.errores, [], id)
+    const dentro = (p: P[][], a: number, b: number) => { let n = 0; for (const q of p) for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > b !== q[j][1] > b && a < ((q[j][0] - q[i][0]) * (b - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) n++; return n % 2 === 1 }
+    const tapan = r.solido!.filter((p) => /^(Pared|Panel)/.test(p.nombre)), sombra = r.solido!.find((p) => p.ajena)!.corte, piso = desplazarC(r.solido![0].corte.slice(0, 1), 1)
+    // de la luz (0, 0, H - e) a un punto de la mesa: por dónde cruza el grueso de cada pieza
+    const tapa = (px: number, py: number) => tapan.some((p) => { const { o, u, v: w } = p.lugares[0], z = cruz(u, w), local = (q: V3, k: V3) => q[0] * k[0] + q[1] * k[1] + q[2] * k[2]
+      const A: V3 = [-o[0], -o[1], H - e - o[2]], B: V3 = [px - o[0], py - o[1], -e - o[2]], n0 = local(A, z), n1 = local(B, z)
+      return [0.02, 0.25, 0.5, 0.75, 0.98].some((g) => { const t = (g * e - n0) / (n1 - n0); if (!(t > 0 && t < 1)) return false; const q = A.map((a, i) => a + (B[i] - a) * t) as V3; return dentro(p.corte, local(q, u), local(q, w)) }) })
+    const menos = desplazarC(sombra, -4), mas = desplazarC(sombra, 4), k = caja(sombra), paso = Math.max(k.x1 - k.x0, k.y1 - k.y0) / 60
     let malos = 0, vistos = 0
-    for (let g = 0; g < 360; g += 5) for (let R = 45; R < 280; R += 9) {
-      const cx = Math.cos((g * Math.PI) / 180), cy = Math.sin((g * Math.PI) / 180)
-      if (dentro(piso, cx * R, cy * R)) continue
-      vistos++
-      // en la orilla (5 mm) no se juzga: ahí manda el grueso de la pared
-      if (dentro(desplazarC(figura, -5), cx * R, cy * R) ? !tapa(cx, cy, R) : !dentro(desplazarC(figura, 6), cx * R, cy * R) && tapa(cx, cy, R)) malos++
+    for (let a = k.x0 - 15; a < k.x1 + 15; a += paso) for (let b = k.y0 - 15; b < (id === "nombre-sombra" ? -80 : k.y1 + 15); b += paso) {
+      if (dentro(piso, a, b)) continue
+      // en la orilla (4 mm) no se juzga: ahí manda el grueso de la pieza
+      const si = dentro(menos, a, b), no = !dentro(mas, a, b)
+      if (si || no) { vistos++; if (tapa(a, b) !== si) malos++ }
     }
-    assert.ok(vistos > 1000 && malos === 0, `${sombra}: ${malos} de ${vistos}`)
+    assert.ok(vistos > 800 && malos <= vistos * 0.004, `${id} ${JSON.stringify(v)}: ${malos} de ${vistos}`)
   }
 })

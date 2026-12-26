@@ -3,7 +3,7 @@
 // y se baja cuando se abre uno de sus diseños (cargar.ts).
 import type { ProcesoCorte } from "../procesoCorte"
 
-export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel"
+export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz"
 export type MetaDiseno = {
   id: string
   familia: Familia
@@ -26,6 +26,7 @@ export const FAMILIAS: { id: Familia; nombre: string; texto: string }[] = [
   { id: "recuerdo", nombre: "Recuerdo y religión", texto: "Placas conmemorativas, capillas, recuerdos de bautizo y cuadros por capas." },
   { id: "auto", nombre: "Auto, moto y audio", texto: "Cajas de bocina calculadas, aros, emblemas, marcos y cajoneras." },
   { id: "jardin", nombre: "Jardín y campo", texto: "Casitas para pájaros, estacas, jardineras y figuras de jardín." },
+  { id: "luz", nombre: "Luz y sombra", texto: "Con una vela LED, su sombra dibuja una figura, tu mascota, tu logo o un nombre." },
   { id: "papel", nombre: "Papel, vinil, piel y tela", texto: "Calcomanías, tarjetas, carteras, bolsas y dijes en lote." },
 ]
 const TODAS: ProcesoCorte[] = ["co2", "fibra", "router", "plasma", "3d"]
@@ -139,7 +140,6 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "nicho-capilla", nombre: "Nicho o capilla", texto: "A la medida de tu imagen, de encastre, con arco, texto al pie y techo.", claves: "nicho capilla santo virgen altar imagen religion", maquinas: TABLERO },
     { id: "recuerdo-bautizo", nombre: "Recuerdo de bautizo o comunión", texto: "Con cruz, paloma o cáliz, nombre y fecha; de pie o para colgar, en lote.", claves: "recuerdo bautizo comunion confirmacion cruz paloma caliz", maquinas: TABLERO },
     { id: "cuadro-capas", nombre: "Cuadro por capas y vía crucis", texto: "Corazón, cruz o tu imagen con resplandor en capas, o las 14 estaciones.", claves: "capas via crucis sagrado corazon santo resplandor cuadro iglesia", maquinas: TABLERO },
-    { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },
   ]),
   ...de("auto", [
     { id: "caja-bocina", nombre: "Caja para bocina o subwoofer", texto: "Pones los litros y el hueco, y sale la caja con el largo de su puerto calculado.", claves: "caja bocina subwoofer bajo audio carro puerto litros", maquinas: ["router", "co2"] },
@@ -164,6 +164,15 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "llavero-correa-funda", nombre: "Llavero, correa y funda de piel", texto: "Llaveros en lote, correas con hebilla y fundas a la medida de tu herramienta.", claves: "llavero correa collar cinturon funda piel cuero herramienta", maquinas: ["co2"] },
     { id: "patron-tela", nombre: "Patrón de bolsa, cojín y mandil", texto: "Las piezas de tela a tu medida, con lo de la costura ya sumado y marcado.", claves: "patron tela bolsa cojin mandil costura molde ropa", maquinas: ["co2"] },
     { id: "aretes-dijes", nombre: "Aretes y dijes en lote", texto: "Figura, gota calada, aro o nombre, con su agujero y el par ya volteado.", claves: "aretes dijes joyeria bisuteria collar nombre pares", maquinas: ["co2", "fibra"] },
+  ]),
+  ...de("luz", [
+    { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },
+    { id: "sombra-figura", nombre: "Caja con la sombra de tu figura o logo", texto: "Prende la vela LED y en la mesa aparece tu figura, tu logo o el dibujo que elijas.", claves: "caja sombra luz vela led figura logo negocio proyecta lampara centro de mesa regalo", maquinas: TABLERO },
+    { id: "sombra-mascota", nombre: "Luz con la sombra de tu mascota", texto: "Con su nombre grabado; sube su foto y la sombra sale con su silueta.", claves: "mascota perro gato sombra luz vela led recuerdo regalo foto lampara", maquinas: TABLERO },
+    { id: "estrella-sombra", nombre: "Estrella de Navidad con sombra", texto: "Centro de mesa en forma de estrella: la luz dibuja un ángel, un pino o una paloma.", claves: "navidad estrella sombra angel pino paloma centro de mesa vela led adorno posada", maquinas: TABLERO },
+    { id: "corazon-sombra", nombre: "Corazón con sombra y nombres", texto: "Para San Valentín, bodas o aniversario, con los nombres grabados al frente.", claves: "corazon amor san valentin boda aniversario sombra vela led mariposa flor nombres regalo", maquinas: TABLERO },
+    { id: "nombre-sombra", nombre: "Nombre escrito con sombra", texto: "Un letrero que, al prender la vela, escribe el nombre en la mesa.", claves: "nombre sombra letrero vela led luz escribe regalo xv boda bautizo negocio", maquinas: TABLERO },
+    { id: "escena-sombra", nombre: "Escena de sombra para la pared", texto: "Un nacimiento, un bosque, un rancho o tu imagen, en grande sobre la pared.", claves: "nacimiento navidad bosque rancho sombra pared proyecta vela led escena teatro", maquinas: TABLERO },
   ]),
 ]
 export const disenoPorId = (id: string) => DISENOS_2D.find((d) => d.id === id)

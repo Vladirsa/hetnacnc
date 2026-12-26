@@ -9,7 +9,7 @@ import { acostada, deFrente, deLado } from "./solido"
 
 const dosLados = (p: P[]): P[][] => [p, p.map(([x, y]) => [-x, y] as P)]
 /** Las figuras, dibujadas para una cruz de 280 mm: miden unos 425 de alto y rodean los cuatro brazos. */
-const FIGURAS: Record<string, () => P[][]> = {
+export const FIGURAS: Record<string, () => P[][]> = {
   jesus: () => fundir([
     elipse(0, 151, 41, 43), [[-36, 150], [-45, 98], [45, 98], [36, 150]],
     ...dosLados([[0, 104], ...bez([26, 104], [58, 92], [88, 66], [146, 47], 14), ...bez([146, 47], [156, 10], [160, -30], [156, -68], 10), ...bez([156, -68], [120, -58], [84, -62], [50, -78], 10), [0, -78]]),
@@ -25,7 +25,7 @@ const FIGURAS: Record<string, () => P[][]> = {
 }
 
 /** Hasta dónde llega la figura desde el centro en la dirección (x, y). */
-function alcance(fig: P[][], x: number, y: number): number {
+export function alcance(fig: P[][], x: number, y: number): number {
   let R = 0
   for (const p of fig) for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const [ax, ay] = p[j], dx = p[i][0] - ax, dy = p[i][1] - ay, det = x * dy - y * dx
@@ -36,7 +36,7 @@ function alcance(fig: P[][], x: number, y: number): number {
   return R
 }
 /** Quita los puntos que no cambian la línea más de `tol`. */
-function aligerar(p: P[], tol: number): P[] {
+export function aligerar(p: P[], tol: number): P[] {
   if (p.length < 3) return p
   const [ax, ay] = p[0], [bx, by] = p[p.length - 1], L = Math.hypot(bx - ax, by - ay) || 1
   let k = 0, lejos = tol
@@ -45,7 +45,7 @@ function aligerar(p: P[], tol: number): P[] {
 }
 
 /** La base que sube la vela: dos tablas cruzadas, un disco y el aro donde asienta. */
-function pedestal(c: Ctx, dia: number, Do: number, t: number, alto: number): { piezas: Pieza2D[]; ranuras: P[][] } {
+export function pedestal(c: Ctx, dia: number, Do: number, t: number, alto: number): { piezas: Pieza2D[]; ranuras: P[][] } {
   const e = c.e, W = Do - 6, p0 = W / 2 - 4 - t
   const espiga: Tramo[] = [[W / 2 - p0 - t, W / 2 - p0], [W / 2 + p0, W / 2 + p0 + t]], s = e / 2 + c.h
   const cruzada = (arriba: boolean) => aliviar(c, restarC(unirFiguras([rect(0, 0, W, alto), ...espiga.flatMap(([a, b]) => [rect(a, -e, b, 1), rect(a, alto - 1, b, alto + e)])]), [arriba ? rect(W / 2 - s, alto / 2 - c.h, W / 2 + s, alto + e + 1) : rect(W / 2 - s, -e - 1, W / 2 + s, alto / 2 + c.h)]))
@@ -60,26 +60,43 @@ function pedestal(c: Ctx, dia: number, Do: number, t: number, alto: number): { p
   }
 }
 
+/** Las medidas de la vela y su base, y si caben bajo la luz. `Do`: lo que ocupa la base de ancho. */
+export function luzDe(c: Ctx) {
+  const e = c.e, dia = c.n("vela"), H = c.n("luz"), t = Math.max(6, 2 * e, 2.5 * c.m.minimo), Do = Math.max(dia + Math.max(8, 4 * c.m.minimo), 2 * (4 + t + 1.5 * e) + 6)
+  const pie = H - 2 * e - c.n("foco"), pieMin = Math.max(10, 5 * c.m.minimo)
+  if (pie < pieMin) noSale(`Sube la luz a ${Math.ceil(H - pie + pieMin)} mm o más, para que quepa la base de la vela.`)
+  return { H, dia, t, Do, pie }
+}
+export const secLuz = (luz: number) => sec("Luz", [num("vela", "Diámetro de la vela LED", 38, [20, 90]), num("foco", "De la base de la vela a su luz", 35, [8, 120]), num("luz", "Altura de la luz sobre la mesa", luz, [60, 300])], "Mide tu vela LED: la altura de la luz es lo que da la forma a la sombra.")
+/** La vela, sólo para verla en el armado. */
+export const velaDe = (c: Ctx, dia: number, pie: number): Ajena[] => [
+  { corte: [circulo(0, 0, dia / 2, 60)], grueso: c.n("foco") * 0.45, en: [acostada(0, 0, pie + c.e)], tono: "papel" },
+  { corte: [circulo(0, 0, Math.min(5, dia * 0.14), 24)], grueso: c.n("foco") * 0.55, en: [acostada(0, 0, pie + c.e + c.n("foco") * 0.45)], tono: "acento" },
+]
+/** Lo más bajo que puede quedar una pared, y con eso qué parte de la sombra tapa la caja. */
+export function bajaDe(c: Ctx, H: number) {
+  const zMin = Math.max(10, 2.5 * c.e, 5 * c.m.minimo), corta = 1 - (zMin + c.e) / H
+  if (corta < 0.45) noSale(`Sube la luz a ${Math.ceil((zMin + c.e) / 0.55)} mm o más: con tan poca altura la sombra sale muy grande.`)
+  return corta
+}
+
 export const cruzSombra: Diseno2D = {
   icono: "M10 3h4v5h5v4h-5v9h-4v-9H5V8h5zM3 20l3-2M21 20l-3-2",
   letras: MOLDE("anton", "Letra de los números"), inicioMaquina: { proceso: "co2", grueso: "3" }, grueso: [2, 6.5],
   secciones: [
     sec("Sombra", [op("sombra", [["jesus", "Jesús"], ["angel", "Ángel"]]), img("foto", "Tu propia silueta"), num("tamano", "Tamaño de la sombra", 100, [70, 220], { sufijo: "%" })], "Con tu imagen sale mejor una figura de cuerpo entero, de frente y con los brazos abiertos."),
     sec("Cruz", [num("alto", "Alto", 280, [160, 900]), num("ancho", "Ancho de los brazos", 60, [44, 150])]),
-    sec("Luz", [num("vela", "Diámetro de la vela LED", 38, [20, 90]), num("foco", "De la base de la vela a su luz", 35, [8, 120]), num("luz", "Altura de la luz sobre la mesa", 75, [60, 300])], "Mide tu vela LED: la altura de la luz es lo que da la forma a la sombra."),
+    secLuz(75),
   ],
   hacer: (c) => {
-    const { e, h } = c, A = c.n("alto"), w = c.n("ancho") / 2, dia = c.n("vela"), H = c.n("luz"), g = A * 0.4, y1 = A * 0.38, y0 = -A * 0.62, t = Math.max(6, 2 * e, 2.5 * c.m.minimo), Do = Math.max(dia + Math.max(8, 4 * c.m.minimo), 2 * (4 + t + 1.5 * e) + 6)
+    const { e, h } = c, A = c.n("alto"), w = c.n("ancho") / 2, { H, dia, t, Do, pie } = luzDe(c), g = A * 0.4, y1 = A * 0.38, y0 = -A * 0.62
     if (g - w < Math.max(28, 6 * e) || y1 - w < Math.max(28, 6 * e)) noSale("Los brazos quedan muy cortos: haz la cruz más alta o los brazos más angostos.")
     if (Do / 2 > Math.SQRT2 * (w - e) - 1) noSale(`La vela no cabe: los brazos deben medir al menos ${Math.ceil(2 * ((Do / 2 + 1) / Math.SQRT2 + e))} mm de ancho.`)
-    const pie = H - 2 * e - c.n("foco"), pieMin = Math.max(10, 5 * c.m.minimo)
-    if (pie < pieMin) noSale(`Sube la luz a ${Math.ceil(H - pie + pieMin)} mm o más, para que quepa la base de la vela.`)
     // la figura, a la escala de la cruz; la tuya se centra en el pecho
     const k = (A / 280) * (c.n("tamano") / 100), q = c.figura ? caja(c.figura.silueta) : null, kq = q ? (425 * k) / (q.y1 - q.y0) : 1
     const fig = q ? c.figura!.silueta.map((p) => p.map(([x, y]) => [(x - (q.x0 + q.x1) / 2) * kq, (y - q.y0) * kq - 235 * k] as P)) : FIGURAS[c.s("sombra")]().map((p) => p.map(([x, y]) => [x * k, y * k] as P))
     // lo más bajo que puede quedar una pared; de ahí sale lo menos que mide la sombra
-    const zMin = Math.max(10, 2.5 * e, 5 * c.m.minimo), corta = 1 - (zMin + e) / H
-    if (corta < 0.45) noSale(`Sube la luz a ${Math.ceil((zMin + e) / 0.55)} mm o más: con tan poca altura la sombra sale muy grande.`)
+    const corta = bajaDe(c, H)
     let falta = 1
     const llega = (x: number, y: number) => {
       const r = Math.hypot(x, y), R = alcance(fig, x / r, y / r), menos = r / corta
@@ -120,8 +137,7 @@ export const cruzSombra: Diseno2D = {
     const orilla: P[] = V.flatMap(([ax, ay], i) => { const [bx, by] = V[(i + 1) % 12]; return Array.from({ length: 60 }, (_, t): P => { const x = ax + ((bx - ax) * t) / 60, y = ay + ((by - ay) * t) / 60, s = llega(x, y) / Math.hypot(x, y); return [x * s, y * s] }) }), S = caja([orilla])
     const ajenas: Ajena[] = [
       { corte: [orilla], grueso: 0.4, en: [acostada(0, 0, -e - 0.4)], tono: "oscuro" },
-      { corte: [circulo(0, 0, dia / 2, 60)], grueso: c.n("foco") * 0.45, en: [acostada(0, 0, pie + e)], tono: "papel" },
-      { corte: [circulo(0, 0, Math.min(5, dia * 0.14), 24)], grueso: c.n("foco") * 0.55, en: [acostada(0, 0, pie + e + c.n("foco") * 0.45)], tono: "acento" },
+      ...velaDe(c, dia, pie),
     ]
     return {
       piezas: [piso, ...paredes, ...base.piezas], ajenas,
