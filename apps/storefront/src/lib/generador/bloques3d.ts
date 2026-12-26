@@ -205,7 +205,7 @@ const lab = (r: number, g: number, b: number): [number, number, number] => {
  * imagen, con el color más parecido de los que hay. Las partes transparentes quedan vacías.
  */
 export function rejillaDeImagen(im: { data: ArrayLike<number>; width: number; height: number }, ancho: number, colores: { indice: number; hex: string }[], respaldo: number): Rejilla {
-  const nx = Math.max(4, Math.round(ancho)), ny = Math.max(4, Math.round((nx * im.height) / im.width)), N = nx * ny, cel = new Uint8Array(N * 2)
+  const nx = Math.max(4, Math.round(ancho)), ny = Math.max(4, Math.round((ancho * im.height) / im.width)), N = nx * ny, cel = new Uint8Array(N * 2)
   if (N * 2 > MAX_CELDAS) throw new Error("Salen demasiados bloques. Usa un bloque más grande o una medida final más chica.")
   const paleta = colores.map((c) => ({ i: c.indice, q: lab(parseInt(c.hex.slice(1, 3), 16), parseInt(c.hex.slice(3, 5), 16), parseInt(c.hex.slice(5, 7), 16)) }))
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
@@ -235,6 +235,9 @@ function tamanos(largoMax: number, anchos: boolean): [number, number][] {
   for (const w of anchos ? [2, 1] : [1]) for (const x of l) if (x >= w) { t.push([x, w]); if (x !== w) t.push([w, x]) }
   return t.sort((a, b) => b[0] * b[1] - a[0] * a[1])
 }
+
+/** Unos tamaños al azar (el de 1 × 1 siempre): con los mismos en cada capa, la junta caería en el mismo lugar. */
+const algunos = (tam: [number, number][], rnd: () => number) => tam.filter(([a, b]) => a * b === 1 || rnd() < 0.6)
 
 const raizDe = (p: Int32Array, i: number) => { while (p[i] !== i) { p[i] = p[p[i]]; i = p[i] } return i }
 /**
@@ -313,7 +316,7 @@ export function grupos(r: Rejilla, bl: Bloque[], placa = false, m = mapa(r, bl))
 }
 
 /** Todas las capas, de abajo hacia arriba. */
-function acomodar(r: Rejilla, tam: [number, number][], placa: boolean): Bloque[] {
+function acomodar(r: Rejilla, tam: [number, number][]): Bloque[] {
   const { nx, ny, nz } = r, N = nx * ny, out: Bloque[] = []
   let abajo: Int32Array | null = null, gr = new Int32Array(0)
   for (let z = 0; z < nz; z++) {
@@ -335,7 +338,7 @@ function acomodar(r: Rejilla, tam: [number, number][], placa: boolean): Bloque[]
     // los de esta capa entran al grupo de lo que pisan
     const antes = out.length, g2 = new Int32Array(antes + mejor.length)
     g2.set(grMejor)
-    mejor.forEach((b, i) => { g2[antes + i] = placa && !z ? 0 : antes + i; if (abajo) for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) { const v = abajo[x + nx * y]; if (v >= 0) { g2[antes + i] = raizDe(g2, v); return } } })
+    mejor.forEach((b, i) => { g2[antes + i] = antes + i; if (abajo) for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) { const v = abajo[x + nx * y]; if (v >= 0) { g2[antes + i] = raizDe(g2, v); return } } })
     gr = g2
     out.push(...mejor)
     abajo = m
@@ -343,31 +346,50 @@ function acomodar(r: Rejilla, tam: [number, number][], placa: boolean): Bloque[]
   return out
 }
 
-/** Reacomoda alrededor de los bloques sueltos hasta que se amarren (o se acabe el intento). */
+/** Partes del modelo que se tocan por una cara: ningún acomodo puede unir más que eso. */
+function partes(r: Rejilla): Int32Array {
+  const { nx, ny, nz } = r, N = nx * ny, p = Int32Array.from(r.cel, (c, i) => (c ? i : -1)), une = (a: number, b: number) => { if (p[b] < 0) return; const x = raizDe(p, a), y = raizDe(p, b); if (x !== y) p[y] = x }
+  for (let z = 0, i = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) if (p[i] >= 0) { if (x + 1 < nx) une(i, i + 1); if (y + 1 < ny) une(i, i + nx); if (z + 1 < nz) une(i, i + N) }
+  return p.map((v, i) => (v < 0 ? -1 : raizDe(p, i)))
+}
+/** Los bloques que no están en el grupo más grande de su parte. */
+function porAmarrar(r: Rejilla, bl: Bloque[], g: { de: Int32Array }, parte: Int32Array | null): number[] {
+  const de = (b: Bloque) => (parte ? parte[b.x + r.nx * (b.y + r.ny * b.z)] : 0), peso = new Map<number, number>(), mayor = new Map<number, number>()
+  bl.forEach((b, i) => peso.set(g.de[i], (peso.get(g.de[i]) || 0) + b.a * b.b))
+  bl.forEach((b, i) => { const k = de(b), m = mayor.get(k); if (m === undefined || peso.get(g.de[i])! > peso.get(m)!) mayor.set(k, g.de[i]) })
+  return bl.map((_, i) => i).filter((i) => g.de[i] !== mayor.get(de(bl[i])))
+}
+/**
+ * Reacomoda alrededor de los bloques sueltos hasta que se amarren (o se acabe el intento). Primero sin
+ * contar la placa: si no, una pared con las juntas en fila pasaría por buena y serían torres sueltas.
+ */
 function amarrar(r: Rejilla, bl: Bloque[], tam: [number, number][], placa: boolean, hasta: number): Bloque[] {
-  const N = r.nx * r.ny
-  let actual = bl, m = mapa(r, actual), g = grupos(r, actual, placa, m)
-  const rnd = azar(7)
-  for (let vuelta = 0; g.cuantos > 1 && vuelta < 400 && Date.now() < hasta; vuelta++) {
-    const sueltos = actual.map((_, i) => i).filter((i) => g.de[i] !== g.principal), s = actual[sueltos[Math.floor(rnd() * sueltos.length)]]
-    const d = 1 + (vuelta % 3), x0 = s.x - d, y0 = s.y - d, x1 = s.x + s.a - 1 + d, y1 = s.y + s.b - 1 + d
-    const quitar = new Set<number>()
-    for (let y = Math.max(0, y0); y <= Math.min(r.ny - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(r.nx - 1, x1); x++) { const i = m[x + r.nx * y + N * s.z]; if (i >= 0) quitar.add(i) }
-    const pend = new Uint8Array(N), q = [r.nx, r.ny, -1, -1] as [number, number, number, number]
-    quitar.forEach((i) => { const b = actual[i]; q[0] = Math.min(q[0], b.x); q[1] = Math.min(q[1], b.y); q[2] = Math.max(q[2], b.x + b.a - 1); q[3] = Math.max(q[3], b.y + b.b - 1); for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) pend[x + r.nx * y] = 1 })
-    const capa = (z: number) => (z < 0 || z >= r.nz ? null : m.subarray(N * z, N * (z + 1)))
-    const nuevos = cubrir(r, s.z, pend, capa(s.z - 1), capa(s.z + 1), enlazar(r, actual.length, m, placa, quitar), tam, rnd() < 0.5, rnd, q)
-    const prueba = [...actual.filter((_, i) => !quitar.has(i)), ...nuevos], mp = mapa(r, prueba), gp = grupos(r, prueba, placa, mp)
-    if (gp.cuantos < g.cuantos || (gp.cuantos === g.cuantos && prueba.length <= actual.length)) { actual = prueba; m = mp; g = gp }
+  const N = r.nx * r.ny, parte = partes(r), rnd = azar(7), ahora = Date.now()
+  let actual = bl, m = mapa(r, actual)
+  for (const con of placa ? [false, true] : [false]) {
+    // sin placa sobra con una parte del tiempo: lo que no se pudo unir lo sostiene la base
+    const tope = con || !placa ? hasta : ahora + (hasta - ahora) / 2
+    let g = grupos(r, actual, con, m), sueltos = porAmarrar(r, actual, g, con ? null : parte)
+    for (let vuelta = 0; sueltos.length && vuelta < 400 && Date.now() < tope; vuelta++) {
+      const s = actual[sueltos[Math.floor(rnd() * sueltos.length)]], d = 1 + (vuelta % 3), x0 = s.x - d, y0 = s.y - d, x1 = s.x + s.a - 1 + d, y1 = s.y + s.b - 1 + d
+      const quitar = new Set<number>()
+      for (let y = Math.max(0, y0); y <= Math.min(r.ny - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(r.nx - 1, x1); x++) { const i = m[x + r.nx * y + N * s.z]; if (i >= 0) quitar.add(i) }
+      const pend = new Uint8Array(N), q = [r.nx, r.ny, -1, -1] as [number, number, number, number]
+      quitar.forEach((i) => { const b = actual[i]; q[0] = Math.min(q[0], b.x); q[1] = Math.min(q[1], b.y); q[2] = Math.max(q[2], b.x + b.a - 1); q[3] = Math.max(q[3], b.y + b.b - 1); for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) pend[x + r.nx * y] = 1 })
+      const capa = (z: number) => (z < 0 || z >= r.nz ? null : m.subarray(N * z, N * (z + 1)))
+      const nuevos = cubrir(r, s.z, pend, capa(s.z - 1), capa(s.z + 1), enlazar(r, actual.length, m, con, quitar), vuelta % 2 ? algunos(tam, rnd) : tam, rnd() < 0.5, rnd, q)
+      const prueba = [...actual.filter((_, i) => !quitar.has(i)), ...nuevos], mp = mapa(r, prueba), gp = grupos(r, prueba, con, mp)
+      if (gp.cuantos < g.cuantos || (gp.cuantos === g.cuantos && prueba.length <= actual.length)) { actual = prueba; m = mp; g = gp; sueltos = porAmarrar(r, actual, g, con ? null : parte) }
+    }
   }
   return actual
 }
 
 export type Armado = { rejilla: Rejilla; bloques: Bloque[]; /** cuántos no quedaron amarrados */ sueltos: number; apoyos: number; avisos: string[] }
 /** De la rejilla ya pintada al juego completo de bloques. */
-export function armarBloques(r0: Rejilla, op: Pick<OpcionesBloques, "largoMax" | "anchos" | "apoyos" | "placa">, colorApoyo = 0, tiempo = 4000): Armado {
+export function armarBloques(r0: Rejilla, op: Pick<OpcionesBloques, "largoMax" | "anchos" | "apoyos" | "placa">, colorApoyo = 0, tiempo = 4000, imagen = false): Armado {
   const tam = tamanos(Math.max(1, op.largoMax), op.anchos), N = r0.nx * r0.ny, hasta = Date.now() + tiempo, avisos: string[] = []
-  let r = r0, bl = amarrar(r, acomodar(r, tam, op.placa), tam, op.placa, hasta), g = grupos(r, bl, op.placa)
+  let r = r0, bl = amarrar(r, acomodar(r, tam), tam, op.placa, hasta), g = grupos(r, bl, op.placa)
   if (op.apoyos && g.cuantos > 1) {
     // una columna debajo de cada parte suelta, hasta el piso o hasta lo que encuentre
     for (let vuelta = 0; vuelta < 6 && g.cuantos > 1; vuelta++) {
@@ -380,7 +402,7 @@ export function armarBloques(r0: Rejilla, op: Pick<OpcionesBloques, "largoMax" |
         for (let y = b.y; y < b.y + h; y++) for (let x = b.x; x < b.x + w; x++) for (let z = b.z - 1; z >= 0; z--) { const k = x + r.nx * y + N * z; if (cel[k]) break; cel[k] = colorApoyo + 1; ap[k] = 1 }
       }
       r = { ...r, cel, apoyo: ap }
-      bl = amarrar(r, acomodar(r, tam, op.placa), tam, op.placa, Math.max(hasta, Date.now() + 500))
+      bl = amarrar(r, acomodar(r, tam), tam, op.placa, Math.max(hasta, Date.now() + 500))
       g = grupos(r, bl, op.placa)
     }
   }
@@ -398,7 +420,13 @@ export function armarBloques(r0: Rejilla, op: Pick<OpcionesBloques, "largoMax" |
   })
   if (bl.some((b) => b.color < 0)) { const usos = new Map<number, number>(); bl.forEach((b) => b.color >= 0 && usos.set(b.color, (usos.get(b.color) || 0) + 1)); const c = [...usos].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; bl = bl.map((b) => (b.color < 0 ? { ...b, color: c } : b)) }
   bl.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x)
-  if (sueltos) avisos.push(`${sueltos === 1 ? "Un bloque no queda amarrado" : `${sueltos} bloques no quedan amarrados`} al resto (salen en rojo): pégalos, haz el modelo más grande${op.placa ? "" : ", ponle placa"} o activa los apoyos.`)
+  if (sueltos) {
+    avisos.push(`${sueltos === 1 ? "Un bloque no queda amarrado" : `${sueltos} bloques no quedan amarrados`} al resto (${sueltos === 1 ? "sale" : "salen"} en rojo).`)
+    // sólo lo que todavía se puede hacer
+    avisos.push(imagen ? "Pégalos, o usa una imagen con fondo: las partes separadas no tienen con qué unirse."
+      : op.placa ? (op.apoyos ? "Pégalos o haz el modelo más grande." : "Pégalos, haz el modelo más grande o activa los apoyos.")
+        : op.apoyos ? "Pégalos, haz el modelo más grande o ponle placa." : "Pégalos, haz el modelo más grande, ponle placa o activa los apoyos.")
+  }
   if (apoyos) avisos.push(`Se agregaron ${apoyos} bloques de apoyo debajo de lo que quedaba en el aire.`)
   return { rejilla: r, bloques: bl, sueltos, apoyos, avisos }
 }
@@ -410,6 +438,11 @@ export function amarres(a: Armado): { x: number; y: number; z: number }[] {
   const out: { x: number; y: number; z: number }[] = []
   for (const l of par.values()) for (const i of l.length > 1 ? [l[0], l[l.length - 1]] : l) { const q = i % N; out.push({ x: q % r.nx, y: Math.floor(q / r.nx), z: Math.floor(i / N) }) }
   return out
+}
+
+/** Los que van entre la placa y la primera capa: a lo más dos por bloque. */
+export function amarresPlaca(a: Armado): { x: number; y: number; z: number }[] {
+  return a.bloques.filter((b) => b.z === 0).flatMap((b) => [{ x: b.x, y: b.y, z: -1 }, ...(b.a * b.b > 1 ? [{ x: b.x + b.a - 1, y: b.y + b.b - 1, z: -1 }] : [])])
 }
 
 // ───────────────────────── Lista de piezas ─────────────────────────

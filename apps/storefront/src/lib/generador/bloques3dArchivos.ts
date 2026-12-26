@@ -1,8 +1,8 @@
 // Lo que se descarga de los bloques para armar: las camas ya acomodadas por color (3MF), un STL por
 // tipo de bloque, la prueba de ajuste, el instructivo por capas (PDF) y un LEEME. Pura (sin DOM).
-import { strToU8, zipSync } from "fflate"
+import { type Zippable, strToU8, zipSync } from "fflate"
 
-import { type Armado, type Bloque, amarres, cabeEnCama, listaDePiezas } from "./bloques3d"
+import { type Armado, type Bloque, amarres, amarresPlaca, cabeEnCama, listaDePiezas } from "./bloques3d"
 import type { Juego, MedidasUnion, Solido } from "./bloques3dPiezas"
 import { PALETA } from "./multicolor"
 import { type Malla, indexar, mallaSTL } from "./vectores"
@@ -44,18 +44,21 @@ export function camasDelJuego(bloques: Bloque[], j: Juego, o: { tapas: boolean; 
 }
 
 /** Una cama en 3MF: cada tipo de pieza una sola vez y sus copias colocadas. Pesa mucho menos que un STL. */
-function cama3MF(c: Cama, j: Juego, titulo: string): Uint8Array {
+function cama3MF(c: Cama, j: Juego, titulo: string, hechas: Map<string, { malla: string; a: number; b: number; a1: number; b1: number }>): Uint8Array {
   const ids = [...new Set(c.piezas.map((p) => p.id))], hex = PALETA[c.color]?.hex ?? "#8a8f98"
-  const objetos = ids.map((id, i) => {
+  // cada tipo se escribe una vez para todas las camas
+  for (const id of ids) {
+    if (hechas.has(id)) continue
     const { pos, ind } = indexar((id === "perno" ? j.perno! : j.solidos[id]).malla.tris), v: string[] = [], t: string[] = []
     for (let k = 0; k < pos.length; k += 3) v.push(`<vertex x="${n4(pos[k])}" y="${n4(pos[k + 1])}" z="${n4(pos[k + 2])}"/>`)
     for (let k = 0; k < ind.length; k += 3) if (ind[k] !== ind[k + 1] && ind[k + 1] !== ind[k + 2] && ind[k] !== ind[k + 2]) t.push(`<triangle v1="${ind[k]}" v2="${ind[k + 1]}" v3="${ind[k + 2]}"/>`)
-    return `<object id="${i + 2}" type="model" name="${id}" pid="1" pindex="0"><mesh><vertices>${v.join("")}</vertices><triangles>${t.join("")}</triangles></mesh></object>`
-  })
-  const items = c.piezas.map((p) => {
-    const s = p.id === "perno" ? j.perno! : j.solidos[p.id], t = s.malla.tris
     let a = Infinity, b = Infinity, a1 = -Infinity, b1 = -Infinity
-    for (let i = 0; i < t.length; i += 3) { a = Math.min(a, t[i]); b = Math.min(b, t[i + 1]); a1 = Math.max(a1, t[i]); b1 = Math.max(b1, t[i + 1]) }
+    for (let k = 0; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.min(b, pos[k + 1]); a1 = Math.max(a1, pos[k]); b1 = Math.max(b1, pos[k + 1]) }
+    hechas.set(id, { malla: `<mesh><vertices>${v.join("")}</vertices><triangles>${t.join("")}</triangles></mesh>`, a, b, a1, b1 })
+  }
+  const objetos = ids.map((id, i) => `<object id="${i + 2}" type="model" name="${id}" pid="1" pindex="0">${hechas.get(id)!.malla}</object>`)
+  const items = c.piezas.map((p) => {
+    const { a, b, a1, b1 } = hechas.get(p.id)!
     // la pieza puede estar modelada a lo ancho: se gira para que quede como se acomodó
     const largo = a1 - a >= b1 - b, girar = largo === p.giro && Math.abs(a1 - a - (b1 - b)) > 1e-6
     const m = girar ? `0 1 0 -1 0 0 0 0 1 ${n4(p.x + b1)} ${n4(p.y - a)} 0` : `1 0 0 0 1 0 0 0 1 ${n4(p.x - a)} ${n4(p.y - b)} 0`
@@ -73,7 +76,7 @@ ${objetos.join("\n")}</resources>
     "[Content_Types].xml": strToU8(`<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`),
     "_rels/.rels": strToU8(`<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`),
     "3D/3dmodel.model": strToU8(modelo),
-  })
+  }, { level: 3 })
 }
 
 // ───────────────────────── Instructivo ─────────────────────────
@@ -105,23 +108,28 @@ export async function instructivoPdf(nombre: string, a: Armado, o: { tapas: bool
     esc(`${nombreBloque(p.id, t)} · ${t(PALETA[p.color]?.nombre ?? "")}`, x + 22 + fb.widthOfTextAtSize(`${p.cuantos} `, 11), y - 11, 10)
   })
   // capas: cuantas quepan en la hoja a un tamaño que se lea
-  const lado = Math.max(nx, ny) + 1, por = lado <= 16 ? 2 : 1, ancho = (W - 2 * M - (por - 1) * 24) / por, filas = Math.max(1, Math.min(por === 2 ? 3 : 2, Math.floor((H - 2 * M) / ((ancho * (ny + 1)) / lado + 44)))), alto = (H - 2 * M) / filas
-  const q = Math.min(ancho / (nx + 1), (alto - 44) / (ny + 1)), puntos = o.union === "pernos" || o.union === "imanes" ? amarres(a) : [], porCapa = Array.from({ length: nz }, () => [] as Bloque[])
+  const mg = o.placa ? 1 : 0, ux = nx + 1 + mg, uy = ny + 1 + mg, lado = Math.max(ux, uy), por = lado <= 17 ? 2 : 1, ancho = (W - 2 * M - (por - 1) * 24) / por
+  const conPuntos = o.union === "pernos" || o.union === "imanes", porCapa = Array.from({ length: nz }, () => [] as Bloque[])
   a.bloques.forEach((b) => porCapa[b.z].push(b))
-  for (let z = 0; z < nz; z++) {
-    const k = z % (por * filas)
+  // cuántos de cada tipo lleva la capa, en los renglones que hagan falta
+  const renglones = porCapa.map((l) => {
+    const tot = new Map<string, number>(), out: string[] = []
+    listaDePiezas(l, o.tapas).forEach((c) => tot.set(c.id, (tot.get(c.id) || 0) + c.cuantos))
+    for (const [id, n] of tot) { const s = t(`${n} de ${nombreBloque(id, t)}`), junto = out.length ? `${out[out.length - 1]} · ${s}` : s; if (out.length && f.widthOfTextAtSize(letra(junto), 7.5) <= ancho) out[out.length - 1] = junto; else out.push(s) }
+    return out
+  })
+  const cabeza = 21 + 9 * Math.max(1, ...renglones.map((x) => x.length)), filas = Math.max(1, Math.min(por === 2 ? 3 : 2, Math.floor((H - 2 * M) / ((ancho * uy) / lado + cabeza + 14)))), alto = (H - 2 * M) / filas
+  const q = Math.min(ancho / ux, (alto - cabeza - 14) / uy), puntos = conPuntos ? [...(o.placa ? amarresPlaca(a) : []), ...amarres(a)] : [], primera = conPuntos && o.placa ? -1 : 0
+  for (let z = primera; z < nz; z++) {
+    const k = (z - primera) % (por * filas)
     if (!k) pg = pdf.addPage([W, H])
-    const x0 = M + (k % por) * (ancho + 24), y1 = H - M - Math.floor(k / por) * alto
-    esc(t(`Capa ${z + 1} de ${nz}`), x0, y1 - 12, 12, fb)
-    const cuenta = listaDePiezas(porCapa[z], o.tapas), tot = new Map<string, number>()
-    cuenta.forEach((c) => tot.set(c.id, (tot.get(c.id) || 0) + c.cuantos))
-    let linea = [...tot].map(([id, n]) => `${n} de ${nombreBloque(id, t)}`).map((s) => t(s)).join(" · ")
-    while (f.widthOfTextAtSize(letra(linea), 7.5) > ancho && linea.includes(" · ")) linea = `${linea.split(" · ").slice(0, -1).join(" · ")}`
-    esc(linea, x0, y1 - 23, 7.5, f, gris)
-    const yb = y1 - 30 - ny * q, caja = (b: { x: number; y: number; a: number; b: number }, c: any, borde: any, g = 0.6) => pg.drawRectangle({ x: x0 + b.x * q + 0.4, y: yb + b.y * q + 0.4, width: b.a * q - 0.8, height: b.b * q - 0.8, color: c, borderColor: borde, borderWidth: g })
-    if (z) for (const b of porCapa[z - 1]) caja(b, rgb(0.9, 0.9, 0.9), rgb(0.78, 0.78, 0.78), 0.4)
-    else if (o.placa) pg.drawRectangle({ x: x0, y: yb, width: nx * q, height: ny * q, color: rgb(0.95, 0.95, 0.95), borderColor: rgb(0.8, 0.8, 0.8), borderWidth: 0.5 })
-    for (const b of porCapa[z]) {
+    const xt = M + (k % por) * (ancho + 24), x0 = xt + mg * q, y1 = H - M - Math.floor(k / por) * alto
+    esc(z < 0 ? t("Placa de abajo") : t(`Capa ${z + 1} de ${nz}`), xt, y1 - 12, 12, fb)
+    renglones[z]?.forEach((l, i) => esc(l, xt, y1 - 23 - 9 * i, 7.5, f, gris))
+    const yb = y1 - cabeza - (ny + mg) * q, caja = (b: { x: number; y: number; a: number; b: number }, c: any, borde: any, g = 0.6) => pg.drawRectangle({ x: x0 + b.x * q + 0.4, y: yb + b.y * q + 0.4, width: b.a * q - 0.8, height: b.b * q - 0.8, color: c, borderColor: borde, borderWidth: g })
+    if (z > 0) for (const b of porCapa[z - 1]) caja(b, rgb(0.9, 0.9, 0.9), rgb(0.78, 0.78, 0.78), 0.4)
+    else if (o.placa) pg.drawRectangle({ x: x0 - q, y: yb - q, width: (nx + 2) * q, height: (ny + 2) * q, color: rgb(0.95, 0.95, 0.95), borderColor: rgb(0.8, 0.8, 0.8), borderWidth: 0.5 })
+    for (const b of porCapa[z] ?? []) {
       const oscuro = (PALETA[b.color]?.hex ?? "#fff").slice(1).match(/../g)!.reduce((s, h) => s + parseInt(h, 16), 0) < 330
       caja(b, color(b.color), oscuro ? rgb(1, 1, 1) : tinta, 0.8)
       if (q > 5 && o.union !== "liso") for (let v = 0; v < b.b; v++) for (let u = 0; u < b.a; u++) pg.drawCircle({ x: x0 + (b.x + u + 0.5) * q, y: yb + (b.y + v + 0.5) * q, size: q * 0.26, borderColor: oscuro ? rgb(0.6, 0.6, 0.6) : rgb(0.35, 0.35, 0.35), borderWidth: 0.4 })
@@ -138,22 +146,27 @@ const u8 = (m: Malla) => new Uint8Array(mallaSTL(m))
 export async function archivosDelJuego(e: Entrega, t: T = igual): Promise<Record<string, Uint8Array>> {
   const { armado: a, juego: j, medidas: m } = e, out: Record<string, Uint8Array> = {}, nombreColor = (c: number) => (PALETA[c]?.id ?? "color")
   const { camas, noCaben } = camasDelJuego(a.bloques, j, { tapas: e.tapas, paso: m.paso, cama: e.cama, colorPlaca: e.colorPlaca }), dos = (n: number) => String(n).padStart(2, "0")
-  camas.forEach((c, i) => { out[`camas/cama-${dos(i + 1)}-${nombreColor(c.color)}.3mf`] = cama3MF(c, j, `${e.nombre} ${i + 1}`) })
+  // entre cama y cama se suelta el hilo, para que la página no se trabe con un juego grande
+  const hechas = new Map(), respiro = () => new Promise((listo) => setTimeout(listo, 0))
+  for (const [i, c] of camas.entries()) { out[`camas/cama-${dos(i + 1)}-${nombreColor(c.color)}.3mf`] = cama3MF(c, j, `${e.nombre} ${i + 1}`, hechas); await respiro() }
   const lista = listaDePiezas(a.bloques, e.tapas), total = new Map<string, number>()
   lista.forEach((p) => total.set(p.id, (total.get(p.id) || 0) + p.cuantos))
   for (const [id, n] of total) out[`piezas/bloque-${id}-x${n}.stl`] = u8(j.solidos[id].malla)
   if (j.solidos.base) out["piezas/placa-x1.stl"] = u8(j.solidos.base.malla)
   if (j.perno) out[`piezas/perno-x${j.perno.cuantos}.stl`] = u8(j.perno.malla)
-  for (const p of e.prueba) out[`prueba-de-ajuste/bloque-2x2-holgura-${p.holgura.toFixed(2)}.stl`] = u8(p.malla)
+  const encaja = m.union !== "liso"
+  if (encaja) for (const p of e.prueba) out[`prueba-de-ajuste/bloque-2x2-holgura-${p.holgura.toFixed(2)}.stl`] = u8(p.malla)
   const placa = j.solidos.base ? { a: a.rejilla.nx + 2, b: a.rejilla.ny + 2, color: e.colorPlaca } : null
   out["instructivo.pdf"] = await instructivoPdf(e.nombre, a, { tapas: e.tapas, union: m.union, placa }, t)
   out["LEEME.txt"] = strToU8([
     `${e.nombre}: ${a.bloques.length} bloques para armar - hetnacnc.com/mx/disenar/stl-a-bloques`,
     "",
-    "1. Imprime primero la carpeta prueba-de-ajuste: dos de cada uno. Quédate con la holgura que entra firme y sale con la mano, y ponla en la herramienta antes de descargar todo.",
-    `2. Luego imprime las ${camas.length} camas (carpeta camas, archivos 3MF): ya vienen acomodadas para ${e.cama[0]} × ${e.cama[1]} mm, una por color. En la carpeta piezas está cada bloque suelto en STL.`,
-    "3. Imprime con los botones hacia arriba, sin soportes, capa de 0.2 mm o menos.",
-    "4. Arma con instructivo.pdf, capa por capa.",
+    ...[
+    ...(encaja ? ["Imprime primero la carpeta prueba-de-ajuste: dos de cada uno. Quédate con la holgura que entra firme y sale con la mano, y ponla en la herramienta antes de descargar todo."] : []),
+    `Imprime las ${camas.length} camas (carpeta camas, archivos 3MF): ya vienen acomodadas para ${e.cama[0]} × ${e.cama[1]} mm, una por color. En la carpeta piezas está cada bloque suelto en STL.`,
+    `Imprime ${m.union === "botones" || m.union === "espiga" ? "con los botones hacia arriba, " : ""}sin soportes, capa de 0.2 mm o menos.`,
+    `Arma con instructivo.pdf, capa por capa${encaja ? "" : ", y pega cada bloque: son lisos"}.`,
+    ].map((x, i) => `${i + 1}. ${x}`),
     noCaben.length ? `OJO: no cabe en tu cama: ${noCaben.map((x) => (x === "base" ? "la placa" : x)).join(", ")}.` : "",
     m.union === "imanes" ? `Necesitas ${j.imanes} imanes de ${m.imanD} × ${m.imanH} mm. Pégalos con la misma cara hacia arriba en todos los bloques.` : "",
     j.perno ? `Van ${j.perno.cuantos} pernos de ${j.perno.d} × ${j.perno.largo} mm.` : "",
@@ -164,4 +177,6 @@ export async function archivosDelJuego(e: Entrega, t: T = igual): Promise<Record
   ].filter((x, i, l) => x || l[i - 1]).join("\r\n"))
   return out
 }
+/** El ZIP: lo que ya viene comprimido (3MF, PDF) no se comprime otra vez. */
+export const zipDelJuego = (v: Record<string, Uint8Array>) => zipSync(Object.fromEntries(Object.entries(v).map(([k, d]) => [k, [d, { level: /\.(3mf|pdf)$/.test(k) ? 0 : 3 }]] as const)) as Zippable)
 export type { Solido }

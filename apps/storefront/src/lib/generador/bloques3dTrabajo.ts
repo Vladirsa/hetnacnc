@@ -27,8 +27,8 @@ export async function trabajarBloques(f: Fuente, p: PedidoBloques): Promise<{ ar
     armado.avisos.unshift(...avisos)
     if (p.modo === "azar") armado.bloques = armado.bloques.map((b) => ({ ...b, color: colores[(Math.imul((b.x * 73856093) ^ (b.y * 19349663) ^ (b.z * 83492791), 2654435761) >>> 12) % colores.length] }))
   } else {
-    const nx = Math.round(p.op.medida / p.op.paso / Math.max(1, f.imagen.height / f.imagen.width))
-    armado = armarBloques(rejillaDeImagen(f.imagen, nx, colores.map((indice) => ({ indice, hex: PALETA[indice].hex })), colores[0]), p.op)
+    const nx = p.op.medida / p.op.paso / Math.max(1, f.imagen.height / f.imagen.width)
+    armado = armarBloques(rejillaDeImagen(f.imagen, nx, colores.map((indice) => ({ indice, hex: PALETA[indice].hex })), colores[0]), p.op, 0, undefined, true)
   }
   const { nx, ny } = armado.rejilla
   return { armado, juego: await piezasDelJuego(armado, p.op.tapas, p.medidas, p.op.placa ? { a: nx + 2, b: ny + 2 } : null) }

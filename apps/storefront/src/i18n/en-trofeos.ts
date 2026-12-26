@@ -5,7 +5,7 @@ export const EN_TROFEOS: Record<string, string> = {
   "Escríbelo aquí": "Type it here",
   "Trofeos y medalleros para imprimir en 3D": "3D printable trophies and medal hangers",
   "Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.": "Cups, place trophies, spinning medal, medal hanger, box, and stand. Type the name, adjust the size, and download the STL, or ask a shop to print it for you.",
-  "Placa con el nombre en relieve y ganchos con tope para que no se resbale el listón. Se atornilla a la pared.": "Plate with a raised name and hooks with a stop so the ribbon does not slip off. It screws to the wall.",
+  "Placa con el nombre en relieve y ganchos con tope para que no se resbale el listón. Se atornilla a la pared. Cabe un gancho por cada 24 mm de ancho.": "Plate with a raised name and hooks with a stop so the ribbon does not slip off. It screws to the wall. One hook fits per 24 mm of width.",
   "Imprímelo en PETG, acostado como sale, con 5 perímetros y 40% de relleno: los ganchos cargan todo el peso. Fíjalo con taquetes.": "Print it in PETG, lying flat as shown, with 5 perimeters and 40% infill: the hooks carry all the weight. Fix it with wall anchors.",
   "Caja redonda para medalla con nombre": "Round medal box with a name",
   "Cajita a la medida de una medalla con su listón doblado. La tapa entra a presión y lleva el nombre en relieve.": "Small box sized for one medal with its ribbon folded. The lid is a press fit and carries the raised name.",

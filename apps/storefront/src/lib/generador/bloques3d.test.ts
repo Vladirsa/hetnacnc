@@ -166,3 +166,19 @@ test("el juego completo: lista, imanes, pernos, gramos y prueba de ajuste", asyn
   const p = await pruebaDeAjuste(med({ holgura: 0.1 })); assert.deepEqual(p.map((x) => x.holgura), [0.05, 0.1, 0.15])
   assert.match(revisarUnion(med({ union: "imanes", imanD: 6 })), /no cabe/)
 })
+test("paredes rectas: las juntas no se alinean y todo queda unido aun sin contar la placa", () => {
+  const caja = (nx: number, ny: number, nz: number, pared = 0): Rejilla => ({ nx, ny, nz, cel: Uint8Array.from({ length: nx * ny * nz }, (_, i) => { const x = i % nx, y = Math.floor(i / nx) % ny; return !pared || Math.min(x, y, nx - 1 - x, ny - 1 - y) < pared ? 1 : 0 }) })
+  for (const [n, r] of Object.entries({ "8x1": caja(8, 1, 8), "20x1": caja(20, 1, 8), "13x2": caja(13, 2, 8), "13x3": caja(13, 3, 4), "13x13 pared 1": caja(13, 13, 9, 1), "13x13 pared 2": caja(13, 13, 9, 2), "30x30 pared 2": caja(30, 30, 12, 2), "40x1": caja(40, 1, 20) })) for (const placa of [true, false]) for (const largoMax of [4, 6, 8]) {
+    const a = armarBloques(r, op({ placa, largoMax }))
+    revisar(a, n)
+    assert.equal(a.sueltos, 0, `${n} ${placa}: ${a.sueltos} sueltos`)
+    assert.equal(grupos(a.rejilla, a.bloques, false).cuantos, 1, `${n} largo ${largoMax}: sólo lo une la placa`)
+  }
+})
+test("los avisos sólo recomiendan lo que todavía se puede hacer", () => {
+  // dos partes que sólo se tocan por la esquina
+  const r: Rejilla = { nx: 2, ny: 2, nz: 1, cel: Uint8Array.from([1, 0, 0, 1]) }, dice = (x: Partial<OpcionesBloques>, im = false) => armarBloques(r, op({ placa: false, ...x }), 0, 100, im).avisos.join(" ")
+  assert.match(dice({ apoyos: true }), /ponle placa/); assert.doesNotMatch(dice({ apoyos: true }), /activa los apoyos/)
+  assert.match(dice({ apoyos: false }), /placa o activa los apoyos/)
+  assert.match(dice({}, true), /imagen con fondo/); assert.doesNotMatch(dice({}, true), /placa|apoyos/)
+})
