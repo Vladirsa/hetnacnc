@@ -27,13 +27,13 @@ import type { VistaEstandar } from "@/components/hetna/generador/Mueble3D"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { mandarPaqueteACotizador } from "@/lib/generador/aCotizador"
 import { CAPAS_INICIO, capaFinal } from "@/lib/generador/capas"
-import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generador/componentes"
+import { DISENOS_FRENTE, TIRADORES, esAvisoCajas, materialDe } from "@/lib/generador/componentes"
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { muebleSinCanto, piezaSinCanto } from "@/lib/generador/descuentoCanto"
-import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado, renglonesCosto } from "@/lib/generador/presupuestoMueble"
+import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, basesDePrecio, datosPresupuestoMueble, leerGuardado, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
@@ -58,7 +58,9 @@ import { fresaDeSeparacion } from "@/lib/muebles/trabajoCam"
 import { CatalogoMuebles } from "./CatalogoMuebles"
 import { CostoMueble, pesos, sinPrecio, totalCosto, usePrecios } from "./CostoMueble"
 import { ControlesVista } from "./ControlesVista"
-import { GrosorReal } from "./GrosorReal"
+import { MaterialMueble } from "./MaterialMueble"
+import { VentanaMisMateriales } from "./MisMateriales"
+import { useVersionMateriales } from "./useMisMateriales"
 import { type Debajo, FilaCelular } from "./FilaCelular"
 import { HistorialMueble } from "./HistorialMueble"
 import { PedirConIA } from "./PedirConIA"
@@ -109,7 +111,6 @@ const UNIONES_MUEBLE = [
   { id: "taquete", nombre: "Taquete", nota: "Fijo, con pegamento" },
   { id: "espiga", nombre: "Caja y espiga", nota: "Sin tornillos: se arma a presión (stands desarmables)" },
 ] as const
-const MATERIALES_MUEBLE = MATERIALES.filter((m) => m.grosores.includes(18) && m.id !== "encino")
 
 
 const mm = (n: number) => `${Math.round(n)}`
@@ -322,7 +323,10 @@ export function EstudioMuebles() {
   const diferido = useDeferredValue(estado)
   const calculado = useMemo(() => (reglasDeInicio(taller.reglas) ? diferido : { ...diferido, reglas: reglasValidas(taller.reglas) }), [diferido, taller.reglas])
   const plantilla = plantillaDe(estado.plantilla)
-  const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado])
+  // los tableros propios («Mis materiales») dan nombre, color y veta: si cambian, se arma de nuevo
+  const versionMateriales = useVersionMateriales()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado, versionMateriales])
   const ok = m.piezas.length > 0 && !m.errores.length
   // abrir puertas y cajones en el 3D (sólo si el mueble trae alguno y va derecho, sin tramos girados)
   const aperturas = useMemo(() => { const a = aperturasDeMueble(m); return a.piezas.some(Boolean) && !escena?.colocacion?.length ? a : undefined }, [m, escena])
@@ -368,7 +372,9 @@ export function EstudioMuebles() {
     ponerPrecio(k, v)
     setAviso(null)
   }
-  const costos = useMemo(() => (acomodoBase ? renglonesCosto(m, Object.fromEntries(acomodoBase.grupos.map((g) => [g.nombre, g.hojas.length])), m.cantoMetros || 0, precios, calculado.grosor) : []), [m, acomodoBase, precios, calculado.grosor])
+  const costos = useMemo(() => (acomodoBase ? renglonesCosto(m, Object.fromEntries(acomodoBase.grupos.map((g) => [g.nombre, g.hojas.length])), m.cantoMetros || 0, precios, calculado.grosor, hojaId) : []), [m, acomodoBase, precios, calculado.grosor, hojaId])
+  // los tableros del mueble, para «En este proyecto» de Mis materiales
+  const tablerosEnUso = useMemo(() => basesDePrecio(m, calculado.grosor), [m, calculado.grosor])
   const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
   const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: opHojas.separacion }) : []), [acomodo, hoja.largo, hoja.ancho, opHojas.separacion])
@@ -479,7 +485,7 @@ export function EstudioMuebles() {
     setAviso(null)
     // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
     const hojas = Object.fromEntries((acomodoBase?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
-    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor)
+    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor, hojaId)
     if (p.faltan) {
       verCosto()
       return setAviso({ texto: "Faltan precios para armar el presupuesto. Ponlos en «Costo del material», aquí mismo: se guardan para todos tus muebles." })
@@ -765,7 +771,7 @@ export function EstudioMuebles() {
                 <label className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/45">
                   <T>Hoja</T>
                   <select value={hojaId} onChange={(e) => setHojaId(e.target.value)} className="rounded-[8px] border border-white/12 bg-[#121822] px-2.5 py-1.5 text-[12.5px] normal-case tracking-normal text-white outline-none focus:border-[#F07A1A]">
-                    {HOJAS_TABLERO.slice(0, 4).map((h) => (
+                    {HOJAS_TABLERO.filter((h) => h.id !== "1300x900").map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.nombre}
                       </option>
@@ -872,34 +878,7 @@ export function EstudioMuebles() {
               </section>
             )}
 
-            <section className="flex flex-col gap-2">
-              <Titulo>Material</Titulo>
-              <div className="flex flex-wrap gap-2">
-                {MATERIALES_MUEBLE.map((x) => (
-                  <button
-                    key={x.id}
-                    type="button"
-                    title={t(x.nombre)}
-                    aria-label={t(x.nombre)}
-                    aria-pressed={estado.material === x.id}
-                    onClick={() => cambiar({ material: x.id }, x.nombre)}
-                    className={`h-8 w-8 rounded-full border-2 transition ${estado.material === x.id ? "border-[#F07A1A] shadow-[0_0_0_3px_rgba(240,122,26,.2)]" : "border-white/15 hover:border-white/45"}`}
-                    style={{ background: x.color }}
-                  />
-                ))}
-              </div>
-              <span className="text-[12.5px] text-white/65">
-                <T>{materialDe(estado.material).nombre}</T> · {grosorDe(estado)} mm
-              </span>
-              <div className="flex gap-1.5">
-                {[15, 16, 18].map((g) => (
-                  <Opcion key={g} activo={estado.grosor === g} onClick={() => cambiar({ grosor: g, grosorReal: undefined }, `Grosor ${g}`)}>
-                    {`${g} mm`}
-                  </Opcion>
-                ))}
-              </div>
-              <GrosorReal nominal={estado.grosor} real={estado.grosorReal} alCambiar={(real) => cambiar({ grosorReal: real }, real === undefined ? `Grosor ${estado.grosor}` : `Grosor real ${real}`)} />
-            </section>
+            <MaterialMueble estado={estado} cambiar={cambiar} enProyecto={tablerosEnUso} volver={`/${locale}/cam/muebles?modo=guiado`} aviso={avisos.find(esAvisoCajas)} />
 
             </>
             )}
@@ -954,7 +933,7 @@ export function EstudioMuebles() {
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
             </section>
 
-            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} />
+            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} enProyecto={tablerosEnUso} />
 
             <RevisorDiseno sugerencias={sugerencias} buscando={buscandoAhorro} alAplicar={aplicarSugerencia} alRevisar={revisarSugerencia} />
             </>
@@ -984,6 +963,7 @@ export function EstudioMuebles() {
       `}</style>
     </div>
     )}
+    <VentanaMisMateriales />
     </>
   )
 }
