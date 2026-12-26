@@ -1059,6 +1059,41 @@ function IdeasSemana({ inicial, google, api, avisar }: { inicial: any; google: a
   )
 }
 
+const RESULTADO_OPCION: Record<string, string> = {
+  cambiada: "El título ya cambió en la publicación.",
+  a_mano: "La publicación conserva el título que escribiste a mano: cámbialo en Pendientes si quieres éste.",
+  ya_salio: "Ese video ya salió: cambia el título en YouTube Studio.",
+  sin_publicacion: "Se usará cuando mandes la historia a Pendientes.",
+}
+/** Tres títulos con su miniatura para una historia larga. */
+function OpcionesHistoria({ v, ocupado, hacer }: { v: any; ocupado: boolean; hacer: (cuerpo: any, bien: (x: any) => string) => Promise<void> }) {
+  if (v.haciendo_opciones) return <span style={{ color: C.tenue, width: "100%" }}>🖼️ Haciendo los 3 títulos y miniaturas. Tarda uno o dos minutos: aprieta «Actualizar» para verlos.</span>
+  if (!v.opciones?.length) return (
+    <>
+      <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => { if (confirm("Se van a hacer 3 títulos con su miniatura para esta historia.\n\nCosto aproximado: 0.05 USD.\n\n¿Continuar?")) void hacer({ accion: "historia_opciones", id: v.id }, () => "✓ Haciendo los 3 títulos y miniaturas. Tarda uno o dos minutos: aprieta «Actualizar» para verlos.") }}>🖼️ 3 títulos y miniaturas</button>
+      {v.opciones_error && <span style={{ color: C.rojo, width: "100%" }}>🖼️ {v.opciones_error}</span>}
+    </>
+  )
+  return (
+    <div style={{ width: "100%" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 8, marginTop: 4 }}>
+        {v.opciones.map((o: any, n: number) => (
+          <div key={o.miniatura} style={{ border: `2px solid ${v.opcion === n ? C.verde : C.borde}`, borderRadius: 8, padding: 6, display: "grid", gap: 6, alignContent: "start" }}>
+            <a href={o.miniatura} target="_blank" rel="noreferrer"><img src={o.miniatura} alt={`Miniatura: ${o.texto}`} loading="lazy" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, display: "block" }} /></a>
+            <b>{o.titulo}</b>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              {v.opcion === n ? <span style={{ color: C.verde, fontWeight: 600 }}>✓ Elegida</span> : <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void hacer({ accion: "historia_elegir", id: v.id, n }, (x) => `✓ Elegiste «${x.titulo}». ${RESULTADO_OPCION[x.publicacion] || ""}`)}>Usar ésta</button>}
+              <a href={o.miniatura} download={`miniatura-${n + 1}.jpg`}>Descargar</a>
+              <button type="button" style={boton("normal")} onClick={() => copiar(o.titulo)}>Copiar título</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ color: C.tenue, marginTop: 4 }}>El título elegido va en la publicación. La miniatura se sube a mano en YouTube Studio. Ahí también puedes comparar las 3 con la prueba A/B de títulos y miniaturas (sólo en computadora y con el video público).</div>
+    </div>
+  )
+}
+
 export function EstudioDiario() {
   const [d, setD] = useState<any>(null)
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
@@ -1222,7 +1257,8 @@ export function EstudioDiario() {
               {v.historia && v.estado === "listo" && v.video && <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { if (!confirm("Se van a sacar de 3 a 5 cortos verticales de esta historia.\n\nCosto aproximado: 0.25 USD (imágenes verticales nuevas; la voz ya está pagada).\n\nQuedan en «Cortos desde un video» y no se publican solos. ¿Continuar?")) return; setOcupado(true); try { const r = await api({ accion: "corto_historia", id: v.id }); setD((x: any) => ({ ...x, cortos: r.cortos })); setNota({ ok: true, t: "✓ Los cortos de la historia ya están en la cola. Míralos en «Cortos desde un video»." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>✂️ Sacar cortos</button>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
-              {v.miniatura && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}
+              {v.miniatura && !v.opciones?.length && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}
+              {v.historia && v.estado === "listo" && <OpcionesHistoria v={v} ocupado={ocupado} hacer={async (cuerpo, bien) => { setOcupado(true); try { const x = await api(cuerpo); setNota({ ok: true, t: bien(x) }); await cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }} />}
               {v.avisos && <span style={{ color: C.tenue, width: "100%", whiteSpace: "pre-line" }}>{v.avisos}</span>}
               {v.plantilla && <span style={{ color: C.tenue }}>🎨 Plantilla: {v.plantilla}</span>}
               {v.plantilla_motivo && <span style={{ color: C.rojo, width: "100%" }}>🎨 {v.plantilla_motivo}</span>}

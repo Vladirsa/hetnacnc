@@ -80,3 +80,31 @@ export function ventaPdf(guardado: unknown, material: number): VentaPdf | undefi
     condiciones: [anticipo ? `Anticipo: ${anticipo}%` : "", entrega ? `Entrega: ${entrega}` : "", vigencia ? `Vigencia: ${vigencia} días` : ""].filter(Boolean),
   }
 }
+
+/** Lo que se manda al Cotizador (la app del taller) para que ahí quede la cotización con su folio. */
+export type PedidoCotizador = { partidas: { concepto: string; cantidad: number; precio: number }[]; iva: boolean; anticipo_pct: number; vigencia_dias: number; notas: string; /** lo que paga el cliente, con IVA si lo lleva */ total: number }
+
+/**
+ * La cotización de un mueble o de un cuarto para el Cotizador: una sola partida con el precio al
+ * cliente antes de IVA (el cliente no ve el costo del material ni la ganancia), y el anticipo, la
+ * vigencia y la entrega que el taller ya tiene guardados. null si no hay material que cobrar.
+ */
+export function pedidoCotizador(nombre: string, material: number, guardado: unknown, detalle = ""): PedidoCotizador | null {
+  if (!(material > 0)) return null
+  const g = (guardado && typeof guardado === "object" && !Array.isArray(guardado) ? guardado : {}) as Record<string, unknown>
+  const a = ventaValida(g)
+  const p = precioCliente(material, a)
+  const dato = (x: unknown, inicio: number) => (x === undefined || x === null || x === "" ? inicio : numeroEscrito(x))
+  const anticipo = Math.min(100, Math.max(0, Math.round(dato(g.anticipo, PRESUPUESTO_INICIO.anticipo))))
+  const vigencia = Math.min(365, Math.max(1, Math.round(dato(g.vigencia, PRESUPUESTO_INICIO.vigencia)) || PRESUPUESTO_INICIO.vigencia))
+  const entrega = g.entrega === undefined ? PRESUPUESTO_INICIO.entrega : corto(g.entrega, 40)
+  const que = nombre.trim().slice(0, 120) || "mueble a la medida"
+  return {
+    partidas: [{ concepto: `Fabricación de ${que}, con materiales y herrajes`, cantidad: 1, precio: p.subtotal }],
+    iva: a.iva,
+    anticipo_pct: anticipo,
+    vigencia_dias: vigencia,
+    notas: [detalle.trim(), entrega ? `Entrega: ${entrega} a partir del anticipo.` : ""].filter(Boolean).join(" ").slice(0, 600),
+    total: p.total,
+  }
+}
