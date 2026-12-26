@@ -27,7 +27,7 @@ export type Bisagra = "izq" | "der" | "arriba"
 // muescaFrente: lo mismo en la esquina de adelante, para que quepa la punta del pie
 export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number }; muescaFrente?: { frente: number; abajo: number }; /** las reglas del taller con las que se armó (sólo si no son las de fábrica): así los barrenos salen igual en otra pantalla */ reglas?: ReglasTaller }
 
-export type Material = { id: string; nombre: string; color: string; veta: boolean; grosores: number[]; canto: boolean }
+export type Material = { id: string; nombre: string; color: string; veta: boolean; grosores: number[]; canto: boolean; /** sólo los tableros propios del taller: el grosor que midieron */ grosorReal?: number; /** sólo los propios: el taller dijo que es melamina */ melamina?: boolean }
 export const MATERIALES: Material[] = [
   { id: "melamina-blanca", nombre: "Melamina blanca", color: "#F2F1EC", veta: false, grosores: [15, 16, 18], canto: true },
   { id: "melamina-gris", nombre: "Melamina gris grafito", color: "#5B6068", veta: false, grosores: [15, 16, 18], canto: true },
@@ -53,7 +53,42 @@ export const MATERIALES: Material[] = [
   { id: "hdf", nombre: "HDF / fibracel", color: "#8B6A4A", veta: false, grosores: [3, 4, 6], canto: false },
   { id: "encino", nombre: "Madera de encino", color: "#B5834E", veta: true, grosores: [19, 25, 32], canto: false },
 ]
-export const materialDe = (id?: string) => MATERIALES.find((m) => m.id === id) || MATERIALES[0]
+// Tableros que da de alta el taller («Mis materiales», lib/muebles/misMateriales.ts). Se registran
+// aquí para que el 3D, el acomodo, las etiquetas y el costo los conozcan igual que a los de la lista.
+export const esIdPropio = (id: unknown): id is string => typeof id === "string" && /^propio-[a-z0-9]{4,24}$/.test(id)
+let PROPIOS = new Map<string, Material>()
+let versionPropios = 0
+const alCambiarPropios = new Set<() => void>()
+/** Pone los tableros propios del taller (todos, cada vez): lo llama quien los lee del navegador o de la cuenta. */
+export function registrarMaterialesPropios(lista: Material[]) {
+  PROPIOS = new Map(lista.filter((m) => esIdPropio(m.id)).map((m) => [m.id, m]))
+  versionPropios++
+  alCambiarPropios.forEach((f) => f())
+}
+export const materialesPropios = (): Material[] => [...PROPIOS.values()]
+/** Cambia cada vez que se registran: sirve de dependencia para volver a armar lo que usa materialDe. */
+export const versionMateriales = () => versionPropios
+export function alCambiarMateriales(f: () => void): () => void {
+  alCambiarPropios.add(f)
+  return () => void alCambiarPropios.delete(f)
+}
+/**
+ * ¿Ese grosor es el de ese tablero? Sólo los propios del taller lo limitan: vienen en un grosor,
+ * el que midieron (Un mueble arma con él) o su cerrado más cercano (el cuarto completo).
+ */
+export function vieneEnGrosor(id: string, grosor: number): boolean {
+  const m = PROPIOS.get(id)
+  return !m?.grosorReal || Math.abs(grosor - m.grosorReal) <= 0.6 || m.grosores.includes(Math.round(grosor))
+}
+/** Las cajas de los cajones (15 mm) de un mueble con tablero propio de otro grosor: la melamina de siempre. */
+export const MATERIAL_CAJA_CAJON = "melamina-blanca"
+const AVISO_CAJAS = "Las cajas de los cajones van en "
+/** El aviso de arriba entre los del mueble: Material lo enseña junto al tablero. */
+export const esAvisoCajas = (aviso: string) => aviso.startsWith(AVISO_CAJAS)
+/** Un tablero propio que ya no está (se quitó, o es de otra cuenta): se dice, no se cambia por otro sin avisar. */
+const QUITADO = "Tablero que ya no está en Mis materiales"
+export const esMaterialQuitado = (m: Material) => m.nombre === QUITADO
+export const materialDe = (id?: string): Material => MATERIALES.find((m) => m.id === id) || (id ? PROPIOS.get(id) : undefined) || (esIdPropio(id) ? { id, nombre: QUITADO, color: "#B8B2A7", veta: false, grosores: [], canto: true } : MATERIALES[0])
 // material y grosor de inicio de cada componente
 export const PREDETERMINADO: Record<Exclude<Rol, "estructura">, { material?: string; grosor?: number }> = {
   puerta: {},
@@ -233,6 +268,8 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
   let paresCorredera = 0
 
   const tubos: number[] = []
+  // tableros propios del taller que no vienen en el grosor de las cajas de cajón
+  const cajasDeOtro = new Set<string>()
   extras.forEach((t, j) => {
     // tubo de closet: se compra; sólo se ve en el 3D y sale en la lista de compra
     if (t.rol === "tubo") {
@@ -255,6 +292,12 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
       const a0 = u0 + Math.min(a.u0, a.u1), a1 = u0 + Math.max(a.u0, a.u1), b0 = v0 + Math.min(a.v0, a.v1), b1 = v0 + Math.max(a.v0, a.v1)
       if (a0 >= u0 + 10 && a1 <= u1 - 10 && b0 >= v0 + 10 && b1 <= v1 - 10) huecos.push([[a0, b0], [a1, b0], [a1, b1], [a0, b1]])
     }
+    // un tablero propio viene en un solo grosor: las cajas de los cajones (15 mm) no salen de él
+    let materialPz = materialDe(t.material || PREDETERMINADO[(t.rol || "puerta") as Exclude<Rol, "estructura">]?.material || matE).id
+    if (t.rol === "cajon" && !vieneEnGrosor(materialPz, g)) {
+      cajasDeOtro.add(materialPz)
+      materialPz = MATERIAL_CAJA_CAJON
+    }
     const pz: PiezaMueble = {
       nombre: t.nombre,
       plano: PLANO[k],
@@ -271,7 +314,7 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
       cantos: [],
       ranuras: [],
       rol: t.rol || "puerta",
-      material: materialDe(t.material || PREDETERMINADO[(t.rol || "puerta") as Exclude<Rol, "estructura">]?.material || matE).id,
+      material: materialPz,
     }
     const enMueble = (u: number, v: number, w: number) => aMueble(pz, u, v, w)
     // ---- puerta: bisagras ----
@@ -482,7 +525,8 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
   if (golaMm) compras.push({ nombre: "Perfil Gola de aluminio (de sobreponer)", cantidad: Math.ceil((golaMm / 1000) * 1.1), nota: "Metros, con 10 % extra; se corta a la medida de cada frente." })
   if (pushes) compras.push({ nombre: "Pulsador push para puerta", cantidad: pushes, nota: "Uno por puerta; en cajones usa corredera push." })
   if (vidrios.length) compras.push({ nombre: "Vidrio de 4 mm", cantidad: vidrios.length, nota: `Medidas: ${[...new Set(vidrios)].join(", ")} mm; se fija con silicón o junquillo.` })
-  if ((o.disenoFrente || "liso") !== "liso" && piezas.some((p) => (p.rol === "puerta" || p.rol === "frente") && /^melamina/.test(p.material))) avisos.push("Los rebajes del frente dejan ver el aglomerado en la melamina: para shaker, estriado o vidrio usa MDF y píntalo.")
+  for (const id of cajasDeOtro) avisos.push(`${AVISO_CAJAS}${materialDe(MATERIAL_CAJA_CAJON).nombre.toLowerCase()} de ${PREDETERMINADO.cajon.grosor} mm: «${materialDe(id).nombre}» sólo viene en ${materialDe(id).grosorReal} mm.`)
+  if ((o.disenoFrente || "liso") !== "liso" && piezas.some((p) => (p.rol === "puerta" || p.rol === "frente") && (/^melamina/.test(p.material) || materialDe(p.material).melamina))) avisos.push("Los rebajes del frente dejan ver el aglomerado en la melamina: para shaker, estriado o vidrio usa MDF y píntalo.")
   const grosorFrente = Math.round(Math.max(0, ...piezas.filter((p) => p.rol === "puerta" || p.rol === "frente").map((p) => p.grosor)) || 16)
   // M4 de largo comercial que pase el frente y entre ~8 mm en la jaladera
   const tornilloJaladera = [22, 25, 30, 35, 40].find((l) => l >= grosorFrente + 8) ?? 45

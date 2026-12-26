@@ -22,7 +22,7 @@ export function precioHojaReferencia(material: string, grosor: number): number {
 }
 
 type MuebleCuarto = {
-  piezas: Pick<PiezaMueble, "material" | "grosor" | "contorno">[]
+  piezas: (Pick<PiezaMueble, "material" | "grosor" | "contorno"> & Pick<Partial<PiezaMueble>, "cantoLados">)[]
   compras: { nombre: string; cantidad: number; precio?: number }[]
   cantoMetros: number
 }

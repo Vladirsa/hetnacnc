@@ -1,5 +1,5 @@
-// GET  /store/muebles/taller — reglas del taller, retazos y precios del material guardados en la cuenta
-// POST /store/muebles/taller — { reglas?, agregar?: retazos, quitar?: ids, precios?: { clave: precio | null } } y regresa cómo quedó
+// GET  /store/muebles/taller — reglas del taller, retazos, precios del material y tableros propios («Mis materiales») guardados en la cuenta
+// POST /store/muebles/taller — { reglas?, agregar?: retazos, quitar?: ids, precios?: { clave: precio | null }, materiales?: { id: tablero | null } } y regresa cómo quedó
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { CambiosTaller, cambiarTaller, leerTaller, senaCuenta } from "../../../../lib/taller-muebles"
