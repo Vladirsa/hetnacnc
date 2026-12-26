@@ -2,7 +2,9 @@
 // precios y datos del taller que la persona guardó en el editor pieza por pieza
 // (localStorage "hetna-precios" y "hetna-presupuesto"), así el PDF sale igual en
 // los tres modos. Lo que no tenga precio no se suma (el PDF lo dice como "falta").
+import { MATERIALES as MATERIALES_REF } from "@/lib/cotizador/estimador"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
+import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { esIdPropio, largoOrilla, materialDe } from "@/lib/generador/componentes"
 import type { DatosPresupuesto } from "@/lib/generador/planosTaller"
 import type { LadoCanto } from "@/lib/generador/tableros"
@@ -37,11 +39,39 @@ const numero = (x: unknown) => {
 //   melamina-blanca|16             la hoja de 1.22 × 2.44 (la clave de siempre)
 //   melamina-blanca|16|2440x1830   la misma melamina en otra medida de hoja: tiene su propio precio
 //   c:melamina-blanca              el canto de ese tablero, por metro (si no, vale el precio «canto»)
+//   hoja:melamina-blanca|16        la medida de hoja en que el taller compra ese tablero (sin ella, la de 1.22 × 2.44)
 /** La medida de hoja de los precios de siempre y de los precios de referencia. */
 export const HOJA_BASE = "2440x1220"
 export const esHojaBase = (hoja?: string) => !hoja || hoja === HOJA_BASE
 export const claveHoja = (k: string, hoja?: string) => (esHojaBase(hoja) ? k : `${k}|${hoja}`)
 export const claveCanto = (material: string) => `c:${material}`
+export const claveHojaEnUso = (base: string) => `hoja:${base}`
+/** En los selectores de hoja (Un mueble y el editor): «la de cada tablero», en lugar de una misma medida para todo. */
+export const CADA_TABLERO = "tablero"
+/** Las medidas de hoja de tablero (la de 1300 × 900 es de láser). */
+export const HOJAS_DE_TABLERO = HOJAS_TABLERO.filter((h) => h.id !== "1300x900")
+export type MedidaDeHoja = { id: string; largo: number; ancho: number }
+/** Largo y ancho de una medida de hoja; la que no se conozca cae en la de 1.22 × 2.44. */
+export function medidasDeHoja(id: string): MedidaDeHoja {
+  const h = HOJAS_DE_TABLERO.find((x) => x.id === id) ?? HOJAS_DE_TABLERO[0]
+  return { id: h.id, largo: h.largo, ancho: h.ancho }
+}
+/**
+ * La «hoja de compra» de un tablero: la medida con la que se cuentan sus hojas y se cobra, en todas
+ * las pantallas. La marca el taller en Mis materiales; sin marca es la de 1.22 × 2.44.
+ * `base` = material y grosor, como lo conoce Mis materiales (baseDeGrupo).
+ */
+export function hojaEnUso(precios: Record<string, unknown>, base: string): string {
+  const id = precios[claveHojaEnUso(base)]
+  return typeof id === "string" && id !== HOJA_BASE && HOJAS_DE_TABLERO.some((h) => h.id === id) ? id : HOJA_BASE
+}
+/** Las hojas de compra que hay marcadas, como texto: si esto no cambia, el acomodo no cambia (un precio nuevo no lo mueve). */
+export const marcasDeHoja = (precios: Record<string, unknown>) =>
+  Object.keys(precios)
+    .filter((k) => k.startsWith("hoja:"))
+    .sort()
+    .map((k) => `${k}=${String(precios[k])}`)
+    .join(";")
 /** "2440x1830" → "1.83 × 2.44 m", como se le dice a la hoja en la maderería. */
 export function medidaHoja(hoja: string): string {
   const [largo, ancho] = hoja.split("x").map(Number)
@@ -54,18 +84,35 @@ export function clavePrecio(k: string): string {
   return real ? `${id}|${real}` : k
 }
 
-/** Precio inicial por hoja que dio el dueño; solo si la persona no ha puesto el suyo. */
+/**
+ * Precio de referencia por hoja de 1.22 × 2.44 (0: no hay): el que dio el dueño para la melamina y
+ * el triplay de 15, y el del cotizador para MDF, fibracel y los demás triplay. Es UNO para todas
+ * las pantallas de Muebles; vale mientras el taller no ponga el suyo.
+ */
+export function precioHojaReferencia(material: string, grosor: number): number {
+  if (material.startsWith("melamina")) return HOJA_MELAMINA_16
+  if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
+  if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
+    const clave = material.startsWith("triplay") ? "triplay" : "mdf"
+    const lista = MATERIALES_REF.filter((m) => m.clave === clave && m.unidad === "hoja")
+    const ref = lista.length ? lista.reduce((a, b) => (Math.abs(b.espesor - grosor) < Math.abs(a.espesor - grosor) ? b : a)) : null
+    return ref && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
+  }
+  return 0
+}
+/** El precio de referencia de un grupo («material|grosor»), como texto; sólo si la persona no ha puesto el suyo. */
 export function precioInicialHoja(k: string): string | undefined {
   const [id, g] = k.split("|")
-  if (id.startsWith("melamina")) return String(HOJA_MELAMINA_16)
-  if (id.startsWith("triplay") && Number(g) === 15) return String(HOJA_TRIPLAY_15)
-  return undefined
+  const p = precioHojaReferencia(id, Number(g))
+  return p ? String(p) : undefined
 }
 
+/** La clave del grupo de hoja: material y grosor de la pieza, en décimas. */
+export const claveGrupo = (material: string, grosor: number) => `${material}|${Math.round(grosor * 10) / 10}`
 /** Grupo de hoja de una pieza: la misma clave y nombre que el panel de costos y el acomodo. */
 export function grupoHoja(p: Pieza) {
   const g = Math.round(p.grosor * 10) / 10
-  return { k: `${p.material}|${g}`, nombre: `${materialDe(p.material).nombre} ${g} mm` }
+  return { k: claveGrupo(p.material, p.grosor), nombre: `${materialDe(p.material).nombre} ${g} mm` }
 }
 
 /**
@@ -116,12 +163,29 @@ function repartoCanto(m: MuebleParaPrecio, metros: number, precios: Record<strin
   return lista
 }
 
+/** Cómo conoce Mis materiales al tablero de un grupo de piezas («material|grosor» de grupoHoja): su clave de precio sin medida de hoja. */
+export function baseDeGrupo(k: string, grosorNominal?: number): string {
+  const c = clavesDeGrupo(k, grosorNominal, undefined)
+  return c.nominal ?? c.exacta
+}
 /** Las claves de precio (material y grosor, sin medida de hoja) de los tableros que lleva el mueble: los que «están en este proyecto». */
 export function basesDePrecio(m: { piezas: Pieza[] }, grosorNominal?: number): string[] {
-  return [...new Set(m.piezas.map((p) => clavesDeGrupo(grupoHoja(p).k, grosorNominal, undefined)).map((c) => c.nominal ?? c.exacta))]
+  return [...new Set(m.piezas.map((p) => baseDeGrupo(grupoHoja(p).k, grosorNominal)))]
+}
+/** La medida de hoja de cada grupo: una para todos ("2440x1830"), o la de cada tablero (recibe la clave del grupo, «material|grosor»). */
+export type HojaDeGrupo = string | ((k: string) => string | undefined)
+const hojaDelGrupo = (hoja: HojaDeGrupo | undefined, k: string) => (typeof hoja === "function" ? hoja(k) : hoja)
+/**
+ * La hoja de compra de cada tablero, para el acomodo (recibe material y grosor de la pieza) y para
+ * el costo (`.deGrupo`, recibe la clave del grupo). Las dos salen de lo mismo: no pueden diferir.
+ */
+export function hojasDeCompra(precios: Record<string, unknown>, grosorNominal?: number) {
+  const deGrupo = (k: string) => hojaEnUso(precios, baseDeGrupo(k, grosorNominal))
+  const dePieza = (material: string, grosor: number): MedidaDeHoja => medidasDeHoja(deGrupo(claveGrupo(material, grosor)))
+  return Object.assign(dePieza, { deGrupo })
 }
 
-export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: string) {
+export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: HojaDeGrupo) {
   const grupos = new Map<string, string>()
   for (const p of m.piezas) {
     const { k, nombre } = grupoHoja(p)
@@ -131,10 +195,12 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
   let faltan = false
   for (const [k, nombre] of grupos) {
     const n = hojas[nombre] || 0
-    const c = clavesDeGrupo(k, grosorNominal, hoja)
+    const suya = hojaDelGrupo(hoja, k)
+    const c = clavesDeGrupo(k, grosorNominal, suya)
     const precio = numero(precios[c.exacta] ?? (c.nominal ? precios[c.nominal] : undefined) ?? c.inicio)
     if (!precio) faltan = true
-    else if (n) partidas.push({ concepto: `${nombre} (${n} ${n === 1 ? "hoja" : "hojas"})`, importe: n * precio })
+    // en otra medida de hoja la partida lo dice, igual que el renglón del costo
+    else if (n) partidas.push({ concepto: `${esHojaBase(suya) ? nombre : `${nombre}, hoja de ${medidaHoja(suya!)}`} (${n} ${n === 1 ? "hoja" : "hojas"})`, importe: n * precio })
   }
   // igual que el panel de costos: los metros de la compra «Canto de PVC» (ya con su 10 % extra)
   const cantoCompra = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad
@@ -169,7 +235,7 @@ export type RenglonCosto = {
 }
 
 /** Lo mismo que suma costoMaterial, renglón por renglón. */
-export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: string): RenglonCosto[] {
+export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number, hoja?: HojaDeGrupo): RenglonCosto[] {
   const lista: RenglonCosto[] = []
   const poner = (k: string, nombre: string, cantidad: number, unidad: RenglonCosto["unidad"], guardado: number, otro: number, deOtro: "inicio" | "herraje") => {
     const precio = guardado || otro
@@ -183,11 +249,12 @@ export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number
     const { k, nombre } = grupoHoja(p)
     if (vistos.has(k)) continue
     vistos.add(k)
-    const c = clavesDeGrupo(k, grosorNominal, hoja)
+    const suya = hojaDelGrupo(hoja, k)
+    const c = clavesDeGrupo(k, grosorNominal, suya)
     const clave = precios[c.exacta] !== undefined ? c.exacta : (c.nominal ?? c.exacta)
     const puesto = precios[clave] !== undefined
     // en otra medida de hoja el renglón lo dice: su precio no es el de la hoja de 1.22 × 2.44
-    const visible = esHojaBase(hoja) ? nombre : `${nombre}, hoja de ${medidaHoja(hoja!)}`
+    const visible = esHojaBase(suya) ? nombre : `${nombre}, hoja de ${medidaHoja(suya!)}`
     const n = hojas[nombre] || 0
     const ya = porClave.get(clave)
     if (ya) {
@@ -224,7 +291,7 @@ export function leerGuardado<T extends object>(clave: string, inicio: T): T {
   }
 }
 
-export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = "", grosorNominal?: number, hoja?: string): DatosPresupuesto & { faltan: boolean } {
+export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = "", grosorNominal?: number, hoja?: HojaDeGrupo): DatosPresupuesto & { faltan: boolean } {
   const a = { ...PRESUPUESTO_INICIO, ...ajustes }
   const c = costoMaterial(m, hojas, metrosCanto, precios, grosorNominal, hoja)
   return {
