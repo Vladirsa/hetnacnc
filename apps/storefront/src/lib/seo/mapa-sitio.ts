@@ -14,6 +14,7 @@
 // de /us, que tiene título y descripción propios en inglés.
 import { SERVICIOS } from "@/components/hetna/servicios-datos"
 import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
+import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { MODELOS } from "@/lib/generador/modelos3d"
 import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
 import { sdk } from "@/lib/client"
@@ -208,6 +209,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         })(),
         ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p, hoy)),
         ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
+        // Una página por diseño 2D (DXF gratis a la medida)
+        ...DISENOS_2D.map((d) => pagina(`/disenar/disenos-2d/${d.id}`, "monthly", 0.7, hoy)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
         ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7, hoy)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
