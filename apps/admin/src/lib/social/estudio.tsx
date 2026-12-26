@@ -583,6 +583,7 @@ export function textoTikTok(titulo: string, descripcion: string) {
   return `${String(titulo || "").trim()}\n\n${cuerpo}`.replace(/\n{3,}/g, "\n\n").trim().slice(0, 2200)
 }
 const ESTADO_TIKTOK: Record<string, [string, string]> = { lista: ["sin enviar", C.tenue], enviando: ["enviando…", "#8A5A00"], procesando: ["TikTok lo está recibiendo…", "#8A5A00"], bandeja: ["en tu bandeja de TikTok: ábrelo ahí y publícalo", C.verde], publicada: ["publicado", C.verde], error: ["no se pudo enviar", C.rojo], dudoso: ["no sabemos si llegó: revisa tu bandeja de TikTok", "#8A5A00"] }
+const REDES_CORTO: [string, string][] = [["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"]]
 const ESTADO_CORTO: Record<string, [string, string]> = { procesando: ["Procesando", "#8A5A00"], listo: ["Listo", C.verde], error: ["Error", C.rojo], programado: ["Programado", C.verde] }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
@@ -658,6 +659,8 @@ function CortosVideo({ inicial }: { inicial: any }) {
   const [pubLargo, setPubLargo] = useState(true)
   const [sacar, setSacar] = useState(true)
   const [yt, setYt] = useState({ titulo: "", descripcion: "", etiquetas: "", visibilidad: "unlisted" })
+  // Dónde deja los cortos el botón «Programar»
+  const [redes, setRedes] = useState<string[]>(REDES_CORTO.map(([r]) => r))
   const [ligasYt, setLigasYt] = useState<Record<string, string>>({})
   const pedir = async (cuerpo?: unknown) => {
     const r = await fetch(`/admin/hetna-fabrica/estudio${cuerpo === undefined ? "?cortos=1" : ""}`, { credentials: "include", ...(cuerpo === undefined ? { headers: cabeceras() } : { method: "POST", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify(cuerpo) }) })
@@ -802,6 +805,17 @@ function CortosVideo({ inicial }: { inicial: any }) {
         <button type="button" style={boton("normal")} onClick={() => { pedir().then((x) => setC(x.cortos)).catch((e) => setNota({ ok: false, t: (e as Error).message })) }}>Actualizar</button>
       </div>
       {nota && <div style={{ color: nota.ok ? C.verde : C.rojo, marginTop: 6 }}>{nota.t}</div>}
+      {(c.fuentes || []).some((f: any) => (f.cortos || []).some((k: any) => k.estado === "listo")) && (
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
+          <b>«Programar» los deja en:</b>
+          {REDES_CORTO.map(([r, n]) => (
+            <label key={r} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              <input type="checkbox" checked={redes.includes(r)} onChange={(e) => setRedes(e.target.checked ? [...redes, r] : redes.filter((x) => x !== r))} /> {n}
+            </label>
+          ))}
+          <span style={{ color: C.tenue }}>TikTok va aparte, con su botón.</span>
+        </div>
+      )}
       {(c.fuentes || []).map((f: any) => (
         <div key={f.id} style={{ borderTop: `1px solid ${C.borde}`, marginTop: 8, paddingTop: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -845,9 +859,10 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   {k.video ? <video src={k.video} controls preload="none" style={{ width: "100%", aspectRatio: "9 / 16", maxHeight: 320, background: "#000", borderRadius: 6 }} /> : <div style={{ aspectRatio: "9 / 16", maxHeight: 320, background: C.borde, borderRadius: 6, display: "grid", placeItems: "center", color: C.tenue }}>{k.estado === "procesando" ? "Armando…" : "Sin video"}</div>}
                   {k.error && <div style={{ color: C.rojo, fontSize: 12 }}>{k.error}</div>}
                   {k.falta_texto && k.estado !== "procesando" && <div style={{ color: "#8A5A00", fontSize: 12, fontWeight: 600 }}>Falta texto: escribe el título{k.subtitulos ? "" : " (este corto salió sin subtítulos ni gancho)"}.</div>}
-                  <input value={txt(k).titulo} maxLength={100} disabled={!editable || ocupado} placeholder="Título para YouTube" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), titulo: e.target.value } })} style={chico} />
+                  <input value={txt(k).titulo} maxLength={100} disabled={!editable || ocupado} placeholder="Título (con él sale en cada red)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), titulo: e.target.value } })} style={chico} />
                   <textarea value={txt(k).descripcion} maxLength={1500} rows={2} disabled={!editable || ocupado} placeholder="Descripción (la liga medida a hetnacnc.com se agrega sola)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), descripcion: e.target.value } })} style={{ ...chico, resize: "vertical", fontFamily: "inherit" }} />
                   {k.estado === "programado" && <div style={{ fontSize: 12, color: C.tenue }}>En Pendientes para {fecha(k.programada_para)}{k.medicion?.visitas != null ? ` · ${k.medicion.visitas} visitas` : ""}{k.medicion?.cotizaciones ? ` · ${k.medicion.cotizaciones} cotizaciones` : ""}</div>}
+                  {k.salida && <div style={{ fontSize: 12, color: C.tenue }}>Redes: {REDES_CORTO.filter(([r]) => k.salida.redes.includes(r)).map(([, n]) => n).join(", ")}{k.salida.puede_sumar && <> · <button type="button" style={{ ...boton("normal"), padding: "2px 8px", fontSize: 12 }} disabled={ocupado} title="Las suma a la misma publicación, a la misma hora" onClick={() => { const faltan = REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y "); void hacer({ accion: "corto_sumar_redes", fuente: f.id, corto: k.id }, () => `✓ También sale en ${faltan}.`) }}>+ {REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y ")}</button></>}</div>}
                   {k.tiktok && <div style={{ fontSize: 12, color: (ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[1] }}>TikTok: {(ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[0]}{k.tiktok.motivo?.es ? ` — ${k.tiktok.motivo.es}` : ""}</div>}
                   {k.video && (k.estado === "listo" || k.estado === "programado") && !!textoTikTok(txt(k).titulo, txt(k).descripcion) && (
                     <div><button type="button" style={boton("normal")} title="Copia título, descripción y hashtags, sin ligas, para pegarlos en la app de TikTok" onClick={() => {
@@ -864,7 +879,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   {editable && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {cambiado(k) && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void guardar(f, k).then((ok) => ok && setNota({ ok: true, t: "✓ Texto guardado." }))}>Guardar</button>}
-                      {k.estado === "listo" && <button type="button" style={boton("primario")} disabled={ocupado || !txt(k).titulo.trim()} title={!txt(k).titulo.trim() ? "Escribe el título primero" : "Lo deja en Pendientes para YouTube, uno por día, con su liga medida"} onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_programar", fuente: f.id, corto: k.id }, (x) => x.estado === "programada" ? `✓ Programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`) }}>Programar</button>}
+                      {k.estado === "listo" && <button type="button" style={boton("primario")} disabled={ocupado || !redes.length || !txt(k).titulo.trim()} title={!txt(k).titulo.trim() ? "Escribe el título primero" : !redes.length ? "Marca al menos una red" : "Lo deja en Pendientes para las redes marcadas, uno por día, con su liga medida"} onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_programar", fuente: f.id, corto: k.id, redes }, (x) => x.estado === "programada" ? `✓ Programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`) }}>Programar</button>}
                       <button type="button" style={boton("normal")} disabled={ocupado || trabajando} title="Lo vuelve a armar con el título actual como gancho (tarda unos minutos)" onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_rehacer", fuente: f.id, corto: k.id }, () => "✓ Rehaciendo el corto con el título actual.") }}>Rehacer</button>
                       <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => { if (confirm("¿Descartar este corto?")) void hacer({ accion: "corto_descartar", fuente: f.id, corto: k.id }) }}>Descartar</button>
                     </div>
