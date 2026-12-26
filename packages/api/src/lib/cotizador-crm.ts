@@ -87,11 +87,11 @@ export function planEfectivo(t: Taller, ahora = Date.now()): PlanEfectivo {
   }
 }
 
-/** Paga de verdad: suscripción activa con Mercado Pago o PayPal (no fundadores ni cortesías). */
+/** Paga de verdad: suscripción activa con Mercado Pago, PayPal o Stripe (no fundadores ni cortesías). */
 export const pagaSuscripcion = (t: Taller) =>
   ["taller", "pro", "industrial"].includes(String(t.plan)) &&
   t.plan_estado === "activa" &&
-  ["mercadopago", "paypal"].includes(String(t.pago_proveedor))
+  ["mercadopago", "paypal", "stripe"].includes(String(t.pago_proveedor))
 
 const BASE = "id,nombre,correo,telefono,plan,plan_estado,plan_renueva,plan_vence,pago_proveedor,trial_hasta"
 
