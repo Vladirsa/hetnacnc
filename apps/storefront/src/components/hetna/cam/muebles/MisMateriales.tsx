@@ -15,7 +15,7 @@ import { FAMILIAS, type FamiliaTablero, type FilaTablero, type HojaTablero, agre
 
 import { AgregarTablero } from "./AgregarTablero"
 import { pesos, usePrecios } from "./CostoMueble"
-import { type AbrirMateriales, cambiarPrecios, cerrarMisMateriales, quitarPropio, useMisMateriales, useVentanaMateriales } from "./useMisMateriales"
+import { type AbrirMateriales, cambiarPrecios, cerrarMisMateriales, quitarPropio, usarHojaDeCompra, useMisMateriales, useVentanaMateriales } from "./useMisMateriales"
 import { useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
@@ -48,6 +48,7 @@ function Tarjeta({ f, ctx, alEditar }: { f: FilaTablero; ctx: AbrirMateriales; a
   const [quitando, setQuitando] = useState(false)
   const nombre = t(f.nombre)
   const porAgregar = hojasPorAgregar(f)
+  const variasHojas = f.hojas.length > 1
   const referencia = f.hojas.find((h) => h.origen === "referencia")
   const sinBase = f.hojas[0]?.origen === "falta"
   const usable = !!ctx.alUsar && !f.enProyecto && (ctx.puedeUsar ? ctx.puedeUsar(f.material, f.grosor) : true)
@@ -71,16 +72,26 @@ function Tarjeta({ f, ctx, alEditar }: { f: FilaTablero; ctx: AbrirMateriales; a
       </header>
 
       {f.hojas.map((h, i) => (
-        <div key={h.hoja} className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-[13px] font-semibold text-[#C9D2E0]"><T>Hoja</T> {h.medida}</span>
+        <div key={h.hoja} className="mt-2 flex items-center justify-between gap-2" data-hoja={h.hoja}>
+          {variasHojas ? (
+            // con más de una medida se marca en cuál se compra: con ésa se cuentan las hojas y se cobra
+            <label className="flex min-h-[40px] min-w-0 cursor-pointer items-center gap-2 text-[13px] font-semibold text-[#C9D2E0] max-lg:min-h-[44px]">
+              <input type="radio" name={`hoja-${f.base}`} checked={h.enUso} onChange={() => usarHojaDeCompra(f.base, h.hoja)} aria-label={`${nombre} ${f.grosor} mm: ${t("se compra en hoja de")} ${h.medida}`} className="h-[18px] w-[18px] shrink-0 cursor-pointer accent-[#FF6A1A]" />
+              <span><T>Hoja</T> {h.medida}</span>
+            </label>
+          ) : (
+            <span className="text-[13px] font-semibold text-[#C9D2E0]"><T>Hoja</T> {h.medida}</span>
+          )}
           <span className="flex items-center gap-1">
             {i > 0 && (
-              <button type="button" onClick={() => cambiarPrecios(quitarHoja(f.base, h.hoja))} title={t("Quitar esta medida")} aria-label={`${t("Quitar la medida")} ${h.medida} ${t("de")} ${nombre}`} className="grid h-9 w-9 place-items-center rounded-[8px] text-[14px] text-[#8A97AB] hover:bg-[#1C2431] max-lg:h-11 max-lg:w-11">✕</button>
+              <button type="button" onClick={() => cambiarPrecios(quitarHoja(f.base, h.hoja, h.enUso))} title={t("Quitar esta medida")} aria-label={`${t("Quitar la medida")} ${h.medida} ${t("de")} ${nombre}`} className="grid h-9 w-9 place-items-center rounded-[8px] text-[14px] text-[#8A97AB] hover:bg-[#1C2431] max-lg:h-11 max-lg:w-11">✕</button>
             )}
             <Precio valor={h.precio} tono={h.origen} pista={t("Poner precio")} etiqueta={`${t("Precio de")} ${nombre} ${f.grosor} mm, ${t("hoja de")} ${h.medida}`} alPoner={(x) => cambiarPrecios(ponerPrecioHoja(f.base, h.hoja, x))} />
           </span>
         </div>
       ))}
+
+      {variasHojas && <p className="m-0 mt-1 text-[12px] leading-snug text-[#8A97AB]" data-testid="nota-hoja-compra"><T>La marcada es tu hoja de compra: con esa se cuentan las hojas y se saca el costo.</T></p>}
 
       {porAgregar.length > 0 && (
         <select value="" onChange={(e) => e.target.value && cambiarPrecios(agregarHoja(f.base, e.target.value))} aria-label={`${t("Agregar otra medida de hoja a")} ${nombre}`} className="mt-1.5 min-h-[36px] w-fit max-w-full cursor-pointer rounded-[8px] border-0 bg-transparent pr-6 text-[12.5px] font-semibold text-[#FFB27A] outline-none max-lg:min-h-[44px]">
@@ -208,7 +219,7 @@ function Ventana({ ctx }: { ctx: AbrirMateriales }) {
                   <button type="button" onClick={() => setVista("agregar")} className={ENLACE}><T>Agregar tablero</T></button>
                 </p>
               )}
-              <p className="m-0 mt-3 text-[11.5px] leading-snug text-[#8A97AB]"><T>Cada medida de hoja lleva su precio: la de 1.83 no cuesta lo mismo que la de 1.22.</T> <T>{LEYENDA_REFERENCIA}</T></p>
+              <p className="m-0 mt-3 text-[11.5px] leading-snug text-[#8A97AB]"><T>Cada medida de hoja lleva su precio: la de 1.83 no cuesta lo mismo que la de 1.22.</T> <T>Si compras un tablero en otra medida, agrégala y márcala: todos tus proyectos se calculan con ella.</T> <T>{LEYENDA_REFERENCIA}</T></p>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#2A3546] px-4 py-3 lg:px-5">
