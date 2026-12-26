@@ -222,6 +222,17 @@ export function idYoutube(r: any) {
   return m ? m[1] : null
 }
 
+/** Números públicos de los videos del canal (vistas, me gusta, comentarios), de 50 en 50. Lo que YouTube no regresa no aparece. */
+export async function numerosYoutube(knex: any, ids: string[]): Promise<Record<string, any>> {
+  const lista = [...new Set(ids)].filter((x) => /^[\w-]{11}$/.test(x))
+  const out: Record<string, any> = {}
+  for (let i = 0; i < lista.length; i += 50) {
+    const d = await api(knex, `https://www.googleapis.com/youtube/v3/videos?part=statistics&maxResults=50&id=${lista.slice(i, i + 50).join(",")}`)
+    for (const v of d.items || []) if (v?.id && v.statistics) out[v.id] = v.statistics
+  }
+  return out
+}
+
 /** Dónde se va la gente: la caída más fuerte de la curva (proporción vista → segundo). */
 export function dondeSeVan(curva: [number, number][], duracion: number) {
   if (curva.length < 3) return null

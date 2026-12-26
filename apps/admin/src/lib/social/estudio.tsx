@@ -861,7 +861,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   {k.falta_texto && k.estado !== "procesando" && <div style={{ color: "#8A5A00", fontSize: 12, fontWeight: 600 }}>Falta texto: escribe el título{k.subtitulos ? "" : " (este corto salió sin subtítulos ni gancho)"}.</div>}
                   <input value={txt(k).titulo} maxLength={100} disabled={!editable || ocupado} placeholder="Título (con él sale en cada red)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), titulo: e.target.value } })} style={chico} />
                   <textarea value={txt(k).descripcion} maxLength={1500} rows={2} disabled={!editable || ocupado} placeholder="Descripción (la liga medida a hetnacnc.com se agrega sola)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), descripcion: e.target.value } })} style={{ ...chico, resize: "vertical", fontFamily: "inherit" }} />
-                  {k.estado === "programado" && <div style={{ fontSize: 12, color: C.tenue }}>En Pendientes para {fecha(k.programada_para)}{k.medicion?.visitas != null ? ` · ${k.medicion.visitas} visitas` : ""}{k.medicion?.cotizaciones ? ` · ${k.medicion.cotizaciones} cotizaciones` : ""}</div>}
+                  {k.estado === "programado" && <div style={{ fontSize: 12, color: C.tenue }}>En Pendientes para {fecha(k.programada_para)}{k.medicion?.vistas != null ? ` · ${Number(k.medicion.vistas).toLocaleString("es-MX")} vistas` : ""}{k.medicion?.visitas != null ? ` · ${k.medicion.visitas} visitas a tu página` : ""}{k.medicion?.cotizaciones ? ` · ${k.medicion.cotizaciones} cotizaciones` : ""}</div>}
                   {k.salida && <div style={{ fontSize: 12, color: C.tenue }}>Redes: {REDES_CORTO.filter(([r]) => k.salida.redes.includes(r)).map(([, n]) => n).join(", ")}{k.salida.puede_sumar && <> · <button type="button" style={{ ...boton("normal"), padding: "2px 8px", fontSize: 12 }} disabled={ocupado} title="Las suma a la misma publicación, a la misma hora" onClick={() => { const faltan = REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y "); void hacer({ accion: "corto_sumar_redes", fuente: f.id, corto: k.id }, () => `✓ También sale en ${faltan}.`) }}>+ {REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y ")}</button></>}</div>}
                   {k.tiktok && <div style={{ fontSize: 12, color: (ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[1] }}>TikTok: {(ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[0]}{k.tiktok.motivo?.es ? ` — ${k.tiktok.motivo.es}` : ""}</div>}
                   {k.video && (k.estado === "listo" || k.estado === "programado") && !!textoTikTok(txt(k).titulo, txt(k).descripcion) && (
@@ -1126,7 +1126,7 @@ export function EstudioDiario() {
               {v.ligas && (
                 <span style={{ color: C.tenue, width: "100%" }}>
                   {v.medicion?.publicado
-                    ? <>📊 {([["vistas", "Vistas (Instagram)"], ["retencion", "Llegó al final (YouTube)"], ["visitas", "Visitas"], ["cotizaciones", "Cotizaciones"], ["registros", "Registros"]] as const).map(([k, n]) => `${n}: ${v.medicion[k] == null ? "sin datos" : k === "retencion" ? `${v.medicion[k]}%` : v.medicion[k]}`).join(" · ")}</>
+                    ? <>📊 {([["vistas", "Vistas (Instagram y YouTube)"], ["retencion", "Llegó al final (YouTube)"], ["visitas", "Visitas"], ["cotizaciones", "Cotizaciones"], ["registros", "Registros"]] as const).map(([k, n]) => `${n}: ${v.medicion[k] == null ? "sin datos" : k === "retencion" ? `${v.medicion[k]}%` : v.medicion[k]}`).join(" · ")}</>
                     : "📊 Sin datos todavía: se mide cuando se publica."}
                   {" · "}
                   <details style={{ display: "inline" }}>
@@ -1191,7 +1191,7 @@ export function EstudioDiario() {
           <b>🔥 Curiosidad y problemas: cuál trae más</b>
           {d.aprendizaje_curiosidad.resumen
             ? d.aprendizaje_curiosidad.resumen.estilos.map((t: any, k: number) => (
-              <div key={t.clave} style={{ marginTop: 4 }}>{k + 1}. <b>{GANCHOS[t.clave] || t.clave}</b> · {t.videos} {t.videos === 1 ? "publicación" : "publicaciones"} · vistas (Instagram): {t.vistas == null ? "sin datos" : t.vistas} · {t.cotizaciones} cotizaciones · {t.visitas} visitas</div>
+              <div key={t.clave} style={{ marginTop: 4 }}>{k + 1}. <b>{GANCHOS[t.clave] || t.clave}</b> · {t.videos} {t.videos === 1 ? "publicación" : "publicaciones"} · vistas (Instagram y YouTube): {t.vistas == null ? "sin datos" : t.vistas} · {t.cotizaciones} cotizaciones · {t.visitas} visitas</div>
             ))
             : <div style={{ color: C.tenue, marginTop: 4 }}>{d.aprendizaje_curiosidad.muestra < d.aprendizaje_curiosidad.minimo ? `Todavía no hay datos suficientes: van ${d.aprendizaje_curiosidad.muestra} de ${d.aprendizaje_curiosidad.minimo} publicaciones medidas. Mientras, los ganchos se turnan.` : "Aún no hay diferencia clara entre los ganchos. Se siguen turnando."}</div>}
         </div>
