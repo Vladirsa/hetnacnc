@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
 import { caja, circulo, dibujo, rect } from "./geo2d"
+import { circulo as contornoCirculo, restarC } from "./poligonos"
 import { agujerosChicos, compensarKerf, materialDeTexto, puenteMinimo, materialFab, revisar, zonasDelgadas } from "./fabricacion"
 
 const medida = (pts: [number, number][]) => {
@@ -42,6 +43,10 @@ describe("ingeniería para fabricar", () => {
   test("zonas delgadas: las esquinas de una placa no cuentan", () => {
     const d = dibujo([rect(0, 0, 80, 40), circulo(40, 20, 5)])
     assert.equal(zonasDelgadas(d, 3).length, 0)
+  })
+
+  test("zonas delgadas: un barreno chico en medio de la placa no cuenta", () => {
+    for (const r of [2, 2.575, 2.9]) for (const lados of [32, 48, 64]) for (const x of [11, 40.3]) assert.equal(zonasDelgadas(dibujo([rect(0, 0, 80, 40), { ...circulo(x, 20, r), pts: restarC([rect(0, 0, 80, 40).pts], [contornoCirculo(x, 20, r, lados)])[1] }]), 6).length, 0, `${r} ${lados} ${x}`)
   })
 
   test("agujeros chicos", () => {

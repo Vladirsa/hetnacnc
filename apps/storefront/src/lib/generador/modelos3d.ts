@@ -16,6 +16,7 @@ import { MODELOS_FABRICACION } from "./modelos3dFabricacion"
 import { MODELOS_LENTES } from "./modelos3dLentes"
 import { MODELOS_MASCOTAS } from "./modelos3dMascotas"
 import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
+import { MODELOS_PREMIOS } from "./modelos3dPremios"
 import { cargarManifold } from "./partir3d"
 import type { P } from "./vectores"
 
@@ -1080,6 +1081,7 @@ export const MODELOS: Modelo3D[] = [
   ...MODELOS_LENTES,
   ...MODELOS_COCINA,
   ...MODELOS_MASCOTAS,
+  ...MODELOS_PREMIOS,
   ...MODELOS_NAVIDAD,
 ]
 

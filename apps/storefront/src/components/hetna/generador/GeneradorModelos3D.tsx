@@ -294,12 +294,12 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
               <div className="flex flex-col gap-1.5">
                 <div className="flex gap-2">
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#1B1B18]">
-                    <T>Nombre de tu mascota</T>
+                    <T>{modelo.categoria === "mascotas" ? "Nombre de tu mascota" : "Nombre o texto"}</T>
                     <input
                       value={nombre}
                       onChange={(e) => setNombre(e.target.value)}
                       maxLength={LARGO_NOMBRE}
-                      placeholder={t("Escribe su nombre")}
+                      placeholder={t(modelo.categoria === "mascotas" ? "Escribe su nombre" : "Escríbelo aquí")}
                       autoComplete="off"
                       className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-3 text-[15px] text-[#E6EBF2]"
                     />

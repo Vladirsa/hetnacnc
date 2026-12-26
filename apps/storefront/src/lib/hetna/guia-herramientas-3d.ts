@@ -15,6 +15,7 @@ const DRON = "/disenar/piezas-dron"
 const LENTES = "/disenar/armazones-lentes"
 const COCINA = "/disenar/utensilios-cocina"
 const MASCOTAS = "/disenar/mascotas-3d"
+const TROFEOS = "/disenar/trofeos-3d"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -98,6 +99,15 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
       { titulo: "Placa con nombre y teléfono", texto: "Para el collar, en láser o impresión 3D.", href: "/disenar/llaveros?texto=Luna%0A55%201234%205678&forma=circulo&fuente=montserrat&alto=10" },
     ],
   },
+  "trofeos-3d": {
+    que: "Ocho modelos para premiar y para guardar lo ganado: copas, trofeos, medalla que gira, medallero, caja y soporte. Escribe el nombre y sale en relieve.",
+    pasos: ["Elige el modelo y escribe el nombre", "Ajusta el tamaño a tu medalla o a tu impresora", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Copa con nombre", texto: "Hueca, con dos asas, en una sola pieza.", href: `${TROFEOS}?modelo=trofeo-copa&nombre=Campeones` },
+      { titulo: "Medallero con cinco ganchos", texto: "Placa de 22 cm con el nombre al frente.", href: `${TROFEOS}?modelo=medallero-ganchos&nombre=Diego` },
+      { titulo: "Medallero de madera o acrílico", texto: "Para láser o router, con su deporte y sus barras.", href: "/disenar/disenos-2d/medallero-nombre" },
+    ],
+  },
   "navidad-3d": {
     que: "Adornos navideños para imprimir en 3D a tu medida: esferas, árboles, estrella para la punta y casitas para vela LED. Ajusta el tamaño y descarga el STL, sin soportes.",
     pasos: ["Elige el adorno", "Ajusta medidas y detalles", "Descarga el STL para imprimir"],
@@ -164,6 +174,7 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   "armazones-lentes": { imagen: "/img/estudio/3d/armazones-lentes.svg", alt: "Armazón de lentes armado, con las varillas abiertas" },
   "utensilios-cocina": { imagen: "/img/estudio/3d/utensilios-cocina.svg", alt: "Cuchara medidora con mango" },
   "mascotas-3d": { imagen: "/img/estudio/3d/mascotas-3d.svg", alt: "Base para plato de mascota con el nombre Luna en relieve" },
+  "trofeos-3d": { imagen: "/img/estudio/3d/trofeos-3d.webp", alt: "Copa con dos asas y el nombre Campeones en la base" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },

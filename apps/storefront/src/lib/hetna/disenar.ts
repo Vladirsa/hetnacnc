@@ -778,6 +778,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Piezas para mascotas para impresión 3D con su nombre: base para plato, pala de croquetas, porta bolsas, perchero, casita y más. STL gratis.",
   },
   {
+    slug: "trofeos-3d",
+    nombre: "Trofeos y medalleros para imprimir en 3D",
+    texto: "Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte, con el nombre de quien gana.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Trofeos, medalleros y cajas para medallas en 3D: STL gratis con nombre",
+    descripcion:
+      "Ocho modelos a tu medida: copa con asas, copa en espiral, trofeo de primer, segundo o tercer lugar, trofeo de estrella, medalla que gira, medallero de pared con ganchos, caja redonda para medalla y soporte de mesa. A todos les pones un nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Trofeos y medalleros para impresión 3D con nombre: copa, espiral, primer lugar, estrella, medalla que gira, caja y soporte. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -933,6 +944,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "armazones-lentes", corto: "Armazones de lentes" },
       { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
       { slug: "mascotas-3d", corto: "Mascotas" },
+      { slug: "trofeos-3d", corto: "Trofeos y medallas" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -1059,7 +1071,7 @@ export const MODULOS_3D: Modulo[] = [
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
-  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
   { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 

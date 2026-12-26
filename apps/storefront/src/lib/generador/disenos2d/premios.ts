@@ -18,7 +18,7 @@ const enZona = (c: Ctx, x0: number, y0: number, x1: number, y1: number): P[][] =
 }
 /** Rodajas para despegar un tablero de la pared, ya puestas atrás de cada barreno. */
 const separadores = (c: Ctx, hoyos: P[], d: number, hueco: number): Pieza2D => {
-  const n = Math.max(1, Math.ceil(hueco / c.e)), D = Math.max(16, d + 6 * c.m.minimo)
+  const n = Math.max(1, Math.ceil(hueco / c.e)), D = Math.max(16, d + 6 * c.m.minimo, d + 2 * c.e + 1.5)
   return { nombre: "Separador para la pared", corte: restarC([circulo(0, 0, D / 2, 48)], [circulo(0, 0, d / 2, 32)]), en: hoyos.flatMap(([x, y]) => Array.from({ length: n }, (_, i) => deFrente(x, (i + 1) * c.e, y))), tono: "fondo" }
 }
 /** Barras donde se cuelgan los listones: los huecos que quedan entre ellas. */
