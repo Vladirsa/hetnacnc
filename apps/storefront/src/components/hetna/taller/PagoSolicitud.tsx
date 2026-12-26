@@ -6,7 +6,7 @@ import { useState, useTransition } from "react"
 import { pagarSolicitud, type VistaSolicitud } from "@/lib/cotizar/solicitud-taller"
 
 // Licitaciones 2.0: qué falta pagar (anticipo, resto o total) y con qué.
-// Si el taller conectó su cuenta, el cliente le paga directo (Mercado Pago o
+// Si el taller conectó su cuenta, el cliente le paga directo (Mercado Pago);
 // si no, paga a HETNA, que guarda el dinero hasta la entrega.
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 

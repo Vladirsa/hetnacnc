@@ -178,7 +178,7 @@ export const PANEL_EN_C: Record<string, string> = {
   "Mis productos se envían desde otro país / My products ship from outside Mexico": "My products ship from outside Mexico",
   "Envías": "You ship",
   "puerta a puerta con impuestos de importación pagados (DDP)": "door to door with import duties paid (DDP)",
-  "por DHL, FedEx, UPS o similar: el cliente no paga nada al recibir. Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA te paga por": "via DHL, FedEx, UPS or similar: the customer pays nothing on delivery. Your products are marked \"Imported\" with the country and delivery time. HETNA pays you via",
+  "por DHL, FedEx, UPS o similar: el cliente no paga nada al recibir. Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA acuerda contigo cómo pagarte antes de tu primera venta.": "via DHL, FedEx, UPS or similar: the customer pays nothing on delivery. Your products are marked \"Imported\" with the country and delivery time. HETNA agrees the payout method with you before your first sale.",
   "País desde donde envías / Ship-from country": "Ship-from country",
   "China, Taiwán, Estados Unidos…": "China, Taiwan, United States…",
   "Entrega en días hábiles / Delivery (business days)": "Delivery (business days)",
