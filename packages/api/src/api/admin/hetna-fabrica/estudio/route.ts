@@ -10,6 +10,7 @@
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
 //                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
+//                                   | { accion: "corto_historia", id } (3 a 5 cortos verticales de una historia larga; cuesta centavos en imágenes)
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -33,6 +34,7 @@ import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 import { hacerHistoria } from "../../../../lib/fabrica/historia"
+import { cortosDeHistoria } from "../../../../lib/fabrica/historia-cortos"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -81,6 +83,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       // corto_nuevo y corto_rehacer tardan minutos: arrancan en segundo plano y el panel va preguntando
       if (b.accion === "corto_nuevo") await nuevaFuente(req.scope, { url: b.url, nombre: b.nombre, fotos: b.fotos, permiso: b.permiso === true, transcribir: b.transcribir === true, cortos: b.cortos !== false, largo: b.largo && typeof b.largo === "object" ? b.largo : null }, logger)
       // El video completo a YouTube: arranca y sigue en segundo plano (tarda minutos); el panel va preguntando
+      else if (b.accion === "corto_historia") await cortosDeHistoria(req.scope, knex, String(b.id || ""), logger)
       else if (b.accion === "corto_largo_publicar") await publicarLargo(req.scope, fuente, logger, { confirmado: b.confirmado === true })
       else if (b.accion === "corto_largo_liga") await ligaLargo(knex, fuente, String(b.liga || ""))
       else if (b.accion === "corto_texto") await guardarTextoCorto(knex, fuente, corto, { titulo: b.titulo, descripcion: b.descripcion })

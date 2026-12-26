@@ -37,8 +37,8 @@ const NOTA_IA = "Imágenes ilustrativas creadas con inteligencia artificial."
 // 1. Guion
 // ---------------------------------------------------------------------
 
-const S = (description: string) => ({ type: "string", description })
-const obj = (properties: any) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties })
+export const S = (description: string) => ({ type: "string", description })
+export const obj = (properties: any) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties })
 
 const ESQUEMA = obj({
   tema: S("tema en 5 a 10 palabras"),
@@ -147,7 +147,7 @@ export function aplicarRevision(g: any, r: any) {
 }
 
 let ia: Anthropic | null = null
-async function pedir(system: string, schema: any, usuario: string, max_tokens = 24000) {
+export async function pedir(system: string, schema: any, usuario: string, max_tokens = 24000) {
   ia ??= new Anthropic()
   const r: any = await ia.beta.messages.stream({
     ...modeloIA(process.env.IA_MODELO_ESTUDIO || undefined),
@@ -188,7 +188,7 @@ export async function guionHistoria(knex: any, tema?: string) {
 // ---------------------------------------------------------------------
 
 /** De 4 en 4, sin parar todo porque una falle. */
-async function enTandas(n: number, f: (i: number) => Promise<void>) {
+export async function enTandas(n: number, f: (i: number) => Promise<void>) {
   for (let a = 0; a < n; a += 4) await Promise.all(Array.from({ length: Math.min(4, n - a) }, (_, k) => f(a + k)))
 }
 
@@ -200,26 +200,31 @@ export function rellenar(imgs: (string | null)[]): string[] {
   })
 }
 
+/** Una ilustración con el estilo de las historias; null si no salió. `cobrada` se llama cuando fal la entrega. */
+export async function ilustrar(que: string, image_size: { width: number; height: number }, cobrada: () => void): Promise<Buffer | null> {
+  const r = await require("./fal").fal(MODELO_IMAGEN(), {
+    prompt: `${que}. Cinematic detailed digital illustration, documentary mood, dramatic warm light, rich depth. No text, no letters, no logos, no watermarks.`,
+    image_size, num_images: 1, output_format: "jpeg",
+  }, 5)
+  cobrada()
+  const url = r?.images?.[0]?.url
+  if (!url || r?.has_nsfw_concepts?.[0]) return null
+  const b = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  return b.ok ? Buffer.from(await b.arrayBuffer()) : null
+}
+
 async function imagenes(g: any, dir: string, logger?: any) {
   const sharp = require("sharp")
-  const { fal } = require("./fal")
   const con = g.escenas.filter((e: any) => !e.cierre)
   const out: (string | null)[] = con.map(() => null)
   let costo = 0
   await enTandas(con.length, async (i) => {
     try {
-      const r = await fal(MODELO_IMAGEN(), {
-        prompt: `${con[i].imagen || con[i].narracion}. Cinematic detailed digital illustration, documentary mood, dramatic warm light, rich depth, wide shot composition. No text, no letters, no logos, no watermarks.`,
-        image_size: IMG, num_images: 1, output_format: "jpeg",
-      }, 5)
-      costo += (IMG.width * IMG.height / 1e6) * USD_MP
-      const url = r?.images?.[0]?.url
-      if (!url || r?.has_nsfw_concepts?.[0]) return
-      const b = await fetch(url, { signal: AbortSignal.timeout(60_000) })
-      if (!b.ok) return
+      const b = await ilustrar(`${con[i].imagen || con[i].narracion}. Wide shot composition`, IMG, () => { costo += (IMG.width * IMG.height / 1e6) * USD_MP })
+      if (!b) return
       const f = path.join(dir, `i${i}.jpg`)
       // Más grande que el video para que el movimiento de cámara sea suave
-      await sharp(Buffer.from(await b.arrayBuffer())).resize({ width: 2880, height: 1620, fit: "cover" }).jpeg({ quality: 88 }).toFile(f)
+      await sharp(b).resize({ width: 2880, height: 1620, fit: "cover" }).jpeg({ quality: 88 }).toFile(f)
       out[i] = f
     } catch (e) {
       logger?.warn?.(`[historia] imagen ${i}: ${(e as Error).message}`)
@@ -280,6 +285,8 @@ const MOVIMIENTOS = [
   (n: number) => `z='1.12':x='(iw-iw/zoom)*(1-on/${n})':y='ih/2-ih/zoom/2'`,
 ]
 
+export const movimiento = (i: number, n: number) => MOVIMIENTOS[i % 4](n)
+
 const tAss = (s: number) => { const c = Math.max(0, Math.round(s * 100)); return `${Math.floor(c / 360000)}:${String(Math.floor((c % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((c % 6000) / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}` }
 
 /** Subtítulos de una escena; en la primera de cada parte, su nombre arriba. Pura. */
@@ -339,7 +346,7 @@ export async function producirHistoria(g: any, imgs: string[], voces: string[], 
     // Un solo cuadro de entrada: zoompan lo repite N veces. El tope de bitrate evita
     // archivos enormes (10 min ≈ 150 MB como máximo), que el servidor sube desde memoria
     await correr(["-i", imgs[i] || imgs[imgs.length - 1], "-filter_complex",
-      `[0:v]${e.cierre ? "gblur=sigma=30,eq=brightness=-0.25," : ""}zoompan=${MOVIMIENTOS[i % 4](N)}:d=${N}:s=1920x1080:fps=${FPS_H},${nueva && i ? "fade=t=in:d=0.4," : ""}ass='${escF(ass)}':fontsdir='${fuentes}',format=yuv420p[v]`,
+      `[0:v]${e.cierre ? "gblur=sigma=30,eq=brightness=-0.25," : ""}zoompan=${movimiento(i, N)}:d=${N}:s=1920x1080:fps=${FPS_H},${nueva && i ? "fade=t=in:d=0.4," : ""}ass='${escF(ass)}':fontsdir='${fuentes}',format=yuv420p[v]`,
       "-map", "[v]", "-frames:v", String(N), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-maxrate", "2000k", "-bufsize", "4000k", "-r", String(FPS_H), v])
     const a = path.join(dir, `a${i}.wav`)
     await correr(["-i", voces[i], "-af", `aresample=48000,apad=whole_dur=${dur},atrim=duration=${dur}`, "-ac", "1", a])
@@ -356,7 +363,7 @@ export async function producirHistoria(g: any, imgs: string[], voces: string[], 
     ? `[1:a]asplit=2[vz][vz1];[2:a]aresample=48000,volume=0.16,atrim=duration=${t.toFixed(2)}[mus];[mus][vz1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=500[musb];[vz][musb]amix=inputs=2:duration=first:normalize=0,${fin}`
     : `[1:a]${fin}`)
   await correr([...args, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2", "-t", t.toFixed(3), "-movflags", "+faststart", final], 20 * 60_000)
-  return { archivo: final, segundos: +t.toFixed(1), capitulos: capitulosYoutube(caps, t) }
+  return { archivo: final, segundos: +t.toFixed(1), capitulos: capitulosYoutube(caps, t), inicios: caps.map((c) => +c.inicio.toFixed(3)) }
 }
 
 /** Miniatura: la imagen del inicio con 2 a 4 palabras grandes. */
@@ -433,6 +440,7 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
     const r = await producirHistoria(g, imgs, v.voces, dir, musica)
     g.segundos = r.segundos
     g.capitulos = r.capitulos
+    g.inicios = r.inicios // con esto se sacan los cortos sin volver a pagar la voz
     const url = await I.subir(scope, `estudio-${id}.mp4`, "video/mp4", fs.readFileSync(r.archivo))
     try { g.miniatura = await I.subir(scope, `estudio-${id}-miniatura.jpg`, "image/jpeg", fs.readFileSync(await miniaturaHistoria(g, imgs[0], dir))) } catch {}
     // Se guarda antes del borrador: si algo falla después, el video no se pierde

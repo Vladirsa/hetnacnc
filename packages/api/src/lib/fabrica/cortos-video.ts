@@ -639,8 +639,8 @@ export function conVideoCompleto(texto: string, url?: string | null) {
 // Estado (config del Social Hub, sin tablas nuevas)
 // ---------------------------------------------------------------------
 
-export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null; rehacer?: string | null }
-export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "en_cola" | "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean; reintentos?: number; medidas?: Medidas; redes_posts?: string[]; redes_fecha?: string | null }
+export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null; rehacer?: string | null; desde?: number; hasta?: number; cortes?: number[]; imagenes?: (string | null)[] }
+export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "en_cola" | "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean; reintentos?: number; medidas?: Medidas; redes_posts?: string[]; redes_fecha?: string | null; historia?: string | null }
 
 const CLAVE = "estudio_cortos"
 const MAX_FUENTES = 20
@@ -771,7 +771,7 @@ async function bajarADisco(url: string, archivo: string, topeMb = 2048) {
 }
 
 /** Registra el video y lo forma en la cola; el trabajo corre en segundo plano. */
-export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean; cortos?: boolean; largo?: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string } | null }, logger?: any) {
+export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean; cortos?: boolean; largo?: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string } | null; historia?: string }, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   if (d.permiso !== true) throw new Error(MSG_PERMISO)
   // Dos cosas independientes: sacar cortos (por omisión, sí) y publicar el video completo en YouTube
@@ -787,7 +787,7 @@ export async function nuevaFuente(scope: any, d: { url: string; nombre?: string;
   if (largo && !rutaLocal(url)) throw new Error("No encontré ese video en el almacenamiento del sitio. Súbelo desde aquí.")
   const fotos = (Array.isArray(d.fotos) ? d.fotos : []).map((x) => String(x || "").trim()).filter((x) => x.startsWith(base + "/")).slice(0, 12)
   const ahora = new Date().toISOString()
-  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "en_cola" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar }
+  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "en_cola" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar, ...(d.historia ? { historia: d.historia } : {}) }
   await enFila(async () => {
     const todas = await leerFuentes(knex)
     // El mismo archivo no se registra dos veces si ya tiene (o va a tener) su video en YouTube: sería subirlo doble
@@ -884,7 +884,9 @@ export async function ligaLargo(knex: any, fuente: string, liga: string) {
 /** Al publicar un corto: si salió de un video largo que ya está en YouTube, su descripción lo enlaza. */
 export async function textoConLargo(knex: any, postId: string, texto: string) {
   const f = (await leerFuentes(knex)).find((x) => x.cortos.some((c) => c.post_id === postId))
-  return f?.largo?.estado === "publicado" ? conVideoCompleto(texto, f.largo.url) : texto
+  if (f?.largo?.estado === "publicado") return conVideoCompleto(texto, f.largo.url)
+  // Las historias se publican como una publicación normal del Social Hub: su liga está ahí
+  return f?.historia ? conVideoCompleto(texto, await require("./historia-cortos").ligaHistoria(knex, f.historia)) : texto
 }
 
 /** Transcripción con lo que ya existe (el Whisper de la Fábrica en RunPod). Null si no hay o falla; nunca se inventa. */
@@ -926,8 +928,17 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
     if (dv.duracion > maxMinutos() * 60) throw new Error(`El video dura ${Math.round(dv.duracion / 60)} min: el máximo es ${maxMinutos()} min.`)
     if (dv.duracion < MIN_SEG) throw new Error(`El video dura ${Math.round(dv.duracion)} s: necesita al menos ${MIN_SEG} s.`)
 
+    // Cortos de una historia larga: momentos, imágenes y subtítulos salen de su guion
+    const H = fuente.historia ? require("./historia-cortos") : null
+    const guion = H ? (await knex("hetna_estudio").where({ id: fuente.historia }).first("guion"))?.guion : null
+    if (H && !guion?.escenas) throw new Error("No encontré el guion de esa historia.")
     const seguir = !o.solo && fuente.cortos.some((c) => c.estado === "procesando")
-    if (!o.solo && !seguir) {
+    if (H && !o.solo && !seguir) {
+      await paso("Eligiendo los mejores momentos", 0.1)
+      const cortos: Corto[] = (await H.momentosHistoria(guion, origen, maxCortos())).map((m: any) => ({ ...m, id: nuevoId("corto"), estado: "procesando", falta_texto: false }))
+      const nota = "Publica primero la historia en YouTube: así la descripción de cada corto en YouTube lleva su liga."
+      fuente = (await cambiar(knex, id, (f) => { f.duracion = r2(dv.duracion); f.cortos = cortos; f.nota = nota; f.avance = 0.35 }))!
+    } else if (!o.solo && !seguir) {
       // 1. Análisis: silencios y cambios de escena
       await paso("Buscando pausas y cambios de escena", 0.08)
       const salida = await analizar(origen, true)
@@ -1006,6 +1017,18 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
       const dur = r2(c.fin - c.ini)
       const salida = path.join(dir, `${c.id}.mp4`)
       try {
+        if (H) {
+          const { subir } = require("./index")
+          const im = await H.imagenesVerticales(guion, c, dir, { rutaLocal, logger, subir: (n: string, b: Buffer) => subir(scope, n, "image/jpeg", b) })
+          if (im.costo) await knex("hetna_estudio").where({ id: fuente.historia }).increment("costo_usd", im.costo).catch(() => null)
+          await cambiar(knex, id, (f) => { const x = f.cortos.find((y) => y.id === c.id); if (x) x.imagenes = im.urls })
+          const base = await H.baseVertical(c, im.imgs, origen, dir)
+          // La música ya viene en el audio de la historia
+          const info = await renderCorto({ origen: base, ini: 0, dur, ancho: 1080, alto: 1920, apoyos: [], logo, musica: null, salida, dir, escenas: (c.cortes || []).slice(1, -1), textos: { subs: c.subs || [], gancho: c.gancho || c.titulo, cta: H.CTA_HISTORIA } })
+          const url = await subir(scope, `corto-${c.id}.mp4`, "video/mp4", fs.readFileSync(salida))
+          await cambiar(knex, id, (f) => { const x = f.cortos.find((y) => y.id === c.id); if (x) Object.assign(x, { estado: siguienteEstado("procesando", "hecho"), video_url: url, segundos: r2(info.duracion), error: null, apoyos: 0 }) })
+          continue
+        }
         const huecos = colocarApoyos(dur, 6)
         const tiemposCuadro = elegirCuadros(fuente.cuadros || [], c, huecos.length, usados)
         usados.push(...tiemposCuadro)
