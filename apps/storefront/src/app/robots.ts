@@ -22,6 +22,14 @@ const PRIVADAS = [
   "/*/disenar/cajas/archivo/",
   "/*/disenar/*?",
   "/*/cotizar?",
+  // Search Console (26 dic 2026): 156 mil páginas "excluidas por noindex", en
+  // su mayoría combinaciones de filtros del catálogo (material × máquina ×
+  // estado × búsqueda). Ya llevan noindex; con esto Google además deja de
+  // gastar visitas en ellas. La pestaña (?tipo=) y su paginación (?page=) sí
+  // se rastrean, igual que la lista sin filtros.
+  ...["query", "material", "maquina", "estado", "cuenta", "licencia", "sortBy"].map(
+    (filtro) => `/*/categories?*${filtro}=`
+  ),
 ]
 
 // Buscadores con IA (ChatGPT, Claude, Perplexity, Gemini, Copilot, Apple,
