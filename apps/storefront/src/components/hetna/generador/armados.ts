@@ -1,44 +1,14 @@
 // Fichas de las herramientas de una pieza armada: qué se le pregunta a la persona y qué motor lo
-// hace. Las dibuja GeneradorArmado.tsx. Motores: lib/generador/casa.ts, temporada.ts y sanValentin.ts.
+// hace. Las dibuja PantallaFicha.tsx. Motores: lib/generador/casa.ts, temporada.ts y sanValentin.ts.
 import { numero } from "@/components/hetna/estudio3d/Controles"
-import type { Maquina, ResultadoArmado } from "@/lib/generador/armada"
+import type { Ficha, Valores } from "@/lib/generador/fichas"
 import { MACETA_INICIO, PLACA_CASA_INICIO, TABLA_INICIO, hacerMaceta, hacerPlacaCasa, hacerTablaQuesos } from "@/lib/generador/casa"
-import type { Fuente } from "@/lib/generador/letreros"
 import { CAJA_REGALO_INICIO, CORAZON_INICIO, PORTARRETRATO_INICIO, hacerCajaRegalo, hacerCorazon, hacerPortarretrato } from "@/lib/generador/sanValentin"
-import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
+import { slugArchivo } from "@/lib/generador/slugArchivo"
 import { ADVIENTO_INICIO, ALTAR_INICIO, CALAVERA_INICIO, NACIMIENTO_INICIO, hacerAdviento, hacerAltar, hacerCalavera, hacerNacimiento } from "@/lib/generador/temporada"
-
-export type Valores = Record<string, string | boolean>
-type Base = { clave: string; si?: (v: Valores) => boolean }
-export type Campo = Base &
-  (
-    | { tipo: "opciones"; opciones: { id: string; nombre: string }[]; columnas?: number; /** al elegirla, cambia estos otros valores */ pone?: Record<string, Valores> }
-    | { tipo: "texto"; etiqueta: string; largo: number }
-    | { tipo: "numero"; etiqueta: string; sufijo?: string }
-    | { tipo: "interruptor"; etiqueta: string }
-  )
-export type Ficha = {
-  titulo: string
-  subtitulo: string
-  /** trazo del icono, en 24 × 24 */
-  icono: string
-  /** clave de PROCESOS_DE */
-  maquina: (v: Valores) => string
-  inicioMaquina?: { proceso?: ProcesoCorte; grueso?: string; calibre?: string; gruesos?: string[] }
-  inicio: Valores
-  secciones: { titulo: string; nota?: string | ((v: Valores) => string); campos: Campo[]; si?: (v: Valores) => boolean }[]
-  /** se puede escoger entre grabar y calar */
-  caladoOpcional?: (v: Valores) => boolean
-  letras: { etiqueta: string; inicio: string; primero: "Molde" | "Cursiva" }[]
-  hacer: (v: Valores, m: Maquina, f: Fuente, f2: Fuente) => ResultadoArmado
-  etiquetaVista: string
-  archivo: (v: Valores) => string
-  pieza: string
-}
 
 const n = (v: Valores, k: string) => numero(String(v[k]))
 const s = (v: Valores, k: string) => String(v[k])
-const limpio = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 const GRUESOS_MADERA = ["12", "18", "25"]
 
 export type Armado = "placa-casa" | "maceta-lamina" | "tabla-quesos" | "calavera" | "altar" | "adviento" | "nacimiento" | "corazon-nombres" | "caja-rosas" | "portarretrato-pareja"
@@ -66,7 +36,7 @@ export const FICHAS: Record<Armado, Ficha> = {
     letras: [{ etiqueta: "Letra del número", inicio: "anton", primero: "Molde" }, { etiqueta: "Letra del texto", inicio: "anton", primero: "Molde" }],
     hacer: (v, m, f, f2) => hacerPlacaCasa(f, { ...m, estilo: v.estilo as "placa", forma: v.forma as "arco", numero: s(v, "numero"), texto: s(v, "texto"), ancho: n(v, "ancho"), barreno: n(v, "barreno") }, f2),
     etiquetaVista: "La placa terminada",
-    archivo: (v) => `numero-casa-${limpio(s(v, "numero")) || "placa"}-${v.estilo}`,
+    archivo: (v) => `numero-casa-${slugArchivo(s(v, "numero"), "placa")}-${v.estilo}`,
     pieza: "Placa con número de casa",
   },
   "maceta-lamina": {
@@ -106,7 +76,7 @@ export const FICHAS: Record<Armado, Ficha> = {
     letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
     hacer: (v, m, f) => hacerTablaQuesos(f, { ...m, forma: v.forma as "pala", ancho: n(v, "ancho"), largo: n(v, "largo"), nombre: s(v, "nombre"), detalle: s(v, "detalle"), ranura: !!v.ranura, asa: !!v.asa }),
     etiquetaVista: "La tabla terminada",
-    archivo: (v) => `tabla-${limpio(s(v, "nombre")) || "quesos"}-${v.forma}`,
+    archivo: (v) => `tabla-${slugArchivo(s(v, "nombre"), "quesos")}-${v.forma}`,
     pieza: "Tabla de quesos con nombre",
   },
   calavera: {
@@ -225,7 +195,7 @@ export const FICHAS: Record<Armado, Ficha> = {
     letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
     hacer: (v, m, f) => hacerCorazon(f, { ...m, modelo: v.modelo as "pie", union: v.union as "latido", nombre1: s(v, "nombre1"), nombre2: s(v, "nombre2"), fecha: s(v, "fecha"), ancho: n(v, "ancho"), barreno: !!v.barreno }),
     etiquetaVista: "El corazón armado",
-    archivo: (v) => `corazon-${limpio(`${s(v, "nombre1")} ${s(v, "nombre2")}`) || "nombres"}-${v.modelo}`,
+    archivo: (v) => `corazon-${slugArchivo(`${s(v, "nombre1")} ${s(v, "nombre2")}`, "nombres")}-${v.modelo}`,
     pieza: "Corazón con dos nombres",
   },
   "caja-rosas": {
@@ -293,7 +263,7 @@ export const FICHAS: Record<Armado, Ficha> = {
     letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
     hacer: (v, m, f) => hacerPortarretrato(f, { ...m, modelo: v.modelo as "dos", ventana: v.ventana as "recta", adorno: v.adorno as "orilla", fotoAncho: n(v, "fotoAncho"), fotoAlto: n(v, "fotoAlto"), nombres: s(v, "nombres"), fecha: s(v, "fecha") }),
     etiquetaVista: "El portarretrato armado",
-    archivo: (v) => `portarretrato-${v.modelo}-${limpio(s(v, "nombres")) || "pareja"}`,
+    archivo: (v) => `portarretrato-${v.modelo}-${slugArchivo(s(v, "nombres"), "pareja")}`,
     pieza: "Portarretrato de pareja",
   },
 }

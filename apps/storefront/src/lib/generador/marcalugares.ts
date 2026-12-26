@@ -111,7 +111,7 @@ function escribir(f: Fuente, textos: string[], z: Zona): { pts: P[][]; alto: num
 }
 
 /** Lo que va cortado de lado a lado: con puentes, y engrosado si sus trazos son delgados. Null si aun así no lo corta la máquina. */
-function calar(tx: P[][], minimo: number): P[][] | null {
+export function calar(tx: P[][], minimo: number): P[][] | null {
   // la palabra de arriba y el adorno son los mismos en todas las piezas: se revisan una vez
   const ya = calados.get(tx)
   if (ya !== undefined) return ya

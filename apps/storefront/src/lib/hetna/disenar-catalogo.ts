@@ -48,6 +48,23 @@ const GRIS = "#64748B"
 
 export const SECCIONES: SeccionDiseno[] = [
   {
+    id: "disenos-2d",
+    titulo: "Diseños a tu medida",
+    subtitulo: "Letreros, herrería, juegos, mascotas, bodas, hogar y más · pon tu texto y tus medidas",
+    ver: { texto: "Ver los 101", href: "/disenar/disenos-2d" },
+    tarjetas: [
+      { nombre: "Letrero de mesa con QR", texto: "WhatsApp, pago o wifi, con tu nombre.", href: "/disenar/disenos-2d/letrero-qr", icono: "letrero", color: MORADO, acceso: "gratis", para: ["laser", "router"], claves: "menu restaurante negocio codigo" },
+      { nombre: "Lotería, dominó y memorama", texto: "Con los nombres y dibujos de tu familia.", href: "/disenar/disenos-2d/loteria", icono: "anidado", color: NARANJA, acceso: "gratis", para: ["laser"], claves: "juegos mesa domino tablero" },
+      { nombre: "Casa, cama y platos de mascota", texto: "Con su nombre y a su medida.", href: "/disenar/disenos-2d/casa-mascota", icono: "caja", color: NARANJA2, acceso: "gratis", para: ["router", "laser"], claves: "perro gato casita" },
+      { nombre: "Portones, protecciones y barandal", texto: "Paneles calados para herrería.", href: "/disenar/disenos-2d/panel-porton", icono: "letrero", color: GRIS, acceso: "gratis", para: ["plasma", "fibra"], claves: "reja ventana herrero celosia" },
+      { nombre: "Fogateros, asadores y veletas", texto: "Se arman sin soldar o con dos puntos.", href: "/disenar/disenos-2d/fogatero", icono: "caja", color: GRIS, acceso: "gratis", para: ["plasma", "fibra"], claves: "lamina rancho" },
+      { nombre: "Gabinetes, ductos y catarinas", texto: "Desarrollo de lámina con su descuento.", href: "/disenar/disenos-2d/gabinete", icono: "empaque", color: AZUL2, acceso: "gratis", para: ["fibra", "plasma"], claves: "doblez industria codo transicion" },
+      { nombre: "Bodas y XV", texto: "Bienvenida, plano de mesas, recuerdos y más.", href: "/disenar/disenos-2d/letrero-bienvenida", icono: "letrero", color: ROSA, acceso: "gratis", para: ["laser", "router"], claves: "evento invitacion medalla trofeo" },
+      { nombre: "Cajas de bocina", texto: "Con litros, hueco y puerto calculados.", href: "/disenar/disenos-2d/caja-bocina", icono: "caja", color: MARINO, acceso: "gratis", para: ["router"], claves: "subwoofer audio auto" },
+      { nombre: "Cartera, calcomanías y tarjetas", texto: "Piel, vinil, papel y tela.", href: "/disenar/disenos-2d/cartera-piel", icono: "vector", color: VERDE, acceso: "gratis", para: ["laser", "papel"], claves: "llavero correa patron tela aretes" },
+    ],
+  },
+  {
     id: "cajas",
     titulo: "Cajas de madera y acrílico",
     subtitulo: "Para láser y router · juntas de dedo, bisagras, cajones, tapas",
