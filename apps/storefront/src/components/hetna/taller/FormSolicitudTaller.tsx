@@ -8,6 +8,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { EVENTO as EVENTO_UBICACION } from "@/lib/ubicacion/useUbicacion"
 import { EVENTO_ELEGIR_TALLER } from "@/lib/cotizar/elegir-taller"
 import { aviso3d, linea3d } from "@/lib/cotizador/datos-3d"
+import { estadoDesdeUs } from "@/lib/cotizador/estado-cliente"
 import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
@@ -574,7 +575,7 @@ export default function FormSolicitudTaller({
       email: v("email"),
       whatsapp: v("whatsapp"),
       ciudad: v("ciudad"),
-      estado_mx: v("estado_mx"),
+      estado_mx: enEua ? estadoDesdeUs(v("estado_mx")) : v("estado_mx"),
       cp,
       // Sin medidas y pidió el dibujo: el taller lo ve escrito y sabe que primero va el plano
       medidas: pideDibujo && !archivoMedido && !medidasCompletas(v("medidas")) ? [v("medidas"), SIN_MEDIDAS].filter(Boolean).join(" · ") : v("medidas"),
