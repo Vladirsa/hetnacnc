@@ -2,13 +2,13 @@
 
 // Panel izquierdo, segunda parte: editar en 3D, medidas, uniones, costo, planos y presupuesto.
 // Todo el estado viene de useEditorMueble.
-import Link from "next/link"
 import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { type TipoUnion, UNIONES } from "@/lib/generador/tableros"
 import { HERRAJE_DE_UNION } from "@/lib/generador/herrajes"
 import { htmlEtiquetas, htmlPlanos } from "@/lib/generador/planosTaller"
 import { MATERIALES, PREDETERMINADO, ROLES, type Rol, materialDe } from "@/lib/generador/componentes"
 import { abrirHueco, duplicar, mover, quitar, quitarHuecos } from "@/lib/generador/editorTableros"
+import { AvisoCotizador } from "@/components/hetna/cam/muebles/CotizarEnCotizador"
 import { ComprasEnTienda } from "../ComprasEnTienda"
 import { claveDiseno } from "../GeneradorEnsamble"
 import { BibliotecaHerrajes } from "../BibliotecaHerrajes"
@@ -18,7 +18,7 @@ import { BarraCelular, EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
-  const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, revisandoPresu, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, verPresupuesto, whatsCliente } = g
+  const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
   return (
     <>
       <EnCelular g={g} en="editar">
@@ -350,34 +350,11 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               </div>
             )
           })()}
-          <button type="button" disabled={!m.piezas.length || revisandoPresu} onClick={verPresupuesto} className="rounded-[8px] bg-[#C2560A] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
-            {revisandoPresu ? "Preparando…" : "Ver presupuesto (PDF)"}
+          <button type="button" disabled={!m.piezas.length || enviandoCotiz || !!costo.faltan} onClick={registrarEnCotizador} title={costo.faltan ? "Faltan precios en Costo del mueble" : "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo"} className="min-h-[40px] rounded-[8px] bg-[#FF6A1A] px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-50" data-testid="cotizar-boton">
+            {enviandoCotiz ? "Mandando a tu Cotizador…" : "Cotizar en mi Cotizador"}
           </button>
-          <span className="text-[11px] text-[#8A97AB]">Con cuenta gratis, 1 presupuesto al mes. Si bajas los archivos de este diseño, o con plan Taller, Pro o Industrial, sin límite.</span>
-          {avisoPresu && (
-            <span className="text-[12px] text-[#F6D58E]" role="status" data-testid="aviso-presupuesto">
-              {avisoPresu.texto}{" "}
-              {avisoPresu.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-              {avisoPresu.pagar && <a href="#descargar-mueble" className="underline">Bajar los archivos</a>}
-            </span>
-          )}
-          <button type="button" disabled={!m.piezas.length || enviandoCotiz || !!costo.faltan} onClick={registrarEnCotizador} title={costo.faltan ? "Faltan precios en Costo del mueble" : "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo"} className="rounded-[8px] border border-[#19B374] px-3 py-2 text-[13px] font-semibold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-50" data-testid="registrar-cotizador">
-            {enviandoCotiz ? "Registrando…" : "Registrar en mi Cotizador"}
-          </button>
-          {registro && (
-            <span className="text-[12px] text-[#9FE0B5]" role="status" data-testid="registro-cotizador">
-              Quedó en tu Cotizador{registro.folio ? ` con el folio ${registro.folio}` : ""}.{" "}
-              <a href={registro.liga} target="_blank" rel="noopener noreferrer" className="underline">Ver la liga del cliente</a>
-              {registro.whatsapp && <>{" · "}<a href={registro.whatsapp} target="_blank" rel="noopener noreferrer" className="underline">Mandarla por WhatsApp</a></>}
-            </span>
-          )}
-          {avisoRegistro && (
-            <span className="text-[12px] text-[#F6D58E]" role="status">
-              {avisoRegistro.texto}{" "}
-              {avisoRegistro.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-              {avisoRegistro.vincular && <a href="/api/app/entrar-cotizador" target="_blank" rel="noopener noreferrer" className="underline">Conectar mi Cotizador</a>}
-            </span>
-          )}
+          <AvisoCotizador locale={locale} registro={registro} fallo={avisoRegistro} />
+          <span className="text-[11px] text-[#8A97AB]">Se guarda en tu Cotizador con folio y una liga para que tu cliente la acepte y pague el anticipo. El PDF sale de ahí, con los datos de tu taller.</span>
           <button type="button" disabled={!m.piezas.length || !!m.errores.length} onClick={() => cotizarMueble()} className="rounded-[8px] bg-[#16794F] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#12623F] disabled:opacity-50">
             Cotizar con mi tarifa (Cotizador CNC)
           </button>
