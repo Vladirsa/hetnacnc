@@ -26,6 +26,8 @@ python musica.py video.mp4 musica/tutorial.wav salida.mp4 # música a un video y
 
 ## Notas
 
+- `LIMPIO=1` en `grabar.js` y `armar.py`: sin logotipo ni ligas en pantalla, para sacar cortos o subir a otras redes.
+- `guiones/academia-regalos.js`: Academia, manuales, corona de Reyes, lámpara LED y esténcil. La voz no dice precios.
 - `guiones/*.js`: un objeto por video (ruta, textos de YouTube, miniatura y escenas). Uno nuevo se agrega ahí.
 - `guiones/panel.js` graba el panel del taller en local (`cd apps/vendor && bun run dev`) con datos inventados de `panel-ejemplo.js`; el video lleva el letrero «Datos de ejemplo».
 - `EJEMPLOS` es una carpeta con los archivos que se suben en pantalla (`foto.png`, `producto.png`, …).
