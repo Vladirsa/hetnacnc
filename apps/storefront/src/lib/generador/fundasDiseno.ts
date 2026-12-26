@@ -5,8 +5,8 @@
 // que el diseño se acomode solo al cambiar de modelo.
 import type { Celular } from "./celulares"
 import { cajaDe, moverC } from "./contornos"
-import { type Fuente, textoACurvas } from "./letreros"
-import { aplanar } from "./llaveros"
+import type { Fuente } from "./letreros"
+import { contornosTexto } from "./contornosTexto"
 import { type IconoTextura, figura } from "./texturizador"
 import { unirContornos } from "./unirContornos"
 import type { P } from "./vectores"
@@ -41,11 +41,8 @@ export function componerDiseno(fuente: Fuente | null, c: Celular, o: OpcionesDis
   const w = z.x1 - z.x0, h = z.y1 - z.y0
   const pct = (n: number) => Math.min(1, Math.max(0.1, (Number.isFinite(n) ? n : 60) / 100))
   let texto: P[][] = []
-  const t = o.texto.trim()
-  if (t && fuente) {
-    texto = unirContornos(
-      textoACurvas(fuente, { texto: t, alto: 20, espaciado: 0, interlineado: 1.45, alineacion: "centro" }).curvas.map((x) => aplanar(x, 0.4)).filter((p) => p.length >= 3)
-    )
+  if (o.texto.trim() && fuente) {
+    texto = contornosTexto(fuente, o.texto)
     if (o.parado) texto = texto.map((p) => p.map(([x, y]) => [-y, x] as P))
   }
   const dibujos = o.logo?.length ? o.logo : o.icono ? unirContornos(figura(o.icono)) : []

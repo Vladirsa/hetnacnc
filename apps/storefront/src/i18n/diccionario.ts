@@ -31,10 +31,12 @@ import { EN_REVISOR, REGLAS_REVISOR } from "./en-revisor"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
 import { EN_OFERTAS } from "./en-ofertas"
+import { EN_MASCOTAS } from "./en-mascotas"
 import { EN_LENTES_COCINA, REGLAS_LENTES_COCINA } from "./en-lentes-cocina"
 import { EN_CELULAR_DRON, REGLAS_CELULAR_DRON } from "./en-celular-dron"
 
 export const EN: Record<string, string> = {
+  ...EN_MASCOTAS,
   ...EN_LENTES_COCINA,
   ...EN_CELULAR_DRON,
   ...EN_FASE1,

@@ -34,7 +34,8 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
           <button
             type="button"
             onClick={() => setGirando(true)}
-            className="absolute bottom-10 left-1/2 -translate-x-1/2 rounded-full bg-[#142033]/85 px-4 py-2.5 text-[13px] font-semibold text-white"
+            // arriba de los datos de Malla3D (medidas y si cabe en la cama), que en pantallas angostas usan hasta dos renglones
+            className="absolute bottom-24 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full sm:bottom-16 bg-[#142033]/85 px-4 py-2.5 text-[13px] font-semibold text-white"
           >
             <T>Tocar para girar el modelo</T>
           </button>

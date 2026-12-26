@@ -745,6 +745,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Utensilios de cocina para impresión 3D a tu medida: cuchara medidora, embudo, abridor, porta tacos, especiero y más. STL gratis.",
   },
   {
+    slug: "mascotas-3d",
+    nombre: "Cosas para mascotas para imprimir en 3D",
+    texto: "Base para el plato, pala de croquetas, porta bolsas, perchero y casita, con el nombre de tu mascota.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cosas para perros y gatos para imprimir en 3D, con su nombre: STL gratis",
+    descripcion:
+      "Diez piezas para tu mascota, a tu medida: base para plato de acero, inserto para que coma despacio, pala medidora de croquetas, porta bolsas para la correa, juguete para esconder premios, perchero para correas, pala para el arenero, marco para la huella, casita para hámster y protector de cable contra mordidas. A seis les pones su nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Piezas para mascotas para impresión 3D con su nombre: base para plato, pala de croquetas, porta bolsas, perchero, casita y más. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -899,6 +910,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "piezas-dron", corto: "Piezas para dron" },
       { slug: "armazones-lentes", corto: "Armazones de lentes" },
       { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
+      { slug: "mascotas-3d", corto: "Mascotas" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -1021,7 +1033,7 @@ export const MODULOS_3D: Modulo[] = [
   { id: "imagen", nombre: "Imagen a 3D", pestanas: [ESCANEAR] },
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
-  { id: "cocina", nombre: "Cocina y regalos", pestanas: ["utensilios-cocina", "cortadores-galletas", "texturizador", "navidad-3d"] },
+  { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
   { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
   { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
 ]

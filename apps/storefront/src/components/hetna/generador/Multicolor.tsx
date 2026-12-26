@@ -69,7 +69,7 @@ export function PanelColores({ mc }: { mc: EstadoMulticolor }) {
 }
 
 /** Tarjeta de descarga para impresoras de varios colores (va en la pestaña Exportación). */
-export function TarjetaColores({ mc, archivo, titulo, nota }: { mc: EstadoMulticolor; archivo: string; titulo: string; nota?: string }) {
+export function TarjetaColores({ mc, archivo, titulo, nota, ocupado }: { mc: EstadoMulticolor; archivo: string; titulo: string; nota?: string; /** la pieza todavía no es la que se pidió */ ocupado?: boolean }) {
   const malla = mc.malla
   // Sólo con el interruptor encendido: apagado confundía (ronda 13).
   if (!mc.disponible || !mc.activo || !malla) return null
@@ -81,10 +81,10 @@ export function TarjetaColores({ mc, archivo, titulo, nota }: { mc: EstadoMultic
       nota={`${nota ? `${nota} ` : ""}${resumen}. El 3MF abre como una pieza con sus partes: a cada una le asignas su filamento. Si tu slicer no lo abre, usa los STL por color.`}
     >
       <div className="flex gap-2">
-        <Boton tipo="primario" onClick={() => descargar(`${archivo}-colores.3mf`, new Blob([archivo3MF(partes(), titulo) as BlobPart], { type: "model/3mf" }), "model/3mf")}>
+        <Boton tipo="primario" disabled={ocupado} onClick={() => descargar(`${archivo}-colores.3mf`, new Blob([archivo3MF(partes(), titulo) as BlobPart], { type: "model/3mf" }), "model/3mf")}>
           <T>3MF</T>
         </Boton>
-        <Boton onClick={() => descargar(`${archivo}-por-color.zip`, new Blob([zipPorColor(partes(), archivo) as BlobPart], { type: "application/zip" }), "application/zip")}>
+        <Boton disabled={ocupado} onClick={() => descargar(`${archivo}-por-color.zip`, new Blob([zipPorColor(partes(), archivo) as BlobPart], { type: "application/zip" }), "application/zip")}>
           <T>STL por color (ZIP)</T>
         </Boton>
       </div>

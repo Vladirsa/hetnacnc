@@ -9,12 +9,22 @@ import { type Curva, type Pt, type Vector, caja, contornos, curvasDeMascara } fr
 
 // Lo mínimo que se usa de opentype.js (se carga desde la CDN en la página)
 export type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }
-export type Glifo = { advanceWidth?: number; getPath(x: number, y: number, size: number): { commands: Cmd[] } }
+export type Glifo = { /** 0 = la letra no viene en la tipografía */ index?: number; advanceWidth?: number; getPath(x: number, y: number, size: number): { commands: Cmd[] } }
 export type Fuente = {
   unitsPerEm: number
   charToGlyph(c: string): Glifo
   stringToGlyphs(s: string): Glifo[]
   getKerningValue(a: Glifo, b: Glifo): number
+}
+
+/** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
+const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
+/** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
+export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
+
+/** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
+export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
+  return [...new Set(Array.from(visible(texto)).filter((c) => c.trim() && (fuente.charToGlyph(c)?.index ?? 0) === 0))]
 }
 
 export type OpcionesLetrero = {
