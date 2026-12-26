@@ -823,7 +823,7 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, ...(v.guion?.historia ? { historia: true, miniatura: v.guion.miniatura || null, avisos: v.guion.segundos ? require("./historia").avisosHistoria(v.guion) || null : null } : {}), titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,

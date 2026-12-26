@@ -9,6 +9,7 @@
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
+//                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -21,7 +22,7 @@ import { agregarReferencia, ligaConectarGoogle, resumenDatos, revisarRetencion, 
 import { limpiarMedios } from "../../../../lib/limpieza-medios"
 import { posterPro } from "../../../../lib/fabrica/poster-pro"
 import { subir } from "../../../../lib/fabrica/index"
-import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
+import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO, VUELTA } from "../../../../lib/fabrica/estudio"
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
 import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, programarLargoRedes, programarTodos, quitarFuente, rehacerCorto, sumarRedesCorto, tiktokCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
@@ -31,6 +32,7 @@ import { motivoSinIa } from "../../../../lib/social-hub"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
+import { hacerHistoria } from "../../../../lib/fabrica/historia"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -108,6 +110,12 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "referencia") return res.json(await agregarReferencia(knex, String(b.url || ""), String(b.nota || "").slice(0, 200)))
     if (b.accion === "tendencias") return res.json(await revisarTendencias(knex, logger))
     if (b.accion === "retencion") return res.json(await revisarRetencion(knex, logger))
+    if (b.accion === "historia_larga") {
+      if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
+      if (VUELTA.activa) return res.status(400).json({ message: "Ya se está haciendo un video. Espera a que termine." })
+      hacerHistoria(req.scope, logger, { tema: String(b.tema || "").slice(0, 200) || undefined }).catch((e) => logger.warn(`[historia] ${(e as Error).message}`))
+      return res.json({ ok: true })
+    }
     if (b.accion === "explicativo" || b.accion === "explicativo_largo") {
       if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
       // Tarda de 3 a 8 minutos (el largo, de 30 a 60): se hace en segundo plano y llega a Pendientes y a Telegram

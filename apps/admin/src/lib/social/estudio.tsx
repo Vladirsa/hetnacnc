@@ -1176,6 +1176,11 @@ export function EstudioDiario() {
         <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { setOcupado(true); try { await api({ accion: "explicativo_largo", tema: temaExp.trim() || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video largo para YouTube. Tarda de 30 a 60 minutos; llega a Pendientes y a Telegram." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🎬 Hacer video largo</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
+        <b>📖 Historia larga</b>
+        <span style={{ color: C.tenue }}>Horizontal, 8 a 10 minutos: un misterio al inicio y la respuesta al final, con imágenes ilustradas, voz y música. Usa el mismo campo de tema. Cuesta cerca de 1.50 USD y tarda entre 20 y 60 minutos.</span>
+        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer una historia larga.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 1.50 USD (imágenes, voz y guion).\n\nQueda en Pendientes: no se publica sola. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo la historia larga. Tarda entre 20 y 60 minutos; llega a Pendientes y a Telegram con los datos que conviene comprobar." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>📖 Hacer historia larga</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🎙️ Voz de los videos</b>
         <select value={d.voz || "auto"} disabled={ocupado} onChange={async (e) => { try { setD(await api({ voz: e.target.value })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
           <option value="auto">Automática (ElevenLabs si está configurado)</option>
@@ -1207,13 +1212,15 @@ export function EstudioDiario() {
           {d.videos.map((v: any) => (
             <div key={v.id} style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${C.borde}`, paddingTop: 4 }}>
               <span style={{ color: C.tenue }}>{v.dia}</span>
-              <span>{v.tipo === "real" ? "📱" : v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
+              <span>{v.tipo === "real" ? "📱" : v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.historia ? "📖" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
               <b style={{ flex: 1, minWidth: 180 }}>{v.titulo || v.tema || "(guion en proceso)"}</b>
               <span style={{ color: v.estado === "listo" ? C.verde : v.estado === "error" ? C.rojo : C.tenue, fontWeight: 600 }}>{v.estado === "listo" ? "Listo" : v.estado === "error" ? "Error" : "Haciendo…"}</span>
               <span style={{ color: C.tenue }}>{v.costo.toFixed(2)} USD</span>
               {v.video && <a href={v.video} target="_blank" rel="noreferrer">Ver video</a>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
+              {v.miniatura && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}
+              {v.avisos && <span style={{ color: C.tenue, width: "100%", whiteSpace: "pre-line" }}>{v.avisos}</span>}
               {v.plantilla && <span style={{ color: C.tenue }}>🎨 Plantilla: {v.plantilla}</span>}
               {v.plantilla_motivo && <span style={{ color: C.rojo, width: "100%" }}>🎨 {v.plantilla_motivo}</span>}
               {v.revision_gancho && <span style={{ color: C.rojo, width: "100%" }}>🪝 {v.revision_gancho}</span>}
