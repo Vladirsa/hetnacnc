@@ -86,7 +86,7 @@ const ESQUEMA_REVISION = obj({
   dudas: { type: "array", items: S("dato por comprobar") },
 })
 
-const limpio = (s: any) => String(s ?? "").replace(/[*{}\\]/g, "").replace(/\s+/g, " ").trim()
+export const limpio = (s: any) => String(s ?? "").replace(/[*{}\\]/g, "").replace(/\s+/g, " ").trim()
 const corta = (s: any, n: number) => { const t = limpio(s); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, "").trim() }
 const palabras = (s: string) => limpio(s).split(" ").filter(Boolean).length
 
@@ -366,20 +366,28 @@ export async function producirHistoria(g: any, imgs: string[], voces: string[], 
   return { archivo: final, segundos: +t.toFixed(1), capitulos: capitulosYoutube(caps, t), inicios: caps.map((c) => +c.inicio.toFixed(3)) }
 }
 
-/** Miniatura: la imagen del inicio con 2 a 4 palabras grandes. */
-export async function miniaturaHistoria(g: any, img: string, dir: string) {
+/** Miniatura de 1280×720: la imagen con 2 a 4 palabras grandes a la izquierda, sobre una sombra para que se lean. */
+export async function miniaturaHistoria(texto: string, img: string, dir: string, nombre = "miniatura") {
   const c = MARCA.colores
-  const ass = path.join(dir, "mini.ass")
+  const sharp = require("sharp")
+  const base = path.join(dir, `${nombre}-base.jpg`)
+  const sombra = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g"><stop offset="0" stop-color="#000" stop-opacity=".78"/><stop offset=".65" stop-color="#000" stop-opacity="0"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/></svg>`
+  await sharp(img).resize({ width: 1280, height: 720, fit: "cover" }).composite([{ input: Buffer.from(sombra) }]).jpeg({ quality: 92 }).toFile(base)
+  // La palabra más larga cabe en 720 px; YouTube tapa la esquina inferior derecha con la duración
+  const t = limpio(texto).toUpperCase()
+  const larga = Math.max(...t.split(" ").map((w) => w.length), 1)
+  const tam = Math.max(48, Math.min(165, Math.floor(720 / (larga * 0.53))))
+  const ass = path.join(dir, `${nombre}.ass`)
   fs.writeFileSync(ass, [
     "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1280", "PlayResY: 720", "WrapStyle: 0", "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: M,${MARCA.fuentes.fuerte},124,${colorAss(c.acento)},&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,9,4,1,50,300,45,1`,
+    `Style: M,${MARCA.fuentes.fuerte},${tam},${colorAss(c.acento)},&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,9,4,4,50,500,0,1`,
     "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    `Dialogue: 0,0:00:00.00,0:00:05.00,M,,0,0,0,,${limpio(g.miniatura_texto).toUpperCase()}`,
+    `Dialogue: 0,0:00:00.00,0:00:05.00,M,,0,0,0,,${t}`,
   ].join("\n") + "\n")
-  const jpg = path.join(dir, "miniatura.jpg")
-  await correr(["-i", img, "-vf", `scale=1280:720,ass='${escF(ass)}':fontsdir='${escF(carpetaFuentes())}'`, "-frames:v", "1", "-q:v", "3", jpg])
+  const jpg = path.join(dir, `${nombre}.jpg`)
+  await correr(["-i", base, "-vf", `ass='${escF(ass)}':fontsdir='${escF(carpetaFuentes())}'`, "-frames:v", "1", "-q:v", "3", jpg])
   return jpg
 }
 
@@ -442,7 +450,13 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
     g.capitulos = r.capitulos
     g.inicios = r.inicios // con esto se sacan los cortos sin volver a pagar la voz
     const url = await I.subir(scope, `estudio-${id}.mp4`, "video/mp4", fs.readFileSync(r.archivo))
-    try { g.miniatura = await I.subir(scope, `estudio-${id}-miniatura.jpg`, "image/jpeg", fs.readFileSync(await miniaturaHistoria(g, imgs[0], dir))) } catch {}
+    // Tres títulos con su miniatura; queda puesta la primera y el dueño elige. Si fallan, una sencilla con la imagen del inicio
+    try {
+      const op = await require("./historia-opciones").opcionesHistoria(g, (n: string, b: Buffer) => I.subir(scope, n, "image/jpeg", b), id, logger)
+      costo += op.costo
+      if (op.opciones.length) Object.assign(g, { opciones: op.opciones, opcion: 0, titulo_seo: op.opciones[0].titulo, miniatura: op.opciones[0].miniatura })
+    } catch (e) { logger?.warn?.(`[historia] opciones: ${(e as Error).message}`) }
+    if (!g.miniatura) try { g.miniatura = await I.subir(scope, `estudio-${id}-miniatura.jpg`, "image/jpeg", fs.readFileSync(await miniaturaHistoria(g.miniatura_texto, imgs[0], dir))) } catch {}
     // Se guarda antes del borrador: si algo falla después, el video no se pierde
     await guardar({ guion: JSON.stringify(g), video_url: url })
     const { post } = await borradorExplicativo(knex, { id, guion: g, video_url: url, miniatura: g.miniatura }, logger)
