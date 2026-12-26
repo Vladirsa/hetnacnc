@@ -6,7 +6,7 @@ let renderer,scene,camera,controls,workGroup,partMesh,stockMesh,pathGroup,needle
 const MAT={};
 function init3D(){
   const host=$('#viewport');
-  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));host.appendChild(renderer.domElement);
+  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));host.appendChild(renderer.domElement);simIniciar();
   scene=new THREE.Scene();
   camera=new THREE.PerspectiveCamera(38,1,0.5,6000);camera.up.set(0,0,1);camera.position.set(170,-210,150);
   controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.12;
@@ -20,6 +20,11 @@ function init3D(){
   fixtureGroup=new THREE.Group();workGroup.add(fixtureGroup);
   toolGroup=new THREE.Group();rootG.add(toolGroup);
   MAT.part=new THREE.MeshStandardMaterial({color:0x888888,metalness:0.15,roughness:0.55,side:THREE.DoubleSide});
+  // La pieza se dibuja una celda más lejos de la cámara (sólo en profundidad, no se mueve en pantalla): el material ya cortado
+  // queda casi encima de ella y, sin esto, asomaba a manchas en las paredes. Si la fresa se come la pieza de verdad, se sigue viendo.
+  MAT.part.onBeforeCompile=sh=>{sh.uniforms.uAtras=UALT.atras;
+    sh.vertexShader=sh.vertexShader.replace('void main() {','uniform float uAtras;\nvoid main() {')
+      .replace('#include <project_vertex>','#include <project_vertex>\n{ vec4 pAtras = projectionMatrix * ( mvPosition + vec4( 0.0, 0.0, - uAtras, 0.0 ) ); gl_Position.z = pAtras.z / pAtras.w * gl_Position.w; }');};
   MAT.stock=new THREE.MeshStandardMaterial({color:0xaa8855,metalness:0,roughness:0.85,flatShading:true,side:THREE.DoubleSide,transparent:true,opacity:0.22,depthWrite:false});
   MAT.cutter=new THREE.MeshStandardMaterial({color:0xd4d9de,metalness:0.8,roughness:0.28});
   MAT.shank=new THREE.MeshStandardMaterial({color:0xb9c0c7,metalness:0.7,roughness:0.35});
@@ -60,63 +65,408 @@ function buildPartScene(){
   S.camDe=S.rawPos;S.camFrame=S.frame;S.camDiag=M.diag;
 }
 
-/* ---- bruto con remoción de material ---- */
+/* ---- bruto con remoción de material ----
+   El material se guarda como un mapa: en 3 ejes, la altura Z de cada punto visto desde arriba; en 4.º eje, el radio
+   que queda en cada ángulo y en cada posición a lo largo de la barra.
+   Con WebGL2 el mapa vive en una textura de la tarjeta gráfica: la malla es fija, cada vértice toma su altura de la
+   textura y la luz se calcula en cada píxel con la pendiente del mapa. Así cabe un mapa de más de un millón de puntos
+   (se ven las crestas entre pasadas) y, al cortar, sólo se sube el rectángulo que cambió.
+   Sin WebGL2 queda la malla de antes, con un mapa más chico. */
+const SIMQ={q:'alta',gpu:false,lin:false,maxTex:2048,tope:0,lento:0,
+  // celdas del mapa y vértices de la malla con tarjeta gráfica; «cpu» es el mapa cuando no hay WebGL2; «fino», cuánto se afina el detalle
+  niv:{rapida:{celdas:3e5,malla:3e5,cpu:5e4,fino:1},alta:{celdas:1.2e6,malla:8e5,cpu:1.1e5,fino:0.75},maxima:{celdas:4.2e6,malla:1.3e6,cpu:1.6e5,fino:0.5}}};
+const UALT={alt:{value:null},px:{value:new THREE.Vector2(1,1)},cel:{value:new THREE.Vector2(1,1)},atras:{value:0}};
+function simIniciar(){
+  const cap=renderer.capabilities;
+  SIMQ.gpu=!!cap.isWebGL2&&QS.get('simgpu')!=='0';
+  SIMQ.maxTex=Math.min(cap.maxTextureSize||2048,4096);
+  SIMQ.lin=SIMQ.gpu&&!!renderer.extensions.get('OES_texture_float_linear');
+  // en el celular se empieza en «rápida»: la memoria de video es poca y la pantalla chica
+  const movil=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<900;
+  // sin aceleración gráfica (dibuja el procesador) la malla empieza gruesa: el mapa y la luz por píxel no cambian
+  let soft=false;try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');soft=!!e&&/swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)));}catch(e){}
+  if(soft)SIMQ.tope=9e4;
+  let q=QS.get('simq');try{q=q||localStorage.getItem('hetna-cam-simq');}catch(e){}
+  SIMQ.q=SIMQ.niv[q]?q:(movil||soft?'rapida':'alta');
+}
+/* Cambia sólo la malla (qué tan fina es la silueta); el mapa y lo ya cortado se quedan. */
+function simMalla(tope){const sg=S.sg;if(!sg||!sg.tex||!stockMesh)return;const g=sg.type==='top'?mallaTopGpu(sg,tope):mallaRotGpu(sg,tope);sg.geo.dispose();sg.geo=g;stockMesh.geometry=g;}
+/* Si la pantalla va a tirones sin que se esté calculando ni cortando, la malla del material se hace más gruesa:
+   equipos sin aceleración gráfica o con poca tarjeta de video. «dibujo» es lo que tardó en dibujar este cuadro. */
+function simVigila(dt,trabajo,dibujo){
+  if(!SIMQ.gpu||document.hidden||dt>1500){SIMQ.lento=0;return;}
+  const sg=S.sg,act=sg&&sg.tex?(sg.type==='top'?sg.mx*sg.my:sg.ma*sg.mt):0;if(act<=6e4)return;
+  if(dibujo>120||(!S.busy&&dt>80&&trabajo<12))SIMQ.lento++;else SIMQ.lento=0;
+  if(SIMQ.lento>=(dibujo>250?2:6)){SIMQ.lento=0;SIMQ.tope=Math.max(5e4,act*clamp(45/Math.max(dt,dibujo),0.12,0.6));simMalla(SIMQ.tope);}
+}
+function simCalidad(q){
+  if(!SIMQ.niv[q]||q===SIMQ.q)return;SIMQ.q=q;try{localStorage.setItem('hetna-cam-simq',q);}catch(e){}
+  {const sq=$('#simCal');if(sq)sq.value=q;}
+  if(S.stock&&S.M){buildStock();applyVisibility();} // el corte se vuelve a aplicar solo, hasta donde va la simulación
+}
+/* Lo más fino que vale la pena dibujar: una fracción del paso lateral (para que se vean las crestas entre pasadas) y
+   del diámetro de la fresa más delgada del trabajo. Más fino que eso no enseña nada nuevo y cada huella de la fresa
+   costaría muchas más celdas. Cada calidad afina un poco más. */
+function simDetalle(){
+  const k=SIMQ.niv[SIMQ.q].fino,ids=new Set([tool().id]);if(S.moves)for(const m of S.moves)if(m.tid!==undefined)ids.add(m.tid);
+  let d=(+S.strat.stepover||1)/3;
+  for(const id of ids){const t=toolById(id);d=Math.min(d,t.type==='vbit'||t.type==='drill'?0.06:t.type==='taperball'?Math.max(0.06,(+t.tipD||1)/8):t.D/24);}
+  return Math.max(0.03,d*k);
+}
+function simMedidas(){
+  const st=S.stock,niv=SIMQ.niv[SIMQ.q],celdas=SIMQ.gpu?niv.celdas:niv.cpu,fino=simDetalle();
+  if(st.type==='box'){const W=st.max[0]-st.min[0],Hh=st.max[1]-st.min[1],res=Math.max(Math.sqrt(W*Hh/celdas),fino,Math.max(W,Hh)/(SIMQ.maxTex-1));
+    return{nx:Math.max(2,Math.ceil(W/res)+1),ny:Math.max(2,Math.ceil(Hh/res)+1)};}
+  const L=st.x1-st.x0,C=2*Math.PI*st.r,res=Math.max(Math.sqrt(L*C/celdas),fino,L/(SIMQ.maxTex-1),C/SIMQ.maxTex);
+  return{nx:Math.max(2,Math.ceil(L/res)+1),nt:clamp(Math.round(C/res),96,SIMQ.maxTex)};
+}
 function buildStock(){
   if(stockMesh){workGroup.remove(stockMesh);stockMesh.geometry.dispose();}
-  const st=S.stock;const sg={};S.sg=sg;
+  if(S.sg&&S.sg.tex)S.sg.tex.dispose();
+  const st=S.stock,sg={},niv=SIMQ.niv[SIMQ.q],m=simMedidas();S.sg=sg;
+  sg.sucio={i0:1e9,i1:-1,j0:1e9,j1:-1,todo:true};
   if(st.type==='box'){
-    const W=st.max[0]-st.min[0],Hh=st.max[1]-st.min[1];const res=Math.max(Math.max(W,Hh)/230,0.2);
-    const nx=Math.ceil(W/res)+1,ny=Math.ceil(Hh/res)+1;Object.assign(sg,{type:'top',nx,ny,x0:st.min[0],y0:st.min[1],rx:W/(nx-1),ry:Hh/(ny-1),z0:st.max[2],zb:st.min[2]});
+    const W=st.max[0]-st.min[0],Hh=st.max[1]-st.min[1],nx=m.nx,ny=m.ny;
+    Object.assign(sg,{type:'top',nx,ny,x0:st.min[0],y0:st.min[1],rx:W/(nx-1),ry:Hh/(ny-1),z0:st.max[2],zb:st.min[2],tw:nx,th:ny});
     sg.H=new Float32Array(nx*ny).fill(st.max[2]);
-    const ring=[];for(let i=0;i<nx;i++)ring.push(i);for(let j=1;j<ny;j++)ring.push(j*nx+nx-1);for(let i=nx-2;i>=0;i--)ring.push((ny-1)*nx+i);for(let j=ny-2;j>0;j--)ring.push(j*nx);
-    const nTop=nx*ny,nR=ring.length;const pos=new Float32Array((nTop+nR)*3);
-    const idx=[];for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i;idx.push(a,a+1,a+nx+1,a,a+nx+1,a+nx);}
-    for(let k=0;k<nR;k++){const a=ring[k],b=ring[(k+1)%nR],A=nTop+k,B=nTop+(k+1)%nR;idx.push(a,A,B,a,B,b);}
-    for(let k=1;k<nR-1;k++)idx.push(nTop,nTop+k+1,nTop+k);
-    sg.ring=ring;sg.nTop=nTop;
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(nTop+nR>65535?new THREE.Uint32BufferAttribute(idx,1):new THREE.Uint16BufferAttribute(idx,1));sg.geo=geo;
+    sg.geo=SIMQ.gpu?mallaTopGpu(sg,SIMQ.tope?Math.min(SIMQ.tope,niv.malla):niv.malla):mallaTopCpu(sg);
   }else{
-    const L=st.x1-st.x0;const res=Math.max(L/260,0.25);const nx=Math.ceil(L/res)+1,nt=clamp(Math.round(2*Math.PI*st.r/res),96,420);
-    Object.assign(sg,{type:'rot',nx,nt,x0:st.x0,rx:L/(nx-1),dT:2*Math.PI/nt});sg.Rg=new Float32Array(nx*nt);fillStockR(sg);
-    const pos=new Float32Array((nx*nt+2)*3);const idx=[];
-    for(let i=0;i<nx-1;i++)for(let j=0;j<nt;j++){const a=i*nt+j,b=i*nt+(j+1)%nt,c=(i+1)*nt+(j+1)%nt,d=(i+1)*nt+j;idx.push(a,d,c,a,c,b);}
-    const cA=nx*nt,cB=nx*nt+1;for(let j=0;j<nt;j++){idx.push(cA,(j+1)%nt,j);idx.push(cB,(nx-1)*nt+j,(nx-1)*nt+(j+1)%nt);}
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(new THREE.Uint32BufferAttribute(idx,1));sg.geo=geo;
+    const L=st.x1-st.x0,nx=m.nx,nt=m.nt;
+    Object.assign(sg,{type:'rot',nx,nt,x0:st.x0,rx:L/(nx-1),dT:2*Math.PI/nt,tw:nt,th:nx});
+    sg.Rg=new Float32Array(nx*nt);fillStockR(sg);
+    // senos y cosenos de los pasos de ángulo: la huella de la fresa los usa en cada estampa
+    {const n=(nt>>1)+2;sg.sn=new Float32Array(n);sg.cs=new Float32Array(n);for(let k=0;k<n;k++){sg.sn[k]=Math.sin(k*sg.dT);sg.cs[k]=Math.cos(k*sg.dT);}}
+    sg.geo=SIMQ.gpu?mallaRotGpu(sg,SIMQ.tope?Math.min(SIMQ.tope,niv.malla):niv.malla):mallaRotCpu(sg);
   }
+  if(SIMQ.gpu){
+    const t=new THREE.DataTexture(sg.H||sg.Rg,sg.tw,sg.th,THREE.RedFormat,THREE.FloatType);
+    t.minFilter=t.magFilter=SIMQ.lin?THREE.LinearFilter:THREE.NearestFilter;t.generateMipmaps=false;
+    t.wrapS=sg.type==='rot'?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.needsUpdate=true;sg.tex=t;
+    UALT.alt.value=t;UALT.px.value.set(1/sg.tw,1/sg.th);
+    if(sg.type==='rot')UALT.cel.value.set(sg.dT,sg.rx);else UALT.cel.value.set(sg.rx,sg.ry);
+  }
+  matBruto(sg);
+  SIM.cutIdx=1;SIM.cutFrac=0;SIMC.i=-1;
   syncStockGeo(true);
-  stockMesh=new THREE.Mesh(sg.geo,MAT.stock);stockMesh.renderOrder=2;workGroup.add(stockMesh);
+  stockMesh=new THREE.Mesh(sg.geo,MAT.stock);stockMesh.renderOrder=2;stockMesh.frustumCulled=!SIMQ.gpu;workGroup.add(stockMesh);
+}
+/* El material del bruto lee el mapa desde la textura: el vértice sube (o se aleja del eje) lo que diga el mapa y la
+   luz usa la pendiente del mapa en ese píxel. Las paredes, el fondo y las tapas se alumbran por cara. */
+function matBruto(sg){
+  const m=MAT.stock,gpu=!!sg.tex,cil=sg.type==='rot',clave=gpu?(cil?'cil':'plano'):'malla';
+  if(m.userData.bruto===clave)return;m.userData.bruto=clave;
+  m.flatShading=!gpu;m.defines={STANDARD:''};if(gpu&&cil)m.defines.ALT_CIL=1;
+  m.customProgramCacheKey=()=>'bruto-'+clave;
+  m.onBeforeCompile=!gpu?()=>{}:sh=>{
+    sh.uniforms.uAlt=UALT.alt;sh.uniforms.uPx=UALT.px;sh.uniforms.uCel=UALT.cel;
+    sh.vertexShader=sh.vertexShader
+      .replace('void main() {','uniform highp sampler2D uAlt;\nattribute float aFijo;\nvarying vec2 vAuv;\nvarying float vFijo;\nvoid main() {')
+      .replace('#include <begin_vertex>','vec3 transformed = position + normal * texture2D( uAlt, uv ).r;\nvAuv = uv;\nvFijo = aFijo;');
+    sh.fragmentShader=sh.fragmentShader
+      .replace('void main() {','uniform highp sampler2D uAlt;\nuniform vec2 uPx;\nuniform vec2 uCel;\nuniform mat3 normalMatrix;\nvarying vec2 vAuv;\nvarying float vFijo;\nvoid main() {')
+      .replace('#include <normal_fragment_begin>',`float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
+vec3 normal;
+if ( vFijo > 0.5 ) {
+	vec3 fdx = vec3( dFdx( vViewPosition.x ), dFdx( vViewPosition.y ), dFdx( vViewPosition.z ) );
+	vec3 fdy = vec3( dFdy( vViewPosition.x ), dFdy( vViewPosition.y ), dFdy( vViewPosition.z ) );
+	normal = normalize( cross( fdx, fdy ) );
+} else {
+	float hI = texture2D( uAlt, vAuv - vec2( uPx.x, 0.0 ) ).r;
+	float hD = texture2D( uAlt, vAuv + vec2( uPx.x, 0.0 ) ).r;
+	float hA = texture2D( uAlt, vAuv - vec2( 0.0, uPx.y ) ).r;
+	float hB = texture2D( uAlt, vAuv + vec2( 0.0, uPx.y ) ).r;
+	#ifdef ALT_CIL
+		float hC = max( texture2D( uAlt, vAuv ).r, 0.001 );
+		float ang = vAuv.x * 6.283185307 - 0.5 * uCel.x;
+		float sA = sin( ang );
+		float cA = cos( ang );
+		float rT = ( hD - hI ) / ( 2.0 * uCel.x ) / hC;
+		float rX = ( hB - hA ) / ( 2.0 * uCel.y );
+		vec3 nO = vec3( - rX, sA - rT * cA, cA + rT * sA );
+	#else
+		vec3 nO = vec3( ( hI - hD ) / ( 2.0 * uCel.x ), ( hA - hB ) / ( 2.0 * uCel.y ), 1.0 );
+	#endif
+	normal = normalize( normalMatrix * nO ) * faceDirection;
+}
+vec3 geometryNormal = normal;`);
+  };
+  m.needsUpdate=true;
+}
+function geoDe(pos,nor,uv,fijo,idx){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('aFijo',new THREE.BufferAttribute(fijo,1));g.setIndex(new THREE.BufferAttribute(idx,1));return g;
+}
+/* Malla fija para el mapa de alturas. Puede ser más gruesa que el mapa: el detalle fino lo pone la luz por píxel. */
+function mallaTopGpu(sg,tope){
+  const {nx,ny}=sg,W=(nx-1)*sg.rx,Hh=(ny-1)*sg.ry,k=Math.min(1,Math.sqrt(tope/(nx*ny)));
+  const mx=Math.max(2,Math.round((nx-1)*k)+1),my=Math.max(2,Math.round((ny-1)*k)+1),nTop=mx*my,nR=2*(mx+my)-4,nV=nTop+2*nR;
+  const pos=new Float32Array(nV*3),nor=new Float32Array(nV*3),uv=new Float32Array(nV*2),fijo=new Float32Array(nV);
+  for(let j=0;j<my;j++)for(let i=0;i<mx;i++){const v=j*mx+i;pos[v*3]=sg.x0+W*i/(mx-1);pos[v*3+1]=sg.y0+Hh*j/(my-1);nor[v*3+2]=1;
+    uv[v*2]=(i*(nx-1)/(mx-1)+0.5)/nx;uv[v*2+1]=(j*(ny-1)/(my-1)+0.5)/ny;}
+  // contorno: una copia de la orilla (sube y baja con el mapa) y otra abajo, fija, para las paredes y el fondo
+  const ring=[];for(let i=0;i<mx;i++)ring.push(i);for(let j=1;j<my;j++)ring.push(j*mx+mx-1);for(let i=mx-2;i>=0;i--)ring.push((my-1)*mx+i);for(let j=my-2;j>0;j--)ring.push(j*mx);
+  ring.forEach((a,q)=>{const t=nTop+q,b=nTop+nR+q;
+    pos[t*3]=pos[b*3]=pos[a*3];pos[t*3+1]=pos[b*3+1]=pos[a*3+1];pos[b*3+2]=sg.zb;nor[t*3+2]=1;
+    uv[t*2]=uv[b*2]=uv[a*2];uv[t*2+1]=uv[b*2+1]=uv[a*2+1];fijo[t]=fijo[b]=1;});
+  const idx=new Uint32Array((mx-1)*(my-1)*6+nR*6+(nR-2)*3);let o=0;
+  for(let j=0;j<my-1;j++)for(let i=0;i<mx-1;i++){const a=j*mx+i;idx[o++]=a;idx[o++]=a+1;idx[o++]=a+mx+1;idx[o++]=a;idx[o++]=a+mx+1;idx[o++]=a+mx;}
+  for(let q=0;q<nR;q++){const a=nTop+q,b=nTop+(q+1)%nR,A=a+nR,B=b+nR;idx[o++]=a;idx[o++]=A;idx[o++]=B;idx[o++]=a;idx[o++]=B;idx[o++]=b;}
+  for(let q=1;q<nR-1;q++){idx[o++]=nTop+nR;idx[o++]=nTop+nR+q+1;idx[o++]=nTop+nR+q;}
+  sg.mx=mx;sg.my=my;UALT.atras.value=1.3*Math.max(W/(mx-1),Hh/(my-1));return geoDe(pos,nor,uv,fijo,idx);
+}
+/* Malla fija para el mapa de radios: cada vértice sale del eje de giro en la dirección de su ángulo. */
+function mallaRotGpu(sg,tope){
+  const {nx,nt}=sg,L=(nx-1)*sg.rx,k=Math.min(1,Math.sqrt(tope/(nx*nt)));
+  const ma=Math.max(2,Math.round((nx-1)*k)+1),mt=Math.max(24,Math.round(nt*k)),c=mt+1,nS=ma*c,nV=nS+2*(c+1);
+  const pos=new Float32Array(nV*3),nor=new Float32Array(nV*3),uv=new Float32Array(nV*2),fijo=new Float32Array(nV);
+  // la última columna repite a la primera (el mapa da la vuelta): así la textura no se estira al cerrar el giro
+  const pon=(v,a,b,f)=>{const th=2*Math.PI*b/mt;pos[v*3]=sg.x0+L*a/(ma-1);nor[v*3+1]=Math.sin(th);nor[v*3+2]=Math.cos(th);
+    uv[v*2]=(b*nt/mt+0.5)/nt;uv[v*2+1]=(a*(nx-1)/(ma-1)+0.5)/nx;fijo[v]=f;};
+  for(let a=0;a<ma;a++)for(let b=0;b<c;b++)pon(a*c+b,a,b,0);
+  // tapas: copia del primer y del último anillo, más el centro (fijo en el eje)
+  for(let e=0;e<2;e++){const base=nS+e*(c+1),a=e?ma-1:0;for(let b=0;b<c;b++)pon(base+b,a,b,1);
+    const ctr=base+c;pos[ctr*3]=sg.x0+(e?L:0);fijo[ctr]=1;uv[ctr*2]=0.5/nt;uv[ctr*2+1]=(e?nx-0.5:0.5)/nx;}
+  const idx=new Uint32Array((ma-1)*mt*6+2*mt*3);let o=0;
+  for(let a=0;a<ma-1;a++)for(let b=0;b<mt;b++){const A=a*c+b,B=A+1,D=A+c,C=D+1;idx[o++]=A;idx[o++]=D;idx[o++]=C;idx[o++]=A;idx[o++]=C;idx[o++]=B;}
+  for(let b=0;b<mt;b++){const p=nS,q=nS+c+1;idx[o++]=p+c;idx[o++]=p+b+1;idx[o++]=p+b;idx[o++]=q+c;idx[o++]=q+b;idx[o++]=q+b+1;}
+  sg.ma=ma;sg.mt=mt;UALT.atras.value=1.3*Math.max(L/(ma-1),2*Math.PI*S.stock.r/mt);return geoDe(pos,nor,uv,fijo,idx);
+}
+/* Sin WebGL2: la malla de siempre, con un vértice por celda del mapa. */
+function mallaTopCpu(sg){
+  const {nx,ny}=sg;
+  const ring=[];for(let i=0;i<nx;i++)ring.push(i);for(let j=1;j<ny;j++)ring.push(j*nx+nx-1);for(let i=nx-2;i>=0;i--)ring.push((ny-1)*nx+i);for(let j=ny-2;j>0;j--)ring.push(j*nx);
+  const nTop=nx*ny,nR=ring.length;const pos=new Float32Array((nTop+nR)*3);
+  const idx=[];for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i;idx.push(a,a+1,a+nx+1,a,a+nx+1,a+nx);}
+  for(let k=0;k<nR;k++){const a=ring[k],b=ring[(k+1)%nR],A=nTop+k,B=nTop+(k+1)%nR;idx.push(a,A,B,a,B,b);}
+  for(let k=1;k<nR-1;k++)idx.push(nTop,nTop+k+1,nTop+k);
+  sg.ring=ring;sg.nTop=nTop;UALT.atras.value=1.3*Math.max(sg.rx,sg.ry);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(new THREE.Uint32BufferAttribute(idx,1));return geo;
+}
+function mallaRotCpu(sg){
+  const {nx,nt}=sg;const pos=new Float32Array((nx*nt+2)*3);const idx=[];
+  for(let i=0;i<nx-1;i++)for(let j=0;j<nt;j++){const a=i*nt+j,b=i*nt+(j+1)%nt,c=(i+1)*nt+(j+1)%nt,d=(i+1)*nt+j;idx.push(a,d,c,a,c,b);}
+  const cA=nx*nt,cB=nx*nt+1;for(let j=0;j<nt;j++){idx.push(cA,(j+1)%nt,j);idx.push(cB,(nx-1)*nt+j,(nx-1)*nt+(j+1)%nt);}
+  UALT.atras.value=1.3*Math.max(sg.rx,S.stock.r*sg.dT);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setIndex(new THREE.Uint32BufferAttribute(idx,1));return geo;
 }
 function fillStockR(sg){const st=S.stock;for(let j=0;j<sg.nt;j++){const th=j*sg.dT;const r=st.sq?st.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):st.r;for(let i=0;i<sg.nx;i++)sg.Rg[i*sg.nt+j]=r;}}
+/* Lleva a la pantalla lo que cambió en el mapa. Con textura sólo se sube el rectángulo tocado (columna i0..i1, fila j0..j1). */
+function ensucia(sg,i0,i1,j0,j1){const s=sg.sucio;if(i0<s.i0)s.i0=i0;if(i1>s.i1)s.i1=i1;if(j0<s.j0)s.j0=j0;if(j1>s.j1)s.j1=j1;}
 function syncStockGeo(full){
-  const sg=S.sg;const pos=sg.geo.attributes.position.array;
-  if(sg.type==='top'){const {nx,ny}=sg;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;pos[k*3]=sg.x0+i*sg.rx;pos[k*3+1]=sg.y0+j*sg.ry;pos[k*3+2]=sg.H[k];}
-    if(full){sg.ring.forEach((a,k)=>{const q=(sg.nTop+k)*3;pos[q]=pos[a*3];pos[q+1]=pos[a*3+1];pos[q+2]=sg.zb;});}}
-  else{const {nx,nt}=sg;for(let i=0;i<nx;i++){const x=sg.x0+i*sg.rx;for(let j=0;j<nt;j++){const k=i*nt+j,r=sg.Rg[k],th=j*sg.dT;pos[k*3]=x;pos[k*3+1]=r*Math.sin(th);pos[k*3+2]=r*Math.cos(th);}}
-    const cA=nx*nt;pos[cA*3]=sg.x0;pos[cA*3+1]=0;pos[cA*3+2]=0;pos[cA*3+3]=sg.x0+(nx-1)*sg.rx;pos[cA*3+4]=0;pos[cA*3+5]=0;}
-  sg.geo.attributes.position.needsUpdate=true;if(full)sg.geo.computeBoundingSphere();
+  const sg=S.sg;if(!sg)return;const s=sg.sucio;if(full)s.todo=true;if(!s.todo&&s.i1<s.i0)return;
+  if(sg.tex){
+    const pr=renderer.properties.get(sg.tex);
+    if(s.todo||!pr.__webglTexture||pr.__version!==sg.tex.version)sg.tex.needsUpdate=true; // entero: la primera vez o al reiniciar
+    else{const gl=renderer.getContext();
+      renderer.state.bindTexture(gl.TEXTURE_2D,pr.__webglTexture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH,sg.tw);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,s.i0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,s.j0);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,s.i0,s.j0,s.i1-s.i0+1,s.j1-s.j0+1,gl.RED,gl.FLOAT,sg.H||sg.Rg);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);
+      renderer.state.unbindTexture();}
+  }else{
+    const pos=sg.geo.attributes.position.array;
+    if(sg.type==='top'){const {nx,ny}=sg;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;pos[k*3]=sg.x0+i*sg.rx;pos[k*3+1]=sg.y0+j*sg.ry;pos[k*3+2]=sg.H[k];}
+      if(s.todo){sg.ring.forEach((a,k)=>{const q=(sg.nTop+k)*3;pos[q]=pos[a*3];pos[q+1]=pos[a*3+1];pos[q+2]=sg.zb;});}}
+    else{const {nx,nt}=sg;for(let i=0;i<nx;i++){const x=sg.x0+i*sg.rx;for(let j=0;j<nt;j++){const k=i*nt+j,r=sg.Rg[k],th=j*sg.dT;pos[k*3]=x;pos[k*3+1]=r*Math.sin(th);pos[k*3+2]=r*Math.cos(th);}}
+      const cA=nx*nt;pos[cA*3]=sg.x0;pos[cA*3+1]=0;pos[cA*3+2]=0;pos[cA*3+3]=sg.x0+(nx-1)*sg.rx;pos[cA*3+4]=0;pos[cA*3+5]=0;}
+    sg.geo.attributes.position.needsUpdate=true;if(s.todo)sg.geo.computeBoundingSphere();
+  }
+  s.i0=s.j0=1e9;s.i1=s.j1=-1;s.todo=false;
 }
+
+/* ---- la huella de la fresa en el mapa ----
+   Cada tramo de corte se aplica como un barrido: lo que queda es lo más bajo que pasó la fresa a lo largo de todo el
+   tramo, no una fila de estampas. Así no aparecen ondas entre estampa y estampa y cuesta lo mismo con tramos largos. */
+const SIMP=new Map();
+/* Altura del filo según la distancia al centro, en una tabla. La tabla no va pareja en la distancia sino en
+   u = raíz(1 − d/R): así caben muchos puntos junto a la orilla, donde una bola sube casi vertical. */
+function simPerfil(tl){
+  const firma=[tl.type,tl.D,tl.r,tl.angle,tl.tipD,tl.taper,tl.fluteLen].join('|');let p=SIMP.get(tl.id);if(p&&p.firma===firma)return p;
+  const R=tl.D/2,N=1024,lut=new Float32Array(N+2);let plano=true;
+  for(let k=0;k<=N;k++){const u=k/N,h=toolH(tl,Math.max(0,R*(1-u*u)));lut[k]=h;if(h>1e-6)plano=false;}
+  lut[N+1]=lut[N];
+  p={firma,R,R2:R*R,iR:1/R,N,lut,plano,bola:tl.type==='ball'&&tl.fluteLen>=R,pend:new Map()};SIMP.set(tl.id,p);return p;
+}
+/* En un tramo inclinado, el punto de la fresa que más baja sobre una celda no es el que le pasa más cerca. Se busca una
+   vez por pendiente (256 escalones de 0 a 90°) y por distancia lateral, y se guarda como fracción de la media cuerda de
+   la fresa a esa distancia (0 = el punto más cercano, 1 = la orilla). Con fresa plana o de bola sale de una fórmula. */
+function simPend(p,am){
+  const key=Math.min(254,Math.round(Math.atan(am)*162.9746617));let t=p.pend.get(key);if(t)return t;
+  const NQ=96,m=Math.tan(key/162.9746617),lut=p.lut,N=p.N,R=p.R;t=new Float32Array(NQ+2);
+  const g=(q2,w)=>{const v=1-Math.sqrt(q2+w*w)*p.iR,u=v>0?Math.sqrt(v)*N:0,i=u|0;return lut[i]+(lut[i+1]-lut[i])*(u-i)-m*w;};
+  for(let qi=0;qi<NQ;qi++){const q=R*qi/NQ,q2=q*q,wm=Math.sqrt(p.R2-q2);let a=0,b=wm;
+    for(let n=0;n<40;n++){const c=a+(b-a)*0.381966,d=a+(b-a)*0.618034;if(g(q2,c)<g(q2,d))b=d;else a=c;}
+    t[qi]=(a+b)/(2*wm);}
+  t[NQ]=t[NQ+1]=t[NQ-1];p.pend.set(key,t);return t;
+}
+function estampaTop(sg,p,cx,cy,cz){
+  const R=p.R,nx=sg.nx,i0=Math.max(0,Math.ceil((cx-R-sg.x0)/sg.rx)),i1=Math.min(nx-1,Math.floor((cx+R-sg.x0)/sg.rx)),
+    j0=Math.max(0,Math.ceil((cy-R-sg.y0)/sg.ry)),j1=Math.min(sg.ny-1,Math.floor((cy+R-sg.y0)/sg.ry));if(i0>i1||j0>j1)return;
+  const H=sg.H,lut=p.lut,N=p.N,iR=p.iR,R2=p.R2,zb=sg.zb,plano=p.plano;let toco=false;
+  for(let j=j0;j<=j1;j++){const yy=sg.y0+j*sg.ry-cy,y2=yy*yy;
+    for(let i=i0;i<=i1;i++){const xx=sg.x0+i*sg.rx-cx,d2=xx*xx+y2;if(d2>R2)continue;
+      let z=cz;if(!plano){const v=1-Math.sqrt(d2)*iR,u=v>0?Math.sqrt(v)*N:0,ui=u|0;z+=lut[ui]+(lut[ui+1]-lut[ui])*(u-ui);}
+      const k=j*nx+i;if(z<H[k]){H[k]=z<zb?zb:z;toco=true;}}}
+  if(toco)ensucia(sg,i0,i1,j0,j1);
+}
+/* 3 ejes, fresa vertical, de (ax,ay,az) a (bx,by,bz). Para cada celda dentro del «estadio» del tramo se toma la posición
+   de la fresa que más baja ahí: w es qué tan adelante del centro de la fresa queda la celda en ese momento. */
+function barrerTop(sg,p,ax,ay,az,bx,by,bz){
+  const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+  if(L<1e-7){estampaTop(sg,p,ax,ay,Math.min(az,bz));return;} // sólo baja o sube: queda la huella en lo más hondo
+  const R=p.R,R2=p.R2,nx=sg.nx,rx=sg.rx,x0=sg.x0,H=sg.H,zb=sg.zb,lut=p.lut,N=p.N,iR=p.iR,plano=p.plano;
+  const ux=dx/L,uy=dy/L,m=(bz-az)/L,am=Math.abs(m),llano=am<=0.012,bola=p.bola,sm=m/Math.sqrt(1+m*m),tabla=!llano&&!plano&&!bola?simPend(p,am):null,kq=96/R;
+  const i0=Math.max(0,Math.ceil((Math.min(ax,bx)-R-x0)/rx)),i1=Math.min(nx-1,Math.floor((Math.max(ax,bx)+R-x0)/rx)),
+    j0=Math.max(0,Math.ceil((Math.min(ay,by)-R-sg.y0)/sg.ry)),j1=Math.min(sg.ny-1,Math.floor((Math.max(ay,by)+R-sg.y0)/sg.ry));if(i0>i1||j0>j1)return;
+  let ti0=nx,ti1=-1,tj0=-1,tj1=-1;
+  for(let j=j0;j<=j1;j++){
+    const yy=sg.y0+j*sg.ry-ay;let a=i0,b=i1;
+    // de la fila, sólo la franja que queda a menos de un radio de la línea del centro
+    if(uy>1e-9||uy<-1e-9){const c=yy*ux,x1=(c-R)/uy,x2=(c+R)/uy;a=Math.max(a,Math.ceil((ax+Math.min(x1,x2)-x0)/rx));b=Math.min(b,Math.floor((ax+Math.max(x1,x2)-x0)/rx));}
+    else if(Math.abs(yy)>R)continue;
+    let toco=false,xx=x0+a*rx-ax,k=j*nx+a;
+    for(let i=a;i<=b;i++,xx+=rx,k++){
+      const q=yy*ux-xx*uy,q2=q*q;if(q2>R2)continue;
+      const s=xx*ux+yy*uy,wm=Math.sqrt(R2-q2);let lo=s-L,hi=s;if(lo<-wm)lo=-wm;if(hi>wm)hi=wm;if(lo>hi)continue;
+      let w=0;
+      if(!llano){if(plano)w=m>0?wm:-wm;else if(bola)w=wm*sm;else{const t=(q<0?-q:q)*kq,ti=t|0;w=(tabla[ti]+(tabla[ti+1]-tabla[ti])*(t-ti))*wm;if(m<0)w=-w;}}
+      if(w<lo)w=lo;else if(w>hi)w=hi;
+      let z=az+m*(s-w);
+      if(!plano){const v=1-Math.sqrt(q2+w*w)*iR,u=v>0?Math.sqrt(v)*N:0,ui=u|0;z+=lut[ui]+(lut[ui+1]-lut[ui])*(u-ui);}
+      if(z<H[k]){H[k]=z<zb?zb:z;toco=true;}
+    }
+    if(toco){if(a<ti0)ti0=a;if(b>ti1)ti1=b;if(tj0<0)tj0=j;tj1=j;}
+  }
+  if(tj1>=0)ensucia(sg,ti0,ti1,tj0,tj1);
+}
+/* 4.º eje con la fresa apuntando al eje de giro: punta en la posición tx, a radio rt y ángulo th.
+   Una celda que no queda justo bajo el eje de la fresa se acerca a él conforme baja su radio (su distancia de lado es
+   radio × seno del ángulo), así que el radio final se busca repitiendo la cuenta hasta que ya no cambia. */
+function estampaRot(sg,p,tx,rt,th){
+  const R=p.R,nt=sg.nt,rx=sg.rx,Rg=sg.Rg,dT=sg.dT;
+  const i0=Math.max(0,Math.ceil((tx-R-sg.x0)/rx)),i1=Math.min(sg.nx-1,Math.floor((tx+R-sg.x0)/rx));if(i0>i1)return;
+  let tn=th%6.283185307179586;if(tn<0)tn+=6.283185307179586;
+  const jc=Math.round(tn/dT),de=jc*dT-tn,sd=Math.sin(de),cd=Math.cos(de);
+  const w=Math.min((nt>>1)-1,Math.ceil(Math.asin(Math.min(1,R/Math.max(rt,R)))/dT)+1);
+  const lut=p.lut,N=p.N,iR=p.iR,R2=p.R2,plano=p.plano;let toco=false;
+  for(let dj=-w;dj<=w;dj++){
+    const a=dj<0?-dj:dj,s0=dj<0?-sg.sn[a]:sg.sn[a],c0=sg.cs[a],sD=s0*cd+c0*sd,cD=c0*cd-s0*sd;if(cD<0.05)continue;
+    const sD2=sD*sD,icD=1/cD,j=((jc+dj)%nt+nt)%nt;let k=i0*nt+j,dx=sg.x0+i0*rx-tx;
+    for(let i=i0;i<=i1;i++,k+=nt,dx+=rx){
+      const r0=Rg[k],dx2=dx*dx;if(dx2+r0*r0*sD2>R2)continue;
+      let rn=rt*icD;
+      if(!plano){rn=r0;
+        for(let it=0;it<12;it++){const v=1-Math.sqrt(dx2+rn*rn*sD2)*iR,u=v>0?Math.sqrt(v)*N:0,ui=u|0,nv=(rt+lut[ui]+(lut[ui+1]-lut[ui])*(u-ui))*icD;
+          if(nv>=rn)break;if(rn-nv<4e-4){rn=nv;break;}rn=nv;}}
+      if(rn<r0){Rg[k]=rn>0?rn:0;toco=true;}
+    }
+  }
+  if(toco){if(jc-w<0||jc+w>=nt)ensucia(sg,0,nt-1,i0,i1);else ensucia(sg,jc-w,jc+w,i0,i1);}
+}
+/* La pieza gira bajo la fresa casi sin avanzar: entre los dos ángulos queda el perfil de la fresa, sin ondas. */
+function barrerRotA(sg,p,xa,ra,tha,xb,rb,thb){
+  if(thb<tha){let t=tha;tha=thb;thb=t;t=xa;xa=xb;xb=t;t=ra;ra=rb;rb=t;}
+  const dT=sg.dT,nt=sg.nt,ja=Math.ceil(tha/dT),jb=Math.min(Math.floor(thb/dT),ja+nt-1);if(jb<ja)return;
+  const R=p.R,rx=sg.rx,Rg=sg.Rg,nx1=sg.nx-1,lut=p.lut,N=p.N,iR=p.iR,plano=p.plano,span=thb-tha;let toco=false;
+  for(let jj=ja;jj<=jb;jj++){
+    const f=span>1e-12?(jj*dT-tha)/span:0,x=xa+(xb-xa)*f,rt=ra+(rb-ra)*f,j=((jj%nt)+nt)%nt;
+    const i0=Math.max(0,Math.ceil((x-R-sg.x0)/rx)),i1=Math.min(nx1,Math.floor((x+R-sg.x0)/rx));
+    for(let i=i0;i<=i1;i++){const k=i*nt+j;let rn=rt;
+      if(!plano){let d=sg.x0+i*rx-x;if(d<0)d=-d;const v=1-d*iR,u=v>0?Math.sqrt(v)*N:0,ui=u|0;rn+=lut[ui]+(lut[ui+1]-lut[ui])*(u-ui);}
+      if(rn<Rg[k]){Rg[k]=rn>0?rn:0;toco=true;}}
+  }
+  if(toco){const i0=Math.max(0,Math.ceil((Math.min(xa,xb)-R-sg.x0)/rx)),i1=Math.min(nx1,Math.floor((Math.max(xa,xb)+R-sg.x0)/rx));
+    const a=((ja%nt)+nt)%nt,b=((jb%nt)+nt)%nt;if(a<=b&&jb-ja<nt-1)ensucia(sg,a,b,i0,i1);else ensucia(sg,0,nt-1,i0,i1);}
+}
+/* 4.º eje, caso general: la fresa (apuntando al eje de giro) va de (x1, radio r1, ángulo t1) a (x2, r2, t2) girando,
+   avanzando y cambiando de radio a la vez. Alrededor de cada celda la superficie se «desenrolla» (largo × arco) y ahí es
+   el mismo barrido que en 3 ejes; se prueban dos posiciones de la fresa —la que le pasa más cerca y la que más baja por
+   la pendiente del tramo— y se toma la más honda. Como el arco depende del radio de la celda, se repite hasta que el
+   radio ya no cambia. */
+function barrerRot(sg,p,x1,r1,t1,x2,r2,t2){
+  const dth=t2-t1,trozos=Math.ceil(Math.abs(dth)/0.1); // de 6° en 6°: desenrollar sólo vale para ángulos chicos
+  if(trozos>1){for(let k=0;k<trozos;k++){const a=k/trozos,b=(k+1)/trozos;barrerRot(sg,p,x1+(x2-x1)*a,r1+(r2-r1)*a,t1+dth*a,x1+(x2-x1)*b,r1+(r2-r1)*b,t1+dth*b);}return;}
+  const dxm=x2-x1,dr=r2-r1,rmin=Math.min(r1,r2);
+  if(Math.abs(dxm)<1e-7&&Math.abs(dth)*Math.max(r1,r2)<1e-7){estampaRot(sg,p,x1,rmin,t1);return;} // sólo entra o sale: queda la huella en lo más hondo
+  const R=p.R,R2=p.R2,nt=sg.nt,rx=sg.rx,Rg=sg.Rg,dT=sg.dT,lut=p.lut,N=p.N,iR=p.iR,plano=p.plano,bola=p.bola,kq=96/R;
+  const i0=Math.max(0,Math.ceil((Math.min(x1,x2)-R-sg.x0)/rx)),i1=Math.min(sg.nx-1,Math.floor((Math.max(x1,x2)+R-sg.x0)/rx));if(i0>i1)return;
+  const alc=Math.asin(Math.min(1,R/Math.max(rmin,R))),ja=Math.floor((Math.min(t1,t2)-alc)/dT),jb=Math.min(Math.ceil((Math.max(t1,t2)+alc)/dT),ja+nt-1);
+  let toco=false,tabla=null,tam=-1;
+  for(let jj=ja;jj<=jb;jj++){
+    const D1=jj*dT-t1,sD1=Math.sin(D1),j=((jj%nt)+nt)%nt;if(Math.cos(D1)<0.05)continue;
+    let k=i0*nt+j,X=sg.x0+i0*rx-x1;
+    for(let i=i0;i<=i1;i++,k+=nt,X+=rx){
+      const r0=Rg[k];if(r0<=rmin)continue;
+      let r=r0;
+      for(let it=0;it<10;it++){
+        // el tramo y la celda sobre la superficie desenrollada a este radio: s a lo largo del tramo, q de lado
+        const La=r*dth,L=Math.sqrt(dxm*dxm+La*La),A=r*sD1,ux=dxm/L,ua=La/L,q=A*ux-X*ua,q2=q*q;if(q2>R2)break;
+        const s=X*ux+A*ua,wm=Math.sqrt(R2-q2);let lo=s-L,hi=s;if(lo<-wm)lo=-wm;if(hi>wm)hi=wm;if(lo>hi)break;
+        const m=dr/L,am=m<0?-m:m;let nv=Infinity;
+        for(let c=0;c<2;c++){
+          let w=0; // c=0: la posición que le pasa más cerca
+          if(c){if(am<=0.012)break; // c=1: la que más baja por la pendiente
+            if(plano)w=m>0?wm:-wm;else if(bola)w=wm*m/Math.sqrt(1+m*m);
+            else{if(tam!==am){tabla=simPend(p,am);tam=am;}const t=(q<0?-q:q)*kq,ti=t|0;w=(tabla[ti]+(tabla[ti+1]-tabla[ti])*(t-ti))*wm;if(m<0)w=-w;}}
+          if(w<lo)w=lo;else if(w>hi)w=hi;
+          const f=(s-w)/L,D=D1-f*dth,D2=D*D,sD=D*(1-D2/6+D2*D2/120),cD=1-D2/2+D2*D2/24,dx=X-f*dxm,y=r*sD;let d2=dx*dx+y*y;
+          if(d2>R2){if(d2>R2*1.04)continue;d2=R2;} // el desenrollado no es exacto (arco contra cuerda): un pelo fuera de la orilla cuenta como orilla
+          let v=r1+dr*f;if(!plano){const e=1-Math.sqrt(d2)*iR,u=e>0?Math.sqrt(e)*N:0,ui=u|0;v+=lut[ui]+(lut[ui+1]-lut[ui])*(u-ui);}
+          v/=cD;if(v<nv)nv=v;
+        }
+        if(nv>=r)break;if(r-nv<4e-4){r=nv;break;}r=nv;
+      }
+      if(r<r0){Rg[k]=r>0?r:0;toco=true;}
+    }
+  }
+  if(toco){const a=((ja%nt)+nt)%nt,b=((jb%nt)+nt)%nt;if(a<=b&&jb-ja<nt-1)ensucia(sg,a,b,i0,i1);else ensucia(sg,0,nt-1,i0,i1);}
+}
+/* Fresa inclinada (5 ejes) o que no apunta al eje de giro (caras indexadas): estampas con la punta aproximada por esferas. */
 function cutAt(T,a,tl=tool()){
   const sg=S.sg;const R=tl.D/2;const {R:Re}=cutterRadii(tl);let dirty=false;
   if(sg.type==='top'){
-    if(a[2]>0.9995){const i0=Math.max(0,Math.floor((T[0]-R-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((T[0]+R-sg.x0)/sg.rx)),j0=Math.max(0,Math.floor((T[1]-R-sg.y0)/sg.ry)),j1=Math.min(sg.ny-1,Math.ceil((T[1]+R-sg.y0)/sg.ry));
-      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=sg.x0+i*sg.rx,y=sg.y0+j*sg.ry;const d=Math.hypot(x-T[0],y-T[1]);if(d>R)continue;const z=T[2]+toolH(tl,d);const k=j*sg.nx+i;if(z<sg.H[k]){sg.H[k]=Math.max(z,sg.zb);dirty=true;}}}
-    else{const re=Math.max(Re,R*0.5);const nk=Math.max(1,Math.min(10,Math.ceil(Math.max(0,sg.z0-T[2])/re)+1));
-      for(let s=0;s<nk;s++){const C=V.madd(T,a,re*(1+s));const i0=Math.max(0,Math.floor((C[0]-re-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((C[0]+re-sg.x0)/sg.rx)),j0=Math.max(0,Math.floor((C[1]-re-sg.y0)/sg.ry)),j1=Math.min(sg.ny-1,Math.ceil((C[1]+re-sg.y0)/sg.ry));
-      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=sg.x0+i*sg.rx,y=sg.y0+j*sg.ry;const d2=(x-C[0])**2+(y-C[1])**2;if(d2>re*re)continue;const z=C[2]-Math.sqrt(re*re-d2);const k=j*sg.nx+i;if(z<sg.H[k]){sg.H[k]=Math.max(z,sg.zb);dirty=true;}}}}
+    if(a[2]>0.9995){estampaTop(sg,simPerfil(tl),T[0],T[1],T[2]);return false;}
+    const re=Math.max(Re,R*0.5);const nk=Math.max(1,Math.min(10,Math.ceil(Math.max(0,sg.z0-T[2])/re)+1));
+    for(let s=0;s<nk;s++){const C=V.madd(T,a,re*(1+s));const i0=Math.max(0,Math.floor((C[0]-re-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((C[0]+re-sg.x0)/sg.rx)),j0=Math.max(0,Math.floor((C[1]-re-sg.y0)/sg.ry)),j1=Math.min(sg.ny-1,Math.ceil((C[1]+re-sg.y0)/sg.ry));
+      let toco=false;
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=sg.x0+i*sg.rx,y=sg.y0+j*sg.ry;const d2=(x-C[0])**2+(y-C[1])**2;if(d2>re*re)continue;const z=C[2]-Math.sqrt(re*re-d2);const k=j*sg.nx+i;if(z<sg.H[k]){sg.H[k]=Math.max(z,sg.zb);toco=true;}}
+      if(toco){ensucia(sg,i0,i1,j0,j1);dirty=true;}}
   }else{
-    const rt=Math.hypot(T[1],T[2]),tht=Math.atan2(T[1],T[2]);const u=[0,Math.sin(tht),Math.cos(tht)];
-    if(Math.abs(a[0])<0.02&&V.dot(a,u)>0.999){
-      const i0=Math.max(0,Math.floor((T[0]-R-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((T[0]+R-sg.x0)/sg.rx));const w=Math.ceil(Math.asin(Math.min(1,R/Math.max(rt,R)))/sg.dT)+1;const jc=Math.round(((tht%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/sg.dT);
-      for(let i=i0;i<=i1;i++){const dx=sg.x0+i*sg.rx-T[0];for(let dj=-w;dj<=w;dj++){const j=((jc+dj)%sg.nt+sg.nt)%sg.nt;const k=i*sg.nt+j;const th=j*sg.dT;let D=th-tht;D=Math.atan2(Math.sin(D),Math.cos(D));const cD=Math.cos(D);if(cD<0.05)continue;const r0=sg.Rg[k];const y=r0*Math.sin(D);const d=Math.hypot(dx,y);if(d>R)continue;const rn=(rt+toolH(tl,d))/cD;if(rn<r0){sg.Rg[k]=Math.max(rn,0);dirty=true;}}}
-    }else{
-      const re=Math.max(Re,R*0.5);const rStock=S.stock.r;const nk=Math.max(1,Math.min(12,Math.ceil(Math.max(0,rStock-rt)/re)+1));
-      for(let sI=0;sI<nk;sI++){const C=V.madd(T,a,re*(1+sI));const rc=Math.hypot(C[1],C[2]),thc=Math.atan2(C[1],C[2]);
-      const i0=Math.max(0,Math.floor((C[0]-re-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((C[0]+re-sg.x0)/sg.rx));const w=Math.ceil(Math.asin(Math.min(1,re/Math.max(rc,re)))/sg.dT)+1;const jc=Math.round(((thc%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/sg.dT);
+    const re=Math.max(Re,R*0.5);const rt=Math.hypot(T[1],T[2]),rStock=S.stock.r;const nk=Math.max(1,Math.min(12,Math.ceil(Math.max(0,rStock-rt)/re)+1));
+    for(let sI=0;sI<nk;sI++){const C=V.madd(T,a,re*(1+sI));const rc=Math.hypot(C[1],C[2]),thc=Math.atan2(C[1],C[2]);
+      const i0=Math.max(0,Math.floor((C[0]-re-sg.x0)/sg.rx)),i1=Math.min(sg.nx-1,Math.ceil((C[0]+re-sg.x0)/sg.rx));const w=Math.min((sg.nt>>1)-1,Math.ceil(Math.asin(Math.min(1,re/Math.max(rc,re)))/sg.dT)+1);const jc=Math.round(((thc%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/sg.dT);
+      let toco=false;
       for(let i=i0;i<=i1;i++){const x=sg.x0+i*sg.rx;for(let dj=-w;dj<=w;dj++){const j=((jc+dj)%sg.nt+sg.nt)%sg.nt;const k=i*sg.nt+j;const th=j*sg.dT,s=Math.sin(th),c=Math.cos(th);
-        const b=-(C[1]*s+C[2]*c);const w0=(x-C[0])**2+C[1]**2+C[2]**2-re*re;const disc=b*b-w0;if(disc<0)continue;const sq=Math.sqrt(disc);const rin=-b-sq;const r0=sg.Rg[k];if(rin<r0&&(a[1]*s+a[2]*c)>0.2){sg.Rg[k]=Math.max(rin,0);dirty=true;}}}}
-    }
+        const b=-(C[1]*s+C[2]*c);const w0=(x-C[0])**2+C[1]**2+C[2]**2-re*re;const disc=b*b-w0;if(disc<0)continue;const sq=Math.sqrt(disc);const rin=-b-sq;const r0=sg.Rg[k];if(rin<r0&&(a[1]*s+a[2]*c)>0.2){sg.Rg[k]=Math.max(rin,0);toco=true;}}}
+      if(toco){if(jc-w<0||jc+w>=sg.nt)ensucia(sg,0,sg.nt-1,i0,i1);else ensucia(sg,jc-w,jc+w,i0,i1);dirty=true;}}
   }
   return dirty;
+}
+/* Corta el tramo de A a B entre las fracciones fa y fb, con el barrido que le toca. */
+const SIMC={i:-1,f:0,tid:null,tl:null};
+function cortarTramo(A,B,fa,fb,idx){
+  const sg=S.sg;if(SIMC.tid!==B.tid||!SIMC.tl){SIMC.tid=B.tid;SIMC.tl=toolById(B.tid);}
+  const tl=SIMC.tl,p=simPerfil(tl),seguido=(SIMC.i===idx&&Math.abs(SIMC.f-fa)<1e-9)||(SIMC.i===idx-1&&SIMC.f>=1&&fa<=0);SIMC.i=idx;SIMC.f=fb;
+  const pa=A.p,pb=B.p;
+  if(sg.type==='top'){
+    if(A.a[2]>0.9995&&B.a[2]>0.9995){
+      barrerTop(sg,p,pa[0]+(pb[0]-pa[0])*fa,pa[1]+(pb[1]-pa[1])*fa,pa[2]+(pb[2]-pa[2])*fa,pa[0]+(pb[0]-pa[0])*fb,pa[1]+(pb[1]-pa[1])*fb,pa[2]+(pb[2]-pa[2])*fb);return;}
+  }else{
+    const ra=Math.hypot(pa[1],pa[2]),rb=Math.hypot(pb[1],pb[2]);
+    const radial=(q,r)=>Math.abs(q.a[0])<0.02&&(r<1e-6||(q.a[1]*q.p[1]+q.a[2]*q.p[2])/r>0.999);
+    if(radial(A,ra)&&radial(B,rb)){
+      // la máquina mueve X, el radio y el ángulo en línea recta: se interpola igual
+      const ta=ra<1e-6?Math.atan2(pb[1],pb[2]):Math.atan2(pa[1],pa[2]);let dth=rb<1e-6||ra<1e-6?0:Math.atan2(pb[1],pb[2])-ta;dth=Math.atan2(Math.sin(dth),Math.cos(dth));
+      const x1=pa[0]+(pb[0]-pa[0])*fa,x2=pa[0]+(pb[0]-pa[0])*fb,r1=ra+(rb-ra)*fa,r2=ra+(rb-ra)*fb,t1=ta+dth*fa,t2=ta+dth*fb;
+      const rr=Math.max(r1,r2,p.R),arco=Math.abs(t2-t1)*rr,ax=Math.abs(x2-x1);
+      // gira casi sin avanzar ni cambiar de radio (lo normal al tornear en espiral): entre los dos ángulos queda el perfil de la fresa
+      if(ax<=0.35*sg.rx&&arco>1e-7&&Math.abs(r2-r1)<=0.012*arco){if(!seguido)estampaRot(sg,p,x1,r1,t1);barrerRotA(sg,p,x1,r1,t1,x2,r2,t2);estampaRot(sg,p,x2,r2,t2);}
+      else barrerRot(sg,p,x1,r1,t1,x2,r2,t2);
+      return;}
+  }
+  const paso=Math.max(cutterRadii(tl).R*0.45,tl.D*0.15,0.2),L=Math.max(B.len||0,V.dist(pa,pb))*(fb-fa),n=Math.max(1,Math.ceil(L/paso));
+  for(let k=seguido?1:0;k<=n;k++){const f=fa+(fb-fa)*k/n;cutAt(V.lerp(pa,pb,f),V.norm(V.lerp(A.a,B.a,f)),tl);}
 }
 
 /* ---- trayectoria visual ---- */
@@ -227,7 +577,7 @@ function fitView(kind){
 /* =========================================================
    SIMULACIÓN
    ========================================================= */
-const SIM={t:0,playing:false,mult:60,cutIdx:0,cutFrac:0,resetting:false};
+const SIM={t:0,playing:false,mult:60,cutIdx:0,cutFrac:0,resetting:false,alFinal:false};
 function simTotal(){return S.moves&&S.moves.length?S.moves[S.moves.length-1].cum:0;}
 function moveAt(t){const mv=S.moves;let lo=1,hi=mv.length-1;if(t<=0)return 0;while(lo<hi){const m=(lo+hi)>>1;if(mv[m].cum<t)lo=m+1;else hi=m;}return lo;}
 function poseAt(t){
@@ -235,22 +585,22 @@ function poseAt(t){
   const A=mv[i-1],B=mv[i];const dur=B.cum-A.cum;const f=dur>0?clamp((t-A.cum)/dur,0,1):1;
   return{p:V.lerp(A.p,B.p,f),a:V.norm(V.lerp(A.a,B.a,f)),ang:B.ang.map((v,q)=>A.ang[q]+(v-A.ang[q])*f),i,f};
 }
-function advanceCut(ti,tf,budget){
-  // aplica remoción desde (cutIdx,cutFrac) hasta (ti,tf)
-  const mv=S.moves;let used=0,dirty=false;
+function advanceCut(ti,tf,ms){
+  // aplica remoción desde (cutIdx,cutFrac) hasta (ti,tf); «ms» es el tiempo que puede gastar en este cuadro.
+  // Devuelve false si se le acabó el tiempo: en el siguiente cuadro sigue donde se quedó.
+  const mv=S.moves,t0=now();let n=0,fin=true;
   while(SIM.cutIdx<ti||(SIM.cutIdx===ti&&SIM.cutFrac<tf-1e-9)){
     const i=SIM.cutIdx;if(i<=0||i>=mv.length){SIM.cutIdx=Math.max(1,i+1);SIM.cutFrac=0;if(i>=mv.length)break;continue;}
-    const B=mv[i],A=mv[i-1];const end=i<ti?1:tf;
-    if(B.t==='R'){SIM.cutIdx++;SIM.cutFrac=0;continue;}
-    const tl=toolById(B.tid),step=Math.max(cutterRadii(tl).R*0.45,tl.D*0.15,0.2); // cada tramo quita material con su propia fresa
-    const L=Math.max(B.len,V.dist(A.p,B.p));const n=Math.max(1,Math.ceil(L/step));
-    let k=Math.floor(SIM.cutFrac*n);const kEnd=Math.ceil(end*n);
-    for(;k<=kEnd&&k<=n;k++){const f=k/n;if(cutAt(V.lerp(A.p,B.p,f),V.norm(V.lerp(A.a,B.a,f)),tl))dirty=true;used++;if(used>=budget){SIM.cutFrac=Math.min(1,(k+1)/n);if(dirty)syncStockGeo(false);return false;}}
+    const B=mv[i],end=i<ti?1:tf;
+    if(B.t!=='R')cortarTramo(mv[i-1],B,SIM.cutFrac,end,i); // cada tramo quita material con su propia fresa
     if(end>=1){SIM.cutIdx++;SIM.cutFrac=0;}else{SIM.cutFrac=end;break;}
+    if((++n&7)===0&&now()-t0>ms){fin=false;break;}
   }
-  if(dirty)syncStockGeo(false);return true;
+  syncStockGeo(false);return fin;
 }
-function resetStockCut(){S.sg.H?.fill(S.stock.max?.[2]??0);if(S.sg.Rg)fillStockR(S.sg);syncStockGeo(false);SIM.cutIdx=1;SIM.cutFrac=0;}
+function resetStockCut(){const sg=S.sg;if(sg.H)sg.H.fill(S.stock.max?.[2]??0);if(sg.Rg)fillStockR(sg);SIM.cutIdx=1;SIM.cutFrac=0;SIMC.i=-1;syncStockGeo(true);}
+/* Después de calcular: si la fresa o el paso piden otro tamaño de mapa se arma de nuevo; si no, sólo se limpia. */
+function simPreparar(){const m=simMedidas(),g=S.sg;if(!g||g.nx!==m.nx||(g.type==='top'?g.ny!==m.ny:g.nt!==m.nt)){buildStock();applyVisibility();}else resetStockCut();}
 let lastFrame=now();
 let rootG=null;
 /* Rotativo paralelo a Y (routers 1325 largos): la trayectoria se calcula con la pieza a lo largo de X y el
@@ -266,17 +616,18 @@ let lastBusyRender=0;
 function frame(){
   const t=now();
   if(S.busy){if(t-lastBusyRender<600)return;lastBusyRender=t;}
-  const dt=Math.min(0.1,(t-lastFrame)/1000);lastFrame=t;
+  if(SIM.alFinal){if(t-lastBusyRender<300)return;lastBusyRender=t;lastFrame=t;controls.update();renderer.render(scene,camera);return;} // «ir al final»: sólo se enseña cómo va
+  const real=t-lastFrame,dt=Math.min(0.1,real/1000);lastFrame=t;let trabajo=0;
   if(S.moves&&S.moves.length>1){
     const tot=simTotal();
     if(SIM.playing){SIM.t=Math.min(tot,SIM.t+dt*SIM.mult/60);if(SIM.t>=tot)setPlaying(false);}
     const pose=poseAt(SIM.t);
-    const done=advanceCut(pose.i,pose.f,SIM.playing?2500:6000);
+    advanceCut(pose.i,pose.f,SIM.playing?10:26);trabajo=now()-t;
     placeTool(pose);updateDRO(pose);
     if(!SIM.scrubbing)$('#simScrub').value=Math.round(SIM.t/tot*1000)||0;
     $('#simTime').textContent=`${fmtTime(SIM.t)} / ${fmtTime(tot)}`;
   }
-  syncRotY();controls.update();renderer.render(scene,camera);
+  syncRotY();controls.update();const d0=now();renderer.render(scene,camera);simVigila(real,trabajo,now()-d0);
 }
 function placeTool(pose){
   const m=S.machine;let p=pose.p,a=pose.a;
@@ -358,7 +709,7 @@ async function compute(){
     setBusy('Revisando el portaherramienta contra el material…',0.995);await tick();S.hold=holderStockCheck(moves);
     buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};
-    buildPathObjects();buildToolMesh();resetStockCut();stockSolid(false);SIM.t=0;
+    buildPathObjects();buildToolMesh();simPreparar();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();
   }catch(e){console.error(e);renderIssues([{sev:'err',title:'Error al calcular',cause:String(e.message||e),fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);}
   finally{setBusy(null);S.busy=false;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=false);updateStale();}

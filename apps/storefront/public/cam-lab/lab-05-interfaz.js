@@ -329,7 +329,11 @@ function initChrome(){
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
-  $('#simEnd').addEventListener('click',async()=>{if(!S.moves)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;while(!advanceCut(pose.i,pose.f,20000)&&guard++<5000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}setBusy(null);});
+  $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
+    SIM.alFinal=true; // mientras llega al final la pantalla se redibuja unas cuantas veces por segundo: el tiempo se va en cortar, no en dibujar
+    try{while(!advanceCut(pose.i,pose.f,240)&&guard++<20000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}}finally{SIM.alFinal=false;setBusy(null);}});
+  // calidad del material simulado: se guarda en este navegador
+  {const sq=$('#simCal');if(sq){sq.value=SIMQ.q;sq.addEventListener('change',()=>{simCalidad(sq.value);sq.blur();});}}
   // «Ir a la línea»: el número que marca el control o el editor de texto cuando el programa se detiene
   const gl=$('#simLine');const irLinea=()=>{const v=parseInt(String(gl.value).replace(/[^0-9]/g,''),10);if(!v)return;gl.classList.toggle('bad',!gotoLine(v));};
   gl.addEventListener('change',irLinea);gl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();irLinea();gl.blur();}});
