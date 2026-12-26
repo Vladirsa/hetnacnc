@@ -31,13 +31,13 @@ import { DISENOS_FRENTE, TIRADORES, esAvisoCajas, materialDe } from "@/lib/gener
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
-import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { abrirDocumento, htmlEtiquetas, htmlPlanos, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { muebleSinCanto, piezaSinCanto } from "@/lib/generador/descuentoCanto"
-import { HOJA_BASE, PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, basesDePrecio, datosPresupuestoMueble, hojasDeCompra, leerGuardado, marcasDeHoja, renglonesCosto } from "@/lib/generador/presupuestoMueble"
+import { HOJA_BASE, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, basesDePrecio, hojasDeCompra, leerGuardado, marcasDeHoja, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
-import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
+import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
 import { ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
@@ -484,7 +484,6 @@ export function EstudioMuebles() {
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
-  const [revisandoPresu, setRevisandoPresu] = useState(false)
   const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
   const datosDoc = () => {
     const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
@@ -493,35 +492,11 @@ export function EstudioMuebles() {
   const abrirDoc = (html: string) => {
     setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })
   }
-  const verPresupuesto = async () => {
-    if (!ok || revisandoPresu) return
+  // Cotizar: ya no hay PDF de presupuesto propio; la cotización se crea en el Cotizador del taller
+  // desde «Precio al cliente» (CotizarEnCotizador), que está en el costo del material.
+  const irACotizar = () => {
     setAviso(null)
-    // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
-    const hojas = Object.fromEntries((acomodoBase?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
-    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor, hojaCosto)
-    if (p.faltan) {
-      verCosto()
-      return setAviso({ texto: "Faltan precios para armar el presupuesto. Ponlos en «Costo del material», aquí mismo: se guardan para todos tus muebles." })
-    }
-    const w = abrirPestana()
-    if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
-    w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
-    setRevisandoPresu(true)
-    try {
-      const r = await permisoPresupuesto(clave)
-      if (!r.ok) {
-        w.close()
-        return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, creditos: r.cupo })
-      }
-      if (espacio === "diseno") tomarFoto(clave)
-      // la foto sólo vale si es de este mismo diseño
-      escribirDocumento(w, htmlPresupuesto(datosDoc(), { ...p, imagen: foto.current?.de === clave ? foto.current.img : undefined }))
-    } catch {
-      w.close()
-      setAviso({ texto: "No se pudo armar el presupuesto. Intenta de nuevo." })
-    } finally {
-      setRevisandoPresu(false)
-    }
+    setTimeout(() => document.querySelector("[data-testid=cotizar-en-cotizador]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 80)
   }
   // «Un mueble» y «Cuarto completo» son el mismo mueble: se mete al cuarto y se sigue editando ahí
   const [entrada, setEntrada] = useState<EntradaMueble | null>(null)
@@ -938,7 +913,7 @@ export function EstudioMuebles() {
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
             </section>
 
-            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} enProyecto={tablerosEnUso} />
+            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} enProyecto={tablerosEnUso} cotizar={{ nombre: estado.nombre || plantilla.nombre, detalle: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${m.piezas.length} piezas.`, pendiente: ok ? undefined : "Corrige los avisos del mueble antes de cotizar." }} />
 
             <RevisorDiseno sugerencias={sugerencias} buscando={buscandoAhorro} alAplicar={aplicarSugerencia} alRevisar={revisarSugerencia} />
             </>
@@ -948,7 +923,7 @@ export function EstudioMuebles() {
           {/* salida: en el paso 4 va completa y primero (es a lo que se vino); antes, el botón que lleva al paso que sigue */}
           <div className={paso === 4 ? "order-first" : "order-5 lg:order-none"}>
           {paso === 4 ? (
-            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} alCotizar={irACotizar} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}
