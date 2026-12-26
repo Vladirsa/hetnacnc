@@ -13,3 +13,12 @@ export const CONTROLES_TORNO: { id: ControlTorno; nombre: string; avance: ModoAv
 ];
 export const controlTornoDe = (v: unknown, avance?: unknown): ControlTorno =>
   CONTROLES_TORNO.some((c) => c.id === v) ? (v as ControlTorno) : avance === "G93" ? "linuxcnc" : "mach3";
+
+/** Ritmo del escuadrado y del desbaste: cuánto material se quita por pasada y por vuelta. */
+export type RitmoTorno = "cuidadoso" | "normal" | "rapido";
+/** Profundidad por pasada y avance por vuelta, como fracción del diámetro de la fresa. «Cuidadoso» es el de siempre. */
+export const RITMOS: Record<RitmoTorno, { nombre: string; prof: number; lead: number }> = {
+  cuidadoso: { nombre: "Cuidadoso", prof: 0.25, lead: 0.4 },
+  normal: { nombre: "Normal", prof: 0.4, lead: 0.5 },
+  rapido: { nombre: "Rápido", prof: 0.6, lead: 0.6 },
+};

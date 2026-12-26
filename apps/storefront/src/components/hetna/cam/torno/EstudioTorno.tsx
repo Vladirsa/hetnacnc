@@ -27,7 +27,7 @@ import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
 import { aplanar, documentoValido } from "@/lib/disenador/geometria"
-import { CONTROLES_TORNO, controlTornoDe, type ControlTorno } from "@/lib/torno/controles"
+import { CONTROLES_TORNO, RITMOS, controlTornoDe, type ControlTorno, type RitmoTorno } from "@/lib/torno/controles"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { htmlHojaTorno } from "@/lib/torno/hoja-taller"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
@@ -307,6 +307,12 @@ export function EstudioTorno() {
   const [rpmCilindrado, setRpmCilindrado] = useState(30)
   const [rpmDesbaste, setRpmDesbaste] = useState(40)
   const [rpmAcabado, setRpmAcabado] = useState(65)
+  // Velocidad de trabajo: cuánto se quita por pasada, si el desbaste salta lo que ya está a su medida y si la pieza
+  // gira más rápido donde es más delgada (hasta el tope del eje A)
+  const [ritmo, setRitmo] = useState<RitmoTorno>("cuidadoso")
+  const [porNiveles, setPorNiveles] = useState(true)
+  const [giroAuto, setGiroAuto] = useState(true)
+  const [rpmTope, setRpmTope] = useState(120)
 
   // Al calcular llegan los datos y las primeras líneas; el programa completo se pide al descargar
   const [gcode, setGcode] = useState<string | null>(null)
@@ -323,7 +329,7 @@ export function EstudioTorno() {
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
   // números del último programa generado (para la hoja de taller) y el nombre del taller que la imprime
-  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number; real?: number; realSinAjuste?: number } | null>(null)
+  const [resumen, setResumen] = useState<{ largo: number; radioMax: number; lineas: number; minutos: number; real?: number; realSinAjuste?: number; etapas?: { cilindrado: number; desbaste: number; acabado: number; tallados: number }; rpmPico?: { cilindrado: number; desbaste: number; acabado: number } } | null>(null)
   const [dinamica, setDinamica] = useDinamica()
   const [taller, setTaller] = useState("")
   const [avisoHoja, setAvisoHoja] = useState("")
@@ -436,6 +442,7 @@ export function EstudioTorno() {
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
+    velocidad: { ritmo, porNiveles, giroAuto, rpmTope },
     tallados: { estrias, espiral },
   })
 
@@ -470,6 +477,10 @@ export function EstudioTorno() {
     setRpmCilindrado(n(d.rpm?.rpmCilindrado, 30))
     setRpmDesbaste(n(d.rpm?.rpmDesbaste, 40))
     setRpmAcabado(n(d.rpm?.rpmAcabado, 65))
+    setRitmo(typeof d.velocidad?.ritmo === "string" && d.velocidad.ritmo in RITMOS ? d.velocidad.ritmo : "cuidadoso")
+    setPorNiveles(d.velocidad?.porNiveles !== false)
+    setGiroAuto(d.velocidad?.giroAuto !== false)
+    setRpmTope(n(d.velocidad?.rpmTope, 120))
     setEstrias({ ...ESTRIAS_INICIALES, ...(d.tallados?.estrias ?? {}) })
     setEspiral({ ...ESPIRAL_INICIAL, ...(d.tallados?.espiral ?? {}) })
     // grabado y relieve sólo vienen en los proyectos guardados en la cuenta; el servidor los vuelve a revisar al generar
@@ -619,6 +630,9 @@ export function EstudioTorno() {
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
+    ritmo,
+    desbaste: porNiveles ? "niveles" : undefined,
+    giro: giroAuto ? { rpmTope } : undefined,
     tallados: { ...tallados, ...(grabado.activo ? { grabado } : {}), ...(relieve.activo ? { relieve } : {}) },
   })
 
@@ -643,7 +657,7 @@ export function EstudioTorno() {
       setAvisos(data.avisos ?? [])
       setVerif(data.verificacion?.revisado ? data.verificacion : null)
       setPista(data.simulacion?.etapas?.length ? data.simulacion : null)
-      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados, real: data.tiempoReal?.minutos, realSinAjuste: data.tiempoReal?.minutosSinAjuste })
+      setResumen({ largo: data.longitudTotalMm, radioMax: data.radioMaximoMm, lineas: data.totalLineas, minutos: data.minutosEstimados, real: data.tiempoReal?.minutos, realSinAjuste: data.tiempoReal?.minutosSinAjuste, etapas: data.minutosPorEtapa, rpmPico: data.rpmPico })
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
           `${data.totalLineas.toLocaleString("es-MX")} líneas · ` + (data.tiempoReal?.minutos > 0 ? `unos ${Math.max(1, Math.round(data.tiempoReal.minutos))} min reales (${Math.max(1, Math.round(data.minutosEstimados))} min si sólo se divide distancia entre avance)` : `unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`)
@@ -684,7 +698,8 @@ export function EstudioTorno() {
         retiroZ: safeZClearanceMm,
         material: MATERIAL_PRESETS[material]?.nombre ?? material,
         fresa: `${tipoFresa === "bola" ? "Fresa de bola" : "Fresa plana"} Ø${toolDiameterMm} mm`,
-        rpm: { cilindrado: rpmCilindrado, desbaste: rpmDesbaste, acabado: rpmAcabado },
+        rpm: giroAuto && resumen.rpmPico ? { cilindrado: Math.round(resumen.rpmPico.cilindrado * 10) / 10, desbaste: Math.round(resumen.rpmPico.desbaste * 10) / 10, acabado: Math.round(resumen.rpmPico.acabado * 10) / 10 } : { cilindrado: rpmCilindrado, desbaste: rpmDesbaste, acabado: rpmAcabado },
+        giroAuto,
         ejeLargo,
         origen: origenPunto,
         invertirGiro,
@@ -989,6 +1004,15 @@ export function EstudioTorno() {
               <p className="mt-3 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[14px] text-[#9B1C1C]"><Tr>{error}</Tr></p>
             )}
             {info && <p className="mt-3 text-[14px] font-semibold text-[#16794F]"><Tr>{info}</Tr></p>}
+            {resumen?.etapas && (
+              <p data-testid="torno-etapas" className="mt-1 text-[12.5px] text-[#6B6A63]">
+                <T>En qué se va el tiempo de corte:</T>{" "}
+                {([["Escuadrar", resumen.etapas.cilindrado], ["Desbastar", resumen.etapas.desbaste], ["Acabar", resumen.etapas.acabado], ["Tallados", resumen.etapas.tallados]] as [string, number][])
+                  .filter(([, m]) => m > 0.05)
+                  .map(([nombre, m]) => `${t(nombre)} ${Math.floor(m)}:${String(Math.floor((m % 1) * 60)).padStart(2, "0")}`)
+                  .join(" · ")}
+              </p>
+            )}
             {pista && (
               <button
                 type="button"
@@ -1307,6 +1331,42 @@ export function EstudioTorno() {
               <Numero texto="Desbaste" valor={rpmDesbaste} min={1} onChange={setRpmDesbaste} />
               <Numero texto="Acabado" valor={rpmAcabado} min={1} onChange={setRpmAcabado} />
             </div>
+          </div>
+        </section>
+
+        <section className={caja} data-testid="velocidad-torno">
+          <h2 className="text-[17px] font-bold text-[#1B1B18]"><T>Velocidad de trabajo</T></h2>
+          <div className="mt-3 flex flex-col gap-3">
+            <label className={etiqueta}>
+              <T>Ritmo del escuadrado y del desbaste</T>
+              <select data-testid="torno-ritmo" className={campo} value={ritmo} onChange={(e) => { setRitmo(e.target.value as RitmoTorno); limpiarResultado() }}>
+                {(Object.keys(RITMOS) as RitmoTorno[]).map((k) => (
+                  <option key={k} value={k}>
+                    {`${t(RITMOS[k].nombre)} · ${t("capas de")} ${Math.max(0.5, toolDiameterMm * RITMOS[k].prof).toFixed(1)} mm, ${(toolDiameterMm * RITMOS[k].lead).toFixed(1)} ${t("mm por vuelta")}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-[12px] leading-snug text-[#6B6A63]">
+              <T>«Cuidadoso» es el de siempre. «Normal» quita el doble de material por vuelta y «Rápido» casi el cuádruple: úsalos en pino o MDF, con la pieza bien apretada entre el mandril y el contrapunto. El acabado y los tallados no cambian.</T>
+            </p>
+            <label className="flex items-start gap-2 text-[13px] text-[#1B1B18]">
+              <input data-testid="torno-niveles" type="checkbox" className="mt-[3px]" checked={porNiveles} onChange={(e) => { setPorNiveles(e.target.checked); limpiarResultado() }} />
+              <span><T>Desbastar sólo donde falta quitar material</T><span className="block text-[12px] text-[#6B6A63]"><T>Baja por capas y salta en rápido los tramos que ya están a su medida. También deja parejo el material junto a los escalones.</T></span></span>
+            </label>
+            <label className="flex items-start gap-2 text-[13px] text-[#1B1B18]">
+              <input data-testid="torno-giro-auto" type="checkbox" className="mt-[3px]" checked={giroAuto} onChange={(e) => { setGiroAuto(e.target.checked); limpiarResultado() }} />
+              <span><T>Giro automático: más vueltas donde la pieza es más delgada</T><span className="block text-[12px] text-[#6B6A63]"><T>Las RPM de arriba valen para lo más grueso; en lo delgado la pieza gira más rápido para que la fresa corte a la misma velocidad. Nunca gira más lento que antes.</T></span></span>
+            </label>
+            {giroAuto && (
+              <>
+                <Numero texto="Tope de giro de tu eje A (RPM)" valor={rpmTope} min={1} onChange={setRpmTope} />
+                <p className="text-[12px] leading-snug text-[#6B6A63]">
+                  <T>Es lo más que el programa le pide a la pieza. Si tu eje A no llega, tu control lo frena solo, sin dañar nada, y el trabajo tarda más: el «tiempo real» lo calcula con la velocidad del eje giratorio que tengas capturada en «Velocidad y aceleración de tu máquina».</T>
+                  {dinamica ? <> <T>Hoy tienes capturado:</T> <strong>{(dinamica.va / 360).toFixed(1)} RPM</strong> ({Math.round(dinamica.va).toLocaleString("es-MX")} °/min).</> : null}
+                </p>
+              </>
+            )}
           </div>
         </section>
 
