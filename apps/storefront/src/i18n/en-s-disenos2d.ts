@@ -6,6 +6,7 @@ export const EN_S_DISENOS2D: Record<string, string> = {
   "Lo que puedes cambiar": "What you can change",
   "Sale para:": "Works with:",
   "¿No tienes máquina? Un taller de HETNA te lo corta: pídele precio →": "No machine? A HETNA shop can cut it for you: ask for a price →",
+  "Ver todos los diseños 2D →": "See all 2D designs →",
   "Más de": "More from",
   "Diseños 2D a tu medida": "Made-to-measure 2D designs",
   "Letreros, exhibidores, señales, herrería, juegos, recuerdos y más: pon tu texto y tus medidas y descarga el DXF.": "Signs, displays, metalwork, games, favors, and more: add your text and measurements and download the DXF.",

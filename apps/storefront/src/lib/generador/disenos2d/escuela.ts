@@ -113,7 +113,7 @@ const tangram: Diseno2D = {
         ...ps.map(({ n, p }): Pieza2D => ({ nombre: n, corte: desplazarC([area(p) < 0 ? [...p].reverse() : p], -juego), en: [acostada(x0, y0, conC ? e : 0)], tono: ["acento", "frente", "papel", "fondo", "oscuro", "madera", "metal"][ps.findIndex((z) => z.n === n)] as Pieza2D["tono"] })),
         ...(conC ? [{ nombre: "Charola abajo", corte: sil, en: [acostada(0, 0, 0)], tono: "fondo" as const }, { ...c.marca("Charola arriba", restarC(sil, [rect(M, M + hN, W - M, H - M)]), [hN ? c.t(c.s("nombre"), { x0: M, x1: W - M, y0: M * 0.6, y1: M * 0.6 + hN }) : []]), en: [acostada(0, 0, e)] }] : []),
       ],
-      avisos: conC ? ["Pega el marco sobre la charola de abajo. Pinta cada pieza de un color antes de guardarlas."] : [], datos: [["Piezas", "7"]],
+      avisos: conC ? ["Pega el marco sobre la charola de abajo. Pinta cada pieza de un color antes de guardarlas."] : [],
     }
   },
 }
@@ -158,7 +158,7 @@ const ajedrez: Diseno2D = {
     }
     const base = restarC([circulo(0, 0, D / 2, 64)], [c.hueco(-pata / 2, -e / 2, pata / 2, e / 2)])
     for (const lado of [0, 1]) piezas.push({ nombre: `Base ${lado ? "oscura" : "clara"}`, corte: base, en: Array.from({ length: 16 }, (_, i) => acostada(C(i % 8), C(lado ? 6 + Math.floor(i / 8) : Math.floor(i / 8)), z)), tono: lado ? "oscuro" : "papel" })
-    return { piezas, avisos: ["Pinta de otro color la mitad de las piezas y pega cada una en su base."], datos: [["Piezas", "32 con su base"], ["Tablero", `${r1(T)} mm por lado`]] }
+    return { piezas, avisos: ["Pinta de otro color la mitad de las piezas y pega cada una en su base."], datos: [["Juego", "32 con su base"], ["Tablero", `${r1(T)} mm por lado`]] }
   },
 }
 
@@ -243,7 +243,7 @@ const nombreEncaje: Diseno2D = {
     const TONOS = ["acento", "papel", "oscuro", "metal"] as const
     return {
       piezas: [{ nombre: "Base", corte: sil, en: [acostada(0, 0, 0)], tono: "fondo" }, { nombre: "Tablero", corte: arriba, en: [acostada(0, 0, e)] }, ...puestas.map((f, i): Pieza2D => ({ nombre: `Pieza ${f.n}`, corte: f.q, en: [acostada(0, 0, e)], tono: TONOS[i % 4] }))],
-      avisos: ["Para menores de 3 años: letras de más de 50 mm, orillas lijadas y pintura no tóxica. Ponles una perilla con tornillo por atrás."], datos: [["Tablero", `${r1(W)} × ${r1(Y)} mm`], ["Piezas", String(puestas.length)]],
+      avisos: ["Para menores de 3 años: letras de más de 50 mm, orillas lijadas y pintura no tóxica. Ponles una perilla con tornillo por atrás."], datos: [["Tablero", `${r1(W)} × ${r1(Y)} mm`], ],
     }
   },
 }
@@ -325,7 +325,7 @@ const animal: Diseno2D = {
     const cuerpo = restarC(entera(c, bruto), huecos)
     if (exteriores(cuerpo).length !== 1) noSale("Es muy chico para ese grueso: hazlo más grande o usa material más delgado.")
     piezas.unshift({ nombre: "Cuerpo", corte: aliviar(c, cuerpo), en: [deFrente(0, e / 2, 0)] })
-    return { piezas, avisos: ["Mete primero las patas por abajo y luego las costillas por arriba. Si quedan flojas, una gota de pegamento."], datos: [["Piezas", String(piezas.length)]] }
+    return { piezas, avisos: ["Mete primero las patas por abajo y luego las costillas por arriba. Si quedan flojas, una gota de pegamento."] }
   },
 }
 
@@ -430,7 +430,7 @@ const mapa: Diseno2D = {
     const piezas = grupos.flatMap((g, i): Pieza2D[] => { const p = exteriores(desplazarC(islas(g.p).slice(0, 1), punta)); return p.length ? [{ nombre: g.nombres[0], corte: p, grabado: g.nombres.flatMap((n) => tx[todos.findIndex((x) => x.nombre === n)]), en: [acostada(0, 0, e)], tono: g.nombres.includes(elegido) ? "acento" : TONOS[i % 4] }] : [] })
     return {
       piezas: [{ nombre: "Base", corte: caja0, en: [acostada(0, 0, 0)], tono: "fondo" }, { ...c.marca("Marco", marco, [tit]), en: [acostada(0, 0, e)], tono: "oscuro" }, ...piezas],
-      avisos: ["Pega el marco sobre la base. Es un mapa simplificado: no trae islas y las orillas van redondeadas.", ...(grupos.length < 32 ? [`Salen ${piezas.length} piezas: los estados más chicos van junto con su vecino. Haz más ancho el mapa para separarlos.`] : [])], datos: [["Piezas", String(piezas.length)], ["Marco", `${r1(W + 2 * M)} × ${r1(H + 2 * M)} mm`]],
+      avisos: ["Pega el marco sobre la base. Es un mapa simplificado: no trae islas y las orillas van redondeadas.", ...(grupos.length < 32 ? [`Salen ${piezas.length} piezas: los estados más chicos van junto con su vecino. Haz más ancho el mapa para separarlos.`] : [])], datos: [["Marco", `${r1(W + 2 * M)} × ${r1(H + 2 * M)} mm`]],
     }
   },
 }

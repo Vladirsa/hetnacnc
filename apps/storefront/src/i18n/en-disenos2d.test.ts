@@ -40,7 +40,7 @@ test("diseños 2D: catálogo, opciones y páginas en inglés", async () => {
   const en = srv.map((y) => traducirTexto(y, EN_SRV, REGLAS_SRV))
   expect(srv.filter((_, i) => en[i] === null)).toEqual([])
   // que la regla no deje medio texto en español
-  expect(en.filter((y) => /\b(para|tus?|con|medidas|gratis)\b/i.test(y!))).toEqual([])
+  expect(en.filter((y) => /\b(para|tus?|con|medidas|gratis|todos|los|las|del)\b/i.test(y!))).toEqual([])
 })
 
 test("diseños 2D: nombres de pieza, avisos y datos en inglés", () => {
@@ -51,7 +51,7 @@ test("diseños 2D: nombres de pieza, avisos y datos en inglés", () => {
     for (const m of s.matchAll(/avisos: (?:\[|[^[]{0,60}\? \[)(.*)/g)) for (const q of m[1].split("datos:")[0].matchAll(/"([^"]{12,})"/g)) x.push(q[1])
   }
   // con números: una muestra de cada frase
-  x.push("Bolsa 2 derecha", "Bolsa 1", "4 bolsas", "5 pares", "12.5 kg en acero", "Catarina 40 de 17", "Ficha 3-4", "Ficha gato", "Tabla 2", "Cruz XIV", "Estación III", "Vidrio 7", "Rumbo O", "Rumbo W", "Número 7", "42% de luz y aire", "hasta 120.5 mm de ancho", "La caja creció a 600 × 420 mm para que quepan las bocinas.", "Adorno: a ese tamaño tu máquina no lo puede cortar y se quitó. Haz la pieza más grande, o ponlo con vinil.", "Los radios van de 1.6 a 50 mm con ese largo.", "No les cabe el nombre: Colima, Morelos.", "La tierra mojada pesa: llena serían unos 48 kg.")
+  x.push("Lado 2", "Peón claro 8", "Ficha oscura 12", "Árbol 2", "Tapa Ana", "3 de 983 mm", "Bolsa 2 derecha", "Bolsa 1", "4 bolsas", "5 pares", "12.5 kg en acero", "Catarina 40 de 17", "Ficha 3-4", "Ficha gato", "Tabla 2", "Cruz XIV", "Estación III", "Vidrio 7", "Rumbo O", "Rumbo W", "Número 7", "42% de luz y aire", "hasta 120.5 mm de ancho", "La caja creció a 600 × 420 mm para que quepan las bocinas.", "Adorno: a ese tamaño tu máquina no lo puede cortar y se quitó. Haz la pieza más grande, o ponlo con vinil.", "Los radios van de 1.6 a 50 mm con ese largo.", "No les cabe el nombre: Colima, Morelos.", "La tierra mojada pesa: llena serían unos 48 kg.")
   expect(falta(x)).toEqual([])
 })
 

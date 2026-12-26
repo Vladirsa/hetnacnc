@@ -336,7 +336,7 @@ const bridas: Diseno2D = {
       }
       corte = restarC([circulo(0, 0, D / 2, 180)], hoyos)
     }
-    return { piezas: [{ nombre: que === "brida" ? "Brida" : que === "laina" ? "Laina" : "Arandela", corte, copias: n }], avisos: que === "brida" ? ["Si va en una línea a presión, usa brida de norma (ANSI o DIN) con su material certificado; ésta es para mecánica y ductos."] : [], datos: [["Piezas", String(n)], ...datos, ["Peso de cada una", `${r1(corte.reduce((q, p) => q + area(p), 0) * c.e * 7.85e-6)} kg en acero`]] }
+    return { piezas: [{ nombre: que === "brida" ? "Brida" : que === "laina" ? "Laina" : "Arandela", corte, copias: n }], avisos: que === "brida" ? ["Si va en una línea a presión, usa brida de norma (ANSI o DIN) con su material certificado; ésta es para mecánica y ductos."] : [], datos: [...datos, ["Peso de cada una", `${r1(corte.reduce((q, p) => q + area(p), 0) * c.e * 7.85e-6)} kg en acero`]] }
   },
 }
 

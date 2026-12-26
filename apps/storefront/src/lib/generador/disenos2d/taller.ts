@@ -207,7 +207,7 @@ const prensas: Diseno2D = {
     const ran = unirFiguras([circulo(45, w / 2, d / 2, 40), circulo(105, w / 2, d / 2, 40), rect(45, w / 2 - d / 2, 105, w / 2 + d / 2)])
     pon("Prensa de puente", restarC(redondear([[[0, 0], [130, 0], [165, w * 0.3], [165, w * 0.7], [130, w], [0, w]]], 3), ran), c.n("escalon")); pon("Calza", redondear([rect(0, 0, 40, w)], 3), 2 * c.n("escalon"))
     if (!piezas.length) noSale("Pide al menos una pieza.")
-    return { piezas, avisos: ["Que ninguna quede en el camino de la fresa: dibuja sus lugares antes de cortar.", "La leva aprieta 8 mm en media vuelta: fija su tornillo sin apretarla contra la mesa para que gire."], datos: [["Piezas", String(piezas.reduce((s, p) => s + (p.copias ?? 1), 0))]] }
+    return { piezas, avisos: ["Que ninguna quede en el camino de la fresa: dibuja sus lugares antes de cortar.", "La leva aprieta 8 mm en media vuelta: fija su tornillo sin apretarla contra la mesa para que gire."] }
   },
 }
 

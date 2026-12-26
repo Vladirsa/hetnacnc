@@ -68,10 +68,10 @@ export default async function PaginaDiseno2D({ params }: Props) {
           <p className="m-0 mt-1.5 text-[14px] leading-relaxed"><TS>{d.texto}</TS> <TS>Se ajusta al grueso de tu material y a la holgura de tu máquina. Descargar el DXF, SVG o PDF es gratis.</TS></p>
           <h3 className="m-0 mt-4 text-[14px] font-semibold text-white"><TS>Lo que puedes cambiar</TS></h3>
           <ul className="m-0 mt-1.5 list-disc pl-5 text-[14px] leading-relaxed">
-            {ficha.secciones.map((s) => {
+            {ficha.secciones.map((s, n) => {
               const campos = s.campos.filter((c) => c.tipo !== "opciones" || c.etiqueta || c.opciones.length)
               return (
-                <li key={s.titulo}>
+                <li key={n}>
                   <span className="font-semibold text-white"><TS>{s.titulo}</TS></span>:{" "}
                   {campos.map((c, i) => (
                     <span key={c.clave}>
