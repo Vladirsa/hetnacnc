@@ -24,6 +24,16 @@ const BASE = base || `${URL_BASE}/mx`
   const c = await b.newContext({ viewport: { width: ANCHO, height: ALTO }, deviceScaleFactor: corto ? 3 : 2, locale: "es-MX" })
   await c.route(/google|facebook|clarity|talkjs|doubleclick|tiktok/, (x) => x.abort())
   if (datos) await datos(c)
+  // LIMPIO=1: sin logotipo en pantalla, para cortar el video y subirlo a otras redes
+  if (process.env.LIMPIO) await c.addInitScript(() => {
+    const css = 'header a[href$="/mx"],header a[href$="/mx/"],header a[href="/"],header img,header svg[aria-label*="HETNA" i],a[aria-label*="HETNA" i],img[alt*="HETNA" i][src*="ogo" i]{visibility:hidden!important}'
+    const pon = () => { if (document.getElementById("limpio")) return; const e = document.createElement("style"); e.id = "limpio"; e.textContent = css; document.head.append(e) }
+    document.readyState === "loading" ? addEventListener("DOMContentLoaded", pon) : pon(); setInterval(() => {
+      if (document.head) pon()
+      // el estimado de precio cambia: no debe quedar grabado en un video
+      for (const e of document.querySelectorAll("main p,main div,main span")) if (/^precio aprox/i.test(e.textContent.trim()) && e.textContent.length < 260) e.style.display = "none"
+    }, 300)
+  })
   const p = await c.newPage()
   p.setDefaultTimeout(8000)
   await p.goto(`${BASE}/${ruta}`, { waitUntil: "domcontentloaded", timeout: 40000 })
