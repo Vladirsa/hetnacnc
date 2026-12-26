@@ -1,30 +1,82 @@
 // Precio del material de «Cuarto completo»: las mismas cuentas y los mismos precios guardados que
 // usan Un mueble y el editor pieza por pieza (presupuestoMueble.ts). Si el taller no ha puesto el
 // suyo, se usa el de referencia; lo que ni así tiene precio se dice, no se calla.
-import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
-import type { PiezaMueble } from "@/lib/generador/componentes"
-import { materialReferencia } from "@/lib/generador/hojasFabricar"
-import { type RenglonCosto, grupoHoja, renglonesCosto } from "@/lib/generador/presupuestoMueble"
+//
+// Las hojas son las del acomodo real, cada tablero en su hoja de compra (hojasFabricar.ts): la
+// misma cuenta que llevan el PDF, las etiquetas y los archivos de Mandar a maquilar.
+import { type PiezaMueble, materialDe } from "@/lib/generador/componentes"
+import { type CuentaHojas, type OpcionesAcomodo, cuentaDeHojas } from "@/lib/generador/hojasFabricar"
+import { HOJAS_DE_TABLERO, type HojaDeGrupo, type MuebleParaPrecio, type RenglonCosto, baseDeGrupo, claveHoja, hojasDeCompra, medidaHoja, medidasDeHoja, precioHojaReferencia, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 
-const HOJA_M2 = (1220 * 2440) / 1e6
-/** 20 % de desperdicio: el acomodo exacto se hace en «Piezas y descarga». */
-const APROVECHA = 0.8
+// el precio de referencia vive en presupuestoMueble.ts (uno solo para todas las pantallas)
+export { precioHojaReferencia }
 
-/** Precio de referencia por hoja de 122 × 244: el que dio el dueño y, para MDF y triplay, el del cotizador. */
-export function precioHojaReferencia(material: string, grosor: number): number {
-  if (material.startsWith("melamina")) return HOJA_MELAMINA_16
-  if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
-  if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
-    const ref = materialReferencia(material.startsWith("triplay") ? "Triplay" : "MDF", grosor)
-    return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
-  }
-  return 0
+/**
+ * Los renglones del costo como los enseñan Cuarto completo y el editor pieza por pieza. Sin precio
+ * del taller vale el de referencia (renglonesCosto ya lo pone); aquí además vuelve a valer cuando
+ * la casilla del editor se dejó en blanco. La referencia es de la hoja de 1.22 × 2.44: en otra
+ * medida el taller pone su precio y, mientras, el renglón queda «falta».
+ */
+export function renglonesConReferencia(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, hoja?: HojaDeGrupo): RenglonCosto[] {
+  return renglonesCosto(m, hojas, metrosCanto, precios, undefined, hoja).map((r): RenglonCosto => {
+    if (r.unidad !== "hoja" || r.origen !== "falta") return r
+    const [material, grosor, otraMedida] = r.k.split("|")
+    const precio = otraMedida ? 0 : precioHojaReferencia(material, Number(grosor))
+    return precio ? { ...r, precio, importe: precio * r.cantidad, origen: "inicio" } : r
+  })
 }
 
 type MuebleCuarto = {
-  piezas: (Pick<PiezaMueble, "material" | "grosor" | "contorno"> & Pick<Partial<PiezaMueble>, "cantoLados">)[]
+  piezas: PiezaMueble[]
   compras: { nombre: string; cantidad: number; precio?: number }[]
   cantoMetros: number
+}
+
+/** Lo que el taller fija para cortar: mm que descuenta en cada orilla con canto y separación entre piezas en la hoja. */
+export type ReglasCorte = { gruesoCanto?: number; separacion?: number }
+/**
+ * Cómo se acomoda Cuarto completo: cada tablero en su hoja de compra (la que marcó el taller en Mis
+ * materiales), con veta donde el tablero la trae y con las reglas de corte del taller. El costo, el
+ * PDF, las etiquetas y Mandar a maquilar usan estas mismas opciones: por eso dan las mismas hojas.
+ */
+export function opcionesCuarto(precios: Record<string, unknown>, r: ReglasCorte = {}): OpcionesAcomodo {
+  return { hojaDe: hojasDeCompra(precios), conVeta: (material) => materialDe(material).veta, canto: r.gruesoCanto || 0, ...(r.separacion ? { separacion: r.separacion } : {}) }
+}
+
+/** Un tablero del proyecto con su hoja de compra y las hojas que pide. */
+export type TableroCuarto = {
+  /** como lo conoce Mis materiales (material y grosor): con esta clave se cambia su hoja de compra */
+  base: string
+  nombre: string
+  /** "2440x1220" */
+  hoja: string
+  /** "1.22 × 2.44 m" */
+  medida: string
+  hojas: number
+  piezas: number
+  /** piezas más grandes que la hoja: no están contadas */
+  noCaben: string[]
+  /** si algo no cabe: la medida de hoja más chica de la lista en la que sí cabría ("2750x1830"); null si en ninguna */
+  sugerida?: string | null
+  /** su renglón del costo: la clave con la que se guarda su precio (el de esa medida de hoja), el precio y de dónde salió */
+  k: string
+  precio: number
+  importe: number
+  origen: RenglonCosto["origen"]
+}
+
+/**
+ * La medida de hoja más chica (de la lista, mayor que la de hoy) en la que caben por sus medidas las
+ * piezas que hoy no caben; null si en ninguna. Las piezas vienen como las nombra el acomodo:
+ * «Costado (2600 × 600 mm)». `margen` = orilla de la hoja que no se usa.
+ */
+export function hojaDondeCaben(noCaben: string[], actual: string, margen = 10): string | null {
+  const medidas = noCaben.map((n) => n.match(/\((\d+) × (\d+) mm\)$/)).filter((x): x is RegExpMatchArray => !!x).map((x) => [Math.max(Number(x[1]), Number(x[2])), Math.min(Number(x[1]), Number(x[2]))])
+  if (!medidas.length) return null
+  const largo = Math.max(...medidas.map((x) => x[0])), ancho = Math.max(...medidas.map((x) => x[1]))
+  const area = (h: { largo: number; ancho: number }) => h.largo * h.ancho
+  const hoy = medidasDeHoja(actual)
+  return [...HOJAS_DE_TABLERO].sort((a, b) => area(a) - area(b)).find((h) => area(h) > area(hoy) && h.largo - 2 * margen >= largo && h.ancho - 2 * margen >= ancho)?.id ?? null
 }
 
 export type PrecioCuarto = {
@@ -37,33 +89,48 @@ export type PrecioCuarto = {
   /** nombres de lo que no tiene precio y no está sumado */
   aparte: string[]
   renglones: RenglonCosto[]
+  /** cada tablero con su hoja de compra y sus hojas */
+  porTablero: TableroCuarto[]
+  /** piezas que no caben en la hoja de su tablero (no están en ninguna hoja ni en el costo) */
+  noCaben: string[]
+  /** cuántas cosas le faltan al total: lo que no tiene precio y, si hay, las piezas que no caben */
+  faltan: number
 }
 
-export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>): PrecioCuarto {
-  const areas = new Map<string, number>()
-  for (const p of m.piezas) {
-    const c = p.contorno
-    let a = 0
-    for (let i = 0, j = c.length - 1; i < c.length; j = i++) a += (c[j][0] - c[i][0]) * (c[j][1] + c[i][1])
-    const { nombre } = grupoHoja(p)
-    areas.set(nombre, (areas.get(nombre) || 0) + Math.abs(a / 2) / 1e6)
+export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, o: ReglasCorte & { /** el acomodo ya hecho con opcionesCuarto (para no repetirlo) */ cuenta?: CuentaHojas } = {}): PrecioCuarto {
+  const compra = hojasDeCompra(precios)
+  const cuenta = o.cuenta ?? cuentaDeHojas(m.piezas, opcionesCuarto(precios, o))
+  const hojas = Object.fromEntries(cuenta.tableros.map((t) => [t.nombre, t.hojas]))
+  const renglones = renglonesConReferencia(m, hojas, m.cantoMetros, precios, compra.deGrupo)
+  // un tablero propio puede venir en dos grupos (su grosor y el de las cajas de cajón): es un solo tablero
+  const porBase = new Map<string, TableroCuarto>()
+  for (const t of cuenta.tableros) {
+    const base = baseDeGrupo(t.clave)
+    const ya = porBase.get(base)
+    if (ya) {
+      ya.hojas += t.hojas
+      ya.piezas += t.piezas
+      ya.noCaben.push(...t.noCaben)
+      continue
+    }
+    const hoja = t.hoja.id ?? medidasDeHoja(compra.deGrupo(t.clave)).id
+    const r = renglones.find((x) => x.unidad === "hoja" && x.k === claveHoja(base, hoja))
+    porBase.set(base, { base, nombre: t.nombre, hoja, medida: medidaHoja(hoja), hojas: t.hojas, piezas: t.piezas, noCaben: [...t.noCaben], k: claveHoja(base, hoja), precio: r?.precio ?? 0, importe: r?.importe ?? 0, origen: r?.origen ?? "falta" })
   }
-  const hojas = Object.fromEntries([...areas].map(([n, a]) => [n, Math.max(1, Math.ceil(a / HOJA_M2 / APROVECHA))]))
-  const renglones = renglonesCosto(m, hojas, m.cantoMetros, precios).map((r): RenglonCosto => {
-    if (r.unidad !== "hoja" || r.origen !== "falta") return r
-    const [material, grosor] = r.k.split("|")
-    const precio = precioHojaReferencia(material, Number(grosor))
-    return precio ? { ...r, precio, importe: precio * r.cantidad, origen: "inicio" } : r
-  })
+  for (const t of porBase.values()) if (t.noCaben.length) t.sugerida = hojaDondeCaben(t.noCaben, t.hoja)
   const suma = (u: RenglonCosto["unidad"]) => renglones.reduce((t, r) => (r.unidad === u ? t + r.importe : t), 0)
   const tableros = suma("hoja"), canto = suma("m"), herrajes = suma("pieza")
+  const aparte = renglones.filter((r) => r.origen === "falta").map((r) => r.nombre)
   return {
     total: tableros + canto + herrajes,
     tableros,
     canto,
     herrajes,
-    hojas: Object.values(hojas).reduce((t, n) => t + n, 0),
-    aparte: renglones.filter((r) => r.origen === "falta").map((r) => r.nombre),
+    hojas: cuenta.hojas,
+    aparte,
     renglones,
+    porTablero: [...porBase.values()],
+    noCaben: cuenta.noCaben,
+    faltan: aparte.length + (cuenta.noCaben.length ? 1 : 0),
   }
 }

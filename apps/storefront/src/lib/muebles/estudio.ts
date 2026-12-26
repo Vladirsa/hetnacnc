@@ -469,19 +469,19 @@ export function arbol(m: MuebleCompleto): GrupoArbol[] {
 export type RetazoDisponible = { id: string; material: string; largo: number; ancho: number; /** ¿la veta corre por su lado largo? (sin el dato, no se usa cuando se respeta la veta) */ vetaLargo?: boolean }
 /** Las piezas que se cortan en un retazo guardado, acomodadas en él. `largo` va en el sentido de la veta de la hoja (puede ser el lado corto del retazo). */
 export type RetazoUsado = { id: string; material: string; largo: number; ancho: number; hoja: HojaAcomodada }
-export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** `false`: no juntar frentes vecinos para seguir la veta */ vetaContinua?: boolean; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number; /** grueso del canto que se descuenta en cada orilla enchapada (0: no se descuenta) */ canto?: number }
-export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number }
+export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** `false`: no juntar frentes vecinos para seguir la veta */ vetaContinua?: boolean; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number; /** grueso del canto que se descuenta en cada orilla enchapada (0: no se descuenta) */ canto?: number; /** la hoja de compra de cada tablero (material y grosor de la pieza); si no viene o no la da, la de `largo` × `ancho` */ hojaDe?: (material: string, grosor: number) => { id?: string; largo: number; ancho: number } | undefined }
+export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number; /** «material|grosor»: la clave del grupo en el costo */ clave: string; /** la hoja en la que se acomodó este tablero */ largo: number; ancho: number; /** su medida, si es de la lista ("2440x1830") */ hojaId?: string; /** piezas de este tablero más grandes que su hoja */ noCaben: string[] }
 /** `hojas` son sólo las hojas nuevas; lo que va en retazos guardados está en `enRetazos`. */
 export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[]; enRetazos: RetazoUsado[]; /** frentes que se cortan juntos para que la veta siga de uno al otro (índices de mueble.piezas) */ vetaContinua: number[][] }
 
 export function acomodarMueble(terminado: MuebleCompleto, o: OpcionesAcomodo): AcomodoMueble {
   // en la hoja van las piezas a su medida de corte
   const m = muebleSinCanto(terminado, o.canto)
-  const grupos = new Map<string, { nombre: string; idx: number[] }>()
+  const grupos = new Map<string, { nombre: string; material: string; grosor: number; idx: number[] }>()
   m.piezas.forEach((p, i) => {
     const g = Math.round(p.grosor * 10) / 10
     const k = `${p.material}|${g}`
-    if (!grupos.has(k)) grupos.set(k, { nombre: `${materialDe(p.material).nombre} ${g} mm`, idx: [] })
+    if (!grupos.has(k)) grupos.set(k, { nombre: `${materialDe(p.material).nombre} ${g} mm`, material: p.material, grosor: g, idx: [] })
     grupos.get(k)!.idx.push(i)
   })
   const res: GrupoHojas[] = []
@@ -509,7 +509,11 @@ export function acomodarMueble(terminado: MuebleCompleto, o: OpcionesAcomodo): A
   const dibuja = (ts: Trazo[]) => {
     for (const t of ts) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
   }
-  for (const g of grupos.values()) {
+  for (const [clave, g] of grupos) {
+    // cada tablero en su hoja de compra (o todos en la misma, si no se da)
+    const suya = o.hojaDe?.(g.material, g.grosor)
+    const hoja = { largo: suya?.largo || o.largo, ancho: suya?.ancho || o.ancho }
+    const delGrupo = { clave, largo: hoja.largo, ancho: hoja.ancho, ...(suya?.id ? { hojaId: suya.id } : {}) }
     let quedan = solo ? g.idx.filter((i) => solo.has(i)) : g.idx
     // en un recorte, el material que no tiene piezas dañadas no aparece
     if (solo && !quedan.length) continue
@@ -542,11 +546,11 @@ export function acomodarMueble(terminado: MuebleCompleto, o: OpcionesAcomodo): A
     }
     if (!quedan.length) {
       // todo cupo en retazos: este material no abre hoja nueva
-      res.push({ nombre: g.nombre, hojas: [], aprovechamiento: 0 })
+      res.push({ nombre: g.nombre, hojas: [], aprovechamiento: 0, noCaben: [], ...delGrupo })
       continue
     }
     // 2. lo demás, en hojas nuevas
-    const opHoja = { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
+    const opHoja = { largo: hoja.largo, ancho: hoja.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
     let r = acomodarEnTablero(quedan.map(piezaHoja), opHoja)
     if (quedan.some((i) => bloqueDe.has(i))) {
       // la veta continua no debe costar otra hoja ni dejar piezas fuera: si pasa, van sueltas
@@ -557,10 +561,10 @@ export function acomodarMueble(terminado: MuebleCompleto, o: OpcionesAcomodo): A
     n0 += r.piezas
     piezas += r.piezas
     noCaben.push(...r.noCaben)
-    dy = piso - o.ancho
+    dy = piso - hoja.ancho
     dibuja(r.trazos)
-    if (r.hojas.length) piso = dy - (r.hojas.length - 1) * (o.ancho + 150) - 400
-    res.push({ nombre: g.nombre, hojas: r.hojas, aprovechamiento: r.aprovechamiento })
+    if (r.hojas.length) piso = dy - (r.hojas.length - 1) * (hoja.ancho + 150) - 400
+    res.push({ nombre: g.nombre, hojas: r.hojas, aprovechamiento: r.aprovechamiento, noCaben: r.noCaben, ...delGrupo })
   }
   const hojas = res.flatMap((x) => x.hojas)
   const area = res.reduce((t, x) => t + x.aprovechamiento * x.hojas.length, 0)

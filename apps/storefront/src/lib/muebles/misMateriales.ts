@@ -7,12 +7,13 @@
 //   melamina-blanca|16|2440x1830   la misma melamina en otra medida de hoja
 //   c:melamina-blanca              su canto, por metro
 //   t:melamina-blanca|16           está en la lista del taller aunque todavía no tenga precio
+//   hoja:melamina-blanca|16        su hoja de compra: la medida con la que se cuentan sus hojas y se cobra
 //
 // Los tableros que no trae el programa («propios») se guardan aparte con su nombre, grosor medido,
 // veta y color («hetna-mis-materiales» en el navegador y la columna `materiales` de la cuenta).
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { MATERIALES, type Material, esIdPropio, materialDe } from "@/lib/generador/componentes"
-import { HOJA_BASE, claveCanto, claveHoja, medidaHoja, precioInicialHoja } from "@/lib/generador/presupuestoMueble"
+import { HOJAS_DE_TABLERO, HOJA_BASE, claveCanto, claveHoja, claveHojaEnUso, hojaEnUso, medidaHoja, precioInicialHoja } from "@/lib/generador/presupuestoMueble"
 
 export const TIPOS_TABLERO = [
   { id: "melamina", nombre: "Melamina", canto: true },
@@ -125,6 +126,8 @@ export type HojaTablero = {
   /** tuyo: lo puso el taller · referencia: el de inicio del programa, sin confirmar · falta: no se suma al costo */
   origen: "tuyo" | "referencia" | "falta"
   precio: number
+  /** es la hoja de compra del tablero: con ésta se cuentan sus hojas y se saca el costo */
+  enUso: boolean
 }
 export type FilaTablero = {
   base: string
@@ -162,6 +165,9 @@ export function tablerosDelTaller(o: { precios: Record<string, unknown>; propios
   const filas: FilaTablero[] = []
   for (const [base, hojas] of hojasDe) {
     const { material, grosor } = leerClave(base)!
+    // la hoja de compra siempre está en la tarjeta, tenga precio o no
+    const enUso = hojaEnUso(o.precios, base)
+    hojas.add(enUso)
     const propio = o.propios[material]
     // un tablero propio que ya se quitó (quedaron sus precios) o con otro grosor del que tiene hoy
     if (esIdPropio(material) && (!propio || baseDe(material, propio.grosor) !== base)) continue
@@ -180,7 +186,7 @@ export function tablerosDelTaller(o: { precios: Record<string, unknown>; propios
         const clave = claveHoja(base, h.id)
         const tuyo = numero(o.precios[clave])
         const inicio = !tuyo && h.id === HOJA_BASE && o.precios[clave] === undefined ? numero(precioInicialHoja(base)) : 0
-        return { hoja: h.id, medida: medidaHoja(h.id), clave, origen: tuyo ? "tuyo" : inicio ? "referencia" : "falta", precio: tuyo || inicio }
+        return { hoja: h.id, medida: medidaHoja(h.id), clave, origen: tuyo ? "tuyo" : inicio ? "referencia" : "falta", precio: tuyo || inicio, enUso: h.id === enUso }
       }),
       canto: mat.canto ? { clave: claveCanto(material), precio: numero(o.precios[claveCanto(material)]) } : null,
     })
@@ -194,7 +200,7 @@ export function resumenTableros(filas: FilaTablero[]) {
 }
 
 /** Las medidas de hoja que todavía no tiene ese tablero (la de láser no es de tablero). */
-export const hojasPorAgregar = (f: FilaTablero) => HOJAS_TABLERO.filter((h) => h.id !== "1300x900" && !f.hojas.some((x) => x.hoja === h.id)).map((h) => ({ id: h.id, medida: medidaHoja(h.id) }))
+export const hojasPorAgregar = (f: Pick<FilaTablero, "hojas">) => HOJAS_DE_TABLERO.filter((h) => !f.hojas.some((x) => x.hoja === h.id)).map((h) => ({ id: h.id, medida: medidaHoja(h.id) }))
 
 /** Los tableros de la lista del programa que se pueden agregar: cada material con cada grosor que no esté ya. */
 export function tablerosDeLista(filas: FilaTablero[]): { base: string; material: string; grosor: number; nombre: string; color: string; familia: FamiliaTablero }[] {
@@ -214,12 +220,22 @@ export function ponerPrecioHoja(base: string, hoja: string, texto: string): Camb
   return hoja === HOJA_BASE ? { [clave]: null, [claveEnLista(base)]: "1" } : { [clave]: "" }
 }
 export const agregarHoja = (base: string, hoja: string): CambiosPrecios => (hoja === HOJA_BASE ? {} : { [claveHoja(base, hoja)]: "" })
-export const quitarHoja = (base: string, hoja: string): CambiosPrecios => (hoja === HOJA_BASE ? {} : { [claveHoja(base, hoja)]: null })
+/** Quita una medida de hoja con su precio. Si era la hoja de compra, el tablero vuelve a la de 1.22 × 2.44. */
+export const quitarHoja = (base: string, hoja: string, enUso = false): CambiosPrecios => (hoja === HOJA_BASE ? {} : { [claveHoja(base, hoja)]: null, ...(enUso ? { [claveHojaEnUso(base)]: null } : {}) })
+/**
+ * Marca la hoja de compra de un tablero: desde ahí se cuentan sus hojas y se saca el costo con esa
+ * medida en todas las pantallas. Si la medida no estaba en su tarjeta, entra (sin precio todavía).
+ */
+export function usarHoja(precios: Record<string, unknown>, base: string, hoja: string): CambiosPrecios {
+  if (hoja === HOJA_BASE) return { [claveHojaEnUso(base)]: null }
+  if (!HOJAS_DE_TABLERO.some((h) => h.id === hoja)) return {}
+  return { [claveHojaEnUso(base)]: hoja, ...(precios[claveHoja(base, hoja)] === undefined ? { [claveHoja(base, hoja)]: "" } : {}) }
+}
 export const agregarDeLista = (base: string): CambiosPrecios => ({ [claveEnLista(base)]: "1" })
 export const ponerCanto = (material: string, texto: string): CambiosPrecios => ({ [claveCanto(material)]: numero(precioEscrito(texto)) ? precioEscrito(texto) : null })
 /** Quita el tablero de la lista con todos sus precios. El precio del canto se queda: lo comparten los demás grosores de ese material. */
 export function quitarTablero(f: Pick<FilaTablero, "base" | "hojas">): CambiosPrecios {
-  return { [claveEnLista(f.base)]: null, ...Object.fromEntries(f.hojas.map((h) => [h.clave, null])) }
+  return { [claveEnLista(f.base)]: null, [claveHojaEnUso(f.base)]: null, ...Object.fromEntries(f.hojas.map((h) => [h.clave, null])) }
 }
 /** Al corregir el grosor de un tablero propio, sus precios se mudan a la clave del grosor nuevo. */
 export function mudarPrecios(precios: Record<string, unknown>, material: string, antes: number, despues: number): CambiosPrecios {
@@ -227,11 +243,12 @@ export function mudarPrecios(precios: Record<string, unknown>, material: string,
   if (de === a) return {}
   const c: CambiosPrecios = {}
   for (const [k, v] of Object.entries(precios)) {
-    const marca = k.startsWith("t:")
-    const limpia = marca ? k.slice(2) : k
+    // «t:» está en mi lista · «hoja:» su hoja de compra
+    const marca = k.startsWith("t:") ? "t:" : k.startsWith("hoja:") ? "hoja:" : ""
+    const limpia = k.slice(marca.length)
     if (limpia !== de && !limpia.startsWith(`${de}|`)) continue
     c[k] = null
-    if (typeof v === "string") c[(marca ? "t:" : "") + a + limpia.slice(de.length)] = v
+    if (typeof v === "string") c[marca + a + limpia.slice(de.length)] = v
   }
   return c
 }
