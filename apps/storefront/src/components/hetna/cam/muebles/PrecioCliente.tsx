@@ -2,12 +2,14 @@
 
 // «Precio al cliente»: el taller pone su mano de obra y su ganancia una vez y cada mueble le da
 // el precio de venta. Se guarda en este navegador (y en la cuenta, si hay sesión), en el mismo lugar que el presupuesto del
-// editor pieza por pieza («hetna-presupuesto»), así los tres modos y el PDF dan el mismo número.
+// editor pieza por pieza («hetna-presupuesto»), así los tres modos y la cotización dan el mismo número.
+// Con `cotizar`, abajo va el botón que manda la cotización al Cotizador del taller.
 import { useMemo, useState, useSyncExternalStore } from "react"
 
 import { PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
-import { type AjustesVenta, guardarVenta, numeroEscrito, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
+import { type AjustesVenta, guardarVenta, numeroEscrito, pedidoCotizador, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
 
+import { CotizarEnCotizador } from "./CotizarEnCotizador"
 import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
@@ -79,12 +81,12 @@ type Props = {
   material: number
   /** Cosas sin precio que no entraron en `material`: el precio al cliente sale corto. */
   faltan?: number
-  /** Cuarto completo: ofrece llevar este precio al PDF del proyecto. */
-  conPdf?: boolean
+  /** Con esto sale el botón «Cotizar en mi Cotizador»: qué se cotiza y, si el diseño aún no está listo, por qué. */
+  cotizar?: { locale: string; nombre: string; detalle: string; pendiente?: string; alFaltar?: () => void }
 }
 
-export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
-  const { venta, enPdf, cambiar, ponerEnPdf } = useVenta()
+export function PrecioCliente({ material, faltan = 0, cotizar }: Props) {
+  const { venta, cambiar } = useVenta()
   const cuenta = useCuentaPrecios()
   // lo que se está tecleando, tal cual; null: se enseña lo guardado
   const [mo, setMo] = useState<string | null>(null)
@@ -143,18 +145,20 @@ export function PrecioCliente({ material, faltan = 0, conPdf = false }: Props) {
         <div className={fila}><dt>Ganancia ({venta.margen}%)</dt><dd className="m-0 font-mono text-white" data-testid="venta-ganancia-pesos">{pesosVenta(p.ganancia)}</dd></div>
         {venta.iva && <div className={fila}><dt>IVA</dt><dd className="m-0 font-mono text-white">{pesosVenta(p.iva)}</dd></div>}
       </dl>
-      {conPdf && (
-        <label className="flex min-h-[44px] items-start gap-2 rounded-[8px] border border-[#2A3546] p-2 text-[12px] leading-snug text-[#C9D2E0]">
-          <input type="checkbox" checked={enPdf} onChange={(e) => setFallo(!ponerEnPdf(e.target.checked))} className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6A1A]" data-testid="venta-en-pdf" />
-          <span>
-            <b className="text-white">Poner este precio en el PDF</b>
-            <br />
-            El cliente ve el precio final, no el costo del material ni tu ganancia.
-          </span>
-        </label>
-      )}
       {fallo && <p role="alert" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">Este navegador no dejó guardar: el cambio se pierde al cerrar la página.</p>}
-      <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: valen para todos tus muebles y para el Presupuesto PDF. <span role="status" data-testid="venta-cuenta">{NOTA[cuenta]}</span></p>
+      <p className="m-0 text-[11px] leading-snug text-[#8A97AB]">Ponlas una vez: valen para todos tus muebles y para tus cotizaciones. <span role="status" data-testid="venta-cuenta">{NOTA[cuenta]}</span></p>
+      {cotizar && (
+        <CotizarEnCotizador
+          locale={cotizar.locale}
+          alFaltar={cotizar.alFaltar}
+          armar={() =>
+            cotizar.pendiente ||
+            (faltan > 0 ? "Faltan precios: ponlos y vuelve a cotizar, para no mandar un precio corto." : null) ||
+            pedidoCotizador(cotizar.nombre, material, deTexto(leer()), cotizar.detalle) ||
+            "Todavía no hay material que cobrar."
+          }
+        />
+      )}
     </section>
   )
 }
