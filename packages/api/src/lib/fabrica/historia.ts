@@ -98,7 +98,7 @@ export function validarHistoria(g: any) {
     if (!capitulo) continue
     for (const e of Array.isArray(p?.escenas) ? p.escenas : []) {
       const narracion = corta(e?.narracion, 420)
-      if (palabras(narracion) >= 3) escenas.push({ capitulo, narracion, imagen: corta(e?.imagen, 500) })
+      if (palabras(narracion) >= 3) escenas.push({ capitulo, narracion, imagen: corta(e?.imagen, 500), ...(e?.personaje === true ? { personaje: true } : {}), ...(e?.reto === true ? { reto: true } : {}) })
     }
   }
   const total = escenas.reduce((n, e) => n + palabras(e.narracion), 0)
@@ -160,22 +160,38 @@ export async function pedir(system: string, schema: any, usuario: string, max_to
   try { return JSON.parse(r.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("")) } catch { return null }
 }
 
-export async function guionHistoria(knex: any, tema?: string) {
+/** Lo que cambia entre la historia normal y la de niños (historia-ninos.ts). */
+function modo(ninos?: boolean) {
+  if (!ninos) return {
+    sistema: SISTEMA_HISTORIA, esquema: ESQUEMA, revisor: REVISOR, validar: validarHistoria, falta: faltaHistoria,
+    ejemplo: "Elige un misterio cotidiano con una respuesta real, sorprendente y bien documentada (por ejemplo, por qué los tornillos aprietan hacia la derecha).",
+    repetir: "Entrega de 6 a 8 partes y entre 1,350 y 1,550 palabras.",
+  }
+  const N = require("./historia-ninos")
+  return {
+    sistema: N.SISTEMA_NINOS, esquema: N.ESQUEMA_NINOS, revisor: N.REVISOR_NINOS, validar: N.validarNinos, falta: N.faltaNinos,
+    ejemplo: "Elige un misterio cotidiano que le dé curiosidad a un niño y tenga una respuesta real y bien documentada (por ejemplo, por qué flota un barco de acero).",
+    repetir: "Entrega de 4 a 5 partes, entre 680 y 820 palabras y un reto a la mitad.",
+  }
+}
+
+export async function guionHistoria(knex: any, tema?: string, ninos?: boolean) {
+  const M = modo(ninos)
   const filas = await knex("hetna_estudio").where({ tipo: "explicativo_largo" }).whereRaw("guion->>'historia' = 'true'").orderBy("created_at", "desc").limit(30).select("guion").catch(() => [])
   const temas = filas.map((f: any) => f.guion?.tema).filter(Boolean)
   const base = [
-    tema ? `Tema pedido: ${tema}` : "Elige un misterio cotidiano con una respuesta real, sorprendente y bien documentada (por ejemplo, por qué los tornillos aprietan hacia la derecha).",
+    tema ? `Tema pedido: ${tema}` : M.ejemplo,
     temas.length ? `No repitas estos temas: ${temas.join("; ")}` : "",
     "Escribe el guion completo.",
   ].filter(Boolean).join("\n")
   let falta = ""
   for (let i = 0; i < 2; i++) {
-    const crudo = await pedir(SISTEMA_HISTORIA, ESQUEMA, falta ? `${base}\n\nEl intento anterior ${falta}. Entrega de 6 a 8 partes y entre 1,350 y 1,550 palabras.` : base)
-    const g = crudo ? validarHistoria(crudo) : null
-    falta = g ? faltaHistoria(g) || "" : "llegó incompleto"
+    const crudo = await pedir(M.sistema, M.esquema, falta ? `${base}\n\nEl intento anterior ${falta}. ${M.repetir}` : base)
+    const g = crudo ? M.validar(crudo) : null
+    falta = g ? M.falta(g) || "" : "llegó incompleto"
     if (!g || falta) continue
     const texto = g.escenas.filter((e: any) => !e.cierre).map((e: any, k: number) => `${k + 1}. ${e.narracion}`).join("\n")
-    const rev = await pedir(REVISOR, ESQUEMA_REVISION, `Título: ${g.titulo_seo}\n\n${texto}`, 16000)
+    const rev = await pedir(M.revisor, ESQUEMA_REVISION, `Título: ${g.titulo_seo}\n\n${texto}`, 16000)
     // Sin revisión de datos no se graba: es lo que evita publicar algo inventado
     if (!rev) throw new Error("No se pudo revisar los datos del guion. Inténtalo otra vez.")
     return aplicarRevision(g, rev)
@@ -200,10 +216,12 @@ export function rellenar(imgs: (string | null)[]): string[] {
   })
 }
 
+const ESTILO = "Cinematic detailed digital illustration, documentary mood, dramatic warm light, rich depth. No text, no letters, no logos, no watermarks."
+
 /** Una ilustración con el estilo de las historias; null si no salió. `cobrada` se llama cuando fal la entrega. */
-export async function ilustrar(que: string, image_size: { width: number; height: number }, cobrada: () => void): Promise<Buffer | null> {
+export async function ilustrar(que: string, image_size: { width: number; height: number }, cobrada: () => void, estilo = ESTILO): Promise<Buffer | null> {
   const r = await require("./fal").fal(MODELO_IMAGEN(), {
-    prompt: `${que}. Cinematic detailed digital illustration, documentary mood, dramatic warm light, rich depth. No text, no letters, no logos, no watermarks.`,
+    prompt: `${que}. ${estilo}`,
     image_size, num_images: 1, output_format: "jpeg",
   }, 5)
   cobrada()
@@ -218,9 +236,11 @@ async function imagenes(g: any, dir: string, logger?: any) {
   const con = g.escenas.filter((e: any) => !e.cierre)
   const out: (string | null)[] = con.map(() => null)
   let costo = 0
+  const N = g.ninos ? require("./historia-ninos") : null
   await enTandas(con.length, async (i) => {
     try {
-      const b = await ilustrar(`${con[i].imagen || con[i].narracion}. Wide shot composition`, IMG, () => { costo += (IMG.width * IMG.height / 1e6) * USD_MP })
+      const que = `${con[i].imagen || con[i].narracion}. Wide shot composition`
+      const b = await ilustrar(N ? N.conPersonaje(que, con[i].personaje) : que, IMG, () => { costo += (IMG.width * IMG.height / 1e6) * USD_MP }, N?.ESTILO_NINOS)
       if (!b) return
       const f = path.join(dir, `i${i}.jpg`)
       // Más grande que el video para que el movimiento de cámara sea suave
@@ -290,7 +310,7 @@ export const movimiento = (i: number, n: number) => MOVIMIENTOS[i % 4](n)
 const tAss = (s: number) => { const c = Math.max(0, Math.round(s * 100)); return `${Math.floor(c / 360000)}:${String(Math.floor((c % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((c % 6000) / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}` }
 
 /** Subtítulos de una escena; en la primera de cada parte, su nombre arriba. Pura. */
-export function assHistoria(e: any, o: { voz: number; dur: number; parte?: { n: number; nombre: string } | null }) {
+export function assHistoria(e: any, o: { voz: number; dur: number; parte?: { n: number; nombre: string } | null; sinMarca?: boolean }) {
   const { bloquesSub } = require("./estudio")
   const c = MARCA.colores
   const estilo = (n: string, f: string, tam: number, color: string, resto: string) => `Style: ${n},${f},${tam},${colorAss(color)},&H00FFFFFF,&H00000000,${colorAss(c.fondo)},-1,0,0,0,100,100,0,0,${resto},1`
@@ -299,9 +319,11 @@ export function assHistoria(e: any, o: { voz: number; dur: number; parte?: { n: 
   if (e.cierre) {
     di(1, 0, o.dur, "Final", `{\\fad(300,0)\\pos(960,430)}${limpio(e.titulo)}`)
     di(1, 0, o.dur, "FinalSub", `{\\fad(300,0)\\pos(960,540)}${limpio(e.sub)}`)
-    di(1, 0, o.dur, "FinalWeb", `{\\fad(300,0)\\pos(960,660)}hetnacnc.com`)
+    if (!o.sinMarca) di(1, 0, o.dur, "FinalWeb", `{\\fad(300,0)\\pos(960,660)}hetnacnc.com`)
   } else {
-    di(0, 0, o.dur, "Marca", "hetnacnc.com")
+    if (!o.sinMarca) di(0, 0, o.dur, "Marca", "hetnacnc.com")
+    // Reto (modo niños): cuenta regresiva en la pausa que queda después de la voz
+    if (e.reto) for (let s = Math.min(5, Math.floor(o.dur - o.voz)); s > 0; s--) di(1, o.dur - s, o.dur - s + 1, "Final", `{\\pos(960,480)\\fs64}¡Piensa tu respuesta!\\N{\\fs190\\c${colorAss(c.acento)}}${s}`)
     if (o.parte) di(1, 0, Math.min(3.6, o.dur), "Parte", `{\\fad(250,250)\\fs34\\c${colorAss(c.acento)}}PARTE ${o.parte.n}{\\r}\\N${limpio(o.parte.nombre)}`)
   }
   for (const b of bloquesSub(limpio(e.narracion), 0, o.voz, 7)) di(0, b.inicio, b.fin, "Sub", limpio(b.texto))
@@ -326,7 +348,9 @@ const escF = (x: string) => x.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/
 export async function producirHistoria(g: any, imgs: string[], voces: string[], dir: string, musica?: string | null) {
   const dvoz = voces.map(duracion)
   if (dvoz.some((d) => !d)) throw new Error("Una de las voces llegó vacía.")
-  const cuadros = cuadrosHistoria(dvoz)
+  // Los videos de niños no buscan los 8 minutos: sin pausas de más, salvo el reto
+  const cuadros = cuadrosHistoria(dvoz, g.ninos ? 0 : META_SEG)
+  if (g.ninos) g.escenas.forEach((e: any, i: number) => { if (e.reto) cuadros[i] += require("./historia-ninos").RETO_SEG * FPS_H })
   const fuentes = escF(carpetaFuentes())
   const videos: string[] = []
   const audios: string[] = []
@@ -341,7 +365,7 @@ export async function producirHistoria(g: any, imgs: string[], voces: string[], 
     const dur = N / FPS_H
     const ass = path.join(dir, `s${i}.ass`)
     // La parte 1 no lleva letrero: taparía el misterio del inicio
-    fs.writeFileSync(ass, assHistoria(e, { voz: dvoz[i], dur, parte: nueva && n > 1 && !e.cierre ? { n, nombre: e.capitulo } : null }))
+    fs.writeFileSync(ass, assHistoria(e, { voz: dvoz[i], dur, parte: nueva && n > 1 && !e.cierre ? { n, nombre: e.capitulo } : null, sinMarca: !!g.ninos }))
     const v = path.join(dir, `e${i}.mp4`)
     // Un solo cuadro de entrada: zoompan lo repite N veces. El tope de bitrate evita
     // archivos enormes (10 min ≈ 150 MB como máximo), que el servidor sube desde memoria
@@ -400,13 +424,14 @@ export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s 
 /** Lo que la persona debe revisar antes de aprobar. Pura. */
 export function avisosHistoria(g: any): string {
   return [
-    g.segundos < MINIMO_SEG ? `⚠️ Quedó de ${mmss(g.segundos)}: no llega a los 8 minutos que YouTube pide para poner anuncios a la mitad.` : "",
+    g.ninos && g.segundos < require("./historia-ninos").MINIMO_SEG_NINOS ? `⚠️ Quedó corto: ${mmss(g.segundos)} (se buscan de 4 a 6 minutos).` : "",
+    !g.ninos && g.segundos < MINIMO_SEG ? `⚠️ Quedó de ${mmss(g.segundos)}: no llega a los 8 minutos que YouTube pide para poner anuncios a la mitad.` : "",
     g.imagenes_malas ? `⚠️ ${g.imagenes_malas} escenas repiten la imagen de otra porque la suya falló.` : "",
     g.dudas?.length ? `🔎 Comprueba estos datos antes de publicar:\n${g.dudas.map((d: string) => `• ${d}`).join("\n")}` : "",
   ].filter(Boolean).join("\n\n")
 }
 
-export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string } = {}) {
+export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string; ninos?: boolean } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   const est = require("./estudio")
   await est.asegurarEstudio(knex)
@@ -419,9 +444,9 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
   let costo = 0
   const guardar = (x: any) => knex("hetna_estudio").where({ id }).update({ ...x, costo_usd: costo, updated_at: new Date() })
   try {
-    await knex("hetna_estudio").insert({ id, dia: est.diaMx(), tipo: "explicativo_largo", estado: "haciendo", guion: JSON.stringify({ historia: true, tema: o.tema || null }) })
+    await knex("hetna_estudio").insert({ id, dia: est.diaMx(), tipo: "explicativo_largo", estado: "haciendo", guion: JSON.stringify({ historia: true, ...(o.ninos ? { ninos: true } : {}), tema: o.tema || null }) })
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-historia-"))
-    const g: any = await guionHistoria(knex, o.tema)
+    const g: any = await guionHistoria(knex, o.tema, o.ninos)
     await guardar({ guion: JSON.stringify(g) })
     logger?.info?.(`[historia] guion: ${g.tema} (${g.palabras} palabras, ${g.escenas.length} escenas, ${g.corregidas} corregidas)`)
     const im = await imagenes(g, dir, logger)
@@ -459,15 +484,22 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
     if (!g.miniatura) try { g.miniatura = await I.subir(scope, `estudio-${id}-miniatura.jpg`, "image/jpeg", fs.readFileSync(await miniaturaHistoria(g.miniatura_texto, imgs[0], dir))) } catch {}
     // Se guarda antes del borrador: si algo falla después, el video no se pierde
     await guardar({ guion: JSON.stringify(g), video_url: url })
-    const { post } = await borradorExplicativo(knex, { id, guion: g, video_url: url, miniatura: g.miniatura }, logger)
     const avisos = avisosHistoria(g)
+    if (g.ninos) {
+      // Va a otro canal y lleva otra marca de público: no entra al Social Hub
+      await guardar({ estado: "listo", error: null })
+      await mandarPrivado(knex, { texto: `🧒 Video para niños listo (${mmss(r.segundos)} min)\n«${g.titulo_seo}»\n\nVelo y descárgalo en Marketing → Estudio. Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños».${avisos ? `\n\n${avisos}` : ""}` }).catch(() => null)
+      logger?.info?.(`[historia] niños listo: ${g.tema} · ${r.segundos} s · ${costo.toFixed(2)} USD`)
+      return { hecho: true, id, segundos: r.segundos, costo_usd: +costo.toFixed(2) }
+    }
+    const { post } = await borradorExplicativo(knex, { id, guion: g, video_url: url, miniatura: g.miniatura }, logger)
     if (avisos) await mandarPrivado(knex, { texto: `📖 «${g.titulo_seo}»\n\n${avisos}` }).catch(() => null)
     logger?.info?.(`[historia] listo: ${g.tema} · ${r.segundos} s · ${costo.toFixed(2)} USD`)
     return { hecho: true, id, segundos: r.segundos, costo_usd: +costo.toFixed(2), post }
   } catch (e) {
     const m = (e as Error).message
     await guardar({ estado: "error", error: m.slice(0, 500) }).catch(() => null)
-    await mandarPrivado(knex, { texto: `⚠️ La historia larga falló: ${m.slice(0, 300)}` }).catch(() => null)
+    await mandarPrivado(knex, { texto: `⚠️ ${o.ninos ? "El video para niños" : "La historia larga"} falló: ${m.slice(0, 300)}` }).catch(() => null)
     logger?.warn?.(`[historia] ${m}`)
     return { hecho: false, motivo: m }
   } finally {

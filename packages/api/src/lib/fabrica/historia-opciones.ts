@@ -45,15 +45,17 @@ export function validarOpciones(r: any) {
 
 /** Escribe las opciones, ilustra cada miniatura y las sube. */
 export async function opcionesHistoria(g: any, subir: (nombre: string, b: Buffer) => Promise<string>, id: string, logger?: any) {
+  const N = g.ninos ? require("./historia-ninos") : null
   const guion = g.escenas.filter((e: any) => !e.cierre).map((e: any) => e.narracion).join("\n")
-  const lista = validarOpciones(await pedir(SISTEMA, ESQUEMA, `Título actual: ${g.titulo_seo}\n\nGuion:\n${guion}`, 8000))
+  const lista = validarOpciones(await pedir(N?.SISTEMA_OPCIONES_NINOS || SISTEMA, ESQUEMA, `Título actual: ${g.titulo_seo}\n\nGuion:\n${guion}`, 8000))
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-miniaturas-"))
   const vuelta = Date.now().toString(36)
   let costo = 0
   try {
     await enTandas(lista.length, async (k) => {
       try {
-        const b = await ilustrar(`${lista[k].imagen}. YouTube thumbnail composition: one large subject on the right side, simple darker background on the left, strong contrast`, IMG, () => { costo += USD_IMAGEN })
+        const que = `${lista[k].imagen}. YouTube thumbnail composition: one large subject on the right side, simple darker background on the left, strong contrast`
+        const b = await ilustrar(N ? N.conPersonaje(que) : que, IMG, () => { costo += USD_IMAGEN }, N?.ESTILO_NINOS)
         if (!b) return
         const img = path.join(dir, `f${k}.jpg`)
         fs.writeFileSync(img, b)
