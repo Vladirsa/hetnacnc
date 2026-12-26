@@ -6,7 +6,8 @@ import { MATERIALES, materialDe, muebleCompleto } from "./componentes"
 import { TABLEROS_INICIO } from "./tableros"
 import { piezasTendidas } from "./piezasTendidas"
 import { seVoltea } from "./caraArriba"
-import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "./hojasFabricar"
+import { avisosHojas, cuentaDeHojas, hojasParaFabricar, materialReferencia, textoHojas } from "./hojasFabricar"
+import { hojasDeCompra } from "./presupuestoMueble"
 import { bloquesDeVeta } from "@/lib/muebles/vetaContinua"
 import { estimadoDeParams } from "@/lib/cotizador/datos-3d"
 
@@ -116,5 +117,71 @@ describe("veta y canto al fabricar", () => {
     expect(bloquesDeVeta({ piezas: fila }, 8).length).toBe(1)
     expect(bloques.length).toBeGreaterThan(1)
     for (const b of bloques) expect(Math.max(...b.pos.map((q) => q.x)) + an).toBeLessThanOrEqual(util.ancho)
+  })
+})
+
+describe("cada tablero en su hoja de compra", () => {
+  const medidasDe = (contenido: string) => {
+    const d = leerDXF(contenido)
+    const xs = d.trazos.flatMap((t) => t.pts.map((p) => p[0])), ys = d.trazos.flatMap((t) => t.pts.map((p) => p[1]))
+    return { largo: Math.max(...xs) - Math.min(...xs), ancho: Math.max(...ys) - Math.min(...ys) }
+  }
+  test("sin decir la hoja, todos los tableros van en la de 1.22 × 2.44 (la melamina ya no se manda en 1.83)", () => {
+    const m = cocina()
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina" })
+    expect(hp.grupos.length).toBeGreaterThan(1)
+    for (const g of hp.grupos) expect([g.nombre, g.largo, g.ancho]).toEqual([g.nombre, 2440, 1220])
+    // lo mismo que pedir esa hoja para todo
+    const fija = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina", largo: 2440, ancho: 1220 })
+    expect(hp.grupos).toEqual(fija.grupos)
+    expect(hp.archivos).toEqual(fija.archivos)
+    expect(hp.estimado).toEqual(fija.estimado)
+    for (const a of hp.archivos) expect(medidasDe(a.contenido).ancho).toBeLessThanOrEqual(1220 + 1)
+  })
+  test("con la hoja de cada tablero, sus archivos salen de esa medida y los demás no cambian", () => {
+    const m = cocina()
+    const base = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina" })
+    const precios = { "hoja:melamina-blanca|16": "2440x1830" }
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina", hojaDe: hojasDeCompra(precios) })
+    const blanca = (h: typeof hp) => h.grupos.find((g) => g.nombre === "Melamina blanca 16 mm")!
+    expect([blanca(hp).largo, blanca(hp).ancho]).toEqual([2440, 1830])
+    expect(blanca(hp).hojas).toBeLessThan(blanca(base).hojas)
+    expect(hp.grupos.filter((g) => g.nombre !== "Melamina blanca 16 mm")).toEqual(base.grupos.filter((g) => g.nombre !== "Melamina blanca 16 mm"))
+    expect(textoHojas(hp)).toContain(`${blanca(hp).hojas} ${blanca(hp).hojas === 1 ? "hoja" : "hojas"} de Melamina blanca 16 mm (2440 × 1830)`)
+    // ninguna pieza se pierde ni se repite, y los números no se repiten entre tableros
+    expect(hp.lista.length).toBe(m.piezas.length)
+    expect(new Set(hp.lista.map((x) => x.n)).size).toBe(m.piezas.length)
+    for (const a of hp.archivos) {
+      const { largo, ancho } = medidasDe(a.contenido)
+      expect(largo).toBeLessThanOrEqual(2440 + 1)
+      expect(ancho).toBeLessThanOrEqual((a.nombre.includes("melamina-blanca-16-mm") ? 1830 : 1220) + 1)
+    }
+    // pedir una hoja para todo manda sobre la de cada tablero (así prueba otra medida el editor)
+    const todo = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina", hojaDe: hojasDeCompra(precios), largo: 2440, ancho: 1220 })
+    expect(todo.grupos).toEqual(base.grupos)
+  })
+  test("la cuenta de hojas es la de los archivos, con o sin números dibujados", () => {
+    const m = cocina()
+    for (const precios of [{}, { "hoja:melamina-blanca|16": "2750x1830", "hoja:hdf|3": "2440x1830" }])
+      for (const canto of [0, 1]) {
+        const o = { hojaDe: hojasDeCompra(precios), conVeta: (x: string) => materialDe(x).veta, canto }
+        const cuenta = cuentaDeHojas(m.piezas, o)
+        const hp = hojasParaFabricar(m.piezas, { proyecto: "c", numeros: true, ...o })
+        expect(cuenta.hojas).toBe(hp.hojas)
+        expect(cuenta.tableros.map((t) => [t.nombre, t.hojas, t.piezas, t.hoja.largo, t.hoja.ancho])).toEqual(hp.grupos.map((g) => [g.nombre, g.hojas, g.piezas, g.largo, g.ancho]))
+        expect(cuenta.noCaben).toEqual(hp.noCaben)
+        expect(hp.archivos.filter((a) => !a.nombre.includes("no-cabe")).length).toBe(cuenta.hojas)
+      }
+  })
+  test("el estimado de referencia no baja sólo por cambiar la medida de la hoja", () => {
+    // el precio de referencia es por hoja de 1.22 × 2.44: una hoja de 1.83 cuenta por hoja y media
+    const m = cocina()
+    const chica = hojasParaFabricar(m.piezas, { proyecto: "c", largo: 2440, ancho: 1220 })
+    const grande = hojasParaFabricar(m.piezas, { proyecto: "c", largo: 2440, ancho: 1830 })
+    expect(grande.hojas).toBeLessThan(chica.hojas)
+    expect(chica.estimado && grande.estimado).toBeTruthy()
+    // antes de este cambio, con la hoja grande el estimado bajaba alrededor de 30 %
+    expect(grande.estimado!.max).toBeGreaterThan(chica.estimado!.max * 0.9)
+    expect(grande.estimado!.max).toBeLessThan(chica.estimado!.max * 1.25)
   })
 })
