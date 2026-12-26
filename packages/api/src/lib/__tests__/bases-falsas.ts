@@ -146,6 +146,9 @@ export function knexFalso(tablas: Record<string, Fila[]> = {}) {
           })
         return q
       },
+      whereNot: (o: Fila) => (filtros.push((f) => !Object.entries(o).every(([k, v]) => f[k] === v)), q),
+      // SQL a mano: no se interpreta (cada prueba pone sólo las filas que tocan)
+      whereRaw: () => q,
       whereNull: (k: string) => (filtros.push((f) => f[k] == null), q),
       whereNotNull: (k: string) => (filtros.push((f) => f[k] != null), q),
       whereIn: (k: string, l: any[]) => (filtros.push((f) => l.includes(f[k])), q),
@@ -167,7 +170,11 @@ export function knexFalso(tablas: Record<string, Fila[]> = {}) {
   }
   const k: any = consulta
   k.fn = { now: () => AHORA }
-  k.raw = (t: string) => (/\+ 1$/.test(t) ? { sumaUno: true } : t)
+  k.raw = (t: string) => {
+    if (/\+ 1$/.test(t)) return { sumaUno: true }
+    const m = /^now\(\) - interval '(\d+) (minute|hour|day)s?'$/.exec(t)
+    return m ? new Date(Date.now() - Number(m[1]) * { minute: 60e3, hour: 3600e3, day: 864e5 }[m[2] as "day"]) : t
+  }
   k.schema = {
     hasTable: async (t: string) => existe.has(t),
     hasColumn: async () => true,
@@ -175,4 +182,38 @@ export function knexFalso(tablas: Record<string, Fila[]> = {}) {
     alterTable: async () => undefined,
   }
   return { knex: k, tablas }
+}
+
+// ── Internet ──────────────────────────────────────────────────────────────
+type Respuesta = { status?: number; body?: any }
+/**
+ * `fetch` de mentiras: Supabase va a la base falsa y lo demás a `otros`
+ * (host + ruta). Lo que nadie atiende truena: ninguna prueba sale a internet.
+ */
+export function internetFalso(supa: ReturnType<typeof supaFalsa>, otros: (metodo: string, url: URL, cuerpo: any) => Respuesta | undefined = () => undefined) {
+  process.env.COTIZADOR_SUPABASE_SERVICE_KEY = "prueba"
+  const contestar = (r: Respuesta) => {
+    const texto = r.body == null ? "" : JSON.stringify(r.body)
+    const status = r.status || 200
+    return { ok: status < 400, status, text: async () => texto, json: async () => JSON.parse(texto) } as any
+  }
+  global.fetch = (async (u: any, init: any = {}) => {
+    const url = new URL(String(u))
+    if (url.host.endsWith(".supabase.co")) {
+      try {
+        return contestar({ body: await supa.supa(url.pathname + url.search, init) })
+      } catch (e) {
+        return contestar({ status: 500, body: { message: (e as Error).message } })
+      }
+    }
+    let cuerpo = init.body
+    try {
+      cuerpo = init.body ? JSON.parse(init.body) : null
+    } catch {
+      /* formulario */
+    }
+    const r = otros(init.method || "GET", url, cuerpo)
+    if (!r) throw new Error(`sin simular: ${init.method || "GET"} ${url.host}${url.pathname}`)
+    return contestar(r)
+  }) as any
 }
