@@ -14,6 +14,7 @@ import { EN_FASE2_E } from "./en-fase2-e"
 import { EN_FASE3, REGLAS_FASE3 } from "./en-fase3"
 import { EN_FASE4_A } from "./en-fase4-a"
 import { EN_FASE4_B } from "./en-fase4-b"
+import { EN_ASISTENTE, REGLAS_ASISTENTE } from "./en-asistente"
 import { EN_FASE4_C } from "./en-fase4-c"
 import { EN_FASE4_D } from "./en-fase4-d"
 import { EN_FASE4_E } from "./en-fase4-e"
@@ -39,6 +40,7 @@ import { EN_DISENOS2D, REGLAS_DISENOS2D } from "./en-disenos2d"
 import { EN_DISENOS2D_AVISOS } from "./en-disenos2d-avisos"
 
 export const EN: Record<string, string> = {
+  ...EN_ASISTENTE,
   ...EN_MASCOTAS,
   ...EN_LENTES_COCINA,
   ...EN_DISENOS2D,
@@ -73,4 +75,4 @@ export const EN: Record<string, string> = {
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D]
+export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D, ...REGLAS_ASISTENTE]

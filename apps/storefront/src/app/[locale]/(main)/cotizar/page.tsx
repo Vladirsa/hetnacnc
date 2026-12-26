@@ -135,7 +135,7 @@ export default async function CotizarPage({
           </p>
           {/* Tarea 6 de la auditoría de mejoras: el plazo, visible antes del formulario */}
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#EEF7F0] px-3 py-1.5 text-[14px] font-semibold text-[#17633A]" data-testid="plazo-respuesta">
-            <TS>⏱ Primeras propuestas en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>días. Sin registro: sólo tu nombre, tu ciudad y tu correo.</TS>
+            <TS>⏱ Primeras propuestas en</TS> <TS>{PLAZO_PRIMERA_RESPUESTA}</TS><TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>días. Sin registro: sólo tu nombre, tu ciudad y tu correo.</TS>
           </p>
         </header>
 
