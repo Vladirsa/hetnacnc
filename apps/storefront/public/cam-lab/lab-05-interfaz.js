@@ -337,6 +337,7 @@ function initChrome(){
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
+  {const b=$('#simCalc');if(b)b.addEventListener('click',()=>compute());} // barra de simulación sin trayectoria
   // «Cancelar» en el letrero de cálculo: la estrategia se corta en su siguiente pausa (décimas de segundo)
   $('#busyCancel').addEventListener('click',()=>{if(!S.cancelable)return;S.cancelar=true;$('#busyText').textContent='Cancelando…';});
   $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
@@ -381,9 +382,26 @@ async function parseSTEP(buf,ext='step'){
   const out=[];for(const mesh of res.meshes){const p=mesh.attributes.position.array,ix=mesh.index.array;for(let i=0;i<ix.length;i++){out.push(p[ix[i]*3],p[ix[i]*3+1],p[ix[i]*3+2]);}}
   return new Float32Array(out);
 }
+/* Aviso de «no se pudo abrir»: sale donde está el usuario (junto a «Sube tu modelo 3D» y en un aviso emergente con el
+   motivo), y arriba de Verificación SIN borrar los avisos del trabajo que sigue en pantalla. Antes sólo decía «No se pudo
+   abrir el archivo» 2 segundos; el motivo quedaba en Verificación, que en celular está 2,700 px más abajo. */
+function avisoArchivo(nombre,causa){
+  const d=$('#dropErr');$$('#issues li.archivo').forEach(x=>x.remove());
+  if(!nombre){if(d){d.hidden=true;d.textContent='';}return;}
+  if(d){d.textContent=`No se pudo abrir «${nombre}». ${causa}`;d.hidden=false;}
+  const li=document.createElement('li'),b=document.createElement('b'),p=document.createElement('p');li.className='err archivo';b.textContent=`No se pudo abrir «${nombre}»`;p.textContent=causa;li.append(b,p);$('#issues').prepend(li);
+  toast(`No se pudo abrir «${nombre}». ${causa}`);
+}
+/* Un error del navegador («Invalid array length») no le dice nada a quien está frente a la máquina */
+function causaDeArchivo(e){
+  if(e&&e.name==='Error'&&e.message)return e.message; // los motivos que escribe el propio programa
+  if(e&&/^(NotFoundError|NotReadableError|SecurityError|AbortError)$/.test(e.name))return 'El navegador no pudo leer el archivo: quizá se movió, se borró o está abierto en otro programa. Vuelve a elegirlo.';
+  return 'El archivo se leyó, pero el programa no pudo prepararlo: puede ser demasiado grande o traer la malla dañada. Simplifícalo o expórtalo de nuevo desde tu programa de diseño.';}
 async function loadFile(file,pre){
   if(S.busy)return;const ext=file.name.split('.').pop().toLowerCase();
+  avisoArchivo(null);
   setBusy(`Leyendo ${file.name}…`,0.02);
+  let antes=null; // la pieza que estaba, por si la nueva falla ya a medio camino
   try{
     let pos;
     if(ext==='stl'){const buf=await file.arrayBuffer();let g;try{g=new THREE.STLLoader().parse(buf);}catch(e){throw new Error('El STL está dañado o incompleto. Expórtalo de nuevo desde tu programa de diseño.');}pos=new Float32Array((g.index?g.toNonIndexed():g).attributes.position.array);}
@@ -397,18 +415,32 @@ async function loadFile(file,pre){
     else if(['dxf','svg','dwg','ai','pdf'].includes(ext))throw new Error('Ese archivo es un dibujo plano, no una pieza 3D. Ábrelo en «Diseñar» y de ahí mándalo a maquinar.');
     else throw new Error('Formato no soportado. Usa STL, OBJ o STEP.');
     if(!pos||pos.length<9)throw new Error('El archivo no contiene triángulos.');
+    // antes de aceptarla: ¿es una pieza que se puede maquinar? (un punto, una figura sin espesor o coordenadas dañadas pasaban como «pieza lista»)
+    {const e0=pre&&Number(pre.escala),mal=revisaMalla(pos,pre&&(pre.giros||pre.escala)?(Number.isFinite(e0)&&e0>=0.001&&e0<=1000?e0:1):0);if(mal)throw new Error(mal);}
+    antes={rawPos:S.rawPos,rawFile:S.rawFile,sampleKey:S.sampleKey,partName:S.partName,rotSeq:S.rotSeq,scale:S.scale,scl:S.scl,units:S.units,nombre:$('#jobName').textContent,pScale:$('#p_scale').value,pUnits:$('#p_units').value};
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
     // orientación y tamaño elegidos al importar desde «Nuevo trabajo»: el modelo ya viene en mm
     const preOk=pre&&(pre.giros||pre.escala);if(preOk){S.rotSeq=Array.isArray(pre.giros)?pre.giros.filter(r=>r==='x'||r==='y'||r==='z').slice(0,12):[];const e=Number(pre.escala);if(Number.isFinite(e)&&e>=0.001&&e<=1000){S.scale=e;$('#p_scale').value=+e.toFixed(4);}}
     const sz=[0,1,2].map(c=>{let a=Infinity,b=-Infinity;for(let i=c;i<pos.length;i+=3){if(pos[i]<a)a=pos[i];if(pos[i]>b)b=pos[i];}return b-a;});
     if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
+    antes=null; // ya quedó la pieza nueva
     setBusy(null);montarNueva();
     // si la orientación ya se eligió en «Nuevo trabajo» se calcula de una vez; si no, primero se revisa cómo quedó montada
     if(pre){await compute();return;}
     markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';renderIssues([{sev:'info',title:'Pieza lista para montar',cause:'Revisa cómo quedó apoyada y su medida en la barra de abajo. Después pulsa Calcular trayectoria.',fix:''}]);
     montarAbrio();
-  }catch(e){console.error(e);setBusy(null);S.busy=false;renderIssues([{sev:'err',title:'No se pudo abrir el archivo',cause:e.message,fix:''}]);toast('No se pudo abrir el archivo');}
+  }catch(e){console.error(e);setBusy(null);S.busy=false;
+    if(antes){/* Falló después de empezar a cambiar la pieza: se regresa la anterior. Sin esto quedaba el nombre del archivo
+        nuevo con la trayectoria «lista» de la pieza anterior, y se podía descargar el programa equivocado. Se pide
+        calcular de nuevo: es lo único seguro después de un intento a medias. */
+      Object.assign(S,{rawPos:antes.rawPos,rawFile:antes.rawFile,sampleKey:antes.sampleKey,partName:antes.partName,rotSeq:antes.rotSeq,scale:antes.scale,scl:antes.scl,units:antes.units});
+      $('#jobName').textContent=antes.nombre;$('#p_scale').value=antes.pScale;$('#p_units').value=antes.pUnits;
+      S.moves=null;S.gcode=null;S.outs={};
+      try{S.busy=true;await preparePart();S.partDirty=false;buildPathObjects();}catch(e2){console.error(e2);}finally{setBusy(null);S.busy=false;}
+      markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';
+      renderIssues([{sev:'info',title:'Se quedó tu pieza anterior',cause:'El archivo nuevo no se pudo preparar. Pulsa Calcular trayectoria para seguir con la pieza que ya tenías.',fix:''}]);}
+    avisoArchivo(file.name,causaDeArchivo(e));}
 }
 async function loadSample(k){
   if(S.busy)return;const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;

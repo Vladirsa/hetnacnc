@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 </head>
-<body>
+<body class="sinruta">
 <title>Hetna CAM Lab</title>
 <script>/* tema compartido con los estudios del sitio (hetna-tema-estudio); hetna-cam-tema es el de antes */try{var t=localStorage.getItem('hetna-tema-estudio');if(t==='claro'||(!t&&localStorage.getItem('hetna-cam-tema')==='light'))document.documentElement.dataset.theme='light';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -444,6 +444,22 @@ body.soltando .soltar{display:flex}
 @media (max-width:560px){.simbar input[type=range]{margin:0 2px}}
 /* Con el dedo: el botón para ocultar las coordenadas medía 24 px */
 @media (max-width:860px){.drobtn{width:34px;height:34px;font-size:14px}}
+/* ---- El programa siempre dice qué pasó (auditoría de uso, fase 2) ---- */
+/* Avisos emergentes: apilados (antes se encimaban), se cierran al tocarlos */
+#toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:min(92vw,560px);pointer-events:none}
+#toasts .toast{position:static;transform:none;pointer-events:auto;cursor:pointer;max-width:100%;text-align:center;line-height:1.35}
+/* En escritorio van arriba de la barra de simulación: abajo tapaban la barra de recorrido justo al terminar de calcular */
+@media (min-width:861px){#toasts{bottom:92px}}
+/* Motivo de «no se pudo abrir», junto a la zona para subir el archivo */
+.droperr{margin:-6px 0 0;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--ink);font-size:13px;line-height:1.4}
+/* En celular «Calculando…» y «Cancelar» van sobre la pantalla, no sobre la vista 3D: al calcular desde un paso, la vista
+   queda fuera de la pantalla y no se veía ni el avance ni el botón de cancelar */
+@media (max-width:860px){.busy{position:fixed;z-index:35}}
+/* Sin trayectoria: la barra de simulación lo dice y ofrece calcular; no se muestran coordenadas ni leyenda de algo que no existe */
+.simvacia{display:none;flex:1;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2)}
+.simbar.vacia>:not(.simvacia){display:none!important}
+.simbar.vacia .simvacia{display:flex}
+body.sinruta .dro,body.sinruta .legend{display:none}
 /* Al final de cada paso: ir al anterior o al siguiente sin regresar hasta arriba */
 .pasonav{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;padding-top:14px;border-top:1px solid var(--edge)}
 .pasonav .btn{white-space:nowrap}.pasonav .primary{margin-left:auto}
@@ -486,6 +502,7 @@ body.soltando .soltar{display:flex}
           <b>Sube tu modelo 3D</b>
           <span class="hint">STL, OBJ, STEP o IGES · arrastra aquí o toca para elegir</span>
         </label>
+        <p class="droperr" id="dropErr" role="alert" hidden></p>
         <div class="group">
           <h2>Piezas de muestra</h2>
           <div class="chips" id="samples">
@@ -1044,7 +1061,7 @@ body.soltando .soltar{display:flex}
       </div>
     </div>
     <div class="soltar" aria-hidden="true"><b>Suelta tu archivo aquí</b><span>STL, OBJ, STEP o IGES</span></div>
-    <div class="simbar">
+    <div class="simbar vacia">
       <button class="ib" id="simReset" aria-label="Reiniciar simulación"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
       <button class="ib play" id="simPlay" aria-label="Reproducir"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2l10 6-10 6z"/></svg></button>
       <button class="ib" id="simEnd" aria-label="Ir al final"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
@@ -1053,6 +1070,7 @@ body.soltando .soltar{display:flex}
       <select id="simCal" aria-label="Calidad del material simulado" title="Qué tan fino se dibuja el material que va quedando. «Máxima» enseña las crestas entre pasadas; si tu equipo se pone lento, baja a «Rápida»."><option value="rapida">Rápida</option><option value="alta">Alta</option><option value="maxima">Máxima</option></select>
       <label class="goline" title="Escribe el número de línea donde se detuvo el programa y la simulación salta a ese punto">Línea<input id="simLine" inputmode="numeric" autocomplete="off" aria-label="Ir a la línea del programa"></label>
       <span class="time" id="simTime">0:00 / 0:00</span>
+      <div class="simvacia" id="simVacia"><span>Todavía no hay trayectoria que simular.</span><button type="button" class="btn sm primary" id="simCalc">Calcular trayectoria</button></div>
     </div>
     <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div><button type="button" class="btn" id="busyCancel" hidden>Cancelar</button></div></div>
   </main>
@@ -1070,10 +1088,10 @@ body.soltando .soltar{display:flex}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r12"></script>
+<script src="lab-01-motor.js?v=r13"></script>
 <script src="lab-02-estrategias.js?v=r28"></script>
-<script src="lab-04-escena.js?v=r31"></script>
-<script src="lab-05-interfaz.js?v=r32"></script>
+<script src="lab-04-escena.js?v=r32"></script>
+<script src="lab-05-interfaz.js?v=r33"></script>
 <script src="lab-08-montar.js?v=r1"></script>
 <script src="lab-06-bibliotecas.js?v=r19"></script>
 <script src="lab-07-proyectos.js?v=r6"></script>
