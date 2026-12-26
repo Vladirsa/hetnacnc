@@ -1286,6 +1286,8 @@ export const EN: Record<string, string> = {
  "{n} vectores diminutos (menos de 0.3 mm): seguramente son basura.": "{n} tiny vectors (under 0.3 mm): most likely junk.",
  "Al CAM": "To CAM",
  "Maquilar": "Outsource",
+ "Cotizar maquila": "Get it made (quote)",
+ "Mandar a maquilar: pide precio a un taller para que te lo fabrique": "Send it out: ask a shop for a price to make it for you",
  "Mover": "Move",
  "escribe y Enter": "type and press Enter",
  "distancia, X,Y o dist<ángulo": "distance, X,Y or dist<angle",
