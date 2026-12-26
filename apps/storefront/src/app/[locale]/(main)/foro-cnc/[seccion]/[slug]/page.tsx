@@ -9,6 +9,7 @@ import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { GuiaG96G97, SLUG_G96_G97 } from "@/components/hetna/foro/GuiaG96G97"
 import { AvisoSeguro } from "@/components/hetna/foro/AvisoSeguro"
 import { BotonesServicio } from "@/components/hetna/foro/Blog"
 import { CaptarTaller } from "@/components/hetna/foro/Feed"
@@ -309,6 +310,8 @@ export default async function ForoTema({ params, searchParams }: Props) {
                 <CompartirRedes className="basis-full" url={`${SITIO}/mx${urlTema(t)}`} titulo={t.titulo} />
               </div>
             </article>
+
+            {slug === SLUG_G96_G97 && <GuiaG96G97 />}
 
             <BotonesServicio ctas={ctas} />
 

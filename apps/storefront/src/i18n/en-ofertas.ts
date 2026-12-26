@@ -97,6 +97,7 @@ export const EN_OFERTAS: Record<string, string> = {
   "Total de los": "Total for the",
   "✓ Agregados al carrito": "✓ Added to cart",
   "Agregando…": "Adding…",
+  "Precios aproximados a tu medida:": "Approximate prices for your size:",
   "Envío gratis a todo México.": "Free shipping anywhere in Mexico.",
   "Envío a todo México:": "Shipping anywhere in Mexico:",
   "gratis desde": "free from",
