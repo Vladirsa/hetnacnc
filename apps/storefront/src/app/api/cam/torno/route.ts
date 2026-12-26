@@ -86,7 +86,7 @@ export async function POST(req: Request) {
       try {
         const din = (body as { dinamica?: unknown })?.dinamica
         if (tiempoReal && din && typeof din === "object") {
-          const tope = limpiarDinamica(din).va / 360, pedidas = Math.max(...Object.values(revisado.entrada.rpm ?? {}).filter((v): v is number => typeof v === "number" && v > 0), 0)
+          const tope = limpiarDinamica(din).va / 360, pedidas = Math.round(Math.max(...Object.values(generado.rpmPico ?? revisado.entrada.rpm ?? {}).filter((v): v is number => typeof v === "number" && v > 0), 0) * 10) / 10
           if (pedidas > tope * 1.02) datos.avisos.push(`Pides hasta ${pedidas} RPM de la pieza, pero tu eje giratorio da como máximo ${tope.toFixed(1)} RPM (${Math.round(tope * 360)} °/min en tu control). La máquina irá más lento de lo pedido y el trabajo tardará lo que dice el tiempo real. Baja las RPM de la pieza o revisa la velocidad del eje A en tu control.`)
         }
       } catch {}

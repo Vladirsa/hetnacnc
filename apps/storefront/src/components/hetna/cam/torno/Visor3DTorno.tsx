@@ -11,6 +11,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { longitudTotal, radioMaximo, radioTalladoEn, type Segmento, type Tallados } from "@/lib/torno/pieza"
 import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
+import { indicesRejilla, normalesRejilla } from "@/lib/torno/rejilla"
 
 type Props = {
   segmentos: Segmento[]
@@ -26,8 +27,9 @@ type Props = {
 function construirMalla(segmentos: Segmento[], tallados: Tallados, anchoFresa: number) {
   const largo = longitudTotal(segmentos)
   const conTallado = Boolean(tallados.estrias?.activo || tallados.espiral?.activo)
-  const nY = Math.min(600, Math.max(80, Math.round(largo / (conTallado ? 1 : 2))))
-  const nT = conTallado ? 180 : 72
+  // un punto cada milímetro a lo largo (cada medio con tallados) y cada 2.5° alrededor (1.5° con tallados)
+  const nY = Math.min(800, Math.max(160, Math.round(largo / (conTallado ? 0.5 : 1))))
+  const nT = conTallado ? 240 : 144
   const pos = new Float32Array((nY + 1) * (nT + 1) * 3)
   let i = 0
   for (let iy = 0; iy <= nY; iy++) {
@@ -42,35 +44,32 @@ function construirMalla(segmentos: Segmento[], tallados: Tallados, anchoFresa: n
       pos[i++] = r * Math.sin(rad)
     }
   }
-  const indices: number[] = []
-  for (let iy = 0; iy < nY; iy++) {
-    for (let it = 0; it < nT; it++) {
-      const a = iy * (nT + 1) + it
-      const b = a + nT + 1
-      indices.push(a, b, a + 1, b, b + 1, a + 1)
-    }
-  }
+  const nor = new Float32Array(pos.length)
+  normalesRejilla(pos, nor, nY, nT)
   const geo = new THREE.BufferGeometry()
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
+  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3))
+  geo.setIndex(new THREE.BufferAttribute(indicesRejilla(nY, nT), 1))
   return { geo, largo }
 }
 
 /* ---- Simulación del corte ----
    El bloque es una barra cuadrada que la fresa va redondeando: en cada posición a lo largo, el radio es el menor
    entre lo que ya cortó la fresa y la forma cuadrada del bloque. La malla se crea una vez y sólo se mueven sus puntos. */
-const SIM_NY = 240, SIM_NT = 64
+const SIM_NY = 720, SIM_NT = 120 // muestras del bloque simulado: a lo largo y alrededor (antes 240 y 64)
+const SIM_COS = new Float32Array(SIM_NT + 1), SIM_SEN = new Float32Array(SIM_NT + 1)
+for (let it = 0; it <= SIM_NT; it++) { SIM_COS[it] = Math.cos((2 * Math.PI * it) / SIM_NT); SIM_SEN[it] = Math.sin((2 * Math.PI * it) / SIM_NT) }
 function mallaSim() {
   const geo = new THREE.BufferGeometry()
-  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array((SIM_NY + 1) * (SIM_NT + 1) * 3), 3))
-  const indices: number[] = []
-  for (let iy = 0; iy < SIM_NY; iy++) for (let it = 0; it < SIM_NT; it++) { const a = iy * (SIM_NT + 1) + it, b = a + SIM_NT + 1; indices.push(a, b, a + 1, b, b + 1, a + 1) }
-  geo.setIndex(indices)
+  const n = (SIM_NY + 1) * (SIM_NT + 1) * 3
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n), 3))
+  geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(n), 3))
+  geo.setIndex(new THREE.BufferAttribute(indicesRejilla(SIM_NY, SIM_NT), 1))
   return geo
 }
 function ponerSim(geo: THREE.BufferGeometry, pista: PistaTorno, radios: Float32Array) {
   const pos = geo.getAttribute("position") as THREE.BufferAttribute
+  const nor = geo.getAttribute("normal") as THREE.BufferAttribute
   const arr = pos.array as Float32Array
   const medio = pista.bloque / 2
   let i = 0
@@ -78,15 +77,17 @@ function ponerSim(geo: THREE.BufferGeometry, pista: PistaTorno, radios: Float32A
     const x = pista.desde + ((pista.hasta - pista.desde) * iy) / SIM_NY - pista.largo / 2
     const corte = radios[iy]
     for (let it = 0; it <= SIM_NT; it++) {
-      const th = (2 * Math.PI * it) / SIM_NT
-      const r = Math.min(corte, medio / Math.max(Math.abs(Math.sin(th)), Math.abs(Math.cos(th))))
+      const c = SIM_COS[it], sn = SIM_SEN[it]
+      const r = Math.min(corte, medio / Math.max(Math.abs(sn), Math.abs(c)))
       arr[i++] = x
-      arr[i++] = r * Math.cos(th)
-      arr[i++] = r * Math.sin(th)
+      arr[i++] = r * c
+      arr[i++] = r * sn
     }
   }
+  // normales en una pasada (se rehacen en cada cuadro de la simulación: con computeVertexNormals la malla fina se trababa)
+  normalesRejilla(arr, nor.array as Float32Array, SIM_NY, SIM_NT)
   pos.needsUpdate = true
-  geo.computeVertexNormals()
+  nor.needsUpdate = true
 }
 
 // Tapas de los extremos (para que la pieza no se vea hueca)
