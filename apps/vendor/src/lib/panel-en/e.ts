@@ -232,6 +232,10 @@ export const PANEL_EN_E: Record<string, string> = {
   "Si el cliente te elige a partir del {0}, será {1}%.": "If the customer chooses you on or after {0}, it will be {1}%.",
   "HETNA no cobra comisión.": "HETNA charges no commission.",
   "Sin Mercado Pago conectado, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalo en la app para pedir anticipo y cobrar directo.": "Without Mercado Pago connected, the customer pays 100% to HETNA and we transfer it to you when delivery is confirmed. Connect it in the app to request a down payment and get paid directly.",
+  "Si ganas, el cliente paga el 100% a HETNA al elegirte y te lo transferimos al confirmar la entrega.":
+    "If you win, the customer pays 100% to HETNA when choosing you and we transfer it to you when delivery is confirmed.",
+  "El cliente paga el 100% a HETNA al elegirte y te transferimos el pago cuando confirme la entrega.":
+    "The customer pays 100% to HETNA when choosing you and we transfer the payment to you when they confirm delivery.",
   "Propuesta formal": "Formal proposal",
   "— los campos con * son obligatorios para que el cliente compare todas las propuestas con los mismos datos": "— fields marked * are required so the customer can compare all proposals on the same details",
   "Material y especificaciones *": "Material and specifications *",

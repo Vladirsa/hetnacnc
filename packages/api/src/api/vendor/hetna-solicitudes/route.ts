@@ -17,6 +17,7 @@ import { cupoLicitacion } from "../../../lib/licitacion-plan"
 import { NOMBRE_ETAPA, asegurarSeguimiento, etapaDe } from "../../../lib/seguimiento"
 import { asegurarPropuestaFormal, desgloseVigente } from "../../../lib/licitacion-propuesta"
 import { T_INVITADO, asegurarPrivacidad, modalidadDe, relacionesTaller, tallerPuedeVer, trabajoParaTaller } from "../../../lib/licitacion-privacidad"
+import { cobraSiempreHetna } from "../../../lib/fase4"
 import { asegurarCobro, cuentaTaller, pctComision, planComision } from "../../../lib/licitacion-cobro"
 import { paypalSeOfrece } from "../../../lib/paypal-api"
 import { asegurarExtra, preguntasDe, rangoGanador } from "../../../lib/licitacion-extra"
@@ -230,6 +231,9 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   // Se fija cuando el cliente lo elige (prepararCobro); sin datos del taller, null.
   const comision = seller ? (pctComision(plan) > 0 ? comisionDelTaller(seller as any) : { pct: 0, promo: false, hasta: null, despues: 0 }) : null
   const cobro_taller = {
+    // Con la Fase 4 encendida cobra HETNA aunque tenga su cuenta conectada: el
+    // formulario no ofrece anticipo ni dice "te pagan directo" (lib/fase4.ts).
+    siempre_hetna: cobraSiempreHetna(),
     mercadopago: Boolean(cuenta?.mp),
     paypal: Boolean(cuenta?.paypal) && paypalSeOfrece(),
     comision_pct: comision?.pct ?? null,

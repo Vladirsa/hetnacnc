@@ -23,6 +23,11 @@ const PAGOS_DIRECTOS: [string, string, number][] = [
 export const opcionesPago = (directo: boolean): [string, string, number][] =>
   directo ? PAGOS_DIRECTOS : [["Pago protegido por HETNA", PAGO_POR_HETNA, 100]]
 
+/** Cuando HETNA cobra siempre: una opción que pedía anticipo ya no aplica; lo escrito a mano se respeta. */
+export function condicionesSiCobraHetna(condiciones: string): string {
+  return PAGOS_DIRECTOS.some(([, texto, pct]) => texto === condiciones && pct < 100) ? PAGO_POR_HETNA : condiciones
+}
+
 /** Al cambiar el anticipo: si las condiciones eran una de las opciones, se cambian con él; lo escrito a mano se respeta. */
 export function condicionesConAnticipo(condiciones: string, anticipo: number): string {
   if (!PAGOS_DIRECTOS.some(([, texto]) => texto === condiciones)) return condiciones
