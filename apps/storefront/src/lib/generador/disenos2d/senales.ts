@@ -3,7 +3,7 @@ import { visible } from "../letreros"
 import { caja, circulo, desplazarC, engrosar, rect, restarC, unirC } from "../poligonos"
 import { aire, barrenos, camposQR, contenidoQR, enPared, filete, firme, type Forma, opBarrenos, opForma, placa, qrEn, rieles } from "./comunes"
 import { type Figura, figura } from "./figuras"
-import { type Ctx, type Diseno2D, MOLDE, type P, type Pieza2D, type Zona, conPie, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
+import { type Diseno2D, MOLDE, type P, type Pieza2D, type Zona, conPie, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
 import { deFrente } from "./solido"
 
 

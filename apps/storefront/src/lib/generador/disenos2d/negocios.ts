@@ -1,7 +1,7 @@
 // Diseños 2D › Negocios y mostrador. Puros (sin DOM), en mm.
 import { siluetaPlaca, type FormaPlaca } from "../marcalugares"
-import { caja, circulo, engrosar, rect, restarC, unirC, unirTexto } from "../poligonos"
-import { type CampoIni, type Ctx, type Diseno2D, CURSIVA, DOS_LETRAS, MOLDE, type P, type Pieza2D, alReves, aliviar, cajon, conPie, encoger, espigas, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
+import { caja, circulo, engrosar, rect, restarC, unirC } from "../poligonos"
+import { type Ctx, type Diseno2D, CURSIVA, DOS_LETRAS, MOLDE, type P, type Pieza2D, alReves, aliviar, cajon, conPie, encoger, espigas, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
 import { camposQR, contenidoQR, qrEn, rieles } from "./comunes"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
@@ -55,7 +55,7 @@ const portaMenu: Diseno2D = {
     const u = restarC(p.sil, [rect(-w / 2 - aire, yH, w / 2 + aire, H + 5)]), yA = p.capa(1).o[1]
     return {
       piezas: [
-        { ...marco, copias: 2, en: [p.capa(0), alReves(p.capa(1), c.e)], tono: "frente" },
+        { ...marco, copias: 2, en: [p.capa(0), alReves(p.capa(1))], tono: "frente" },
         { nombre: "Separador", corte: u, en: [p.capa(1)], tono: "fondo" },
         p.base,
       ],

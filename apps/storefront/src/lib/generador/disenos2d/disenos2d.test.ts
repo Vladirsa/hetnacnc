@@ -13,7 +13,9 @@ import { CALIBRES_ACERO, type ProcesoCorte, REGLAS_PROCESO } from "../procesoCor
 import { cargarFicha } from "./cargar"
 import { DISENOS_2D, FAMILIAS } from "./catalogo"
 import { cruz } from "./solido"
-import { SUELTOS } from "./sueltos"
+
+/** Diseños cuyas piezas no se tocan entre sí en la vista (juegos, letreros sueltos, sellos). */
+const SUELTOS = new Set(["sello", "abierto-cerrado", "letrero-colgante", "domino", "memorama", "ajedrez-damas", "plano-mesas", "caja-recuerdo", "sobre-etiqueta", "porta-llaves", "biombo", "cuadro-capas"])
 
 const b = readFileSync(process.env.FUENTE_TTF!)
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -112,7 +114,7 @@ test("catálogo: ids únicos, familias que existen y textos", () => {
 })
 
 for (const d of lista) test(d.id, async () => {
-  const ficha = await cargarFicha(d.id)
+  const ficha = await cargarFicha(d)
   let topes = 0, corridas = 0
   const malos: string[] = []
   for (const p of d.maquinas) {

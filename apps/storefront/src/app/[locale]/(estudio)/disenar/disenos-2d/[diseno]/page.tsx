@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { TarjetaDiseno2D } from "@/components/hetna/disenar/CatalogoDisenos2D"
+import { TarjetaDiseno2D } from "@/components/hetna/disenar/TarjetaDiseno2D"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
 import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
@@ -51,7 +51,7 @@ export default async function PaginaDiseno2D({ params }: Props) {
   const { diseno, locale } = await params
   const d = disenoPorId(diseno)
   if (!d) notFound()
-  const [cliente, ficha] = await Promise.all([retrieveCustomer().catch(() => null), cargarFicha(d.id)])
+  const [cliente, ficha] = await Promise.all([retrieveCustomer().catch(() => null), cargarFicha(d)])
   const familia = FAMILIAS.find((f) => f.id === d.familia)!
   const parecidos = DISENOS_2D.filter((o) => o.familia === d.familia && o.id !== d.id).slice(0, 10)
   return (
@@ -61,7 +61,7 @@ export default async function PaginaDiseno2D({ params }: Props) {
       <CorreoTrasDescarga herramienta="disenos-2d" />
       {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/disenos-2d/${d.id}`} />}
       <h1 className="sr-only"><TS>{d.nombre}</TS></h1>
-      <div className="tema-estudio flex-1"><GeneradorDiseno2D id={d.id} /></div>
+      <div className="tema-estudio flex-1"><GeneradorDiseno2D meta={d} /></div>
       <section aria-labelledby="acerca-diseno" className="border-t border-[#2B3648] bg-[#0D1015] px-4 py-6 text-[#C9CED6] lg:px-8">
         <div className="mx-auto max-w-[1080px]">
           <h2 id="acerca-diseno" className="m-0 text-[16px] font-semibold text-white"><TS>{d.nombre}</TS></h2>

@@ -18,12 +18,8 @@ export const acostada = (x = 0, y = 0, z = 0): Lugar => ({ o: [x, y, z], u: [1, 
 export const deFrente = (x = 0, y = 0, z = 0): Lugar => ({ o: [x, y, z], u: [1, 0, 0], v: [0, 0, 1] })
 /** De pie y de costado: su x corre hacia atrás (+Y) y el grueso hacia la derecha (+X). */
 export const deLado = (x = 0, y = 0, z = 0): Lugar => ({ o: [x, y, z], u: [0, 1, 0], v: [0, 0, 1] })
-/** De frente, recargada hacia atrás `a` radianes. */
-export const recargada = (x: number, y: number, z: number, a: number): Lugar => ({ o: [x, y, z], u: [1, 0, 0], v: [0, Math.sin(a), Math.cos(a)] })
-/** De pie, girada `a` radianes alrededor del eje vertical (0 = de frente). */
-export const girada = (x: number, y: number, z: number, a: number): Lugar => ({ o: [x, y, z], u: [Math.cos(a), Math.sin(a), 0], v: [0, 0, 1] })
 
-export const poner = (tris: number[], l: Lugar): number[] => {
+const poner = (tris: number[], l: Lugar): number[] => {
   const w = cruz(l.u, l.v), out = new Array<number>(tris.length)
   for (let i = 0; i < tris.length; i += 3) for (let k = 0; k < 3; k++) out[i + k] = l.o[k] + tris[i] * l.u[k] + tris[i + 1] * l.v[k] + tris[i + 2] * w[k]
   return out

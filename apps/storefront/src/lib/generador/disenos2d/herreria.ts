@@ -2,14 +2,13 @@
 // aquí sale el corte, no el cálculo.
 import type { P } from "../geo2d"
 import { area, bez, caja, circulo, desplazarC, engrosar, exteriores, rect, restarC, unirC, unirFiguras } from "../poligonos"
-import { camposPatron, despejar, firme, huecosDe, sinRendijas } from "./comunes"
+import { cabeEnHoja, camposPatron, despejar, firme, huecosDe } from "./comunes"
 import { type Figura, figura, opcionesFigura, parada } from "./figuras"
-import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, noSale, num, op, r1, ranurasX, redondear, sec, sw, txt } from "./kit"
+import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, noSale, num, op, r1, ranurasX, redondear, sec, sw, txt, sinRendijas } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
 const PLACA_METAL = { proceso: "plasma" as const, calibre: "12" }
 const aro = (cx: number, cy: number, R: number, g: number): P[][] => restarC([circulo(cx, cy, R, 120)], [circulo(cx, cy, R - g, 120)])
-const grande = (c: Ctx, W: number, H: number) => { if (Math.min(W, H) > 1220 || Math.max(W, H) > 2440) c.avisa("No cabe en una hoja de 1220 × 2440 mm: pide hoja más grande o hazlo en dos partes.") }
 
 // ───────────────────────── Panel para portón ─────────────────────────
 const FIGS_PANEL: Figura[] = ["caballo", "toro", "gallo", "venado", "perro", "flor", "sol", "agave", "cactus", "estrella"]
@@ -34,7 +33,7 @@ const panel: Diseno2D = {
     }
     if (!huecos.length) noSale("No cabe ni un dibujo del patrón: hazlo más chico.")
     if (c.s("fijar") === "4") { const k = Math.max(2, Math.round((H - M) / 600) + 1); if (M < d + 2 * c.m.minimo) noSale("La orilla es muy angosta para ese barreno."); for (const x of [M / 2, W - M / 2]) for (let i = 0; i < k; i++) huecos.push(circulo(x, M / 2 + (i * (H - M)) / (k - 1), d / 2, 40)) }
-    grande(c, W, H)
+    cabeEnHoja(c, W, H)
     const abierto = huecos.reduce((s, p) => s + Math.abs(area(p)), 0), p = c.marca("Panel", restarC([rect(0, 0, W, H)], huecos), adorno)
     return { piezas: [p], avisos: ["La lámina delgada se tuerce con el calor: corta salteado y suelda por puntos a un marco de PTR."], datos: [["Huecos", String(huecos.length)], ["Deja pasar", `${Math.round((100 * abierto) / (W * H))}% de luz y aire`]] }
   },
@@ -73,7 +72,7 @@ const proteccion: Diseno2D = {
     const oreja = (px: number, py: number, s: number): P[][] => unirFiguras([circulo(px + s * R, py, R), rect(Math.min(px - s * 3, px + s * R), py - R, Math.max(px - s * 3, px + s * R), py + R)])
     const m = Math.max(1, Math.ceil(H / 900)), ys = Array.from({ length: m + 1 }, (_, i) => R + 30 + (i * (H - 2 * R - 60)) / m), d = Math.min(10.5, 2 * R - 3 * c.m.minimo)
     const corte = fuera ? restarC(unirC([...limpia, ...ys.flatMap((y) => [...oreja(0, y, -1), ...oreja(W, y, 1)])]), ys.flatMap((y) => [circulo(-R, y, d / 2, 40), circulo(W + R, y, d / 2, 40)])) : limpia
-    grande(c, W + (fuera ? 4 * R : 0), H)
+    cabeEnHoja(c, W + (fuera ? 4 * R : 0), H)
     return {
       piezas: [{ nombre: "Protección", corte }],
       avisos: ["Una recámara necesita por dónde salir en un incendio: deja al menos una ventana con protección que se abra desde adentro.", ...(fuera ? ["Fíjala con taquete expansivo de 3/8 y suelda la tuerca para que no la quiten."] : [])],
@@ -139,7 +138,7 @@ const rancho: Diseno2D = {
     const orejas = ox.flatMap((x) => { const y = arribaEn(x), r = Math.max(22, d * 1.6); return [circulo(x, y + r * 0.9, r), rect(x - r, y - r, x + r, y + r * 0.9)] }), hoyos = ox.map((x) => circulo(x, arribaEn(x) + Math.max(22, d * 1.6) * 0.9, d / 2, 40))
     const sil = restarC(unirFiguras([...cuerpo, ...orejas]), hoyos)
     const p = c.marca("Letrero", sil, [c.t(c.s("nombre"), { x0: xi + m * 0.4, x1: xd - m * 0.4, y0, y1: y0 + hT }), hA ? c.opcional("El texto de abajo", c.t(c.s("abajo"), { x0: xi + m, x1: xd - m, y0: m, y1: m + hA })) : [], fig(izq, -cx), volteada(fig(der, cx), cx)])
-    grande(c, W, H)
+    cabeEnHoja(c, W, H)
     const E = c.n("entrada"), Z = c.n("libre"), T = 102, zT = Z + H + 120
     return {
       piezas: [{ ...p, en: [deFrente(0, T / 2 + c.e / 2, Z)], tono: "frente" }],

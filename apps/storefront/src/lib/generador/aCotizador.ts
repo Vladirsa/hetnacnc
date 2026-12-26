@@ -3,8 +3,11 @@
 // navegador (sessionStorage o IndexedDB); nada se sube hasta que el cliente envía.
 
 import { avisarUso } from "./uso"
+import { slugArchivo } from "./slugArchivo"
 import type { PartesProyecto } from "@/lib/cotizador/partes-proyecto"
 import { trackHerramienta } from "@/lib/analytics/events"
+
+export { slugArchivo }
 
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
 const MAXIMO = 3.5 * 1024 * 1024 // sessionStorage aguanta ~5 MB
@@ -36,10 +39,6 @@ export type ContextoCotizacion = {
 export type PaqueteCotizacion = ContextoCotizacion & { proyecto: string; origen: string; piezas: PiezaPaquete[] }
 
 /** Material de láser CO2 del cotizador según el espesor de MDF (mm). */
-/** "Sofía Pérez" → "sofia-perez" (sin acentos ni símbolos, hasta 40 letras); vacío → `respaldo`. */
-export const slugArchivo = (texto: string, respaldo = "archivo") =>
-  (texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || respaldo).slice(0, 40)
-
 /**
  * Nombres limpios y únicos ("Ana", "Ana" → "ana", "ana-2"). Un sufijo nunca pisa a quien ya se
  * llama así ("Ana", "Ana", "Ana 2" → "ana", "ana-2", "ana-2-2").

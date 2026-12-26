@@ -1,9 +1,9 @@
 // Diseños 2D › Jardín y campo. Puros (sin DOM), en mm.
 import type { P } from "../geo2d"
 import { area, bez, caja, circulo, desplazarC, engrosar, rect, restarC, unirC, unirFiguras } from "../poligonos"
-import { camposPatron, casita, entera, firme, fotoEn, huecosDe, placa, sinRendijas } from "./comunes"
+import { camposPatron, casita, entera, firme, fotoEn, huecosDe, placa } from "./comunes"
 import { type Figura, figura, opcionesFigura } from "./figuras"
-import { type Diseno2D, MOLDE, type Pieza2D, cajon, img, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
+import { type Diseno2D, MOLDE, type Pieza2D, cajon, img, lis, noSale, num, op, r1, redondear, sec, sw, txt, sinRendijas } from "./kit"
 import { deFrente } from "./solido"
 
 /** Estaca con punta: baja de `y` hasta −L. */

@@ -1,7 +1,7 @@
 // Diseños 2D › Taller y plantillas. Puros (sin DOM), en mm.
 import type { P } from "../geo2d"
 import { area, circulo, moverC, rect, restarC, unirFiguras } from "../poligonos"
-import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, lis, noSale, num, op, r1, ranurasX, redondear, sec, sw, tabla, txt } from "./kit"
+import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, noSale, num, op, r1, ranurasX, redondear, sec, sw, tabla, txt } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
 /** Las medidas de una lista escrita a mano: «3, 4.5, 1/4"» → mm. */

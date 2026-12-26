@@ -35,7 +35,7 @@ import { getRegion } from "@/lib/data/regions"
 import { PRODUCT_LIMIT } from "@/const"
 import { estadoMx } from "@/lib/hetna/directorio"
 import { listarTalleres, nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
-import { puntaje, relevantes, terminos } from "@/lib/hetna/busqueda"
+import { puntaje, relevantes, terminos } from "@/lib/hetna/busqueda-texto"
 import { tipoProducto } from "@/lib/hetna/tipo-producto"
 import { cumpleLicencia, filtrarYOrdenar, leerFiltros, ordenValido, precioMinimo } from "@/lib/helpers/filtrar-listado"
 

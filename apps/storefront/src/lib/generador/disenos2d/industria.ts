@@ -4,6 +4,7 @@ import { descuentoDoblez } from "../casa"
 import { barrenoConCunero } from "../engranes"
 import type { P } from "../geo2d"
 import { area, caja, circulo, desplazarC, rect, restarC, unirFiguras } from "../poligonos"
+import { cabeEnHoja } from "./comunes"
 import { type Ajena, type Ctx, type Diseno2D, type Lugar, MOLDE, type Pieza2D, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
 
@@ -11,7 +12,6 @@ const LAMINA = { proceso: "fibra" as const, calibre: "18" }
 /** Lo que se le quita al desarrollo en cada doblez de 90°. */
 const descuento = (T: number) => descuentoDoblez(T, 0, 100)
 const AVISO_DOBLEZ = "El descuento del doblez es para radio igual al grueso (K = 0.42). Dobla primero un retazo y ajusta: cada dobladora da diferente."
-const hoja = (c: Ctx, W: number, H: number) => { if (Math.min(W, H) > 1220 || Math.max(W, H) > 2440) c.avisa("No cabe en una hoja de 1220 × 2440 mm: hazlo más chico o en dos partes.") }
 /** Los que entran en `L` separados unos `paso`, repartidos por igual. */
 const reparte = (L: number, paso: number): number[] => { const n = Math.max(1, Math.round(L / paso)); return Array.from({ length: n }, (_, i) => ((i + 0.5) * L) / n) }
 
@@ -110,7 +110,7 @@ const gabinete: Diseno2D = {
       piezas.push({ ...p, doblez: t.doblez })
       caja3.push(...t.vista(H - v + 60, true))
     }
-    hoja(c, q.a + 2 * (q.h + q.l), q.b + 2 * (q.h + q.l))
+    cabeEnHoja(c, q.a + 2 * (q.h + q.l), q.b + 2 * (q.h + q.l))
     return { piezas, ajenas: caja3, avisos: [AVISO_DOBLEZ, "Primero dobla las cejas y luego las paredes. Las esquinas se cierran con soldadura; los círculos evitan que se rasguen."], datos: [["Desarrollo de la caja", `${r1(q.a + 2 * (q.h + q.l))} × ${r1(q.b + 2 * (q.h + q.l))} mm`], ["Descuento por doblez", `${r1(q.bd)} mm`]] }
   },
 }
@@ -129,7 +129,7 @@ const perfiles: Diseno2D = {
     if (que === "charola") {
       if (Math.min(L, A) < 2 * T + 20) noSale("La charola es muy angosta.")
       const q = charola(c, L, A, H, 0)
-      hoja(c, L + 2 * H, A + 2 * H)
+      cabeEnHoja(c, L + 2 * H, A + 2 * H)
       return { piezas: [{ nombre: "Charola", corte: q.corte, doblez: q.doblez, copias: n }], ajenas: q.vista(0), avisos: [AVISO_DOBLEZ, "Las esquinas se cierran con soldadura."], datos: [["Desarrollo", `${r1(q.a + 2 * q.h)} × ${r1(q.b + 2 * q.h)} mm`], ["Descuento por doblez", `${r1(bd)} mm`]] }
     }
     // caras por fuera, en orden, y su desarrollo
@@ -145,7 +145,7 @@ const perfiles: Diseno2D = {
       if (c.n("paso") < d + 2 * c.m.minimo) noSale("Los barrenos se enciman: sepáralos más.")
       for (const i of cual) { const cy = que === "canal" ? (y[i] + y[i + 1]) / 2 : i === 0 ? caras[0] * 0.45 : total - caras[i] * 0.45; if (Math.min(caras[i], A) < d + 2 * T + 2 * c.m.minimo) noSale("El barreno no cabe en esa cara: hazlo más chico."); for (const x of reparte(L, c.n("paso"))) hoyos.push(circulo(x, cy, d / 2, 40)) }
     }
-    hoja(c, L, total)
+    cabeEnHoja(c, L, total)
     // el corte transversal, extruido a lo largo
     const perfil: P[][] = que === "canal" ? [rect(0, 0, A, T), rect(0, 0, T, H), rect(A - T, 0, A, H)] : que === "angulo" ? [rect(0, 0, A, T), rect(0, 0, T, H)] : que === "zeta" ? [rect(0, 0, T, H), rect(0, 0, A, T), rect(A - T, T - H, A, T)] : [rect(0, 0, w, T), rect(w - T, 0, w, H), rect(w - T, H - T, w + A - T, H), rect(w + A - 2 * T, 0, w + A - T, H), rect(w + A - 2 * T, 0, 2 * w + A - 2 * T, T)]
     return {
@@ -176,7 +176,7 @@ const codo: Diseno2D = {
       return { nombre, corte: unirFiguras([cuerpo, ...pest]), lineas: c.m.calado ? [] : marcas, doblez: tr ? [[[W, b0], [W, h0]]] : [], copias }
     }
     const medio = pieza("Punta", [[0, -rec], [W, -rec]], 2), gajo = pieza("Gajo", curva.map(([x, y]) => [x, -y] as P), n - 2)
-    hoja(c, W + tr, 2 * alto(N / 2))
+    cabeEnHoja(c, W + tr, 2 * alto(N / 2))
     // en la vista el codo va en rebanadas delgadas
     const k = 36, paso = (2 * (R + r) * Math.tan(ang / k / 2)) * 1.02, aro = restarC([circulo(0, 0, r + T / 2, 40)], [circulo(0, 0, Math.max(1, r - T / 2), 40)])
     const reb: Lugar[] = Array.from({ length: k }, (_, i) => { const a = ((i + 0.5) * ang) / k, s = Math.sin(a), q = Math.cos(a); return { o: [R - R * q - (s * paso) / 2, 0, R * s - (q * paso) / 2], u: [q, 0, -s], v: [0, 1, 0] } as Lugar })
@@ -213,7 +213,7 @@ const reduccion: Diseno2D = {
     const fr = cara("Frente", A, a, x, y), at = cara("Atrás", A, a, x, B - b - y), iz = cara("Lado izquierdo", B, b, y, x), de = cara("Lado derecho", B, b, y, A - a - x)
     const puesta = (s: number, l0: number, l1: number, dx: number, en: Lugar): Ajena => ({ corte: [[[0, 0], [l0, 0], [dx + l1, s], [dx, s]]], grueso: T, en: [en], tono: "metal" })
     const v = (sx: number, sy: number, s: number): [number, number, number] => [sx / s, sy / s, H / s]
-    hoja(c, Math.max(A, B), Math.max(fr.s, iz.s) + 2 * L)
+    cabeEnHoja(c, Math.max(A, B), Math.max(fr.s, iz.s) + 2 * L)
     return {
       piezas: [fr.p, at.p, iz.p, de.p],
       ajenas: [puesta(fr.s, A, a, x, { o: [0, 0, 0], u: [1, 0, 0], v: v(0, y, fr.s) }), puesta(at.s, A, a, x, { o: [0, B, 0], u: [1, 0, 0], v: v(0, -(B - b - y), at.s) }), puesta(iz.s, B, b, y, { o: [0, 0, 0], u: [0, 1, 0], v: v(x, 0, iz.s) }), puesta(de.s, B, b, y, { o: [A, 0, 0], u: [0, 1, 0], v: v(-(A - a - x), 0, de.s) })],
@@ -357,7 +357,7 @@ const guarda: Diseno2D = {
     if (!hayT && c.s("texto")) c.avisa("Entre las poleas no hay lugar para el texto: ponlo con un letrero aparte.")
     const frente = c.marca("Frente", restarC(sil, ran), [hayT ? c.opcional("El texto", c.t(c.s("texto"), { x0: xT0, x1: xT1, y0: -zT, y1: zT })) : []])
     const largo = sil[0].reduce((s, p, i, q) => { const w = q[(i + 1) % q.length]; return s + Math.hypot(w[0] - p[0], w[1] - p[1]) }, 0), partes = Math.ceil((largo + 20) / 2440), tira = largo / partes + (partes > 1 ? 0 : 20)
-    hoja(c, k.x1 - k.x0 + 4 * oreja, k.y1 - k.y0 + 4 * oreja)
+    cabeEnHoja(c, k.x1 - k.x0 + 4 * oreja, k.y1 - k.y0 + 4 * oreja)
     return {
       piezas: [{ ...frente, en: [deFrente(0, -F + T, 0)], tono: "metal" }, { nombre: "Respaldo", corte: unido ? resp : restarC(unirFiguras([...sil, ...orejas]), [...hoyos, boca(0, f1, r0)[0], boca(C, f2, r9)[0]]), en: [deFrente(0, 0, 0)], tono: "metal" }, { nombre: "Costado", corte: [rect(0, 0, tira, F - 2 * T)], copias: partes }],
       ajenas: [{ corte: restarC(sil, desplazarC(sil, -T)), grueso: F - 2 * T, en: [deFrente(0, -T, 0)], tono: "metal" }],

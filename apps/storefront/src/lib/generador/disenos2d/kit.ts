@@ -11,6 +11,7 @@ import type { Fuente } from "../letreros"
 import { calar, conHueso, marcar, redondear } from "../marcalugares"
 import { renglones } from "../mesa"
 import { area, caja, desplazarC, exteriores, moverC, rect, restarC, unirC, unirTexto } from "../poligonos"
+import { slugArchivo } from "../slugArchivo"
 import type { MetaDiseno } from "./catalogo"
 import { type Lugar, type Solido, type Tono, acostada, deFrente, deLado } from "./solido"
 
@@ -136,7 +137,7 @@ function contexto(v: Valores, m: Maquina, f: Fuente, f2: Fuente, figura: FiguraI
     marca: (nombre, sil, textos, adorno = []) => {
       const r = marcar(nombre, sil, textos, adorno, m, perdidos)
       // las rendijas donde no entra el corte se quedan llenas
-      const llena = (q: P[][]) => q.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -Math.max(0.1, m.fresa / 2)).length > 0)
+      const llena = (q: P[][]) => sinRendijas(q, Math.max(0.1, m.fresa / 2))
       return m.calado ? { ...r, corte: llena(amarrar(llena(r.corte), m.minimo)) } : r
     },
     d: (x) => Math.max(x, m.minimo, m.fresa * 1.02),
@@ -160,10 +161,12 @@ function amarrar(corte: P[][], minimo: number): P[][] {
     return h ? [rect(x - w / 2, h.y0 - 0.5, x + w / 2, y)] : []
   })])
 }
+/** Quita los huecos donde no entra el corte. */
+export const sinRendijas = (q: P[][], r: number): P[][] => q.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -r).length > 0)
 /** Mete el contorno `d` mm hacia adentro. */
 export const encoger = (p: P[][], d: number): P[][] => desplazarC(p, -d)
 /** El mismo lugar visto por atrás: para la segunda cara de una pieza de ancho `W` centrada en x = 0. */
-export const alReves = (l: Lugar, grueso: number): Lugar => ({ o: [l.o[0], l.o[1] + 0 * grueso, l.o[2]], u: [-l.u[0], -l.u[1], -l.u[2]], v: l.v })
+export const alReves = (l: Lugar): Lugar => ({ o: l.o, u: [-l.u[0], -l.u[1], -l.u[2]], v: l.v })
 
 // ───────────────────────── Uniones ─────────────────────────
 export type Tramo = [number, number]
@@ -258,8 +261,6 @@ function acomodo(piezas: Pieza2D[], sep: number): { listas: Marca[]; trazos: Tra
   return { listas, trazos, ancho, alto: y - sep }
 }
 
-const corto = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)
-
 /** La ficha que dibuja la pantalla, a partir del catálogo y de su motor. */
 export function fichaDe(meta: MetaDiseno, d: Diseno2D): Ficha {
   const campos = d.secciones.flatMap((s) => s.campos.map((c) => ({ c, s })))
@@ -268,7 +269,7 @@ export function fichaDe(meta: MetaDiseno, d: Diseno2D): Ficha {
     titulo: meta.nombre, subtitulo: meta.texto, icono: d.icono, maquina: () => meta.maquinas, inicioMaquina: d.inicioMaquina,
     inicio: Object.fromEntries(campos.map(({ c }) => [c.clave, c.ini])),
     secciones: d.secciones as Seccion[], caladoOpcional: d.caladoOpcional, letras: d.letras ?? [], plana: d.plana,
-    etiquetaVista: meta.nombre, archivo: () => corto(meta.nombre), pieza: meta.nombre,
+    etiquetaVista: meta.nombre, archivo: () => slugArchivo(meta.nombre), pieza: meta.nombre,
     hacer: (v, m, f, f2, figura = null): ResultadoFicha => {
       if (!(m.espesor >= g0 && m.espesor <= g1)) return fallo(`El grueso del material va de ${g0} a ${g1} mm.`)
       for (const { c, s } of campos) {

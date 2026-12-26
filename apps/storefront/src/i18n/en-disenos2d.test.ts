@@ -19,7 +19,7 @@ const falta = (x: string[]) => [...new Set(x)].filter((y) => y.trim() && !igual(
 test("diseños 2D: catálogo, opciones y páginas en inglés", async () => {
   const x = FAMILIAS.flatMap((f) => [f.nombre, f.texto]), srv: string[] = []
   for (const d of DISENOS_2D) {
-    const f = await cargarFicha(d.id)
+    const f = await cargarFicha(d)
     x.push(d.nombre, d.texto, ...f.letras.map((l) => l.etiqueta))
     for (const s of f.secciones) {
       x.push(s.titulo, typeof s.nota === "string" ? s.nota : "")

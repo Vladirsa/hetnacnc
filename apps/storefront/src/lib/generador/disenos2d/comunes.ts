@@ -195,5 +195,5 @@ export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; 
   }
 }
 
-/** Quita los huecos donde no entra el corte. */
-export const sinRendijas = (q: P[][], r: number): P[][] => q.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -r).length > 0)
+/** Avisa si la pieza no cabe en la hoja que se consigue. */
+export const cabeEnHoja = (c: Ctx, W: number, H: number) => { if (Math.min(W, H) > 1220 || Math.max(W, H) > 2440) c.avisa("No cabe en una hoja de 1220 × 2440 mm: hazlo más chico o en dos partes.") }

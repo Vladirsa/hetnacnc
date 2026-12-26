@@ -382,7 +382,6 @@ export const EN_DISENOS2D_AVISOS: Record<string, string> = {
   "El círculo de barrenos no cabe entre el hueco y la orilla.": "The bolt circle does not fit between the opening and the edge.",
   "No caben las ranuras: haz la orilla más angosta o la rejilla más grande.": "The slots do not fit: make the border narrower or the grate larger.",
   "No queda lugar para el texto: haz la tapa más larga o sin huecos.": "There is no room for the text: make the cover longer or without openings.",
-  "No cabe en una hoja de 1220 × 2440 mm: pide hoja más grande o hazlo en dos partes.": "It does not fit on a 1220 × 2440 mm sheet: order a larger sheet or make it in two parts.",
   "Hay huecos de más de 100 mm: donde haya niños, hazlos más chicos.": "Some gaps are over 100 mm: where there are children, make them smaller.",
   "El barreno es menor que el grueso de la placa: con plasma o láser sale cónico. Márcalo y hazlo con broca.": "The hole is smaller than the plate thickness: with plasma or laser it comes out tapered. Mark it and drill it.",
   "Protección": "Guard",

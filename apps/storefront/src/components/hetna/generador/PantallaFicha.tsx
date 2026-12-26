@@ -4,7 +4,7 @@
 // 2D del catálogo y las piezas armadas. Lo que cambia de una a otra está en su ficha: aquí sólo se
 // dibujan las preguntas y el resultado.
 import dynamic from "next/dynamic"
-import { useDeferredValue, useEffect, useMemo, useState } from "react"
+import { startTransition, useEffect, useMemo, useRef, useState } from "react"
 
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
 import { Aviso, CampoNum, Interruptor, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -64,11 +64,20 @@ export function PantallaFicha({ ficha, cabecera }: { ficha: Ficha; cabecera?: Re
     espesor, holgura: reglas.holgura, minimo: reglas.minimoMm(espesor),
     fresa: proceso === "router" ? Math.min(12, Math.max(0.5, numero(fresa) || 3.175)) : 0,
   }
-  const clave = useDeferredValue(JSON.stringify([v, m]))
+  // Hay diseños que tardan medio segundo (letra calada con plasma): si el último tardó, se espera a
+  // que dejen de escribir en vez de calcular con cada tecla.
+  const pedido = JSON.stringify([v, m]), [clave, setClave] = useState(pedido), tardo = useRef(0)
+  useEffect(() => {
+    if (pedido === clave) return
+    const id = setTimeout(() => startTransition(() => setClave(pedido)), tardo.current > 40 ? 250 : 0)
+    return () => clearTimeout(id)
+  }, [pedido, clave])
   const r = useMemo(() => {
     if (conTexto && (!f1.fuente || !f2.fuente)) return null
     const [val, maq] = JSON.parse(clave) as [Valores, Maquina]
-    return ficha.hacer(val, maq, f1.fuente!, f2.fuente!, figura)
+    const t0 = performance.now(), hecho = ficha.hacer(val, maq, f1.fuente!, f2.fuente!, figura)
+    tardo.current = performance.now() - t0
+    return hecho
   }, [ficha, conTexto, f1.fuente, f2.fuente, clave, figura])
   const listo = !!r && !r.errores.length
 
