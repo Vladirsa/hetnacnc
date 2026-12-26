@@ -63,7 +63,7 @@ export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a
 
 /**
  * Material del router para un mueble: el tablero que más piezas usa (MDF,
- * melamina o triplay) al MDF de lista más cercano a su grosor. El Cotizador no
+ * melamina, triplay o uno propio del taller) al MDF de lista más cercano a su grosor. El Cotizador no
  * tiene melamina: sin esto abría con "MDF 3mm" (ronda 3, dic 2026); el
  * material real va en la nota.
  */
@@ -71,7 +71,8 @@ export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a
 export function materialRouterDePiezas(piezas: { material: string; grosor: number }[], nominal?: number): string | undefined {
   const cuenta = new Map<string, number>()
   for (const p of piezas) {
-    if (!/^(mdf|melamina|triplay)/.test(p.material) || !(p.grosor > 0)) continue
+    // los tableros propios del taller («Mis materiales», id «propio-…») también se cortan en router
+    if (!/^(mdf|melamina|triplay|propio-)/.test(p.material) || !(p.grosor > 0)) continue
     const k = String(nominal !== undefined && Math.abs(p.grosor - nominal) <= 1.5 ? nominal : Math.round(p.grosor))
     cuenta.set(k, (cuenta.get(k) || 0) + 1)
   }
