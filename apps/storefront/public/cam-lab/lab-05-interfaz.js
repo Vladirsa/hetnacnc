@@ -354,7 +354,7 @@ function initChrome(){
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
   {const b=$('#simCalc');if(b)b.addEventListener('click',()=>compute());} // barra de simulación sin trayectoria
   // «Cancelar» en el letrero de cálculo: la estrategia se corta en su siguiente pausa (décimas de segundo)
-  $('#busyCancel').addEventListener('click',()=>{if(!S.cancelable)return;S.cancelar=true;$('#busyText').textContent='Cancelando…';});
+  $('#busyCancel').addEventListener('click',cancelaCalculo);
   $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
     SIM.alFinal=true; // mientras llega al final la pantalla se redibuja unas cuantas veces por segundo: el tiempo se va en cortar, no en dibujar
     try{while(!advanceCut(pose.i,pose.f,240)&&guard++<20000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}}finally{SIM.alFinal=false;setBusy(null);}});
@@ -487,7 +487,7 @@ async function sendOrder(){
     const modelName=S.rawFile?S.rawFile.name:base+'.stl';
     const fd=new FormData();fd.append('model',modelBlob,modelName);
     const res=S.job?.res,s5=res?.stats5;
-    const coll=s5?s5.coll:(res?res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0):0);
+    const coll=s5?s5.coll:(res?res.choques:0);
     const stats={minutes:+(S.jobStats?.total||0).toFixed(2),points:S.moves?S.moves.filter(m=>m.t==='F').length:0,triangles:S.M?.nT||0,
       collisions:coll|0,adjusted:(s5?s5.adjusted:0)|0,cut_length_m:+((S.jobStats?.lenCut||0)/1000).toFixed(3),gcode_lines:S.gcode?.total||0};
     const payload={service,review:$('#o_review').checked,email:email||null,notes:$('#o_notes').value.trim()||null,model_name:modelName,
