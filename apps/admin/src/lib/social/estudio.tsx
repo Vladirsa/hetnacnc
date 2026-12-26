@@ -573,6 +573,15 @@ export function Temario({ alCambiar }: { alCambiar: () => void }) {
 
 /** Fechas especiales: videos de productos con la etiqueta de cada fecha (Día de las Madres, Muertos, Navidad…). */
 /** Estudio diario: un video al día hecho por la cadena de agentes (guion, voz, escenas con IA de video, publicación). */
+/** Texto para pegar en TikTok: título y descripción sin ligas (ahí no se pueden tocar) ni #shorts, que es de YouTube. */
+export function textoTikTok(titulo: string, descripcion: string) {
+  const cuerpo = String(descripcion || "")
+    .split("\n")
+    .filter((l) => !/^\s*Video completo:/i.test(l))
+    .map((l) => l.replace(/\{\{liga\}\}|https?:\/\/\S+/g, "").replace(/#shorts?(?![\p{L}\p{N}_])/giu, "").replace(/[ \t]{2,}/g, " ").trim())
+    .join("\n")
+  return `${String(titulo || "").trim()}\n\n${cuerpo}`.replace(/\n{3,}/g, "\n\n").trim().slice(0, 2200)
+}
 const ESTADO_TIKTOK: Record<string, [string, string]> = { lista: ["sin enviar", C.tenue], enviando: ["enviando…", "#8A5A00"], procesando: ["TikTok lo está recibiendo…", "#8A5A00"], bandeja: ["en tu bandeja de TikTok: ábrelo ahí y publícalo", C.verde], publicada: ["publicado", C.verde], error: ["no se pudo enviar", C.rojo], dudoso: ["no sabemos si llegó: revisa tu bandeja de TikTok", "#8A5A00"] }
 const ESTADO_CORTO: Record<string, [string, string]> = { procesando: ["Procesando", "#8A5A00"], listo: ["Listo", C.verde], error: ["Error", C.rojo], programado: ["Programado", C.verde] }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
@@ -840,6 +849,12 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   <textarea value={txt(k).descripcion} maxLength={1500} rows={2} disabled={!editable || ocupado} placeholder="Descripción (la liga medida a hetnacnc.com se agrega sola)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), descripcion: e.target.value } })} style={{ ...chico, resize: "vertical", fontFamily: "inherit" }} />
                   {k.estado === "programado" && <div style={{ fontSize: 12, color: C.tenue }}>En Pendientes para {fecha(k.programada_para)}{k.medicion?.visitas != null ? ` · ${k.medicion.visitas} visitas` : ""}{k.medicion?.cotizaciones ? ` · ${k.medicion.cotizaciones} cotizaciones` : ""}</div>}
                   {k.tiktok && <div style={{ fontSize: 12, color: (ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[1] }}>TikTok: {(ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[0]}{k.tiktok.motivo?.es ? ` — ${k.tiktok.motivo.es}` : ""}</div>}
+                  {k.video && (k.estado === "listo" || k.estado === "programado") && !!textoTikTok(txt(k).titulo, txt(k).descripcion) && (
+                    <div><button type="button" style={boton("normal")} title="Copia título, descripción y hashtags, sin ligas, para pegarlos en la app de TikTok" onClick={() => {
+                      const t = textoTikTok(txt(k).titulo, txt(k).descripcion)
+                      Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => setNota({ ok: true, t: "✓ Texto copiado: pégalo en la app de TikTok." })).catch(() => { window.prompt("Copia este texto:", t) })
+                    }}>Copiar texto para TikTok</button></div>
+                  )}
                   {k.video && (k.estado === "listo" || k.estado === "programado") && !["enviando", "procesando"].includes(k.tiktok?.estado) && (
                     <div><button type="button" style={boton("normal")} disabled={ocupado} title="Lo deja en tu bandeja de TikTok, sin la tarjeta final con el logo. Tú lo publicas desde la app." onClick={() => {
                       const repetir = ["bandeja", "publicada", "dudoso"].includes(k.tiktok?.estado)
