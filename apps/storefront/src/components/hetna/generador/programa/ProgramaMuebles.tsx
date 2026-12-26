@@ -24,10 +24,11 @@ import { ventaPdf } from "@/lib/muebles/precioCliente"
 import { precioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
+import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { opcionesModelo } from "@/lib/generador/bibliotecaCocina"
-import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
+import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, materialesPropios, muebleCompleto } from "@/lib/generador/componentes"
 import { armarEscena, filaDe, esHueco, sinCaja, esRelleno, esCampana, esCoccion, PLANTILLAS, idNuevo, itemDeNombre, nombreEnMueble, deslizar, estirar as estirarItem, cambiosDeslizar, DERECHA_PLANTA, sentidoS, itemNuevo, modeloDe, NOMBRE_PARED, paredDe, plantilla, ESCENA_INICIO, type Abertura, type Cuarto, type MedidaReal, type ParedReal, type ItemEscena, type AjustePieza, type Pared, type Plantilla, escenaInicio } from "@/lib/generador/escenaMuebles"
 import { FILTRO_ACC_VACIO, type FiltroAcc } from "@/lib/generador/accesorios"
 import { esCocinaDeMuestra } from "@/lib/generador/muebleACuarto"
@@ -78,11 +79,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas } = doc
+  // los tableros propios del taller («Mis materiales»): al cambiar, se arma y se pinta de nuevo
+  const vMat = useVersionMateriales()
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
   const grosor = grosorPara(material, doc.grosor ?? ESCENA_INICIO.grosor)
   const grosoresMat = materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g))
   // colores (con canto) que sí vienen en el grosor de la estructura
-  const coloresGrosor = useMemo(() => MATERIALES.filter((x) => x.canto && x.grosores.includes(grosor)), [grosor])
+  const coloresGrosor = useMemo(() => [...MATERIALES, ...materialesPropios()].filter((x) => x.canto && x.grosores.includes(grosor)), [grosor, vMat])
   // muebles o piezas con un color que no viene en ese grosor
   const avisosGrosor = useMemo(() => {
     const malos = new Set<string>()
@@ -92,7 +95,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       }
     }
     return [...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)
-  }, [items, grosor])
+  }, [items, grosor, vMat])
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
@@ -210,7 +213,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
     () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }),
-    [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
+    [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc, vMat],
   )
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // piezas (por su índice en el 3D) de cada mueble
