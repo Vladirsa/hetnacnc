@@ -138,9 +138,9 @@ function Fila({ t, alPagar }: { t: Taller; alPagar: () => void }) {
   const [msg, setMsg] = useState("")
   const [verPedidos, setVerPedidos] = useState(false)
   const pagar = async () => {
-    // Proveedor extranjero con PayPal: se le paga por PayPal (referencia = ID de la transacción)
-    const porPaypal = !!t.paypal && (!t.cuenta || !!t.pais_envio)
-    if (ref.trim().length < 4) return setMsg(porPaypal ? "Pon el ID de la transacción de PayPal." : "Pon la clave de rastreo del SPEI.")
+    // Proveedor extranjero sin CLABE: se le paga por transferencia (PayPal ya no se usa)
+    const porTransferencia = (!!t.pais_envio && !t.cuenta) || (!!t.paypal && (!t.cuenta || !!t.pais_envio))
+    if (ref.trim().length < 4) return setMsg(porTransferencia ? "Pon la referencia de la transferencia." : "Pon la clave de rastreo del SPEI.")
     if (t.tarjeta_verificada === false && !confirm(`${t.nombre} no ha verificado su tarjeta. Lo recomendado es pedírsela antes de transferirle. ¿Marcar el pago de todos modos?`)) return
     if (!confirm(`¿Ya le transferiste ${dinero(t.disponible, t.moneda)} a ${t.nombre}?`)) return
     setTrabajando(true)
@@ -150,7 +150,7 @@ function Fila({ t, alPagar }: { t: Taller; alPagar: () => void }) {
       credentials: "include",
       headers: { ...cabeceras(), "content-type": "application/json" },
       // Lo que se vio y se transfirió: si el disponible cambió, el servidor no marca nada
-      body: JSON.stringify({ seller_id: t.seller_id, referencia: ref.trim(), metodo: porPaypal ? "paypal" : "spei", total: t.disponible, moneda: t.moneda }),
+      body: JSON.stringify({ seller_id: t.seller_id, referencia: ref.trim(), metodo: porTransferencia ? "transferencia" : "spei", total: t.disponible, moneda: t.moneda }),
     }).catch(() => null)
     setTrabajando(false)
     if (r?.ok) {
@@ -172,7 +172,7 @@ function Fila({ t, alPagar }: { t: Taller; alPagar: () => void }) {
           {t.paypal && (
             <p style={{ ...S.meta, fontWeight: 600 }}>
               PayPal: {t.paypal}
-              {t.pais_envio ? ` · proveedor en ${t.pais_envio} (págale por PayPal)` : ""}
+              {t.pais_envio ? ` · proveedor en ${t.pais_envio} (ya no se usa: acuerda con el taller otra forma)` : ""}
             </p>
           )}
           {t.tarjeta_verificada === false && (
@@ -197,7 +197,7 @@ function Fila({ t, alPagar }: { t: Taller; alPagar: () => void }) {
       {verPedidos && <Pedidos sellerId={t.seller_id} moneda={t.moneda} alCambiar={alPagar} />}
       {t.disponible > 0 && (
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
-          <input style={S.input} placeholder={t.paypal && (!t.cuenta || t.pais_envio) ? "ID de la transacción de PayPal" : "Clave de rastreo del SPEI"} value={ref} onChange={(e) => setRef(e.target.value)} />
+          <input style={S.input} placeholder={t.paypal && (!t.cuenta || t.pais_envio) ? "Referencia de la transferencia" : "Clave de rastreo del SPEI"} value={ref} onChange={(e) => setRef(e.target.value)} />
           <button style={S.btn} disabled={trabajando} onClick={pagar}>
             {trabajando ? "Guardando…" : "Marcar como pagado"}
           </button>

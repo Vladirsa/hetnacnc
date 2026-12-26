@@ -26,6 +26,8 @@ export type Guia = {
   faqs: { p: string; r: string }[]
   enlaces: Enlace[]
   ciudades?: boolean
+  // Descripción para Google de sus páginas por ciudad; sin ella se arma una general
+  descripcionCiudad?: (ciudad: string, talleres: number) => string
   // Tipo de máquina que debe tener el taller (perfil → máquinas), cuando el
   // servicio no basta: «Corte láser» lo dan talleres de CO2 y de fibra.
   maquina?: string
@@ -191,6 +193,9 @@ export const GUIAS: Guia[] = [
     tipo: "Corte y grabado láser",
     cta: { href: "/cotizar/corte-laser", texto: "Cotizar con talleres" },
     ciudades: true,
+    // 26 dic 2026, Tlaxcala: 7.º lugar, 97 apariciones y 0 clics; la descripción repetía el título
+    descripcionCiudad: (ciudad, talleres) =>
+      `${talleres > 1 ? `${talleres} talleres y empresas de corte láser en ${ciudad}` : `Corte láser con envío a ${ciudad}`}. Sube tu archivo o una foto con medidas y compara precios gratis. MDF de 3 a 9 mm.`,
     calculadora: CALC_LASER,
     secciones: [
       {

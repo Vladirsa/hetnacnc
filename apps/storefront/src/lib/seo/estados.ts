@@ -80,6 +80,44 @@ export async function datosEstado(c: Ciudad): Promise<DatosEstado> {
   return { ciudad: c, empresas, talleres, total: empresas.length + talleres.length, porServicio, municipios }
 }
 
+/** Los que cortan o maquinan (sin proveedores de máquinas ni escuelas): es el número que
+ *  va en títulos y descripciones, donde decimos «talleres» (26 dic 2026: Jalisco decía
+ *  «51 talleres» contando también proveedores y cursos). */
+export const contarTalleres = (d: Pick<DatosEstado, "empresas" | "talleres">) =>
+  d.empresas.filter((e) => e.tipo === "taller").length + d.talleres.length
+
+export type MunicipioEstado = { nombre: string; total: number; servicios: string[]; empresas: { nombre: string; ruta: string }[] }
+
+/** Municipios con al menos `min` talleres (la ciudad principal primero), con lo que hacen y quiénes son. «cnc guadalajara»,
+ *  «taller cnc zapopan»: así se busca, y la página sólo traía una lista de A a la Z. */
+export function talleresPorMunicipio(d: DatosEstado, min = 3, max = 6): MunicipioEstado[] {
+  const g = new Map<string, { nombre: string; ruta: string; texto: string }[]>()
+  const poner = (m: string, x: { nombre: string; ruta: string; texto: string }) => {
+    const k = m.trim()
+    if (k && k !== d.ciudad.estado) g.set(k, [...(g.get(k) ?? []), x])
+  }
+  // Primero los de la red: son los que pueden cotizar dentro de HETNA
+  for (const t of d.talleres) poner(t.perfil.ciudad || "", { nombre: t.nombre, ruta: `/talleres/${t.handle}`, texto: t.perfil.servicios.join(" ") })
+  for (const e of d.empresas) if (e.tipo === "taller") poner(e.ciudad || "", { nombre: e.empresa, ruta: `/talleres/directorio/${e.slug}`, texto: `${e.empresa} ${e.servicios}` })
+  return [...g.entries()]
+    .filter(([, xs]) => xs.length >= min)
+    .sort((a, b) => Number(b[0] === d.ciudad.nombre) - Number(a[0] === d.ciudad.nombre) || b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([nombre, xs]) => ({
+      nombre,
+      total: xs.length,
+      servicios: SERVICIOS_ESTADO.filter((s) => xs.some((x) => s.patron.test(x.texto))).map((s) => s.nombre),
+      empresas: xs.slice(0, 6).map(({ nombre, ruta }) => ({ nombre, ruta })),
+    }))
+}
+
+// Título a la medida cuando Search Console dice cómo se busca. {n} = talleres.
+// 26 dic 2026, Jalisco: 187 apariciones y 0 clics en 14 días. Lo que está cerca de la
+// primera página es «cnc guadalajara» (12.º) y «router cnc guadalajara» (15.º).
+export const TITULOS_ESTADO: Record<string, string> = {
+  jalisco: "CNC en Guadalajara: {n} talleres de maquinado, láser y router",
+}
+
 /** Estados que se indexan (para el mapa del sitio y los enlaces internos). */
 export async function estadosIndexables(): Promise<{ ciudad: Ciudad; total: number }[]> {
   const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))

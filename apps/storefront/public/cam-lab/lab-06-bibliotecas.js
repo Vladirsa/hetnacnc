@@ -314,6 +314,16 @@ function initGuide(){
   for(const [k,[t,p,next,label]] of Object.entries(GUIDE)){const el=$(`[data-guide=${k}]`);if(!el)continue;
     el.innerHTML=`<b>${t}</b><p>${p}</p>${next?`<button class="btn sm primary">${label} →</button>`:''}`;
     el.querySelector('button')?.addEventListener('click',async()=>{if(next==='calc'){await compute();if(S.moves&&!S.stale)showTab('post');}else showTab(next);});}
+  /* Al final de cada paso, «← anterior» y «siguiente →»: los pasos largos (Máquina, Herramienta, Estrategia) obligaban a
+     regresar hasta arriba para seguir, y en celular los seis pasos ni siquiera quedan a la vista al terminar de llenar uno. */
+  {const orden=Object.keys(GUIDE),corto=k=>{const b=$(`.steps button[data-tab=${k}]`);return b?b.lastChild.textContent.trim():k;}; // el nombre del paso tal como está arriba
+    const ir=(k)=>{showTab(k);
+      const st=$('.steps');if(st&&st.getBoundingClientRect().top<0)st.scrollIntoView({block:'start'});}; // celular: la página es larga, se regresa a los pasos
+    orden.forEach((k,i)=>{const pane=$(`.pane[data-pane=${k}]`);if(!pane||pane.querySelector('.pasonav'))return;
+      const nav=document.createElement('div');nav.className='pasonav';
+      if(i>0){const a=document.createElement('button');a.type='button';a.className='btn sm ant';a.textContent='← '+corto(orden[i-1]);a.addEventListener('click',()=>ir(orden[i-1]));nav.appendChild(a);}
+      const [, , next,label]=GUIDE[k];if(next&&next!=='calc'){/* en Estrategia el botón grande de «Calcular trayectoria» ya está justo arriba */const b=document.createElement('button');b.type='button';b.className='btn sm primary';b.textContent=label+' →';b.addEventListener('click',()=>ir(next));nav.appendChild(b);}
+      pane.appendChild(nav);});}
   $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.v);});
   setMode(LIB.mode);
 }

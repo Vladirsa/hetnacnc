@@ -1,5 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
+import { contestarAviso } from "../../../lib/aviso-unico"
 import { sincronizarSuscripcionPaypal } from "../../../lib/cotizador-paypal"
 import { registrarCobroPaypal } from "../../../lib/cotizador-facturacion"
 
@@ -20,16 +21,13 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       ? String(b.resource?.billing_agreement_id || "")
       : ""
 
-  res.status(200).json({ ok: true }) // PayPal sólo necesita un 200 rápido
-  if (!id) return
+  if (!id) return res.status(200).json({ ok: true })
 
-  try {
-    await sincronizarSuscripcionPaypal(id, logger)
-    // Cada cobro (sale) lleva su CFDI de HETNA
-    if (tipo === "PAYMENT.SALE.COMPLETED" && b.resource?.id) await registrarCobroPaypal(String(b.resource.id), logger)
-  } catch (e) {
-    logger.error(`[cotizador] error con el aviso de PayPal ${tipo} ${id}: ${(e as Error).message}`)
-  }
+  // Se contesta después de actualizar el plan: si algo falla, 500 y PayPal lo reintenta
+  await contestarAviso(res, logger, `[cotizador] aviso de PayPal ${tipo} ${id}`, () => sincronizarSuscripcionPaypal(id, logger))
+  // Cada cobro (sale) lleva su CFDI de HETNA
+  if (tipo === "PAYMENT.SALE.COMPLETED" && b.resource?.id)
+    await registrarCobroPaypal(String(b.resource.id), logger).catch((e: Error) => logger.error(`[cfdi-suscripcion] PayPal ${b.resource?.id}: ${e.message}`))
 }
 
 export const GET = async (_req: MedusaRequest, res: MedusaResponse) => res.status(200).json({ ok: true })

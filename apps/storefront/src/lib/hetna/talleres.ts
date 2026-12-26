@@ -37,7 +37,7 @@ export type Maquina = {
 }
 
 // Proveedor que vende desde otro país (decisión del 24 nov 2026): envía puerta a
-// puerta con impuestos pagados (DDP: DHL, FedEx, UPS…) y HETNA le paga por PayPal.
+// puerta con impuestos pagados (DDP: DHL, FedEx, UPS…) y HETNA le paga como lo acuerden.
 export type Importacion = { pais: string; entrega_min?: number; entrega_max?: number }
 
 export type Perfil = {

@@ -189,7 +189,7 @@ export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
   },
   {
     p: "¿Cuánto cuesta pedir cotización?",
-    r: "Nada. Pedir y recibir propuestas es gratis; sólo pagas si eliges una, dentro de HETNA con Mercado Pago o PayPal.",
+    r: "Nada. Pedir y recibir propuestas es gratis; sólo pagas si eliges una, dentro de HETNA con Mercado Pago o tarjeta.",
   },
 ]
 

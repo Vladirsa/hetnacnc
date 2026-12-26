@@ -2,13 +2,13 @@
 //
 // - Tarjeta (Stripe): sólo si hay llave de Stripe (si no, el cliente la elegía y
 //   le salía «El pago con tarjeta todavía no está activo»).
-// - PayPal: sólo si hay credenciales y PayPal no ha rechazado la cuenta. Si
+// - PayPal: apagado desde el 26 dic 2026 (paypalSeOfrece en lib/paypal-api.ts). Si
 //   PayPal contesta PAYEE_ACCOUNT_RESTRICTED (cuenta del vendedor restringida),
 //   se esconde 6 horas para no mostrar un error en inglés a cada cliente; cuando
 //   se arregla la cuenta en PayPal vuelve a salir sola.
 // - PAGOS_PAUSADOS (env, opcional): proveedores a esconder a mano, p. ej. "paypal".
 import { stripeListo } from "./stripe-api"
-import { paypalListo } from "./paypal-api"
+import { paypalSeOfrece } from "./paypal-api"
 
 const HORAS_PAUSA = 6
 let paypalRestringidoHasta = 0
@@ -27,7 +27,7 @@ export function pagoActivo(id: string, ahora = Date.now()): boolean {
   const i = id.toLowerCase()
   if (pausados.some((p) => i.includes(p))) return false
   if (i.includes("tarjeta") && !stripeListo()) return false
-  if (i.includes("paypal") && (!paypalListo() || ahora < paypalRestringidoHasta)) return false
+  if (i.includes("paypal") && (!paypalSeOfrece() || ahora < paypalRestringidoHasta)) return false
   return true
 }
 

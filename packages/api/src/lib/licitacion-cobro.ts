@@ -36,7 +36,7 @@
 import { pctLicitacionPorCorreo } from "./comision-promo"
 import { cambiarEtapa } from "./seguimiento"
 import { sendEmail } from "./resend"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalSeOfrece } from "./paypal-api"
 import { supa } from "./cotizador-suscripciones"
 import { stripe, stripeListo } from "./stripe-api"
 import { mpCon, mpDelNegocio, paypalDelNegocio, tokenDelTaller } from "./cotizacion-liga"
@@ -188,8 +188,8 @@ export async function cuentaTaller(correo: string | null | undefined, estricto =
     for (const n of negocios || []) {
       const [mp, pp] = await Promise.all([mpDelNegocio(n.id), paypalDelNegocio(n.id)])
       const cuenta = { negocioId: n.id, mp: Boolean(mp?.access_token), paypal: pp?.payer_id ? { payer_id: pp.payer_id, email: pp.email } : null }
-      if (cuenta.mp || cuenta.paypal) return cuenta
-      if (!elegido.negocioId) elegido = cuenta
+      if (cuenta.mp || (cuenta.paypal && paypalSeOfrece())) return cuenta
+      if (!elegido.negocioId || (cuenta.paypal && !elegido.paypal)) elegido = cuenta
     }
     return elegido
   } catch (e) {
@@ -255,7 +255,7 @@ export async function estadoCobro(knex: any, s: any, p?: any, cuenta?: CuentaTal
   if (modo === "taller") {
     cuenta = cuenta || (await cuentaTaller(p.taller_email))
     if (cuenta.mp) metodos.push("mercadopago")
-    if (cuenta.paypal && paypalListo()) metodos.push("paypal")
+    if (cuenta.paypal && paypalSeOfrece()) metodos.push("paypal")
     if (!metodos.length && mpDisponible()) {
       metodos = ["mercadopago"]
       respaldo = true
@@ -285,7 +285,7 @@ export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y
   // cobra siempre (retiene y le paga al taller cuando el cliente confirma).
   const fase4 = process.env.FASE4_ACTIVA === "1" && Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN)
-  const modo = !fase4 && (cuenta.mp || (cuenta.paypal && paypalListo())) ? "taller" : "hetna"
+  const modo = !fase4 && (cuenta.mp || (cuenta.paypal && paypalSeOfrece())) ? "taller" : "hetna"
   await knex(T_SOLICITUD).where({ id: s.id }).update({ cobro: modo, updated_at: knex.fn.now() })
   return { modo, pct, cuenta }
 }

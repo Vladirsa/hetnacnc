@@ -1,4 +1,4 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { idiomaServidor, metaEnIdioma, traductor } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -14,7 +14,9 @@ import { buscarPlano } from "@/lib/planos/fuente"
 import { MATERIALES_PLANO, type PiezaPlano } from "@/lib/planos/modelos"
 import { rutaCotizarPlano } from "@/lib/planos/cotizar"
 import { cotizarPlano } from "@/lib/planos/precio"
-import { pesos, type ConfigPrecios } from "@/lib/cotizador/estimador"
+import { pesos as pesosMx } from "@/lib/cotizador/estimador"
+import { configPrecios } from "@/lib/planos/config-precios"
+import { enPulgadas } from "@/lib/planos/unidades"
 import TalleresPlano from "@/components/hetna/planos/TalleresPlano"
 import { listOffers } from "@/lib/data/offers"
 import { retrieveCustomer } from "@/lib/data/customer"
@@ -30,19 +32,6 @@ async function ofertasDelPlano(slug: string, locale: string) {
     if (!prod) return null
     const { offers } = await listOffers({ productId: prod.id, countryCode: locale })
     return { prod, offers: offers as StoreOffer[] }
-  } catch {
-    return null
-  }
-}
-
-// Ajustes de precio del dueño (Panel de HETNA > Precios de la calculadora)
-async function configPrecios(): Promise<ConfigPrecios | null> {
-  try {
-    const r = await fetch(`${process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"}/store/hetna-precios`, {
-      headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || "" },
-      next: { revalidate: 300 },
-    })
-    return r.ok ? ((await r.json()).cfg as ConfigPrecios) || null : null
   } catch {
     return null
   }
@@ -67,15 +56,15 @@ async function generateMetadataEs({ params, searchParams }: { params: Promise<{ 
 }
 
 // Detalle de la unión a tope: la pieza A presenta su cara, el tornillo entra al canto de B
-const DETALLE_TOPE =
+const detalleTope = (t: (x: string) => string) =>
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200" role="img" aria-label="Unión a tope con tornillo" style="width:100%;height:auto">' +
   '<rect x="30" y="40" width="40" height="140" fill="#E9C995" stroke="#6B4E2A" stroke-width="2"/>' +
   '<rect x="70" y="100" width="160" height="40" fill="#F1DDB5" stroke="#6B4E2A" stroke-width="2"/>' +
   '<rect x="14" y="116" width="96" height="8" fill="#5A6472"/><path d="M14 112 L14 128 L8 120 Z" fill="#5A6472"/>' +
   '<line x1="22" y1="112" x2="22" y2="128" stroke="#FFFFFF" stroke-width="2"/>' +
-  '<text x="50" y="30" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">A (cara)</text>' +
-  '<text x="150" y="92" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">B (canto)</text>' +
-  '<text x="130" y="170" font-size="12" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#6B6A63">barreno guía de 3 mm en A</text>' +
+  '<text x="50" y="30" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">' + t("A (cara)") + "</text>" +
+  '<text x="150" y="92" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">' + t("B (canto)") + "</text>" +
+  '<text x="130" y="170" font-size="12" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#6B6A63">' + t("barreno guía de 3 mm en A") + "</text>" +
   "</svg>"
 
 const Titulo = ({ n, children }: { n: string; children: React.ReactNode }) => (
@@ -99,6 +88,11 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
   const original = medidasDe(base.piezas, base.ruedas)
   const cambiado = medido !== base
   const [cfg, tienda, cliente] = await Promise.all([configPrecios(), ofertasDelPlano(slug, locale), retrieveCustomer().catch(() => null)])
+
+  // En inglés el «$» solo se lee como dólares: se dice que son pesos mexicanos
+  const [idioma, t] = await Promise.all([idiomaServidor(), traductor()])
+  const ingles = idioma === "en"
+  const pesos = (n: number) => `${pesosMx(n)}${ingles ? " MXN" : ""}`
 
   const m = medidasGenerales(pl)
   const { filas } = listaCorte(pl)
@@ -193,13 +187,14 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
                 <>
                   <p className="m-0 mt-1 text-[22px] font-extrabold leading-tight text-[#142033]">{pesos(cot.min)} – {pesos(cot.max)}</p>
                   <p className="m-0 mt-0.5 text-[13px] text-[#40403A]"><TS>Kit cortado y lijado, listo para armar</TS> · <TS>aprox. con IVA, más envío</TS></p>
+                  {ingles ? <p className="m-0 mt-0.5 text-[13px] text-[#40403A]"><TS>Lo fabrica un taller en México.</TS> <TS>El envío a Estados Unidos se cotiza aparte; no se puede pagar en línea todavía.</TS></p> : null}
                 </>
               ) : (
                 <p className="m-0 mt-1 text-[14px] text-[#40403A]"><TS>Los talleres te mandan su precio.</TS></p>
               )}
             </div>
             <div className="col-span-2 flex flex-col gap-2 sm:col-span-1 sm:w-[240px]">
-              <LocalizedClientLink href={hrefCotizar} rel="nofollow" className="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#C2560A] px-5 text-center text-[16px] font-bold text-white" data-testid="plano-fabricar">
+              <LocalizedClientLink href={hrefCotizar} rel="nofollow" className="inline-flex min-h-[48px] items-center justify-center rounded-[12px] bg-[#C2560A] px-5 text-center text-[16px] font-bold text-white" data-testid="plano-fabricar" data-evento="clic_plano_fabricar" data-evento-detalle={pl.slug}>
                 <TS>Pedir que me lo fabriquen</TS>
               </LocalizedClientLink>
               <a href="#descargar" className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] border border-[#142033] bg-white px-5 text-center text-[15px] font-bold text-[#142033]"><TS>Descargar el plano gratis</TS></a>
@@ -228,7 +223,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
               <p className="m-0 mt-1 max-w-[680px] text-[14px] text-white/80"><TS>{pl.descripcion}</TS></p>
             </div>
             <p className="m-0 text-[13px] text-white/75">
-              <TS>{m.ancho}</TS> × <TS>{m.fondo}</TS> × <TS>{m.alto}</TS> <TS>mm ·</TS> <TS>{pl.nivel}</TS> · <TS>{pl.horas}</TS>
+              <TS>{m.ancho}</TS> × <TS>{m.fondo}</TS> × <TS>{m.alto}</TS> <TS>mm ·</TS> {ingles ? `${enPulgadas(m.ancho, m.fondo, m.alto)} · ` : ""}<TS>{pl.nivel}</TS> · <TS>{pl.horas}</TS>
               <TS>{pl.juego ? ` · se cortan ${pl.juego.cantidad} ${pl.juego.nombre}` : ""}</TS>
               {cambiado ? <span className="block text-[#FF9F57]"><TS>Medidas modificadas (original:</TS> <TS>{original.ancho}</TS> × <TS>{original.fondo}</TS> × <TS>{original.alto}</TS> <TS>mm)</TS></span> : null}
             </p>
@@ -267,11 +262,11 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
                   </tbody>
                 </table>
               </div>
-              <p className="m-0 mt-2 text-[11.5px] text-white/60"><TS>Medidas en mm. Material:</TS> <TS>{[...new Set(filas.map((f) => MATERIALES_PLANO[f.material].nombre))].join(", ")}</TS>.</p>
+              <p className="m-0 mt-2 text-[11.5px] text-white/60"><TS>Medidas en mm. Material:</TS> {[...new Set(filas.map((f) => MATERIALES_PLANO[f.material].nombre))].map(t).join(", ")}.</p>
             </div>
             <div className={caja}>
               <Titulo n="4"><TS>Acomodo en la hoja</TS></Titulo>
-              <p className="m-0 mt-1 text-[12.5px] text-white/75"><TS>{hojas.map((h) => `${h.hojas} ${h.hojas === 1 ? "hoja" : "hojas"} de ${h.nombre}`).join(" · ")}</TS> <TS>(2440 × 1220 mm)</TS></p>
+              <p className="m-0 mt-1 text-[12.5px] text-white/75">{hojas.map((h) => t(`${h.hojas} ${h.hojas === 1 ? "hoja" : "hojas"} de ${h.nombre}`)).join(" · ")} <TS>(2440 × 1220 mm)</TS></p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {acs.flatMap((a) => a.acomodo.hojas.map((h, i) => (
                   <figure key={`${a.material}-${i}`} className="m-0 rounded-xl bg-[#FFFFFF] p-1.5">
@@ -316,7 +311,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
                   </ul>
                   <p className="m-0 mt-2 text-[11.5px] text-white/60"><TS>Unión a tope con pegamento blanco y tornillo. Avellana los barrenos para que la cabeza quede al ras; los clavos o grapas son para respaldos y fondos delgados. Puertas y tapas van con bisagras.</TS></p>
                 </div>
-                <div className="rounded-xl bg-[#FFFFFF] p-2" dangerouslySetInnerHTML={{ __html: DETALLE_TOPE }} />
+                <div className="rounded-xl bg-[#FFFFFF] p-2" dangerouslySetInnerHTML={{ __html: detalleTope(t) }} />
               </div>
             </section>
           ) : null}

@@ -292,7 +292,7 @@ const NOVEDADES = {
     }),
     (r) => ({
       asunto: 'Licitaciones sin pagar por contacto para su taller',
-      cuerpo: '<p>Si hoy pagan por cada contacto en sitios de solicitudes, vale la pena comparar: en HETNA los clientes publican su trabajo, la licitación llega a los talleres de su zona y ustedes cotizan sólo lo que les conviene, <b>sin pagar por contacto</b>. Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.</p>' +
+      cuerpo: '<p>Si hoy pagan por cada contacto en sitios de solicitudes, vale la pena comparar: en HETNA los clientes publican su trabajo, la licitación llega a los talleres de su zona y ustedes cotizan sólo lo que les conviene, <b>sin pagar por contacto</b>. Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago o Stripe.</p>' +
         boton(liga('/talleres/unete', r, r._paso), 'Quiero recibir licitaciones'),
     }),
   ],
@@ -358,7 +358,7 @@ const EXPORTADOR = {
       asunto: r.empresa + ': sell into Mexico without opening an office',
       cuerpo: '<p>We are <b>HETNA CNC</b>, a Mexican marketplace 100% focused on CNC: machines, laser and plasma cutters, tooling, spare parts and services, with machine shops and manufacturers across Mexico buying every day.</p>' +
         '<ul><li><b>No local entity needed:</b> list in English; we help you with the Spanish listing and the buyer questions.</li>' +
-        '<li><b>Ship DDP door to door</b> (DHL, FedEx, UPS or your forwarder) and <b>get paid via PayPal</b>. Your products show an «Imported» label with your country and delivery time.</li>' +
+        '<li><b>Ship DDP door to door</b> (DHL, FedEx, UPS or your forwarder). Your products show an «Imported» label with your country and delivery time.</li>' +
         '<li><b>Free to list, 1% fee per sale for your first months</b> (5% after, machines included). No monthly plan.</li>' +
         '<li><b>Quote requests and tenders</b> from Mexican shops looking for exactly what you make.</li>' +
         '<li>Mexico is one of the largest CNC markets in Latin America and imports most of its machines, tooling and spare parts.</li></ul>' +
@@ -367,7 +367,7 @@ const EXPORTADOR = {
     }),
     2: (r) => ({
       asunto: 'Mexican CNC buyers, ' + r.empresa,
-      cuerpo: '<p>Following up: shops on HETNA ask for machines, spindles, servo drives, end mills and laser parts every week. If you want to reach them for a 1% fee in your first months (5% after) and no monthly plan, your store is free. You ship DDP from your country and we pay you via PayPal.</p>' +
+      cuerpo: '<p>Following up: shops on HETNA ask for machines, spindles, servo drives, end mills and laser parts every week. If you want to reach them for a 1% fee in your first months (5% after) and no monthly plan, your store is free. You ship DDP from your country, and we agree the payout method with you before your first sale.</p>' +
         '<p>Reply to this email and we will help you upload your first products.</p>' +
         boton(liga('/sell-in-mexico', r, 2), 'See how it works'),
     }),
@@ -377,7 +377,7 @@ const EXPORTADOR = {
       asunto: r.empresa + ': vendan en México sin abrir oficina',
       cuerpo: '<p>Somos <b>HETNA CNC</b>, el marketplace mexicano 100% especializado en CNC: máquinas, corte láser y plasma, herramientas, refacciones y servicios, con talleres y fabricantes de todo México comprando cada día.</p>' +
         '<ul><li><b>Sin abrir oficina para empezar:</b> publican sus productos y nosotros les ayudamos con las fichas y las preguntas de los compradores.</li>' +
-        '<li><b>Envían puerta a puerta con impuestos pagados (DDP)</b> y <b>les pagamos por PayPal</b>. Sus productos salen marcados «De importación» con su país y tiempo de entrega.</li>' +
+        '<li><b>Envían puerta a puerta con impuestos pagados (DDP)</b>. Sus productos salen marcados «De importación» con su país y tiempo de entrega.</li>' +
         '<li><b>Publicar es gratis y pagan 1 % por venta sus primeros meses</b> (después 5 %, también en máquinas). Sin mensualidad.</li>' +
         '<li>Reciben <b>solicitudes de cotización y licitaciones</b> de talleres mexicanos que buscan justo lo que fabrican.</li></ul>' +
         '<p>Si ya tienen distribuidor en México, también puede publicar con nosotros.</p>' +
@@ -464,7 +464,7 @@ const TALLER_SERVICIO = {
     return {
       asunto: r.empresa + ': trabajos de ' + s.nombre + (z ? ' en ' + z.estado : ' de su zona') + ' sin pagar por contacto',
       cuerpo: '<p>Muchos talleres de ' + s.nombre + ' pagan por cada contacto en sitios de solicitudes, aunque el cliente nunca conteste.</p>' +
-        '<p>En <b>HETNA CNC</b> es distinto: el cliente publica su trabajo (archivo, material, medidas y cantidad) y la licitación les llega a los talleres de su zona. <b>Ustedes cotizan sólo lo que les conviene, sin pagar por el contacto.</b> Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.</p>' +
+        '<p>En <b>HETNA CNC</b> es distinto: el cliente publica su trabajo (archivo, material, medidas y cantidad) y la licitación les llega a los talleres de su zona. <b>Ustedes cotizan sólo lo que les conviene, sin pagar por el contacto.</b> Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago o Stripe.</p>' +
         '<ul><li>Registrar su taller es gratis.</li>' +
         '<li>El cliente compara propuestas, elige y paga dentro de HETNA; ustedes facturan directo a su cliente.</li>' +
         '<li>Su taller aparece en las páginas de ' + s.nombre + ' de su estado, donde llegan los clientes que buscan en Google.</li></ul>' +
@@ -475,7 +475,7 @@ const TALLER_SERVICIO = {
   2: (r, s) => ({
     asunto: '¿Cuánto les cuesta cada cliente, ' + r.empresa + '?',
     cuerpo: '<p>Les escribí hace unos días. Una cuenta rápida: si pagan por cada solicitud y cierran una de cada cinco, cada cliente les cuesta cinco contactos pagados.</p>' +
-      '<p>En HETNA no pagan por contacto: sólo pagan cuando ganan un trabajo (1% sus primeros 3 meses, o 6 si son fundadores; después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe). Y para cotizar más rápido está el <b>Cotizador HETNA</b>, que tiene plan gratis.</p>' +
+      '<p>En HETNA no pagan por contacto: sólo pagan cuando ganan un trabajo (1% sus primeros 3 meses, o 6 si son fundadores; después 5%, más la comisión de cobro de Mercado Pago o Stripe). Y para cotizar más rápido está el <b>Cotizador HETNA</b>, que tiene plan gratis.</p>' +
       boton(liga('/talleres/unete', r, 2), 'Registrar mi taller gratis'),
   }),
   3: (r, s) => {

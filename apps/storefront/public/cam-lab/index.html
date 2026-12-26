@@ -417,6 +417,37 @@ body.soltando .soltar{display:flex}
 @media (max-width:1240px){.dro{bottom:120px}}
 @media (max-width:860px){.dro{bottom:84px}.dro .ttl,.dro .gl{display:none}.dro table{font-size:12px}}
 @media (max-width:560px){.dro{bottom:102px}} /* la barra de simulación de dos renglones es más alta */
+
+/* ---- Que todo se vea y se alcance (auditoría de uso, 26 dic 2026) ---- */
+/* Ningún grupo de botones se sale de su panel: si no caben en un renglón, pasan al siguiente */
+.seg{flex-wrap:wrap;max-width:100%}
+/* «Patrón de las pasadas» tiene seis opciones y sólo se veían cuatro y media: «Radial» quedaba fuera del panel (97 px en
+   escritorio, 127 px en celular de 360 px) y «Por niveles (Z)» salía cortado. Ahora van en dos renglones de tres. */
+#s_pat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:stretch}
+#s_pat3 button{padding:8px 4px;text-align:center;line-height:1.2}
+/* «A lo largo de X / de Y» se partía en tres renglones junto al ángulo: los dos botones van a lo ancho, debajo */
+#w_sang{grid-template-columns:1fr}
+#w_sang .seg{align-self:stretch!important}#w_sang .seg button{flex:1;white-space:nowrap}
+/* Los seis pasos caben en el panel: el último («6 G-code») se salía 10 px por el espacio entre letras */
+.steps{grid-template-columns:repeat(6,auto);gap:2px;padding-left:6px;padding-right:6px}
+.steps button{letter-spacing:0;padding-left:3px;padding-right:3px}
+@media (max-width:340px){.steps button{font-size:9.5px;padding-left:1px;padding-right:1px}}
+/* Coordenadas: el renglón de lo que hace la máquina ya no se corta («G0 · traslad…»). La línea del programa va debajo. */
+.dro .gl{white-space:nowrap;line-height:1.3}
+@media (min-width:1241px){.dro{max-width:min(640px,calc(100% - var(--L) - var(--R) - 40px))}.dro .gl{flex:none;max-width:none;overflow:visible}}
+/* Barra para recorrer el corte: se veía de 6 px y sólo ahí se podía agarrar. Se ve igual, pero la zona para tocarla
+   mide 28 px de alto (con el dedo no se atinaba). La barra se dibuja en la pista y el control queda transparente. */
+.simbar input[type=range]{height:28px;background:none;cursor:pointer}
+.simbar input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--p,0%),color-mix(in srgb,var(--ink) 14%,transparent) var(--p,0%))}
+.simbar input[type=range]::-webkit-slider-thumb{margin-top:-6px}
+.simbar input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 14%,transparent)}
+@media (max-width:560px){.simbar input[type=range]{margin:0 2px}}
+/* Con el dedo: el botón para ocultar las coordenadas medía 24 px */
+@media (max-width:860px){.drobtn{width:34px;height:34px;font-size:14px}}
+/* Al final de cada paso: ir al anterior o al siguiente sin regresar hasta arriba */
+.pasonav{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;padding-top:14px;border-top:1px solid var(--edge)}
+.pasonav .btn{white-space:nowrap}.pasonav .primary{margin-left:auto}
+.pasonav .ant{background:none;border-color:var(--edge);color:var(--ink-2)}
 </style>
 
 <div id="app">
@@ -439,7 +470,7 @@ body.soltando .soltar{display:flex}
 
   <aside class="side">
     <nav class="steps" role="tablist" aria-label="Pasos del trabajo">
-      <button data-tab="part" class="on" role="tab"><i>1</i>Pieza</button>
+      <button data-tab="part" class="on" role="tab" aria-selected="true"><i>1</i>Pieza</button>
       <button data-tab="stock" role="tab"><i>2</i>Material</button>
       <button data-tab="machine" role="tab"><i>3</i>Máquina</button>
       <button data-tab="tool" role="tab"><i>4</i>Herramienta</button>
@@ -642,8 +673,8 @@ body.soltando .soltar{display:flex}
             <label class="f">Z: aceleración (mm/s²)<input id="d_az" type="number" step="10" min="5"></label>
             <label class="f">Eje giratorio: aceleración (°/s²)<input id="d_aa" type="number" step="10" min="5"></label>
           </div>
-          <div class="row3">
-            <label class="f">Esquinas<select id="d_cv"><option value="1">Velocidad constante (G64)</option><option value="0">Parada exacta (G61)</option></select></label>
+          <div class="row">
+            <label class="f" style="grid-column:1/-1">Esquinas<select id="d_cv"><option value="1">Velocidad constante (G64)</option><option value="0">Parada exacta (G61)</option></select></label>
             <label class="f">Redondeo de esquina (mm)<input id="d_tol" type="number" step="0.01" min="0.001"></label>
             <label class="f">Ajuste con cronómetro (×)<input id="d_k" type="number" step="0.01" min="0.2" max="5"></label>
           </div>
@@ -1041,10 +1072,10 @@ body.soltando .soltar{display:flex}
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r12"></script>
 <script src="lab-02-estrategias.js?v=r28"></script>
-<script src="lab-04-escena.js?v=r30"></script>
-<script src="lab-05-interfaz.js?v=r31"></script>
+<script src="lab-04-escena.js?v=r31"></script>
+<script src="lab-05-interfaz.js?v=r32"></script>
 <script src="lab-08-montar.js?v=r1"></script>
-<script src="lab-06-bibliotecas.js?v=r18"></script>
+<script src="lab-06-bibliotecas.js?v=r19"></script>
 <script src="lab-07-proyectos.js?v=r6"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */

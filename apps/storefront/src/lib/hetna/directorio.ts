@@ -196,9 +196,13 @@ async function leerHoja(): Promise<EmpresaDirectorio[]> {
   }
 }
 
+// La hoja a veces trae como mexicana una empresa que dice en su nombre otra ciudad
+// («… Cúcuta» salía en Zapopan). Sólo ciudades sin homónima en México.
+const CIUDAD_FUERA = /\b(cucuta|bogota|bucaramanga|barranquilla)\b/
+
 /** Sólo México: la tienda, el formulario de cotización y los envíos son de México. */
 export async function directorioMexico(): Promise<EmpresaDirectorio[]> {
-  return (await leerTodo()).filter((e) => sinAcentos(e.pais) === "mexico")
+  return (await leerTodo()).filter((e) => sinAcentos(e.pais) === "mexico" && !CIUDAD_FUERA.test(sinAcentos(e.empresa)))
 }
 
 /** Empresas de otro país (páginas /latinoamerica/<país>). `nombres`: cómo puede venir

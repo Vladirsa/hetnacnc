@@ -25,16 +25,37 @@ set -a
 . "$LLAVES"
 set +a
 
+# Para informar no se pone candado: el candado es un archivo que se sube, y con
+# el tope de Backblaze lleno ni siquiera eso entra.
+CANDADO=()
+[ "$MODO" = ver ] && CANDADO=(--no-lock)
+
 # Una línea por copia: id y fecha (la del servidor)
 copias() {
-  restic snapshots "${QUIEN[@]}" --json \
+  restic "${CANDADO[@]}" snapshots "${QUIEN[@]}" --json \
     | python3 -c 'import json,sys
 for s in sorted(json.load(sys.stdin) or [], key=lambda s: s["time"]): print(s["id"], s["time"][:10])'
 }
 ocupado() {
-  restic stats --mode raw-data --json \
+  restic "${CANDADO[@]}" stats --mode raw-data --json \
     | python3 -c 'import json,sys; print("%.2f GB" % (json.load(sys.stdin)["total_size"]/1e9))'
 }
+
+# Limpiar también sube archivos (pequeños): se prueba antes de empezar, con
+# límite de tiempo porque restic insiste unos 15 minutos antes de rendirse.
+if [ "$MODO" = limpiar ]; then
+  echo "==> Probando que Backblaze acepte archivos"
+  prueba="$(timeout 90 restic list snapshots 2>&1 >/dev/null </dev/null)" || {
+    if grep -q "cap exceeded" <<<"$prueba"; then
+      echo "✗ Backblaze está lleno y no acepta ni los archivos que necesita la limpieza."
+      echo "  Sube el tope de almacenamiento (Caps & Alerts → Edit Caps), espera 10 minutos y repite."
+    else
+      echo "✗ No pude escribir en Backblaze:"
+      tail -3 <<<"$prueba"
+    fi
+    exit 1
+  }
+fi
 
 LISTA="$(copias)"
 [ -n "$LISTA" ] || { echo "✗ No hay copias diarias en Backblaze"; exit 1; }
@@ -44,7 +65,7 @@ echo "    ocupan: $(ocupado)"
 
 if [ "$MODO" = ver ]; then
   echo "==> Qué pesa en la última copia (sin comprimir)"
-  restic ls latest "${QUIEN[@]}" --json | python3 -c '
+  restic "${CANDADO[@]}" ls latest "${QUIEN[@]}" --json | python3 -c '
 import json, re, sys, collections
 t = collections.Counter()
 for l in sys.stdin:

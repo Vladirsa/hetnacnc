@@ -153,7 +153,7 @@ export function PreciosFirmes({
           <button type="button" onClick={pagar} disabled={paso !== ""} className="mt-1 rounded-xl bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-60">
             <Tr>{paso === "subiendo" ? "Subiendo tu archivo…" : paso === "pidiendo" ? "Preparando tu pago…" : `Pagar ${pesos(elegida.total)} a ${elegida.taller.nombre}`}</Tr>
           </button>
-          <p className="text-xs text-[#6B675C]"><T>Pagas dentro de HETNA (Mercado Pago, PayPal o tarjeta). Tu archivo sólo lo ve el taller que elegiste.</T></p>
+          <p className="text-xs text-[#6B675C]"><T>Pagas dentro de HETNA (Mercado Pago o tarjeta). Tu archivo sólo lo ve el taller que elegiste.</T></p>
           <AceptaTerminos />
         </div>
       )}

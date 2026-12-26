@@ -310,7 +310,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
             <div className="p-6">
               <ul className="grid gap-2 text-sm text-[#2B2A26]">
                 <li><TS>✓ Pones tu precio y tu tiempo de entrega</TS></li>
-                <li><TS>✓ Si te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas)</TS></li>
+                <li><TS>✓ Si te elige, te paga directo a tu Mercado Pago (o por HETNA si no lo conectas)</TS></li>
                 <li><TS>✓ Registro gratis; tu primera propuesta no pide tarjeta</TS></li>
               </ul>
               {taller ? (

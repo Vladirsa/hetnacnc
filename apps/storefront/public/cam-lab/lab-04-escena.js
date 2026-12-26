@@ -653,7 +653,9 @@ function updateDRO(pose){
   $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(!Number.isFinite(v)?'—':k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
   $('#droMode').textContent=`T${tl.num} · ${tcp?'TCP':'MÁQ'}`;
   const lo=S.gcode&&S.gcode.lineOf,ln=lo&&lo.length===S.moves.length?lo[pose.i]+1:0; // línea del archivo en la que va
-  $('#droLine').textContent=mv?(mv.t==='R'?'G0 · traslado rápido':mv.t==='P'?'G1 · entrada':'G1 · corte')+(ln?` · línea ${ln.toLocaleString('es-MX')}`:''):'—';
+  {// qué hace la máquina en este punto y, debajo, la línea del programa: en un solo renglón se cortaba («G0 · traslad…»)
+    const dl=$('#droLine'),a=mv?(mv.t==='R'?'G0 · traslado rápido':mv.t==='P'?'G1 · entrada':'G1 · corte'):'—',b=mv&&ln?`línea ${ln.toLocaleString('es-MX')}`:'',k=a+'|'+b;
+    if(dl.dataset.k!==k){dl.dataset.k=k;dl.textContent=a;if(b){dl.appendChild(document.createElement('br'));dl.appendChild(document.createTextNode(b));}}}
   const gl=$('#simLine');if(gl&&ln&&document.activeElement!==gl){gl.value=ln;gl.classList.remove('bad');}
 }
 function setPlaying(on){SIM.playing=on;$('#playIco').innerHTML=on?'<path d="M3 2h4v12H3zM9 2h4v12H9z"/>':'<path d="M4 2l10 6-10 6z"/>';

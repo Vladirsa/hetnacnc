@@ -31,10 +31,13 @@
 import { reportarCompraGA4 } from "./ga4-servidor"
 import { createHmac, timingSafeEqual } from "crypto"
 
+import { sinRemedio, unaVezALaVez } from "./aviso-unico"
 import { avisarTaller } from "./avisos-taller"
 import { vistaAjustable } from "./cotizacion-ajustable"
 import { cifrar, descifrar } from "./cifrado-llaves"
-import { paypal, paypalListo } from "./paypal-api"
+import { esc } from "./licitacion"
+import { paypal, paypalSeOfrece } from "./paypal-api"
+import { anotarOrden, hayPagoEnCamino, leerOrden, marcarOrden, T_ORDEN_PP, tablaOrdenes, type OrdenPaypal } from "./paypal-ordenes"
 import { adminDesdeToken, ErrorSuscripcion, supa, supaBase } from "./cotizador-suscripciones"
 
 const MP_API = "https://api.mercadopago.com"
@@ -461,7 +464,7 @@ export async function paginaPublica(token: string) {
       // (COP, PEN y CLP se cobran en dólares al tipo de cambio del día)
       const metodos = {
         mercadopago: pendiente && Boolean(mp) && moneda === "MXN",
-        paypal: pendiente && Boolean(pp) && paypalListo(),
+        paypal: pendiente && Boolean(pp) && paypalSeOfrece(),
       }
       return {
         monto: anticipo,
@@ -475,7 +478,7 @@ export async function paginaPublica(token: string) {
         metodos,
       }
     })(),
-    pagos: pagos.filter((p) => p.estado === "approved").map((p) => ({ monto: num(p.detalle?.monto_cotizacion ?? p.monto), metodo: p.metodo, fecha: p.creado })),
+    pagos: pagos.filter((p) => p.estado === "approved").map((p) => ({ monto: cubrePago(p), metodo: p.metodo, fecha: p.creado })),
     comprobantes: pagos
       .filter((p) => String(p.mp_payment_id || "").startsWith("comp_"))
       .map((p) => ({
@@ -617,6 +620,7 @@ export async function pagarAnticipo(token: string) {
   const anticipo = anticipoDe(c)
   const resta = Math.round((anticipo - num(c.anticipo_pagado)) * 100) / 100
   if (anticipo <= 0 || resta <= 0) throw new ErrorSuscripcion("Esta cotización no tiene anticipo pendiente.")
+  if (await hayPagoEnCamino(c.id)) throw new ErrorSuscripcion(EN_CAMINO, 409)
 
   const [negocio, config, mp] = await Promise.all([negocioDe(c.negocio_id), configDe(c.negocio_id), tokenDelTaller(c.negocio_id)])
   if (monedaDe(config) !== "MXN") throw new ErrorSuscripcion("Mercado Pago cobra sólo en pesos mexicanos: paga esta cotización con PayPal.")
@@ -652,6 +656,17 @@ export async function pagarAnticipo(token: string) {
   return { url, monto: resta, comision_hetna: com.monto, comision_pct: com.pct }
 }
 
+/** Lo que un pago cubre del anticipo, en la moneda de la cotización, ya sin lo que se
+ *  le devolvió al cliente (falla 25 de la auditoría del 25 dic 2026). `reembolsado`
+ *  viene en la moneda del cobro: si la cotización es en otra, baja en proporción. */
+export function cubrePago(p: { monto?: unknown; detalle?: any }): number {
+  const cobrado = Number(p.monto || 0)
+  const cubre = Number(p.detalle?.monto_cotizacion ?? cobrado)
+  const reembolsado = Number(p.detalle?.reembolsado || 0)
+  if (!(reembolsado > 0) || !(cobrado > 0)) return cubre
+  return Math.round(cubre * Math.max(0, 1 - reembolsado / cobrado) * 100) / 100
+}
+
 /** Después de anotar un pago (Mercado Pago o PayPal): suma lo aprobado, marca
  *  el anticipo, crea el pedido si se completó y avisa al taller una sola vez. */
 export async function trasPago(
@@ -662,8 +677,8 @@ export async function trasPago(
     pagador: string | null
     nombre: string | null
     dondeLlega: string
-    /** El pago estaba aprobado y se reembolsó, se desconoció o se canceló */
-    revertido?: { motivo: string }
+    /** El pago se reembolsó (todo o una parte), se desconoció o se canceló */
+    revertido?: { motivo: string; parcial?: boolean }
     /** Id del cobro, para reportarlo a GA4 una sola vez (lib/ga4-servidor.ts) */
     pagoId?: string
     metodo?: string
@@ -672,9 +687,10 @@ export async function trasPago(
   logger?: any
 ) {
   const aprobados = await supa<any[]>(`/rest/v1/cotizacion_pagos?cotizacion_id=eq.${c.id}&estado=eq.approved&select=monto,detalle`)
-  // Un pago en dólares de una cotización en COP/PEN/CLP guarda en `detalle`
-  // cuánto cubrió en la moneda de la cotización.
-  const pagado = Math.round(aprobados.reduce((s, x) => s + Number(x.detalle?.monto_cotizacion ?? x.monto ?? 0), 0) * 100) / 100
+  const pagado = Math.round(aprobados.reduce((s, x) => s + cubrePago(x), 0) * 100) / 100
+  // Lo que baja respecto a lo anotado: si ya se había anotado (aviso repetido) es 0 y
+  // no se avisa otra vez; si un intento anterior falló a la mitad, aquí se completa.
+  const bajo = Math.round((num(c.anticipo_pagado) - pagado) * 100) / 100
   const moneda = monedaDe(await configDe(c.negocio_id).catch(() => null))
   const anticipo = anticipoDe(c)
   const cambios: Record<string, unknown> = { anticipo_pagado: pagado }
@@ -694,12 +710,13 @@ export async function trasPago(
   }
   await patchCotizacion(c.id, cambios)
 
+  if (p.revertido && bajo <= 0) return
   if (p.revertido) {
     await avisarTaller(
       {
         negocioId: c.negocio_id,
         tipo: "anticipo_pagado",
-        titulo: `⚠️ Se revirtió un pago de ${dinero(p.monto, moneda)} de la cotización ${c.folio}`,
+        titulo: `⚠️ ${p.revertido.parcial ? "Se devolvió" : "Se revirtió un pago de"} ${dinero(bajo, moneda)} de la cotización ${c.folio}`,
         cuerpo:
           `${p.revertido.motivo} ` +
           (cambios.anticipo_estado === "pendiente"
@@ -765,38 +782,72 @@ const MOTIVO_REVERSO: Record<string, string> = {
   REVERSED: "PayPal revirtió el pago (contracargo o disputa del cliente).",
 }
 
-/** Aviso de PayPal (webhook PAYMENT.CAPTURE.REFUNDED / REVERSED) de un anticipo. */
-export async function reversoPaypal(capturaId: string, estadoPaypal: string, logger?: any) {
+const MOTIVO_PARCIAL = "Una parte del pago se reembolsó al cliente."
+
+/** Lo devuelto de una captura, según los reembolsos que trae su orden. */
+function reembolsadoEnOrden(orden: any, capturaId: string): number {
+  let total = 0
+  for (const u of orden?.purchase_units || [])
+    for (const x of u?.payments?.refunds || []) {
+      const de = (x.links || []).find((l) => l?.rel === "up")?.href || ""
+      if (x.status !== "COMPLETED" || (de && !String(de).includes(capturaId))) continue
+      total += Number(x.amount?.value || 0)
+    }
+  return Math.round(total * 100) / 100
+}
+
+/**
+ * Aviso de PayPal (webhook PAYMENT.CAPTURE.REFUNDED / REVERSED) de un anticipo.
+ * `totalDevuelto`: lo devuelto hasta hoy según el aviso (total_refunded_amount).
+ * Se usan acumulados, no se suman avisos: PayPal repite y desordena los suyos.
+ */
+export async function reversoPaypal(capturaId: string, estadoPaypal: string | null, logger?: any, totalDevuelto = 0) {
   const idPago = `pp:${capturaId}`
   const filas = await supa<any[]>(`/rest/v1/cotizacion_pagos?mp_payment_id=eq.${encodeURIComponent(idPago)}&select=estado,cotizacion_id,monto,detalle&limit=1`)
   const fila = filas[0]
   if (!fila) return null // no es un anticipo de cotización
-  const estado = estadoPaypal === "REFUNDED" ? "refunded" : estadoPaypal === "REVERSED" ? "charged_back" : null
-  if (!estado) {
-    logger?.info?.(`[cotizador] PayPal ${capturaId}: estado ${estadoPaypal}, no cambia el anticipo`)
-    return null
+  let reembolsado = Math.max(totalDevuelto, Number(fila.detalle?.reembolsado || 0))
+  if (estadoPaypal !== "REVERSED" && estadoPaypal !== "REFUNDED") {
+    // Reembolso parcial, o no se pudo leer la captura: el monto es lo que decide
+    const orden = fila.detalle?.orden ? await paypal<any>(`/v2/checkout/orders/${fila.detalle.orden}`).catch(() => null) : null
+    reembolsado = Math.max(reembolsado, reembolsadoEnOrden(orden, capturaId))
+    if (!(reembolsado > 0)) {
+      if (estadoPaypal && estadoPaypal !== "PARTIALLY_REFUNDED") {
+        logger?.info?.(`[cotizador] PayPal ${capturaId}: estado ${estadoPaypal}, no cambia el anticipo`)
+        return null
+      }
+      throw new Error(`no se pudo saber cuánto se reembolsó de la captura ${capturaId}`) // 500: PayPal reintenta
+    }
   }
-  if (fila.estado === estado) return null // ya anotado
+  const todo = estadoPaypal === "REFUNDED" || reembolsado >= Number(fila.monto || 0) - 0.005
+  const estado = estadoPaypal === "REVERSED" ? "charged_back" : todo ? "refunded" : fila.estado
   const c = await cotizacionPorId(fila.cotizacion_id)
   if (!c) return null
-  await supa(`/rest/v1/cotizacion_pagos?mp_payment_id=eq.${encodeURIComponent(idPago)}`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ estado, actualizado: new Date().toISOString() }),
-  })
+  const parcial = estado === fila.estado && !["refunded", "charged_back"].includes(estado)
+  if (fila.estado !== estado || (parcial && reembolsado !== Number(fila.detalle?.reembolsado || 0)))
+    await supa(`/rest/v1/cotizacion_pagos?mp_payment_id=eq.${encodeURIComponent(idPago)}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        estado,
+        ...(reembolsado > 0 ? { detalle: { ...(fila.detalle || {}), reembolsado } } : {}),
+        actualizado: new Date().toISOString(),
+      }),
+    })
+  // También si ya estaba anotado: un intento anterior pudo fallar antes de bajar el anticipo
   await trasPago(
     c,
     {
-      monto: Number(fila.detalle?.monto_cotizacion ?? fila.monto ?? 0),
+      monto: cubrePago(fila),
       recienAprobado: false,
-      revertido: fila.estado === "approved" ? { motivo: MOTIVO_REVERSO[estadoPaypal] } : undefined,
+      revertido: { motivo: parcial ? MOTIVO_PARCIAL : MOTIVO_REVERSO[estadoPaypal === "REVERSED" ? "REVERSED" : "REFUNDED"], parcial },
       pagador: null,
       nombre: null,
       dondeLlega: "",
     },
     logger
   )
-  logger?.info?.(`[cotizador] PayPal ${capturaId} ${estado} en ${c.folio}`)
+  logger?.info?.(`[cotizador] PayPal ${capturaId} ${parcial ? `reembolso parcial (${reembolsado})` : estado} en ${c.folio}`)
   return { cotizacion: c.folio, estado }
 }
 
@@ -852,9 +903,16 @@ export async function registrarPago(paymentId: string, mpUserId: string | undefi
   const monto = Number(p.transaction_amount || 0)
   const comision = Number(p.marketplace_fee ?? p.fee_details?.find?.((f) => f.type === "application_fee")?.amount ?? 0)
   // Estado anterior de este pago (Mercado Pago avisa varias veces el mismo pago)
-  const previo = await supa<any[]>(`/rest/v1/cotizacion_pagos?mp_payment_id=eq.${encodeURIComponent(String(p.id))}&select=estado&limit=1`)
+  const previo = await supa<any[]>(`/rest/v1/cotizacion_pagos?mp_payment_id=eq.${encodeURIComponent(String(p.id))}&select=estado,detalle&limit=1`)
   const recienAprobado = p.status === "approved" && previo[0]?.estado !== "approved"
-  const revertido = previo[0]?.estado === "approved" && MOTIVO_REVERSO[String(p.status)] ? { motivo: MOTIVO_REVERSO[String(p.status)] } : undefined
+  // Con un reembolso parcial el pago sigue "approved": lo devuelto viene acumulado
+  const reembolsado = p.status === "approved" ? Number(p.transaction_amount_refunded || 0) : 0
+  const revertido =
+    previo[0] && MOTIVO_REVERSO[String(p.status)]
+      ? { motivo: MOTIVO_REVERSO[String(p.status)] }
+      : reembolsado > 0 && !recienAprobado
+        ? { motivo: MOTIVO_PARCIAL, parcial: true }
+        : undefined
   await guardarPago({
       cotizacion_id: c.id,
       negocio_id: c.negocio_id,
@@ -867,7 +925,7 @@ export async function registrarPago(paymentId: string, mpUserId: string | undefi
       estado: String(p.status || ""),
       metodo: p.payment_type_id || null,
       pagador: p.payer?.email || null,
-      detalle: { status_detail: p.status_detail, date_approved: p.date_approved, net_received_amount: p.transaction_details?.net_received_amount },
+      detalle: { status_detail: p.status_detail, date_approved: p.date_approved, net_received_amount: p.transaction_details?.net_received_amount, ...(reembolsado > 0 ? { reembolsado } : {}) },
       actualizado: new Date().toISOString(),
   })
 
@@ -899,14 +957,17 @@ export async function registrarPago(paymentId: string, mpUserId: string | undefi
 // (lib/cotizador-comisiones.ts).
 export const COMISION_TOPE_USD = Number(process.env.COTIZADOR_COMISION_TOPE_USD || 8)
 
+const EN_CAMINO = "Ya hay un pago con PayPal en proceso para esta cotización. En cuanto se confirme aparece aquí; no hace falta pagar otra vez."
+
 export async function pagarConPaypal(token: string) {
   const c = await cotizacionPorToken(token)
-  if (!paypalListo()) throw new ErrorSuscripcion("PayPal no está disponible por ahora.", 503)
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("Ya no se puede pagar con PayPal. Usa otra forma de pago.", 503)
   if (c.estado === "Rechazada") throw new ErrorSuscripcion("Esta cotización fue rechazada.")
   if (vencida(c) && !c.aceptada_en) throw new ErrorSuscripcion("Esta cotización ya venció. Pide al taller que la renueve.")
   const anticipo = anticipoDe(c)
   const resta = Math.round((anticipo - num(c.anticipo_pagado)) * 100) / 100
   if (anticipo <= 0 || resta <= 0) throw new ErrorSuscripcion("Esta cotización no tiene anticipo pendiente.")
+  if (await hayPagoEnCamino(c.id)) throw new ErrorSuscripcion(EN_CAMINO, 409)
 
   const [negocio, config, pp] = await Promise.all([negocioDe(c.negocio_id), configDe(c.negocio_id), paypalDelNegocio(c.negocio_id)])
   if (!pp) throw new ErrorSuscripcion("El taller todavía no vincula su PayPal.", 409)
@@ -949,7 +1010,9 @@ export async function pagarConPaypal(token: string) {
   return { url, monto: resta, moneda, cobro }
 }
 
-/** Regreso de PayPal: se cobra la orden y se anota el pago. Devuelve a dónde mandar al cliente. */
+/** Regreso de PayPal: se cobra la orden y se anota el pago. Devuelve a dónde mandar al
+ *  cliente. Lo que puede fallar se lee antes de cobrar; ya cobrado, si no se logra
+ *  anotar, se le dice "en proceso" (no "error": pagaría dos veces) y lo termina el job. */
 export async function capturarPaypal(token: string, ordenId: string, logger?: any): Promise<string> {
   const c = await cotizacionPorToken(token)
   const liga = ligaDe(c)
@@ -979,22 +1042,47 @@ export async function capturarPaypal(token: string, ordenId: string, logger?: an
       logger?.warn?.(`[cotizador] PayPal ${ordenId}: la orden cubre ${cubre} y falta ${falta}; no se cobra (${c.folio})`)
       return `${liga}?pago=error`
     }
-    orden = await paypal<any>(`/v2/checkout/orders/${ordenId}/capture`, {
-      method: "POST",
-      headers: { "PayPal-Request-Id": `cap-${ordenId}` },
-      body: "{}",
-    })
+    await negocioDe(c.negocio_id) // si Supabase no contesta, mejor no cobrar todavía
+    await anotarOrden(ordenId, c.id)
+    try {
+      orden = await paypal<any>(`/v2/checkout/orders/${ordenId}/capture`, {
+        method: "POST",
+        headers: { "PayPal-Request-Id": `cap-${ordenId}` },
+        body: "{}",
+      })
+    } catch (e) {
+      logger?.error?.(`[cotizador] PayPal ${ordenId}: ${(e as Error).message} (${c.folio})`)
+      // Rechazada (p. ej. tarjeta declinada): no se cobró. Si no hubo respuesta, pudo haberse cobrado.
+      const releida = await paypal<any>(`/v2/checkout/orders/${ordenId}`).catch(() => null)
+      if (releida?.purchase_units?.[0]?.payments?.captures?.[0]) orden = releida
+      else if (!releida || !sinRemedio(e)) return `${liga}?pago=pendiente`
+      else {
+        await marcarOrden(ordenId, "no_cobrada").catch(() => null)
+        return `${liga}?pago=error`
+      }
+    }
   }
+  try {
+    return `${liga}?pago=${await anotarCaptura(c, ordenId, orden, ref, pp.payer_id, logger)}`
+  } catch (e) {
+    logger?.error?.(`[cotizador] PayPal ${ordenId}: cobrado sin anotar en ${c.folio}: ${(e as Error).message}; lo termina el job`)
+    return `${liga}?pago=pendiente`
+  }
+}
+
+/** Anota lo que PayPal cobró de una orden. Se puede repetir las veces que sea. */
+async function anotarCaptura(c, ordenId: string, orden: any, ref, payerId: string | null, logger?: any): Promise<"ok" | "pendiente" | "error"> {
   const captura = orden.purchase_units?.[0]?.payments?.captures?.[0]
-  if (!captura) return `${liga}?pago=${orden.status === "PAYER_ACTION_REQUIRED" ? "error" : "pendiente"}`
+  if (!captura) return orden.status === "PAYER_ACTION_REQUIRED" ? "error" : "pendiente"
 
   const destino = orden.purchase_units?.[0]?.payee?.merchant_id
-  if (destino && destino !== pp.payer_id) {
+  if (destino && payerId && destino !== payerId) {
     logger?.warn?.(`[cotizador] PayPal ${ordenId}: el dinero no fue a la cuenta del taller de ${c.folio}`)
-    return `${liga}?pago=error`
+    return "error"
   }
 
-  const estado = captura.status === "COMPLETED" ? "approved" : captura.status === "PENDING" ? "pending" : String(captura.status || "").toLowerCase()
+  // Con un reembolso parcial sigue aprobado; lo devuelto va en `detalle.reembolsado`
+  const estado = ["COMPLETED", "PARTIALLY_REFUNDED"].includes(captura.status) ? "approved" : captura.status === "PENDING" ? "pending" : String(captura.status || "").toLowerCase()
   const monto = Number(captura.amount?.value || 0)
   const moneda = String(captura.amount?.currency_code || "MXN")
   const [negocio, config] = await Promise.all([negocioDe(c.negocio_id), configDe(c.negocio_id)])
@@ -1017,8 +1105,14 @@ export async function capturarPaypal(token: string, ordenId: string, logger?: an
         : previo[0]?.detalle?.monto_cotizacion != null
           ? Number(previo[0].detalle.monto_cotizacion)
           : Math.max(0, Math.round((anticipoDe(c) - num(c.anticipo_pagado)) * 100) / 100)
-  const recienAprobado = estado === "approved" && previo[0]?.estado !== "approved"
-  await guardarPago({
+  // `cobrando` = nunca se terminó de anotar: aunque el pago ya esté guardado, falta avisar al taller
+  const aMedias = (await leerOrden(ordenId))?.estado === "cobrando"
+  const recienAprobado = estado === "approved" && (previo[0]?.estado !== "approved" || aMedias)
+  if (estado === "pending" && previo[0]?.estado === "pending") return "pendiente" // sigue igual
+  // Ya anotado, o ya devuelto (eso lo lleva reversoPaypal): no se escribe encima
+  const yaAnotado = previo[0] && previo[0].estado !== "pending"
+  const reembolsado = reembolsadoEnOrden(orden, captura.id)
+  if (!yaAnotado) await guardarPago({
     cotizacion_id: c.id,
     negocio_id: c.negocio_id,
     mp_payment_id: idPago,
@@ -1034,6 +1128,7 @@ export async function capturarPaypal(token: string, ordenId: string, logger?: an
       orden: ordenId,
       neto: captura.seller_receivable_breakdown?.net_amount?.value || null,
       ...(monedaCot !== moneda ? { monto_cotizacion: montoCot, moneda_cotizacion: monedaCot } : {}),
+      ...(reembolsado > 0 ? { reembolsado } : {}),
     },
     actualizado: new Date().toISOString(),
   })
@@ -1054,8 +1149,54 @@ export async function capturarPaypal(token: string, ordenId: string, logger?: an
     },
     logger
   )
+  if (estado !== "pending") await marcarOrden(ordenId, "anotada")
   logger?.info?.(`[cotizador] PayPal ${estado} de ${monto} ${moneda} en ${c.folio} (comisión HETNA pendiente ${comision})`)
-  return `${liga}?pago=${estado === "approved" ? "ok" : "pendiente"}`
+  return estado === "approved" ? "ok" : ["declined", "failed"].includes(estado) ? "error" : "pendiente"
+}
+
+/** Cada 10 min: anota las órdenes cobradas que se quedaron a medias o pendientes. Nunca cobra. */
+export async function terminarOrdenesPaypal(logger?: any): Promise<number> {
+  const k = await tablaOrdenes()
+  const filas = (await k(T_ORDEN_PP)
+    .where({ estado: "cobrando" })
+    .where("created_at", "<", new Date(Date.now() - 2 * 60e3)) // la que se está cobrando ahorita, no
+    .orderBy("created_at")
+    .limit(50)) as OrdenPaypal[]
+  let n = 0
+  for (const f of filas) {
+    const edad = Date.now() - new Date(f.created_at).getTime()
+    try {
+      const r = await unaVezALaVez(`pp:${f.orden}`, async () => {
+        const orden = await paypal<any>(`/v2/checkout/orders/${f.orden}`)
+        const captura = orden.purchase_units?.[0]?.payments?.captures?.[0]
+        if (!captura) {
+          // El cliente la aprobó pero no se cobró: a los 15 minutos ya puede pagar de nuevo
+          if (edad > 15 * 60e3) await marcarOrden(f.orden, "no_cobrada")
+          return null
+        }
+        const c = await cotizacionPorId(f.cotizacion_id)
+        const ref = leerOrdenCot(orden.purchase_units[0].custom_id)
+        if (!c || ref?.cotId !== c.id) throw new Error("no se encontró su cotización")
+        return anotarCaptura(c, f.orden, orden, ref, null, logger)
+      })
+      if (r === "ok") n++
+    } catch (e) {
+      const error = (e as Error).message.slice(0, 300)
+      logger?.error?.(`[cotizador] orden de PayPal ${f.orden} sin anotar: ${error}`)
+      await k(T_ORDEN_PP).where({ orden: f.orden }).update({ error, intentos: k.raw("intentos + 1") })
+      // Más de una hora sin poder: que lo vea una persona
+      if (edad > 3600e3 && !f.avisado_en && process.env.HETNA_LEADS_EMAIL) {
+        const { sendEmail } = require("./resend")
+        const envio = await sendEmail({
+          to: process.env.HETNA_LEADS_EMAIL,
+          subject: "Cotizador: un anticipo de PayPal no se pudo anotar",
+          html: `<p>La orden ${esc(f.orden)} de PayPal (cotización ${esc(f.cotizacion_id)}) lleva más de una hora sin poder anotarse: ${esc(error)}. Revisa en PayPal si se cobró.</p>`,
+        }).catch(() => null)
+        if (envio?.sent) await k(T_ORDEN_PP).where({ orden: f.orden }).update({ avisado_en: k.fn.now() })
+      }
+    }
+  }
+  return n
 }
 
 // "Iniciar sesión con PayPal": confirma que la cuenta es del taller y nos da
@@ -1068,7 +1209,7 @@ const PP_API = () => (process.env.PAYPAL_SANDBOX === "true" ? "https://api-m.san
 export const REDIRECT_PP = `${API}/cotizador-paypal/callback`
 
 export async function ligaParaPaypal(sesion: string | undefined) {
-  if (!paypalListo()) throw new ErrorSuscripcion("Vincular PayPal todavía no está activo. Avísanos por WhatsApp.", 503)
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("PayPal ya no está disponible. Vincula tu Mercado Pago.", 503)
   const { negocio } = await adminDesdeToken(sesion)
   const datos = `pp-${negocio.id}.${Date.now()}`
   const state = `${datos}.${firmar(datos)}`
@@ -1080,6 +1221,7 @@ export async function ligaParaPaypal(sesion: string | undefined) {
 }
 
 export async function terminarPaypal(code: string, state: string) {
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("PayPal ya no está disponible. Vincula tu Mercado Pago.", 503)
   const [a, ts, firma] = String(state || "").split(".")
   let valida = false
   try {
@@ -1135,7 +1277,7 @@ export async function estadoPaypal(sesion: string | undefined) {
     // aún sin columnas
   }
   return {
-    disponible: paypalListo(),
+    disponible: paypalSeOfrece(),
     conectado: Boolean(fila),
     email: fila?.email || null,
     conectado_en: fila?.conectado_en || null,
