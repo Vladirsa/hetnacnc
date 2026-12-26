@@ -12,6 +12,7 @@
 // Todo el dinero cae en la cuenta PayPal de HETNA. Como el cobro ocurre en
 // authorizePayment, capturePayment no hace llamadas: solo registra la captura en Medusa.
 import { avisarErrorPaypal } from "../../lib/pagos-activos"
+import { paypalSeOfrece } from "../../lib/paypal-api"
 import crypto from "crypto"
 
 import {
@@ -258,9 +259,15 @@ class PayPalProviderService extends AbstractPaymentProvider<Opciones> {
     }
   }
 
+  /** Ningún cobro nuevo con PayPal; los que ya estaban en camino sí se terminan. */
+  private exigirActivo() {
+    if (!paypalSeOfrece()) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Ya no se puede pagar con PayPal. Elige tarjeta o Mercado Pago.")
+  }
+
   // ---------- métodos del proveedor ----------
 
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
+    this.exigirActivo()
     // Quitamos cualquier dato de pago que venga del navegador: solo confiamos en lo que crea el servidor
     const recibidos = (input.data || {}) as DatosSesion
     const datos: DatosSesion = {
@@ -302,6 +309,7 @@ class PayPalProviderService extends AbstractPaymentProvider<Opciones> {
       return { data: datos, status: PaymentSessionStatus.PENDING }
     }
 
+    this.exigirActivo()
     const nuevos = await this.crearOrden(monto, moneda, datos, datos.session_id)
     return { data: nuevos, status: PaymentSessionStatus.PENDING }
   }

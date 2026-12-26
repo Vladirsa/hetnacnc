@@ -18,6 +18,7 @@ import { NOMBRE_ETAPA, asegurarSeguimiento, etapaDe } from "../../../lib/seguimi
 import { asegurarPropuestaFormal, desgloseVigente } from "../../../lib/licitacion-propuesta"
 import { T_INVITADO, asegurarPrivacidad, modalidadDe, relacionesTaller, tallerPuedeVer, trabajoParaTaller } from "../../../lib/licitacion-privacidad"
 import { asegurarCobro, cuentaTaller, pctComision, planComision } from "../../../lib/licitacion-cobro"
+import { paypalSeOfrece } from "../../../lib/paypal-api"
 import { asegurarExtra, preguntasDe, rangoGanador } from "../../../lib/licitacion-extra"
 import { aceptaCliente, filtroClientes, reputacionesClientes } from "../../../lib/trust"
 
@@ -230,7 +231,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const comision = seller ? (pctComision(plan) > 0 ? comisionDelTaller(seller as any) : { pct: 0, promo: false, hasta: null, despues: 0 }) : null
   const cobro_taller = {
     mercadopago: Boolean(cuenta?.mp),
-    paypal: Boolean(cuenta?.paypal),
+    paypal: Boolean(cuenta?.paypal) && paypalSeOfrece(),
     comision_pct: comision?.pct ?? null,
     comision_hasta: comision?.hasta ?? null,
     comision_despues: comision?.promo ? comision.despues : null,

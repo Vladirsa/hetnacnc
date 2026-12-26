@@ -403,6 +403,17 @@ export async function emitirFactura(token: string | undefined, b: Record<string,
   }
 }
 
+/** Moneda del taller. Sin la columna (falta moneda_impuesto.sql) es MXN; otro error se lanza. */
+export async function monedaDelTaller(negocioId: string): Promise<string> {
+  try {
+    const fila = (await supa<any[]>(`/rest/v1/configuracion_empresa?negocio_id=eq.${negocioId}&select=moneda&limit=1`))[0]
+    return String(fila?.moneda || "MXN").toUpperCase()
+  } catch (e) {
+    if (/42703|column .*moneda/i.test((e as Error).message)) return "MXN"
+    throw e
+  }
+}
+
 async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, any>, logger?: any) {
   if (!cfdiDisponible()) throw new ErrorSuscripcion("La facturación se está activando en HETNA. Intenta más tarde.", 503)
   // Sustituir cancela la anterior: sólo el administrador del taller
@@ -414,6 +425,12 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   const reg = await registroDe(n.id)
   if (!reg?.razon_social) throw new ErrorSuscripcion("Primero configura tus datos fiscales y tu CSD en Configuración → Factura electrónica.")
   const modo = modoCfdi()
+  // Los importes van tal cual al CFDI, que se timbra en pesos: 1,000 dólares
+  // saldrían como $1,000 MXN. Un timbre no se corrige, así que se detiene aquí
+  // (falla 21 de la auditoría del 25 dic 2026). Si no se puede leer la moneda, tampoco se timbra.
+  const moneda = await monedaDelTaller(n.id)
+  if (moneda !== "MXN")
+    throw new ErrorSuscripcion(`Tu taller cotiza en ${moneda} y por ahora sólo se timbran facturas en pesos mexicanos. Hazla con tu contador para que lleve la moneda y el tipo de cambio correctos.`, 409)
 
   // Receptor (nacional, público en general o extranjero)
   const receptor = receptorCfdi(b)

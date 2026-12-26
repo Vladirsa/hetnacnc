@@ -3,6 +3,7 @@
 // fecha, aquí bajan a Gratis. Ver lib/cotizador-suscripciones.ts.
 import { MedusaContainer } from "@medusajs/framework/types"
 
+import { cancelarReemplazadas } from "../lib/cotizador-reemplazadas"
 import { asegurarPlanesDeLaCasa, bajarPlanesVencidos } from "../lib/cotizador-suscripciones"
 
 export default async function cotizadorPlanesVencidos(container: MedusaContainer) {
@@ -12,6 +13,13 @@ export default async function cotizadorPlanesVencidos(container: MedusaContainer
     if (n) logger.info(`[cotizador] ${n} taller(es) pasaron a Gratis al vencer su plan`)
   } catch (e) {
     logger.error(`[cotizador] no se pudieron revisar los planes vencidos: ${(e as Error).message}`)
+  }
+  // Suscripciones anteriores que no se pudieron cancelar al cambiar de plan
+  try {
+    const n = await cancelarReemplazadas(logger)
+    if (n) logger.info(`[cotizador] ${n} suscripción(es) reemplazada(s) ya quedaron canceladas`)
+  } catch (e) {
+    logger.error(`[cotizador] no se pudieron revisar las suscripciones reemplazadas: ${(e as Error).message}`)
   }
   // Después de bajar los vencidos: las cuentas de la casa siempre en el plan más alto
   try {

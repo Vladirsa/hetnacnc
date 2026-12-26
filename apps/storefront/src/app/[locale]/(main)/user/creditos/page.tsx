@@ -124,7 +124,7 @@ export default async function CreditosPage({
           <section>
             <h2 className="text-[18px] font-bold text-[#1B1B18]"><TS>Comprar créditos</TS></h2>
             <p className="mt-1 text-[14px] text-[#4A4943]">
-              <TS>Eliges el paquete y pagas al momento con Mercado Pago o PayPal. Al confirmarse
+              <TS>Eliges el paquete y pagas al momento con Mercado Pago. Al confirmarse
               el pago, los créditos entran solos a tu cuenta.</TS>
             </p>
             <p className="mt-1 text-[14px] font-bold text-[#142033]"><TS>{`1 crédito = ${precioCreditosTexto(1)}`}</TS></p>

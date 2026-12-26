@@ -6,8 +6,8 @@ import { useState, useTransition } from "react"
 import { pagarSolicitud, type VistaSolicitud } from "@/lib/cotizar/solicitud-taller"
 
 // Licitaciones 2.0: qué falta pagar (anticipo, resto o total) y con qué.
-// Si el taller conectó su cuenta, el cliente le paga directo (Mercado Pago o
-// PayPal); si no, paga a HETNA, que guarda el dinero hasta la entrega.
+// Si el taller conectó su cuenta, el cliente le paga directo (Mercado Pago);
+// si no, paga a HETNA, que guarda el dinero hasta la entrega.
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function PagoSolicitud({ token, s }: { token: string; s: VistaSolicitud }) {
@@ -16,7 +16,7 @@ export default function PagoSolicitud({ token, s }: { token: string; s: VistaSol
   const c = s.cobro
   if (!c) return null
 
-  const pagar = (proveedor: "mercadopago" | "paypal" | "stripe") =>
+  const pagar = (proveedor: "mercadopago" | "stripe") =>
     iniciar(async () => {
       setError("")
       const r = await pagarSolicitud(token, proveedor)
@@ -68,16 +68,6 @@ export default function PagoSolicitud({ token, s }: { token: string; s: VistaSol
               className="rounded-xl bg-[#C2560A] px-5 py-2.5 font-semibold text-white hover:brightness-110 disabled:opacity-60"
             >
               {pendiente ? "Abriendo…" : "Pagar con Mercado Pago"}
-            </button>
-          )}
-          {c.metodos.includes("paypal") && (
-            <button
-              type="button"
-              disabled={pendiente}
-              onClick={() => pagar("paypal")}
-              className="rounded-xl border-2 border-[#142033] bg-white px-5 py-2.5 font-semibold text-[#142033] hover:bg-[#F3F2EE] disabled:opacity-60"
-            >
-              <T>Pagar con PayPal</T>
             </button>
           )}
           {c.metodos.includes("stripe") && (

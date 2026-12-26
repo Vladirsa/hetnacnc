@@ -173,7 +173,7 @@ export async function pdfCotizacion(c: any, d: { folio: string; nombre?: string 
   t("Precios con IVA incluido cuando aplica. El envío se calcula al poner la dirección de entrega.", 50, y - 10, { size: 9, color: GRIS })
   t("Para comprar, abra esta liga (el carrito ya va lleno):", 50, y - 34, { size: 10 })
   t(d.liga, 50, y - 48, { size: 9, color: NARANJA })
-  t("Pago protegido con Mercado Pago o PayPal dentro de HETNA CNC · hetnacnc.com", 50, 60, { size: 9, color: GRIS })
+  t("Pago protegido con Mercado Pago o Stripe dentro de HETNA CNC · hetnacnc.com", 50, 60, { size: 9, color: GRIS })
   return Buffer.from(await pdf.save())
 }
 

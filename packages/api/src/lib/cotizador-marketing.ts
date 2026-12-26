@@ -194,8 +194,13 @@ async function datosTaller(negocioId: string) {
 async function clientes(ids: string[]) {
   const unicos = [...new Set(ids.filter(Boolean))]
   if (!unicos.length) return new Map()
-  const filas = await supa<any[]>(`/rest/v1/clientes?id=in.(${unicos.join(",")})&select=id,nombre,correo,whatsapp,telefono`)
-  return new Map(filas.map((c) => [c.id, c]))
+  const mapa = new Map()
+  // En tandas: los ids van en la dirección y ésta tiene un largo máximo
+  for (let i = 0; i < unicos.length; i += 100) {
+    const filas = await supa<any[]>(`/rest/v1/clientes?id=in.(${unicos.slice(i, i + 100).join(",")})&select=id,nombre,correo,whatsapp,telefono`)
+    for (const c of filas) mapa.set(c.id, c)
+  }
+  return mapa
 }
 
 const CAMPOS_COT =
@@ -204,7 +209,10 @@ const venceEl = (c) => new Date(new Date(c.created_at).getTime() + Number(c.vige
 
 type Candidato = { clienteId: string; referencia: string; vars: Record<string, string>; liga: string }
 
-async function candidatos(negocioId: string, receta: string, cfg: Record<string, any>, t): Promise<Candidato[]> {
+/** Mensajes de reactivación por taller y día (uno por cliente cada 120 días). */
+const TOPE_REACTIVACION = 25
+
+export async function candidatos(negocioId: string, receta: string, cfg: Record<string, any>, t): Promise<Candidato[]> {
   const base = (c) => ({ FOLIO: c.folio || "", MONTO: dinero(c.total, t.moneda), LIGA: ligaCot(c.token_publico) })
   switch (receta) {
     case "seguimiento_cotizacion": {
@@ -243,9 +251,15 @@ async function candidatos(negocioId: string, receta: string, cfg: Record<string,
         `/rest/v1/cotizaciones?negocio_id=eq.${negocioId}&aceptada_en=lt.${hace(dias)}&aceptada_en=gt.${hace(dias + 20)}` +
           `&anticipo_estado=eq.pendiente&estado=neq.Rechazada&select=${CAMPOS_COT}&limit=200`
       )
+      // Si el taller le devolvió dinero, no se le pide que lo pague otra vez: eso lo ve el taller con él
+      const devueltas = new Set()
+      for (let i = 0; i < filas.length; i += 100) {
+        const pagos = await supa<any[]>(`/rest/v1/cotizacion_pagos?cotizacion_id=in.(${filas.slice(i, i + 100).map((c) => c.id).join(",")})&select=cotizacion_id,estado,detalle`)
+        for (const p of pagos) if (["refunded", "charged_back"].includes(p.estado) || Number(p.detalle?.reembolsado || 0) > 0) devueltas.add(p.cotizacion_id)
+      }
       return filas
         .map((c) => ({ c, anticipo: anticipoDe(c) - Number(c.anticipo_pagado || 0) }))
-        .filter(({ c, anticipo }) => c.cliente_id && anticipo > 0)
+        .filter(({ c, anticipo }) => c.cliente_id && anticipo > 0 && !devueltas.has(c.id))
         .map(({ c, anticipo }) => ({
           clienteId: c.cliente_id,
           referencia: `${c.id}:anticipo`,
@@ -266,7 +280,7 @@ async function candidatos(negocioId: string, receta: string, cfg: Record<string,
     }
     case "reactivacion": {
       const dias = numero(cfg.dias, 90, 30, 365)
-      const pedidos = await supa<any[]>(`/rest/v1/pedidos?negocio_id=eq.${negocioId}&estado=neq.Cancelado&select=cliente_id,created_at&limit=5000`)
+      const pedidos = await supa<any[]>(`/rest/v1/pedidos?negocio_id=eq.${negocioId}&estado=neq.Cancelado&select=cliente_id,created_at&order=created_at.desc&limit=5000`)
       const ultimo = new Map<string, number>()
       for (const p of pedidos) {
         if (!p.cliente_id) continue
@@ -277,9 +291,16 @@ async function candidatos(negocioId: string, receta: string, cfg: Record<string,
       // Un mensaje por cliente cada 120 días como máximo
       const periodo = `react:${Math.floor(Date.now() / (120 * DIA))}`
       const cupon = String(cfg.cupon || "").trim().toUpperCase().slice(0, 30)
+      // Los que ya lo recibieron no ocupan lugar: antes el tope de 25 se aplicaba
+      // primero y siempre salían los mismos (falla 29, auditoría del 25 dic 2026).
+      const enviados = await supa<any[]>(
+        `/rest/v1/marketing_envios?negocio_id=eq.${negocioId}&receta=eq.reactivacion&referencia=eq.${encodeURIComponent(periodo)}&select=cliente_id&limit=5000`
+      )
+      const ya = new Set(enviados.map((e) => e.cliente_id))
       return [...ultimo.entries()]
-        .filter(([, f]) => f < limite)
-        .slice(0, 25)
+        .filter(([id, f]) => f < limite && !ya.has(id))
+        // Primero quien compró más recientemente: es más fácil que regrese
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
         .map(([clienteId]) => ({ clienteId, referencia: periodo, vars: { CUPON: cupon }, liga: "" }))
     }
   }
@@ -345,8 +366,9 @@ export async function correrMarketingCotizador(knex: any, logger?: any, soloNego
       }
       if (!lista.length) continue
       const mapa = await clientes(lista.map((x) => x.clienteId))
+      let deEsta = 0
       for (const cand of lista) {
-        if (usados >= TOPE_TALLER) break
+        if (usados >= TOPE_TALLER || (r.receta === "reactivacion" && deEsta >= TOPE_REACTIVACION)) break
         const cli = mapa.get(cand.clienteId)
         if (!cli) continue
         const whats = String(cli.whatsapp || cli.telefono || "").replace(/\D/g, "")
@@ -358,6 +380,7 @@ export async function correrMarketingCotizador(knex: any, logger?: any, soloNego
         const envioId = await reservar(negocioId, r.receta, cand.clienteId, cand.referencia).catch(() => null)
         if (!envioId) continue // ya se le mandó esto antes
         usados++
+        deEsta++
 
         const vars = { NOMBRE: primerNombre(cli.nombre), TALLER: t.nombre, ...cand.vars }
         const texto = armar(String(r.mensaje || "").trim() || def.mensaje, vars)

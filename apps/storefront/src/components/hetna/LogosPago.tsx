@@ -36,10 +36,6 @@ export const LogoAmex = ({ className = "" }: Props) => (
 export const LogoMercadoPago = ({ className = "", grande = false }: Props) => (
   <Marca archivo="mercadopago" nombre="Mercado Pago" className={className} grande={grande} />
 )
-export const LogoPaypal = ({ className = "", grande = false }: Props) => (
-  <Marca archivo="paypal" nombre="PayPal" className={className} grande={grande} />
-)
-
 export const LogoTarjeta = ({ className = "" }: Props) => (
   <svg viewBox="0 0 42 26" className={`h-[40px] w-[64px] shrink-0 rounded-[6px] ${className}`} role="img" aria-label="Tarjeta">
     <rect width="42" height="26" rx="4" fill="#F5F6FA" stroke="#E2E1DC" />
@@ -49,15 +45,13 @@ export const LogoTarjeta = ({ className = "" }: Props) => (
 )
 
 // La fila que se enseña junto al resumen: "con esto puedes pagar".
-// PayPal sólo sale si la pasarela de esta compra de verdad lo ofrece
 // (auditoría de mejoras, tarea 4): la tienda cobra con Mercado Pago y la
 // página de formas de pago dice lo mismo.
-export const LogosPago = ({ className = "", conPaypal = false }: Props & { conPaypal?: boolean }) => (
+export const LogosPago = ({ className = "" }: Props) => (
   <div className={`flex flex-wrap items-center gap-2 ${className}`}>
     <LogoVisa />
     <LogoMastercard />
     <LogoAmex />
     <LogoMercadoPago />
-    {conPaypal && <LogoPaypal />}
   </div>
 )

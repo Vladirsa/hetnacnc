@@ -13,7 +13,9 @@
 // se crea un plan nuevo con el precio nuevo; los talleres ya suscritos siguen
 // con el que contrataron.
 
-import { cancelarStripeAnterior } from "./cotizador-stripe"
+import { unaVezALaVez } from "./aviso-unico"
+import { yaReemplazada } from "./cotizador-reemplazadas"
+import { cancelarStripeAnterior, suscripcionVigente } from "./cotizador-stripe"
 import {
   adminDesdeToken,
   anotarEvento,
@@ -33,12 +35,12 @@ import {
   type Negocio,
   type PlanPago,
 } from "./cotizador-suscripciones"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalListo, paypalSeOfrece } from "./paypal-api"
 
 const NOMBRE_PRODUCTO = "Cotizador HETNA"
 const MONEDA = "USD"
 
-export const paypalSuscripcionesListas = () => Boolean(supabaseListo() && paypalListo())
+export const paypalSuscripcionesListas = () => Boolean(supabaseListo() && paypalSeOfrece())
 
 const nombrePlan = (plan: PlanPago, precio: number) =>
   `${NOMBRE_PRODUCTO} — Plan ${PLANES_COTIZADOR[plan].nombre} · ${MONEDA} ${precio.toFixed(2)} al mes`
@@ -153,7 +155,7 @@ type SuscripcionPaypal = {
 
 /** Crea la suscripción en PayPal y devuelve el enlace para aprobarla. */
 export async function crearSuscripcionPaypal(p: { token?: string; plan: string }) {
-  if (!paypalSuscripcionesListas()) throw new ErrorSuscripcion("El pago con PayPal todavía no está activo.", 503)
+  if (!paypalSuscripcionesListas()) throw new ErrorSuscripcion("Ya no se puede pagar con PayPal. Usa tarjeta o Mercado Pago.", 503)
   if (!(p.plan in PLANES_COTIZADOR)) throw new ErrorSuscripcion("Ese plan no existe.")
   const plan = p.plan as PlanPago
   const { negocio, correo } = await adminDesdeToken(p.token)
@@ -203,55 +205,60 @@ export async function sincronizarSuscripcionPaypal(id: string, logger?: Bitacora
   const sub = await paypal<SuscripcionPaypal>(`/v1/billing/subscriptions/${id}`)
   const ref = leerReferencia(sub.custom_id)
   if (!ref) return null // no es del Cotizador
-  const negocio = await leerNegocio(ref.negocioId)
-  if (!negocio) return null
+  // Uno por uno por taller: dos avisos a la vez (el de la vieja y el de la nueva) leerían el mismo estado
+  return unaVezALaVez(`plan:${ref.negocioId}`, async () => {
+    const negocio = await leerNegocio(ref.negocioId)
+    if (!negocio) return null
 
-  if (sub.status === "ACTIVE") {
-    const valido = await planValido(sub.plan_id, ref.plan)
-    if (!valido.ok) {
-      logger?.error(`[cotizador] suscripción PayPal ${sub.id} con plan inesperado: ${valido.monto} ${valido.moneda}`)
-      return null
-    }
-    // Una sola suscripción activa: se cancela la anterior (de PayPal o de Mercado Pago)
-    await cancelarPaypalAnterior(negocio, sub.id, logger)
-    await cancelarMercadoPagoAnterior(negocio, "", logger)
-    await cancelarStripeAnterior(negocio.id, "", logger)
-    await actualizarNegocio(negocio.id, {
-      plan: ref.plan,
-      plan_estado: "activa",
-      plan_renueva: sub.billing_info?.next_billing_time ?? null,
-      plan_vence: null,
-      pago_proveedor: "paypal",
-      pp_suscripcion_id: sub.id,
-      mp_suscripcion_id: null,
-      // la pendiente sólo se limpia si es ésta: puede haber otra en camino (cambio de plan)
-      ...(negocio.pp_suscripcion_pendiente === sub.id ? { pp_suscripcion_pendiente: null } : {}),
-    })
-    if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pp_suscripcion_id !== sub.id) {
-      await anotarEvento({ negocio_id: negocio.id, preapproval_id: sub.id, evento: "activada", plan: ref.plan, estado: "paypal", monto: valido.monto })
-      await atribuirPago(negocio.id, 0, sub.id, { plan: ref.plan, metodo: "paypal", moneda: "USD", valor: Number(valido.monto) || 0 }) // en USD: cuenta el pago, no se suma a los ingresos en pesos
-      logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (PayPal ${sub.id})`)
-    }
-    return { plan: ref.plan, estado: "activa" }
-  }
-
-  if (["SUSPENDED", "CANCELLED", "EXPIRED"].includes(sub.status) && negocio.pp_suscripcion_id === sub.id) {
-    // PayPal ya no da la siguiente fecha de cobro al cancelar: se usa la que
-    // teníamos guardada (hasta ahí está pagado).
-    return marcarSuscripcionTerminada(
-      negocio,
-      {
-        id: sub.id,
-        proveedor: "paypal",
-        estado: sub.status === "SUSPENDED" ? "pausada" : "cancelada",
-        hasta: sub.billing_info?.next_billing_time || negocio.plan_renueva,
+    if (sub.status === "ACTIVE") {
+      if (await yaReemplazada(negocio, "paypal", sub.id, await suscripcionVigente(negocio), logger))
+        return { plan: negocio.plan, estado: negocio.plan_estado }
+      const valido = await planValido(sub.plan_id, ref.plan)
+      if (!valido.ok) {
+        logger?.error(`[cotizador] suscripción PayPal ${sub.id} con plan inesperado: ${valido.monto} ${valido.moneda}`)
+        return null
+      }
+      // Una sola suscripción activa: se cancela la anterior (de PayPal o de Mercado Pago)
+      await cancelarPaypalAnterior(negocio, sub.id, logger)
+      await cancelarMercadoPagoAnterior(negocio, "", logger)
+      await cancelarStripeAnterior(negocio.id, "", logger)
+      await actualizarNegocio(negocio.id, {
         plan: ref.plan,
-      },
-      logger
-    )
-  }
+        plan_estado: "activa",
+        plan_renueva: sub.billing_info?.next_billing_time ?? null,
+        plan_vence: null,
+        pago_proveedor: "paypal",
+        pp_suscripcion_id: sub.id,
+        mp_suscripcion_id: null,
+        // la pendiente sólo se limpia si es ésta: puede haber otra en camino (cambio de plan)
+        ...(negocio.pp_suscripcion_pendiente === sub.id ? { pp_suscripcion_pendiente: null } : {}),
+      })
+      if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pp_suscripcion_id !== sub.id) {
+        await anotarEvento({ negocio_id: negocio.id, preapproval_id: sub.id, evento: "activada", plan: ref.plan, estado: "paypal", monto: valido.monto })
+        await atribuirPago(negocio.id, 0, sub.id, { plan: ref.plan, metodo: "paypal", moneda: "USD", valor: Number(valido.monto) || 0 }) // en USD: cuenta el pago, no se suma a los ingresos en pesos
+        logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (PayPal ${sub.id})`)
+      }
+      return { plan: ref.plan, estado: "activa" }
+    }
 
-  return { plan: negocio.plan, estado: sub.status }
+    if (["SUSPENDED", "CANCELLED", "EXPIRED"].includes(sub.status) && negocio.pp_suscripcion_id === sub.id) {
+      // PayPal ya no da la siguiente fecha de cobro al cancelar: se usa la que
+      // teníamos guardada (hasta ahí está pagado).
+      return marcarSuscripcionTerminada(
+        negocio,
+        {
+          id: sub.id,
+          proveedor: "paypal",
+          estado: sub.status === "SUSPENDED" ? "pausada" : "cancelada",
+          hasta: sub.billing_info?.next_billing_time || negocio.plan_renueva,
+          plan: ref.plan,
+        },
+        logger
+      )
+    }
+
+    return { plan: negocio.plan, estado: sub.status }
+  })
 }
 
 /** Cancela la suscripción de PayPal del taller; el plan sigue hasta el fin del periodo pagado. */

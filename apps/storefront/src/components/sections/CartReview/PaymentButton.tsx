@@ -24,7 +24,7 @@ const ErrorMessage = ({ error, "data-testid": testId }: { error?: string | null;
       </p>
     </div>
   ) : null
-import { isManual, isMercadoPago, isPaypal, isStripe, isTarjeta } from "../../../lib/constants"
+import { isManual, isMercadoPago, isStripe, isTarjeta } from "../../../lib/constants"
 import { placeOrder } from "@/lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -71,17 +71,6 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           data-testid={dataTestId}
         />
       )
-    case isPaypal(paymentSession?.provider_id):
-      return (
-        <BotonPagoExterno
-          esDelProveedor={isPaypal}
-          etiqueta="Pagar con PayPal"
-          proveedor="paypal"
-          notReady={notReady}
-          cart={cart}
-          data-testid={dataTestId}
-        />
-      )
     case isTarjeta(paymentSession?.provider_id):
       return (
         <BotonPagoExterno
@@ -115,7 +104,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
 }
 
 // Manda al cliente a la página segura del proveedor. Al terminar, lo regresa a
-// /checkout/mercadopago, /checkout/paypal o /checkout/tarjeta, donde se crea el pedido.
+// /checkout/mercadopago o /checkout/tarjeta, donde se crea el pedido.
 const BotonPagoExterno = ({
   cart,
   notReady,

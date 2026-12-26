@@ -22,8 +22,8 @@ export const EN_OFERTAS: Record<string, string> = {
   "Probar gratis": "Try it free",
   "Primera compra": "First purchase",
   "$100 de descuento": "MX$100 off",
-  "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o PayPal.":
-    "On your first purchase at HETNA CNC, on orders of MX$800 or more in products. Protected payment with Mercado Pago or PayPal.",
+  "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o Stripe.":
+    "On your first purchase at HETNA CNC, on orders of MX$800 or more in products. Protected payment with Mercado Pago or Stripe.",
   "Escribe el código al pagar. Uno por cuenta.": "Enter the code at checkout. One per account.",
   "Seguir comprando": "Keep shopping",
   "Piezas a la medida": "Custom parts",

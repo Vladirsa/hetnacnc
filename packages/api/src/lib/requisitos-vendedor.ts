@@ -26,7 +26,7 @@ import { mandarConstanciaTaller } from "./contratos/avisos"
 import { CONTRATOS } from "./contratos/texto"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { STORE_URL, VENDOR_URL, esc } from "./licitacion"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalListo, paypalSeOfrece } from "./paypal-api"
 import { pagoActivo } from "./pagos-activos"
 import { stripe, stripeListo } from "./stripe-api"
 import { sendEmail } from "./resend"
@@ -90,7 +90,7 @@ export function estadoRequisitos(s: any): EstadoRequisitos {
     // Stripe primero: verifica la tarjeta SIN cobrar (30 nov 2026). El cargo de
     // $10 de Mercado Pago o PayPal le costaba a HETNA ~$5 de comisión cada vez
     // (no se devuelve al reembolsar) y PayPal limitó la cuenta por esos cobros.
-    metodos: { mercadopago: Boolean(mpToken()), paypal: paypalListo() && pagoActivo("paypal"), stripe: stripeListo() },
+    metodos: { mercadopago: Boolean(mpToken()), paypal: pagoActivo("paypal"), stripe: stripeListo() },
     completo: exento || (terminosOk && tarjetaOk),
   }
 }
@@ -188,7 +188,7 @@ const leerRef = (r: unknown): string | null => {
 
 /** `regreso`: página a la que vuelve el taller al terminar (por omisión, la de requisitos de su panel). */
 export async function ligaMercadoPago(seller: any, regreso: string = PAGINA): Promise<string> {
-  if (!mpToken()) throw Object.assign(new Error("Mercado Pago no está disponible ahora. Usa PayPal."), { status: 503 })
+  if (!mpToken()) throw Object.assign(new Error("Mercado Pago no está disponible ahora. Intenta más tarde."), { status: 503 })
   const pref = await mp<any>("/checkout/preferences", {
     method: "POST",
     body: JSON.stringify({
@@ -339,7 +339,7 @@ export async function confirmarStripe(knex: any, sesionId: string, logger?: any)
 // ---------------------------------------------------------------------
 
 export async function ligaPayPal(seller: any): Promise<string> {
-  if (!paypalListo()) throw Object.assign(new Error("PayPal no está disponible ahora. Usa Mercado Pago."), { status: 503 })
+  if (!paypalSeOfrece()) throw Object.assign(new Error("PayPal no está disponible ahora. Usa Mercado Pago."), { status: 503 })
   const orden = await paypal<any>("/v2/checkout/orders", {
     method: "POST",
     headers: { "PayPal-Request-Id": `tarjeta-${seller.id}-${Math.floor(Date.now() / 600_000)}` },

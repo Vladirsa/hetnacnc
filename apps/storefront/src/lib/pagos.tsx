@@ -3,7 +3,6 @@ import { Cash } from "@medusajs/icons"
 
 import {
   LogoMercadoPago,
-  LogoPaypal,
   LogoTarjeta,
 } from "@/components/hetna/LogosPago"
 
@@ -44,11 +43,6 @@ export const paymentInfoMap: Record<
   "pp_stripe-bancontact_stripe": {
     title: "Bancontact",
     icon: <LogoTarjeta />,
-  },
-  pp_paypal_paypal: {
-    title: "PayPal",
-    descripcion: "Con tu cuenta PayPal o las tarjetas que tengas en ella.",
-    icon: <LogoPaypal grande />,
   },
   pp_system_default: {
     title: "Pago manual",

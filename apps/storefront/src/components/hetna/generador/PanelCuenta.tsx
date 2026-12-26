@@ -100,7 +100,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSabe
                 </span>
                 {cat.proveedores.map((prov) => (
                   <button key={prov} type="button" disabled={!!trabajando} onClick={() => comprar(p, prov)} className="rounded-[6px] bg-[#C2560A] px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
-                    <T>{trabajando === `${p.handle}:${prov}` ? "Abriendo…" : prov === "mercadopago" ? "Mercado Pago" : "PayPal"}</T>
+                    <T>{trabajando === `${p.handle}:${prov}` ? "Abriendo…" : "Mercado Pago"}</T>
                   </button>
                 ))}
               </div>
