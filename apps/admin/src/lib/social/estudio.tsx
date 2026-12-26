@@ -583,7 +583,45 @@ export function textoTikTok(titulo: string, descripcion: string) {
   return `${String(titulo || "").trim()}\n\n${cuerpo}`.replace(/\n{3,}/g, "\n\n").trim().slice(0, 2200)
 }
 const ESTADO_TIKTOK: Record<string, [string, string]> = { lista: ["sin enviar", C.tenue], enviando: ["enviando…", "#8A5A00"], procesando: ["TikTok lo está recibiendo…", "#8A5A00"], bandeja: ["en tu bandeja de TikTok: ábrelo ahí y publícalo", C.verde], publicada: ["publicado", C.verde], error: ["no se pudo enviar", C.rojo], dudoso: ["no sabemos si llegó: revisa tu bandeja de TikTok", "#8A5A00"] }
-const REDES_CORTO: [string, string][] = [["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"]]
+const REDES_CORTO: [string, string][] = [["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["threads", "Threads"], ["telegram", "Telegram"], ["tiktok", "TikTok (borrador)"]]
+const NOMBRE_RED: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", telegram: "Telegram", linkedin: "LinkedIn", tiktok: "TikTok (borrador)" }
+const ESTADO_POST: Record<string, string> = { borrador: "borrador en Pendientes", programada: "programado", publicando: "saliendo", publicada: "publicado", parcial: "en proceso", error: "con error" }
+
+/** El video completo en las otras redes: con el archivo o, donde no cabe, con la liga de YouTube. */
+function LargoRedes({ f, ocupado, hacer }: { f: any; ocupado: boolean; hacer: (cuerpo: any, bien?: (x: any) => string) => Promise<any> }) {
+  const [abierto, setAbierto] = useState(false)
+  const [marcadas, setMarcadas] = useState<string[] | null>(null)
+  const [t, setT] = useState<{ titulo: string; descripcion: string } | null>(null)
+  const chico: CSSProperties = { padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6, fontSize: 12, width: "100%", boxSizing: "border-box" }
+  const opciones: any[] = f.otras?.opciones || []
+  const hechas = opciones.filter((o) => o.estado)
+  const libres = opciones.filter((o) => !o.estado)
+  const posibles = libres.filter((o) => o.modo)
+  // TikTok no va marcado de entrada: cada video lo decide el dueño
+  const elegidas = (marcadas || posibles.map((o) => o.red).filter((r) => r !== "tiktok")).filter((r) => posibles.some((o) => o.red === r))
+  const texto = t || { titulo: f.otras?.titulo || "", descripcion: f.otras?.descripcion || "" }
+  return (
+    <div style={{ marginTop: 4 }}>
+      {hechas.length > 0 && <div style={{ color: C.tenue }}>Video completo: {hechas.map((o, i) => (
+        <span key={o.red}>{i ? " · " : ""}{o.url ? <a href={o.url} target="_blank" rel="noreferrer">{NOMBRE_RED[o.red]}</a> : NOMBRE_RED[o.red]} {ESTADO_POST[o.estado] || o.estado}{o.estado === "programada" && o.fecha ? ` para ${fecha(o.fecha)}` : ""}{o.error ? <span style={{ color: C.rojo }}> ({o.error})</span> : null}</span>
+      ))}</div>}
+      {libres.length > 0 && <button type="button" style={boton("normal")} onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar" : "📣 Video completo a más redes"}</button>}
+      {abierto && libres.length > 0 && (
+        <div style={{ border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginTop: 6, display: "grid", gap: 6 }}>
+          <input value={texto.titulo} maxLength={100} placeholder="Título del video" onChange={(e) => setT({ ...texto, titulo: e.target.value })} style={chico} />
+          <textarea value={texto.descripcion} maxLength={1500} rows={2} placeholder="Descripción (la liga se agrega sola)" onChange={(e) => setT({ ...texto, descripcion: e.target.value })} style={{ ...chico, resize: "vertical", fontFamily: "inherit" }} />
+          {libres.map((o) => (
+            <label key={o.red} style={{ display: "flex", gap: 6, alignItems: "center", color: o.modo ? C.texto : C.tenue }}>
+              <input type="checkbox" disabled={!o.modo} checked={elegidas.includes(o.red)} onChange={(e) => setMarcadas(e.target.checked ? [...elegidas, o.red] : elegidas.filter((x) => x !== o.red))} />
+              {NOMBRE_RED[o.red]} <span style={{ color: C.tenue }}>{o.modo === "video" ? "— el video" : o.modo === "liga" ? "— el texto con la liga de YouTube" : `— ${o.motivo}`}</span>
+            </label>
+          ))}
+          <div><button type="button" style={boton("primario")} disabled={ocupado || !elegidas.length || !texto.titulo.trim()} title={!texto.titulo.trim() ? "Escribe el título primero" : !elegidas.length ? "Marca al menos una red" : ""} onClick={() => void hacer({ accion: "corto_largo_redes", fuente: f.id, redes: elegidas, ...texto }, (x) => x.estado === "programada" ? `✓ Video completo programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`).then((x) => { if (x) { setAbierto(false); setMarcadas(null) } })}>Programar video completo</button></div>
+        </div>
+      )}
+    </div>
+  )
+}
 const ESTADO_CORTO: Record<string, [string, string]> = { en_cola: ["En cola", "#8A5A00"], procesando: ["Procesando", "#8A5A00"], listo: ["Listo", C.verde], error: ["Error", C.rojo], programado: ["Programado", C.verde] }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
@@ -662,7 +700,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
   const [sacar, setSacar] = useState(true)
   const [yt, setYt] = useState({ titulo: "", descripcion: "", etiquetas: "", visibilidad: "unlisted" })
   // Dónde deja los cortos el botón «Programar»
-  const [redes, setRedes] = useState<string[]>(REDES_CORTO.map(([r]) => r))
+  const [redes, setRedes] = useState<string[]>(REDES_CORTO.map(([r]) => r).filter((r) => r !== "tiktok"))
   const [ligasYt, setLigasYt] = useState<Record<string, string>>({})
   const pedir = async (cuerpo?: unknown) => {
     const r = await fetch(`/admin/hetna-fabrica/estudio${cuerpo === undefined ? "?cortos=1" : ""}`, { credentials: "include", ...(cuerpo === undefined ? { headers: cabeceras() } : { method: "POST", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify(cuerpo) }) })
@@ -680,6 +718,9 @@ function CortosVideo({ inicial }: { inicial: any }) {
     return () => clearInterval(t)
   }, [enCurso])
   if (!c) return null
+  const conectada = (r: string) => c.conectadas?.[r] !== false
+  const redesOk = redes.filter(conectada)
+  const listos = (c.fuentes || []).flatMap((f: any) => (f.cortos || []).map((k: any) => ({ f, k }))).filter((x: any) => x.k.estado === "listo")
   const hacer = async (cuerpo: any, bien?: (x: any) => string) => {
     setOcupado(true)
     try {
@@ -767,6 +808,14 @@ function CortosVideo({ inicial }: { inicial: any }) {
   const txt = (k: any) => textos[k.id] || { titulo: k.titulo || "", descripcion: k.descripcion || "" }
   const cambiado = (k: any) => !!textos[k.id] && (textos[k.id].titulo !== (k.titulo || "") || textos[k.id].descripcion !== (k.descripcion || ""))
   const guardar = async (f: any, k: any) => !cambiado(k) || !!(await hacer({ accion: "corto_texto", fuente: f.id, corto: k.id, ...txt(k) }))
+  const nombres = (x: string[]) => REDES_CORTO.filter(([r]) => x.includes(r)).map(([, n]) => n).join(", ").replace(/, ([^,]*)$/, " y $1")
+  const programarTodos = async () => {
+    const van = listos.filter((x: any) => txt(x.k).titulo.trim())
+    if (!confirm(`¿Programar ${van.length} ${van.length === 1 ? "corto" : "cortos"} en ${nombres(redesOk)}, ${c.cortos_dia || 1} por día?`)) return
+    // Primero se guardan los títulos escritos que aún no se guardaban
+    for (const x of van) if (!(await guardar(x.f, x.k))) return
+    void hacer({ accion: "corto_programar_todos", redes: redesOk }, (x) => `✓ ${x.programados} ${x.programados === 1 ? "corto" : "cortos"} del ${fecha(x.primera)} al ${fecha(x.ultima)}${x.estado === "programada" ? "" : ", como borrador en Pendientes: dales el visto bueno ahí"}.${x.sin_titulo ? ` ${x.sin_titulo} sin título se quedaron en la lista.` : ""}${x.errores ? ` ${x.errores} no se pudieron programar.` : ""}`)
+  }
   const chico: CSSProperties = { padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6, fontSize: 12, width: "100%", boxSizing: "border-box" }
   return (
     <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginTop: 8 }}>
@@ -843,15 +892,21 @@ function CortosVideo({ inicial }: { inicial: any }) {
         <button type="button" style={boton("normal")} onClick={() => { pedir().then((x) => setC(x.cortos)).catch((e) => setNota({ ok: false, t: (e as Error).message })) }}>Actualizar</button>
       </div>
       {nota && <div style={{ color: nota.ok ? C.verde : C.rojo, marginTop: 6 }}>{nota.t}</div>}
-      {(c.fuentes || []).some((f: any) => (f.cortos || []).some((k: any) => k.estado === "listo")) && (
+      {(c.fuentes || []).some((f: any) => (f.cortos || []).length) && (
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
           <b>«Programar» los deja en:</b>
           {REDES_CORTO.map(([r, n]) => (
-            <label key={r} style={{ display: "flex", gap: 4, alignItems: "center" }}>
-              <input type="checkbox" checked={redes.includes(r)} onChange={(e) => setRedes(e.target.checked ? [...redes, r] : redes.filter((x) => x !== r))} /> {n}
+            <label key={r} style={{ display: "flex", gap: 4, alignItems: "center", color: conectada(r) ? C.texto : C.tenue }} title={!conectada(r) ? "Falta conectarla en Configuración" : r === "tiktok" ? "Cuando le toca salir, llega a tu bandeja de TikTok sin la tarjeta final. Tú lo publicas desde la app." : undefined}>
+              <input type="checkbox" checked={redesOk.includes(r)} disabled={!conectada(r)} onChange={(e) => setRedes(e.target.checked ? [...redes, r] : redes.filter((x) => x !== r))} /> {n}{conectada(r) ? "" : " (sin conectar)"}
             </label>
           ))}
-          <span style={{ color: C.tenue }}>TikTok va aparte, con su botón.</span>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }} title="Vale para los que programes desde ahora; los ya programados conservan su día">
+            <b>Cortos al día:</b>
+            <select value={c.cortos_dia || 1} disabled={ocupado} style={{ ...chico, width: "auto" }} onChange={(e) => { const n = Number(e.target.value); void hacer({ accion: "corto_al_dia", n }, () => `✓ Los cortos que programes salen ${n === 1 ? "uno por día" : `${n} por día, a distintas horas`}.`) }}>
+              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          {listos.length > 0 && <button type="button" style={boton("primario")} disabled={ocupado || !redesOk.length || !listos.some((x: any) => txt(x.k).titulo.trim())} title={!redesOk.length ? "Marca al menos una red" : "Programa todos los cortos listos que ya tienen título"} onClick={() => void programarTodos()}>Programar todos ({listos.filter((x: any) => txt(x.k).titulo.trim()).length})</button>}
         </div>
       )}
       {(c.fuentes || []).map((f: any) => (
@@ -881,6 +936,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
               )}
             </div>
           )}
+          {f.estado !== "procesando" && f.estado !== "en_cola" && f.otras && <LargoRedes f={f} ocupado={ocupado} hacer={hacer} />}
           {f.largo?.error && <div style={{ color: C.rojo, marginTop: 4 }}>{f.largo.error}</div>}
           {f.error && <div style={{ color: C.rojo, marginTop: 4 }}>{f.error}</div>}
           {f.nota && <div style={{ color: "#8A5A00", marginTop: 4 }}>{f.nota}</div>}
@@ -900,7 +956,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   <input value={txt(k).titulo} maxLength={100} disabled={!editable || ocupado} placeholder="Título (con él sale en cada red)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), titulo: e.target.value } })} style={chico} />
                   <textarea value={txt(k).descripcion} maxLength={1500} rows={2} disabled={!editable || ocupado} placeholder="Descripción (la liga medida a hetnacnc.com se agrega sola)" onChange={(e) => setTextos({ ...textos, [k.id]: { ...txt(k), descripcion: e.target.value } })} style={{ ...chico, resize: "vertical", fontFamily: "inherit" }} />
                   {k.estado === "programado" && <div style={{ fontSize: 12, color: C.tenue }}>En Pendientes para {fecha(k.programada_para)}{k.medicion?.vistas != null ? ` · ${Number(k.medicion.vistas).toLocaleString("es-MX")} vistas` : ""}{k.medicion?.visitas != null ? ` · ${k.medicion.visitas} visitas a tu página` : ""}{k.medicion?.cotizaciones ? ` · ${k.medicion.cotizaciones} cotizaciones` : ""}</div>}
-                  {k.salida && <div style={{ fontSize: 12, color: C.tenue }}>Redes: {REDES_CORTO.filter(([r]) => k.salida.redes.includes(r)).map(([, n]) => n).join(", ")}{k.salida.puede_sumar && <> · <button type="button" style={{ ...boton("normal"), padding: "2px 8px", fontSize: 12 }} disabled={ocupado} title="Las suma a la misma publicación, a la misma hora" onClick={() => { const faltan = REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y "); void hacer({ accion: "corto_sumar_redes", fuente: f.id, corto: k.id }, () => `✓ También sale en ${faltan}.`) }}>+ {REDES_CORTO.filter(([r]) => !k.salida.redes.includes(r)).map(([, n]) => n).join(" y ")}</button></>}</div>}
+                  {k.salida && <div style={{ fontSize: 12, color: C.tenue }}>Redes: {REDES_CORTO.filter(([r]) => k.salida.redes.includes(r)).map(([, n]) => n).join(", ")}{k.salida.puede_sumar && redesOk.some((r) => !k.salida.redes.includes(r)) && <> · <button type="button" style={{ ...boton("normal"), padding: "2px 8px", fontSize: 12 }} disabled={ocupado} title="Suma las redes marcadas arriba a la misma publicación, a la misma hora" onClick={() => { const faltan = redesOk.filter((r) => !k.salida.redes.includes(r)); void hacer({ accion: "corto_sumar_redes", fuente: f.id, corto: k.id, redes: faltan }, () => `✓ También sale en ${nombres(faltan)}.`) }}>+ {nombres(redesOk.filter((r) => !k.salida.redes.includes(r)))}</button></>}</div>}
                   {k.tiktok && <div style={{ fontSize: 12, color: (ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[1] }}>TikTok: {(ESTADO_TIKTOK[k.tiktok.estado] || ESTADO_TIKTOK.error)[0]}{k.tiktok.motivo?.es ? ` — ${k.tiktok.motivo.es}` : ""}</div>}
                   {k.video && (k.estado === "listo" || k.estado === "programado") && !!textoTikTok(txt(k).titulo, txt(k).descripcion) && (
                     <div><button type="button" style={boton("normal")} title="Copia título, descripción y hashtags, sin ligas, para pegarlos en la app de TikTok" onClick={() => {
@@ -917,7 +973,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
                   {editable && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {cambiado(k) && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void guardar(f, k).then((ok) => ok && setNota({ ok: true, t: "✓ Texto guardado." }))}>Guardar</button>}
-                      {k.estado === "listo" && <button type="button" style={boton("primario")} disabled={ocupado || !redes.length || !txt(k).titulo.trim()} title={!txt(k).titulo.trim() ? "Escribe el título primero" : !redes.length ? "Marca al menos una red" : "Lo deja en Pendientes para las redes marcadas, uno por día, con su liga medida"} onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_programar", fuente: f.id, corto: k.id, redes }, (x) => x.estado === "programada" ? `✓ Programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`) }}>Programar</button>}
+                      {k.estado === "listo" && <button type="button" style={boton("primario")} disabled={ocupado || !redesOk.length || !txt(k).titulo.trim()} title={!txt(k).titulo.trim() ? "Escribe el título primero" : !redesOk.length ? "Marca al menos una red" : "Lo deja en Pendientes para las redes marcadas, en el siguiente lugar libre, con su liga medida"} onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_programar", fuente: f.id, corto: k.id, redes: redesOk }, (x) => x.estado === "programada" ? `✓ Programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`) }}>Programar</button>}
                       <button type="button" style={boton("normal")} disabled={ocupado || k.por_rehacer} title="Lo vuelve a armar con el título actual como gancho (tarda unos minutos). Si hay un video armándose, espera a que termine y pasa antes que los demás." onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_rehacer", fuente: f.id, corto: k.id }, () => "✓ El corto se vuelve a armar con el título actual.") }}>{k.por_rehacer ? "Por rehacer…" : "Rehacer"}</button>
                       <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => { if (confirm("¿Descartar este corto?")) void hacer({ accion: "corto_descartar", fuente: f.id, corto: k.id }) }}>Descartar</button>
                     </div>
