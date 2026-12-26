@@ -46,6 +46,15 @@ function toast(msg,ms){
   c.appendChild(t);while(c.children.length>3)c.firstChild.remove();
   setTimeout(()=>t.remove(),ms||toastDura(msg));
 }
+/* Un número fuera del rango de su campo se lleva al límite más cercano. Devuelve el valor ya corregido y qué límite se
+   pasó ('min', 'max' o null). Sin esto el programa aceptaba 0 filos (y daba 25 billones de minutos de maquinado), una
+   fresa de 0 mm o un avance máximo negativo, aunque el campo tuviera escrito su mínimo. `min` o `max` nulos = sin límite. */
+function ajustaRango(v,min,max){
+  if(!Number.isFinite(v))return {v,limite:null};
+  if(min!=null&&Number.isFinite(min)&&v<min)return {v:min,limite:'min'};
+  if(max!=null&&Number.isFinite(max)&&v>max)return {v:max,limite:'max'};
+  return {v,limite:null};
+}
 /* ¿La malla que se acaba de leer es una pieza que se puede maquinar? Devuelve el motivo en palabras de taller, o null si
    está bien. Sin esto el programa aceptaba como «pieza lista» un solo punto, una figura sin espesor o un archivo con
    coordenadas dañadas, y el problema salía después, al calcular. `factor` son los milímetros por unidad del archivo

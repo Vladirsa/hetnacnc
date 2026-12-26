@@ -4,6 +4,21 @@
    ========================================================= */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(sel.id==='m_preset'&&SOLO_3_Y_4)[...sel.options].forEach(o=>{const m=obj[o.value];if(m&&m.kin!=='xyz'&&m.kin!=='xyza')o.remove();});if(val)sel.value=val;}
+/* Guardia de los campos numéricos. Corre ANTES que el código de cada campo (fase de captura): si lo escrito se sale del
+   mínimo o máximo que el propio campo declara, lo lleva al límite y dice por qué. Así ningún campo, presente o futuro,
+   deja pasar al cálculo un valor imposible. Los campos vacíos no se tocan: en varios, vacío significa «automático». */
+function nombreDeCampo(el){
+  const l=el.closest('label');let t=el.getAttribute('aria-label')||'';
+  if(!t&&l)for(const n of l.childNodes)if(n.nodeType===3&&n.textContent.trim()){t=n.textContent.trim();break;}
+  if(!t&&l)t=(l.textContent||'').trim().split('\n')[0];
+  return (t||'Ese valor').replace(/\s+/g,' ').replace(/\s*\([^)]*\)\s*$/,'').replace(/[:·]\s*$/,'').slice(0,60); // sin la unidad entre paréntesis del final
+}
+document.addEventListener('change',e=>{
+  const el=e.target;if(!el||el.tagName!=='INPUT'||el.type!=='number'||el.value.trim()==='')return;
+  const r=ajustaRango(parseFloat(el.value),el.min===''?null:parseFloat(el.min),el.max===''?null:parseFloat(el.max));if(!r.limite)return;
+  el.value=r.v;toast(`${nombreDeCampo(el)}: lo ${r.limite==='min'?'menos':'más'} que se puede poner es ${r.v}. Se dejó en ${r.v}.`);
+  el.dispatchEvent(new Event('input',{bubbles:true})); // los campos que responden mientras se escribe vuelven a leer el valor ya corregido
+},true);
 function bindNum(id,get,set,onChange){const el=$('#'+id);el.value=get();el.addEventListener('change',()=>{const v=parseFloat(el.value);if(!Number.isFinite(v)){el.value=get();return;}set(v);onChange&&onChange();});return el;}
 function bindChk(id,get,set,onChange){const el=$('#'+id);el.checked=get();el.addEventListener('change',()=>{set(el.checked);onChange&&onChange();});return el;}
 function syncMachineUI(){
