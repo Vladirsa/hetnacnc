@@ -105,9 +105,11 @@ test("porta bolsas: la tapa entra en el tubo y su aro truena en el canal", async
 })
 
 test("juguete: siempre tiene dos aberturas, para que no haga vacío", async () => {
-  for (const c of [{}, { salida: 14, diametro: 120, pared: 8 }, { salida: 40, diametro: 60, pared: 8 }] as Record<string, number>[]) {
+  for (const c of [{}, { salida: 14, diametro: 120, pared: 8 }, { salida: 30, diametro: 60, pared: 8 }] as Record<string, number>[]) {
     const r = await revisar("juguete-premios", c)
     for (const z of [1, r.medidas[2] - 1]) assert.equal((await corte(r.tris, z)).toPolygons().length, 2, `${JSON.stringify(c)} z ${z}`)
+    const boca = Math.min(...((await corte(r.tris, r.medidas[2] - 1)).toPolygons() as [number, number][][]).map((p) => Math.max(...p.map(([x]) => x)) * 2))
+    assert.ok(Math.abs(boca - (c.salida ?? 24)) < 0.1, `boca ${boca}`)
   }
 })
 
@@ -118,5 +120,13 @@ test("casita: la puerta mide lo pedido y deja pared alrededor", async () => {
     const xs = alFrente.filter((_, i) => i % 3 === 0), zs = alFrente.filter((_, i) => i % 3 === 2)
     const puerta = xs.filter((x, i) => Math.abs(x) < caja(r.tris).b[0] - 5 && zs[i] < 1)
     assert.ok(Math.abs(Math.max(...puerta) - Math.min(...puerta) - c.puerta) < 0.1, `${JSON.stringify(c)}: ${Math.max(...puerta) - Math.min(...puerta)}`)
+  }
+})
+
+test("protector de cable: el cable cabe adentro y entra a presión", async () => {
+  for (const cable of [3, 6, 15]) {
+    const r = await revisar("protector-cable-mascota", { cable }), xs = r.tris.map((_, i) => i).filter((i) => i % 3 === 1 && r.tris[i + 1] > r.medidas[2] - 0.01).map((i) => Math.abs(r.tris[i]))
+    const entrada = Math.min(...xs) * 2
+    assert.ok(Math.abs(entrada - cable * 0.85) < 0.05, `cable ${cable}: entrada ${entrada}`)
   }
 })

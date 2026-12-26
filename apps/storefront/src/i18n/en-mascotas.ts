@@ -53,6 +53,7 @@ export const EN_MASCOTAS: Record<string, string> = {
   "Marco para la huella con nombre": "Paw print frame with name",
   "Marco para guardar la huella de tu mascota: rellénalo de masa para modelar que seque al aire, marca la patita y cuélgalo. Límpiale la pata al terminar.": "Frame to keep your pet's paw print: fill it with air-dry modeling clay, press the paw in, and hang it up. Wipe the paw clean afterward.",
   "Diámetro de la huella": "Print diameter",
+  "Ancho de la orilla": "Border width",
   "Fondo para la masa": "Clay depth",
   "Alto de la franja del nombre": "Name strip height",
   // Casita
@@ -61,7 +62,7 @@ export const EN_MASCOTAS: Record<string, string> = {
   "Alto mínimo de las paredes": "Minimum wall height",
   "Puerta": "Door",
   // Cable
-  "Protector de cable contra mordidas": "Bite-proof cable guard",
+  "Protector de cable contra mordidas": "Cable guard against chewing",
   "Canal donde el cable entra a presión, para que tu gato, conejo o cachorro no lo alcance. Imprime los tramos que necesites. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.": "Channel the cable snaps into, so your cat, rabbit, or puppy can't get to it. Print as many sections as you need. It only helps: unplug what you're not using and replace any cable that's already been bitten.",
   "Largo del tramo": "Section length",
   // Guía

@@ -95,7 +95,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ejemplos: [
       { titulo: "Base con su nombre", texto: "Para un plato de acero de 13 cm.", href: `${MASCOTAS}?modelo=base-plato-mascota&nombre=Luna` },
       { titulo: "Perchero con orejas de perro", texto: "Tres ganchos para correa, pechera y llaves.", href: `${MASCOTAS}?modelo=perchero-correas&orejas=2&nombre=Max` },
-      { titulo: "Placa con nombre y teléfono", texto: "Para el collar, en láser o impresión 3D.", href: "/disenar/llaveros?texto=Luna&forma=circulo&fuente=montserrat&alto=13" },
+      { titulo: "Placa con nombre y teléfono", texto: "Para el collar, en láser o impresión 3D.", href: "/disenar/llaveros?texto=Luna%0A55%201234%205678&forma=circulo&fuente=montserrat&alto=10" },
     ],
   },
   "navidad-3d": {

@@ -17,6 +17,16 @@ export type Fuente = {
   getKerningValue(a: Glifo, b: Glifo): number
 }
 
+/** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
+const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
+/** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
+export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
+
+/** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
+export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
+  return [...new Set(Array.from(visible(texto)).filter((c) => c.trim() && (fuente.charToGlyph(c)?.index ?? 0) === 0))]
+}
+
 export type OpcionesLetrero = {
   texto: string
   alto: number // mm, alto de la letra mayúscula

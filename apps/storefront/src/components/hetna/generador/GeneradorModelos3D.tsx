@@ -12,15 +12,13 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
-import { contornosTexto, faltanLetras } from "@/lib/generador/contornosTexto"
-import { FUENTES, instalarFuentesVista } from "@/lib/generador/fuentes"
-import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
+import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
+import { type P, conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
 
 import { PrecioTrabajo } from "./PrecioTrabajo"
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
-import { useFuente } from "./useFuente"
 
 const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false, loading: () => <div className="h-full w-full bg-white" /> })
 
@@ -52,18 +50,33 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const { locale } = useParams<{ locale: string }>()
   const [modelo, setModelo] = useState<Modelo3D>(() => (inicial && modeloPorId(inicial)) || MODELOS[0])
   const [valores, setValores] = useState<Record<string, number>>(() => valoresIniciales(modelo))
-  const [malla, setMalla] = useState<MallaModelo | null>(null)
   const [error, setError] = useState("")
   // El nombre se queda al cambiar de pieza: el mismo para el plato, la pala y el perchero
   const [nombre, setNombre] = useState("")
   const [fuenteId, setFuenteId] = useState(LETRAS[0].id)
   const texto = modelo.conNombre ? nombre.trim() : ""
-  const { fuente, error: errorFuente } = useFuente(fuenteId, !!texto)
-  const letras = useMemo(() => (texto && fuente ? (faltanLetras(fuente, texto) ? [] : contornosTexto(fuente, texto)) : undefined), [texto, fuente])
+  // La tipografía y su motor se bajan hasta que alguien escribe un nombre: los demás modelos no los usan
+  const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string) => P[][] } | null>(null)
+  const [errorFuente, setErrorFuente] = useState(false)
+  const hayTexto = !!texto
+  useEffect(() => {
+    if (!hayTexto || tipografia?.id === fuenteId) return
+    let vivo = true
+    setErrorFuente(false)
+    Promise.all([import("@/lib/generador/contornosTexto"), cargarFuente(FUENTES.find((f) => f.id === fuenteId)!)])
+      .then(([m, fuente]) => vivo && setTipografia({ id: fuenteId, contornos: (n) => m.contornosNombre(fuente, n) }))
+      .catch(() => vivo && setErrorFuente(true))
+    return () => {
+      vivo = false
+    }
+  }, [hayTexto, fuenteId, tipografia])
+  // undefined = sin nombre o todavía cargando; vacío = trae símbolos que no se pueden imprimir
+  const letras = useMemo(() => (texto && tipografia?.id === fuenteId ? tipografia.contornos(texto) : undefined), [texto, tipografia, fuenteId])
   useEffect(() => { if (modelo.conNombre) instalarFuentesVista() }, [modelo])
-  // Con qué se armó lo que se ve: mientras no sea lo que está escrito, no se descarga ni se manda
-  const [hecho, setHecho] = useState<{ modelo: Modelo3D; valores: Record<string, number>; letras?: typeof letras } | null>(null)
-  const alDia = hecho?.modelo === modelo && hecho.valores === valores && hecho.letras === letras && (!texto || !!letras?.length)
+  // Lo que se ve y con qué se armó: mientras no sea lo que está escrito, no se descarga ni se manda
+  const [hecho, setHecho] = useState<{ malla: MallaModelo; valores: Record<string, number>; letras?: P[][] } | null>(null)
+  const malla = hecho?.malla ?? null
+  const alDia = hecho?.valores === valores && hecho.letras === letras && (!texto || !!letras?.length)
   const [cat, setCat] = useState<string>(() => modelo.categoria)
   const [busca, setBusca] = useState("")
   const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
@@ -107,7 +120,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   // Se arma de nuevo cada vez que cambia una medida (con un respiro para no trabar los deslizadores)
   useEffect(() => {
     const id = ++ultimo.current
-    const listo = (m: MallaModelo) => id === ultimo.current && (setMalla(m), setHecho({ modelo, valores, letras }), setError(""))
+    const listo = (m: MallaModelo) => id === ultimo.current && (setHecho({ malla: m, valores, letras }), setError(""))
     const fallo = () => id === ultimo.current && setError("No se pudo armar el modelo con esas medidas. Prueba con otras.")
     const aqui = () => construirMalla(modelo, valores, undefined, letras).then(listo).catch(fallo)
     const t = setTimeout(() => {
@@ -145,7 +158,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     setModelo(m)
     setCat(m.categoria)
     setValores(valoresIniciales(m))
-    setMalla(null)
+    setHecho(null)
     setAviso("")
     // Cada modelo tiene su página: la dirección cambia sin recargar (se puede compartir)
     window.history.replaceState(null, "", `/${locale}/disenar/modelos-3d/${m.id}`)
@@ -288,7 +301,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                     </select>
                   </label>
                 </div>
-                <span className="text-[12px] text-[#6B675C]"><T>{texto ? "Se ve blanco para que lo leas; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa."}</T></span>
+                <span className="text-[12px] text-[#6B675C]"><T>{texto && !mc.vista ? "Se ve blanco para que lo leas; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa."}</T></span>
                 {texto && errorFuente && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>No se pudo cargar la tipografía. Revisa tu conexión.</T></span>}
                 {texto && letras && !letras.length && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.</T></span>}
               </div>
@@ -355,7 +368,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
             {mc.disponible && (
               <div className="tema-estudio flex flex-col gap-3 rounded-[10px] bg-[#121925] p-3 text-white">
                 <PanelColores mc={mc} />
-                <TarjetaColores mc={mc} archivo={nombreArchivo.replace(/\.stl$/, "")} titulo={modelo.nombre} />
+                <TarjetaColores mc={mc} archivo={nombreArchivo.replace(/\.stl$/, "")} titulo={modelo.nombre} ocupado={!alDia} />
               </div>
             )}
             {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}

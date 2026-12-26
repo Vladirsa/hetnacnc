@@ -1092,7 +1092,7 @@ export function limpiarValores(m: Modelo3D, v: Record<string, number>): Record<s
 }
 
 /** El kit de piezas sobre manifold-3d; guarda todo lo que crea para liberarlo después. */
-function hacerKit(w: Wasm, vivos: S[], nombre: P[][] = [], marcas = new Set<number>()): Kit {
+function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, marcas: Set<number>): Kit {
   const M = w.Manifold
   const v = (s: S) => (vivos.push(s), s)
   const cil = (d: number, h: number, x = 0, y = 0, z0 = 0, lados = 0) => v(v(M.cylinder(h, d / 2, d / 2, lados >= 3 ? lados : SEG, false)).translate([x, y, z0]))
@@ -1123,7 +1123,7 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] = [], marcas = new Set<numb
   const deformar = (s: S, f: (p: number[]) => void) => v(s.warp(f))
   const envolverPuntos = (puntos: [number, number, number][]) => v(M.hull(puntos))
   const letras = (ancho: number, alto: number, h: number) => {
-    if (!nombre.length) return null
+    if (!nombre?.length) return null
     const cs = v(new w.CrossSection(nombre, "EvenOdd"))
     if (cs.isEmpty()) return null
     const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))

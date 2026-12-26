@@ -4,8 +4,8 @@ import type { Modelo3D } from "./modelos3d"
 
 type S = any // un sólido de manifold
 
-/** Gota de radio 1 con la punta hacia -x: el círculo y sus dos tangentes desde la punta. */
 const PUNTA = 1.35
+/** Gota de radio 1 con la punta hacia -x: el círculo y sus dos tangentes desde la punta. */
 const GOTA: [number, number][] = (() => {
   const a = Math.PI - Math.acos(1 / PUNTA), n = 60
   return [...Array.from({ length: n + 1 }, (_, i): [number, number] => [Math.cos(-a + (2 * a * i) / n), Math.sin(-a + (2 * a * i) / n)]), [-PUNTA, 0]]
@@ -124,12 +124,12 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
     claves: "juguete premios croquetas perro gato mascota dispensador treat toy enriquecimiento",
     params: [
       { k: "diametro", nombre: "Diámetro", def: 80, min: 60, max: 120 },
-      { k: "salida", nombre: "Diámetro de la salida", def: 24, min: 14, max: 40 },
+      { k: "salida", nombre: "Diámetro de la salida", def: 24, min: 14, max: 30 },
       { k: "pared", nombre: "Pared", def: 5, min: 4, max: 8, paso: 0.5 },
     ],
     construir: (p, k) => {
       // cono de arriba y chaflán de abajo a 45°: se imprime sin soportes
-      const R = p.diametro / 2, w = p.pared, s = Math.min(p.salida / 2, R * 0.5), b = s + w, c = R * 0.35, H = c + R * 0.35 + (R - b), q = w * Math.SQRT2
+      const R = p.diametro / 2, w = p.pared, s = p.salida / 2, b = s + w, c = R * 0.35, H = c + R * 0.35 + (R - b), q = w * Math.SQRT2
       const fuera = k.revolver([[0, 0], [R - c, 0], [R, c], [R, H - (R - b)], [b, H], [0, H]])
       const dentro = k.revolver([[0, w], [R - c - q + w, w], [R - w, c - w + q], [R - w, b + H - q - R + w], [s, b + H - q - s], [s, H + 1], [0, H + 1]])
       return k.restar(fuera, dentro, k.barreno(Math.min(12, p.salida * 0.6), w))
@@ -202,7 +202,7 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
     params: [
       { k: "diametro", nombre: "Diámetro de la huella", def: 85, min: 50, max: 150 },
       { k: "hondo", nombre: "Fondo para la masa", def: 8, min: 5, max: 15 },
-      { k: "orilla", nombre: "Orilla", def: 9, min: 5, max: 20 },
+      { k: "orilla", nombre: "Ancho de la orilla", def: 9, min: 5, max: 20 },
       { k: "franja", nombre: "Alto de la franja del nombre", def: 26, min: 14, max: 45 },
     ],
     construir: (p, k) => {
@@ -261,10 +261,10 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
       { k: "pared", nombre: "Pared", def: 3, min: 2, max: 6, paso: 0.5 },
     ],
     construir: (p, k) => {
-      const d = p.cable + 0.6, w = p.pared, a = d + 2 * w, z = w + d / 2, alto = z + d * 0.45 + 1
+      const d = p.cable + 0.6, entra = p.cable * 0.85, w = p.pared, a = d + 2 * w, z = w + d / 2, alto = z + d * 0.45 + 1
       const canal = k.mover(k.girar(k.cil(d, p.largo + 2), 0, 90, 0), -1, a / 2, z)
-      // la entrada mide 80 % del cable: entra empujando y no se sale sola
-      return k.restar(k.bloque(p.largo, a, alto, 0, 0, 0, Math.min(3, a / 3)), canal, k.bloque(p.largo + 2, d * 0.8, a, -1, a / 2 - d * 0.4, z))
+      // la entrada mide 85 % del cable: entra empujando y no se sale sola
+      return k.restar(k.bloque(p.largo, a, alto, 0, 0, 0, Math.min(3, a / 3)), canal, k.bloque(p.largo + 2, entra, a, -1, (a - entra) / 2, z))
     },
   },
 ]
