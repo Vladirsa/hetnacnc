@@ -5,6 +5,8 @@ import { type Diseno2D, fichaDe } from "./kit"
 
 const MOTORES: Record<Familia, () => Promise<Record<string, Diseno2D>>> = {
   negocios: () => import("./negocios").then((m) => m.NEGOCIOS),
+  senales: () => import("./senales").then((m) => m.SENALES_2D),
+  herreria: () => import("./herreria").then((m) => m.HERRERIA),
 }
 export async function cargarFicha(id: string): Promise<Ficha> {
   const meta = disenoPorId(id)

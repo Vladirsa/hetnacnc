@@ -10,7 +10,7 @@ import { type P, type Trazo, dibujo } from "../geo2d"
 import type { Fuente } from "../letreros"
 import { calar, conHueso, marcar, redondear } from "../marcalugares"
 import { renglones } from "../mesa"
-import { area, caja, desplazarC, moverC, rect, restarC, unirC, unirTexto } from "../poligonos"
+import { area, caja, desplazarC, exteriores, moverC, rect, restarC, unirC, unirTexto } from "../poligonos"
 import type { MetaDiseno } from "./catalogo"
 import { type Lugar, type Solido, type Tono, acostada, deFrente, deLado } from "./solido"
 
@@ -136,7 +136,8 @@ function contexto(v: Valores, m: Maquina, f: Fuente, f2: Fuente, figura: FiguraI
     marca: (nombre, sil, textos, adorno = []) => {
       const r = marcar(nombre, sil, textos, adorno, m, perdidos)
       // las rendijas donde no entra el corte se quedan llenas
-      return m.calado ? { ...r, corte: r.corte.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -Math.max(0.1, m.fresa / 2)).length > 0) } : r
+      const llena = (q: P[][]) => q.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -Math.max(0.1, m.fresa / 2)).length > 0)
+      return m.calado ? { ...r, corte: llena(amarrar(llena(r.corte), m.minimo)) } : r
     },
     d: (x) => Math.max(x, m.minimo, m.fresa * 1.02),
     opcional: (que, pts) => {
@@ -149,6 +150,16 @@ function contexto(v: Valores, m: Maquina, f: Fuente, f2: Fuente, figura: FiguraI
   return c
 }
 
+/** Las lenguas que quedan agarradas de un cuellito (la de adentro de un 3) llevan un puente hacia abajo, como en los esténciles. */
+function amarrar(corte: P[][], minimo: number): P[][] {
+  const partes = exteriores(desplazarC(corte, -minimo * 0.3)).filter((q) => area(q) > 5 * minimo ** 2).sort((a, b) => area(b) - area(a))
+  if (partes.length < 2) return corte
+  const w = Math.max(1.2, minimo), huecos = corte.filter((q) => area(q) < 0).map((q) => caja([q]))
+  return unirC([...corte, ...partes.slice(1).flatMap((q) => {
+    const k = caja([q]), x = (k.x0 + k.x1) / 2, y = (k.y0 + k.y1) / 2, h = huecos.filter((g) => g.x0 < x && g.x1 > x && g.y0 < y && g.y1 > y).sort((a, b) => a.x1 - a.x0 - (b.x1 - b.x0))[0]
+    return h ? [rect(x - w / 2, h.y0 - 0.5, x + w / 2, y)] : []
+  })])
+}
 /** Mete el contorno `d` mm hacia adentro. */
 export const encoger = (p: P[][], d: number): P[][] => desplazarC(p, -d)
 /** El mismo lugar visto por atrás: para la segunda cara de una pieza de ancho `W` centrada en x = 0. */

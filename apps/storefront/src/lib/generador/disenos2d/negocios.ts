@@ -1,51 +1,9 @@
 // Diseños 2D › Negocios y mostrador. Puros (sin DOM), en mm.
 import { siluetaPlaca, type FormaPlaca } from "../marcalugares"
 import { caja, circulo, engrosar, rect, restarC, unirC, unirTexto } from "../poligonos"
-import { codigoQR } from "../qr"
-import { contornos } from "../trazado"
 import { type CampoIni, type Ctx, type Diseno2D, CURSIVA, DOS_LETRAS, MOLDE, type P, type Pieza2D, alReves, aliviar, cajon, conPie, encoger, espigas, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
+import { camposQR, contenidoQR, qrEn, rieles } from "./comunes"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
-
-// ───────────────────────── QR ─────────────────────────
-type Tipo = "whatsapp" | "liga" | "wifi" | "texto"
-const camposQR = (x: string, ini: Tipo, si: (v: Record<string, string | boolean>) => boolean = () => true): CampoIni[] => {
-  const es = (t: Tipo) => (v: Record<string, string | boolean>) => si(v) && v[`tipo${x}`] === t
-  return [
-    op(`tipo${x}`, [["whatsapp", "WhatsApp"], ["liga", "Liga de pago o página"], ["wifi", "Wifi"], ["texto", "CLABE o texto"]], { ini, columnas: 2, si }),
-    txt(`tel${x}`, "Número de WhatsApp (10 dígitos)", "5512345678", 16, es("whatsapp")),
-    txt(`mensaje${x}`, "Mensaje que llega escrito (opcional)", "Hola, quiero hacer un pedido", 80, es("whatsapp")),
-    txt(`liga${x}`, "Liga que abre el QR", "https://hetnacnc.com", 200, es("liga")),
-    txt(`red${x}`, "Nombre de la red", "Mi Negocio", 32, es("wifi")),
-    txt(`clave${x}`, "Contraseña del wifi", "bienvenidos", 63, es("wifi")),
-    txt(`dato${x}`, "Lo que dice el QR", "CLABE 000000000000000000 a nombre de Mi Negocio", 200, es("texto")),
-  ]
-}
-/** Lo que lleva adentro el QR. */
-export function contenidoQR(c: Ctx, x: string): string {
-  const tipo = c.s(`tipo${x}`) as Tipo
-  if (tipo === "whatsapp") {
-    const d = c.s(`tel${x}`).replace(/\D/g, "")
-    if (d.length < 10 || d.length > 15) return noSale("Escribe el número de WhatsApp con sus 10 dígitos.")
-    const m = c.s(`mensaje${x}`)
-    return `https://wa.me/${d.length === 10 ? `52${d}` : d}${m ? `?text=${encodeURIComponent(m)}` : ""}`
-  }
-  if (tipo === "wifi") {
-    const esc = (t: string) => t.replace(/([\\;,:"])/g, "\\$1"), red = c.s(`red${x}`), clave = c.s(`clave${x}`)
-    if (!red) noSale("Escribe el nombre de la red.")
-    return clave ? `WIFI:T:WPA;S:${esc(red)};P:${esc(clave)};;` : `WIFI:T:nopass;S:${esc(red)};;`
-  }
-  return c.s(tipo === "liga" ? `liga${x}` : `dato${x}`) || noSale("Escribe la liga o el texto del QR.")
-}
-/** Los cuadritos negros del QR, unidos, con la esquina de abajo a la izquierda en (x, y). */
-export function qrEn(c: Ctx, texto: string, x: number, y: number, lado: number): P[][] {
-  let m: boolean[][] = []
-  try { m = codigoQR(texto) } catch { noSale("El texto es demasiado largo para un QR. Usa una liga corta.") }
-  const n = m.length, k = lado / n, mascara = Uint8Array.from({ length: n * n }, (_, i) => (m[(i / n) | 0][i % n] ? 1 : 0))
-  if (k < 0.6) c.avisa("Los cuadritos del QR miden menos de 0.6 mm: hazlo más grande o usa una liga más corta.")
-  else if (c.m.fresa && k < 1.5) c.avisa("Con router, los cuadritos del QR piden al menos 1.5 mm y fresa V: hazlo más grande.")
-  c.avisa("Prueba el QR con tu celular antes de grabar, y otra vez ya grabado: necesita contraste entre lo claro y lo oscuro.")
-  return unirTexto(contornos(mascara, n, n).map((l) => l.pts.map(([a, b]) => [x + a * k, y + (n - b) * k] as P)))
-}
 
 const letreroQR: Diseno2D = {
   icono: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z",
@@ -129,7 +87,6 @@ const precios: Diseno2D = {
     const colgar = [m, W - m].map((x) => circulo(x, H - m, c.d(5.5) / 2))
     const placa = restarC(redondear([rect(0, 0, W, H)], 6), colgar)
     const tablero = c.marca("Tablero", placa, [tit ? c.t(c.s("titulo"), { x0: W * 0.15, x1: W * 0.85, y0: H - tit + 2, y1: H - 9 }) : [], ...c.parejos(lista, zonas, 1, true), ...pesos])
-    const riel = [rect(0, 0, P0, g)], labio = [rect(0, 0, P0, g + 2 * agarre)], orilla = [rect(0, 0, P0, g + agarre)]
     const ys = Array.from({ length: n + 1 }, (_, i) => H - 3 - tit - i * paso), e = c.e
     const nums = [..."0123456789."].map((d): Pieza2D => {
       const z = d === "." ? { x0: w * 0.36, x1: w * 0.64, y0: A * 0.16, y1: A * 0.36 } : { x0: w * 0.12, x1: w * 0.88, y0: agarre + A * 0.08, y1: A - agarre - A * 0.08 }
@@ -141,9 +98,7 @@ const precios: Diseno2D = {
     return {
       piezas: [
         { ...tablero, en: [deFrente(0, 0, 0)] },
-        { nombre: "Separador del riel", corte: riel, en: ys.map((q) => deFrente(xP, -e, q - 0)), tono: "fondo" },
-        { nombre: "Labio de en medio", corte: labio, en: ys.slice(1, -1).map((q) => deFrente(xP, -2 * e, q - agarre)), tono: "fondo" },
-        { nombre: "Labio de la orilla", corte: orilla, en: [deFrente(xP, -2 * e, ys[n]), deFrente(xP, -2 * e, ys[0] - agarre)], tono: "fondo" },
+        ...rieles(c, xP, P0, ys, g, agarre),
         ...nums,
       ],
       avisos: ["Los números corren entre el tablero y el labio. Como todo es del mismo grueso, pega una tira de cartulina bajo cada separador para que entren sin forzarse."],
