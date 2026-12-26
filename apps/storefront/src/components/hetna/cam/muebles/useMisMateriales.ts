@@ -12,7 +12,7 @@ import { useEffect, useSyncExternalStore } from "react"
 import { alCambiarMateriales, registrarMaterialesPropios, versionMateriales } from "@/lib/generador/componentes"
 import { PRECIOS_GUARDADOS, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { guardarTallerEnCuenta } from "@/lib/muebles/accionesTaller"
-import { type CambiosPrecios, LLAVE_PROPIOS, MAX_PROPIOS, type Propios, type TableroPropio, aMateriales, aTexto, aplicarCambios, deTexto, propioValido, propiosValidos } from "@/lib/muebles/misMateriales"
+import { type CambiosPrecios, LLAVE_PROPIOS, MAX_PROPIOS, type Propios, type TableroPropio, aMateriales, aTexto, aplicarCambios, deTexto, propioValido, propiosValidos, usarHoja } from "@/lib/muebles/misMateriales"
 import { aplicar, diferencia, juntarPrecios } from "@/lib/muebles/preciosCuenta"
 
 import { preciosCambiadosAqui } from "./usePreciosCuenta"
@@ -165,6 +165,9 @@ export function cambiarPrecios(cambios: CambiosPrecios) {
   escribir(PRECIOS_GUARDADOS, aplicarCambios(leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), cambios))
   preciosCambiadosAqui()
 }
+
+/** Marca la hoja de compra de un tablero (`base`: material y grosor). Vale desde ese momento en todas las pantallas. */
+export const usarHojaDeCompra = (base: string, hoja: string) => cambiarPrecios(usarHoja(leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), base, hoja))
 
 // ---- la ventana «Mis materiales»: una sola por página, se abre desde cualquier pantalla ----
 export type AbrirMateriales = {
