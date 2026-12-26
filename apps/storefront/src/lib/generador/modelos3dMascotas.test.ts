@@ -130,3 +130,29 @@ test("protector de cable: el cable cabe adentro y entra a presión", async () =>
     assert.ok(Math.abs(entrada - cable * 0.85) < 0.05, `cable ${cable}: entrada ${entrada}`)
   }
 })
+
+test("base del plato: abajo mide por lo menos lo mismo que de alto", async () => {
+  for (const c of [{ plato: 70, alto: 160, ensancha: 0, pared: 2.4 }, { plato: 70, alto: 160, ensancha: 50 }, { plato: 130, alto: 160 }] as Record<string, number>[]) {
+    const { a, b } = caja((await revisar("base-plato-mascota", c)).tris)
+    assert.ok(b[0] - a[0] > c.alto * 0.99, `${JSON.stringify(c)}: ${b[0] - a[0]}`)
+  }
+})
+
+test("inserto lento: siempre quedan 10 mm libres entre obstáculos", async () => {
+  const { CrossSection } = await manifold()
+  for (const diametro of [90, 110, 230])
+    for (const brazos of [3, 5, 6])
+      for (const grueso of [6, 8, 11]) {
+        const que = `${diametro}/${brazos}/${grueso}`, r = await revisar("plato-lento-mascota", { diametro, brazos, grueso })
+        const c = await corte(r.tris, 4), islas = c.decompose()
+        assert.equal(islas.length, brazos + 1, `${que}: obstáculos sueltos`)
+        // si a cada uno se le suman 5 mm alrededor y siguen separados, hay 10 mm libres entre ellos
+        assert.equal(CrossSection.union(islas.map((x: any) => x.offset(4.95, "Round"))).decompose().length, brazos + 1, `${que}: se juntan`)
+        for (const x of islas) assert.ok(x.area() > 60, `${que}: obstáculo muy chico`)
+      }
+})
+
+test("el alto del nombre se mide, para avisar si sale muy chico", async () => {
+  const corto = await revisar("porta-bolsas-correa", {}, letrero(2)), largo = await revisar("porta-bolsas-correa", {}, letrero(12))
+  assert.ok(corto.altoNombre > 10 && largo.altoNombre < 6 && (await revisar("porta-bolsas-correa")).altoNombre === 0, `${corto.altoNombre} ${largo.altoNombre}`)
+})

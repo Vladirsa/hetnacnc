@@ -1091,8 +1091,11 @@ export function limpiarValores(m: Modelo3D, v: Record<string, number>): Record<s
   return Object.fromEntries(m.params.map((p) => [p.k, lim(Number.isFinite(v[p.k]) ? v[p.k] : p.def, p.min, p.max)]))
 }
 
+/** Lo que se sabe del nombre ya puesto: sus sólidos y qué tan alto quedó (mm). */
+type NombrePuesto = { ids: Set<number>; alto: number }
+
 /** El kit de piezas sobre manifold-3d; guarda todo lo que crea para liberarlo después. */
-function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, marcas: Set<number>): Kit {
+function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: NombrePuesto): Kit {
   const M = w.Manifold
   const v = (s: S) => (vivos.push(s), s)
   const cil = (d: number, h: number, x = 0, y = 0, z0 = 0, lados = 0) => v(v(M.cylinder(h, d / 2, d / 2, lados >= 3 ? lados : SEG, false)).translate([x, y, z0]))
@@ -1127,6 +1130,7 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, marcas: Set<nu
     const cs = v(new w.CrossSection(nombre, "EvenOdd"))
     if (cs.isEmpty()) return null
     const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
+    puesto.alto = k * (max[1] - min[1])
     return v(v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k)).extrude(h))
   }
   const letrasEnPared = (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => {
@@ -1143,21 +1147,21 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, marcas: Set<nu
   const pegarNombre = (pieza: S, l: S | null) => {
     if (!l) return pieza
     const marcado = v(l.asOriginal())
-    marcas.add(marcado.originalID())
+    puesto.ids.add(marcado.originalID())
     return unir(pieza, marcado)
   }
   return { bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
 }
 
-export type MallaModelo = { /** Los triángulos del nombre (`deNombre`) van al final */ tris: number[]; deNombre: number; medidas: [number, number, number]; cerrado: boolean }
+export type MallaModelo = { /** Los triángulos del nombre (`deNombre`) van al final */ tris: number[]; deNombre: number; /** Alto del nombre en mm (0 = sin nombre) */ altoNombre: number; medidas: [number, number, number]; cerrado: boolean }
 
 /** Arma el modelo (carga manifold la primera vez) y lo deja apoyado en Z = 0 y centrado en X/Y.
  *  `nombre`: contornos del texto (contornosTexto), para los modelos con `conNombre`. */
 export async function construirMalla(m: Modelo3D, valores: Record<string, number>, wasm?: Wasm, nombre?: P[][]): Promise<MallaModelo> {
   const w = await cargarManifold(wasm)
-  const vivos: S[] = [], marcas = new Set<number>()
+  const vivos: S[] = [], puesto: NombrePuesto = { ids: new Set(), alto: 0 }
   try {
-    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos, nombre, marcas))
+    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos, nombre, puesto))
     const caja = s.boundingBox()
     const mesh = s.getMesh()
     const np = mesh.numProp
@@ -1168,7 +1172,7 @@ export async function construirMalla(m: Modelo3D, valores: Record<string, number
     // manifold agrupa los triángulos por el sólido del que salieron
     const tramos: ArrayLike<number> = mesh.runIndex, origen: ArrayLike<number> = mesh.runOriginalID
     for (let r = 0; r < origen.length; r++) {
-      const a = marcas.has(origen[r]) ? delNombre : tris
+      const a = puesto.ids.has(origen[r]) ? delNombre : tris
       for (let i = tramos[r]; i < tramos[r + 1]; i++) {
         const o = t[i] * np
         a.push(p[o] - cx, p[o + 1] - cy, p[o + 2] - z0)
@@ -1178,6 +1182,7 @@ export async function construirMalla(m: Modelo3D, valores: Record<string, number
     return {
       tris,
       deNombre: delNombre.length / 9,
+      altoNombre: delNombre.length ? puesto.alto : 0,
       medidas: [caja.max[0] - caja.min[0], caja.max[1] - caja.min[1], caja.max[2] - caja.min[2]],
       cerrado: s.status?.() === "NoError" || s.status?.() === undefined || String(s.status?.()?.value ?? s.status?.()) === "0",
     }

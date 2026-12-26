@@ -11,12 +11,13 @@ export const EN_MASCOTAS: Record<string, string> = {
   "Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.": "That name has symbols that can't be printed. Use letters and numbers.",
   "Imprímelo en PETG, con 4 perímetros, y lija las orillas. No es para morder: si le arranca pedazos, retíralo. Lo que toca comida lávalo a diario con agua tibia, porque las rayitas entre capas guardan bacterias.": "Print it in PETG with 4 perimeters and sand the edges. It isn't a chew toy: if your pet bites pieces off, take it away. Wash anything that touches food daily with lukewarm water, because the grooves between layers hold bacteria.",
   "Imprímelo en TPU 95A (flexible), con 4 perímetros. Ningún juguete impreso aguanta todas las mordidas: úsalo mientras lo cuidas, revísalo cada vez y tíralo si se rompe. Lávalo después de usarlo.": "Print it in flexible TPU 95A with 4 perimeters. No printed toy survives every bite: use it under supervision, check it each time, and throw it away if it breaks. Wash it after use.",
+  "El nombre sale muy chico y se puede perder al imprimir. Usa uno más corto, otra letra o una pieza más grande.": "The name comes out very small and may get lost when printing. Use a shorter one, another font, or a bigger part.",
   // Base
   "Base para plato de mascota con nombre": "Pet bowl stand with name",
-  "Base donde se asienta un plato de acero: no se voltea y se saca para lavarlo. Mide el plato justo debajo del borde. Para gatos y perros chicos; a un perro grande o de pecho hondo sírvele en el piso, salvo que tu veterinario diga otra cosa.": "Stand that holds a steel bowl: it won't tip over, and the bowl lifts out for washing. Measure the bowl just under the rim. For cats and small dogs; feed large or deep-chested dogs on the floor unless your vet says otherwise.",
+  "Base donde se asienta un plato de acero: se saca para lavarlo. Mide el plato justo debajo del borde y haz la base más alta que lo hondo del plato. Para gatos y perros chicos; a un perro grande o de pecho hondo sírvele en el piso, salvo que tu veterinario diga otra cosa.": "Stand that holds a steel bowl: the bowl lifts out for washing. Measure the bowl just under the rim, and make the stand taller than the bowl is deep. For cats and small dogs; feed large or deep-chested dogs on the floor unless your vet says otherwise.",
   "Diámetro del plato debajo del borde": "Bowl diameter under the rim",
   "Alto de la base": "Stand height",
-  "Cuánto se ensancha abajo": "How much it widens at the bottom",
+  "Cuánto se ensancha abajo (mínimo)": "How much it widens at the bottom (minimum)",
   // Inserto
   "Inserto para que coma despacio": "Slow feeder insert",
   "Disco con obstáculos que se pone dentro del plato para que no se trague las croquetas de golpe. Mide el fondo plano de tu plato. Trae una perilla al centro para sacarlo.": "Disc with ridges that sits inside the bowl so your pet doesn't gulp the kibble. Measure the flat bottom of your bowl. It has a center knob to lift it out.",
@@ -36,7 +37,7 @@ export const EN_MASCOTAS: Record<string, string> = {
   "Grueso de la correa": "Leash thickness",
   // Juguete
   "Juguete para esconder premios": "Treat-hiding toy",
-  "Barril flexible que se rellena de croquetas y las va soltando al rodar. Trae un respiradero abajo para que no le haga vacío en la lengua. Elígelo más ancho que su hocico, úsalo mientras lo cuidas y tíralo si le arranca pedazos.": "Flexible barrel you fill with kibble; it drops pieces as it rolls. A vent hole at the bottom keeps it from creating suction on the tongue. Choose one wider than your pet's mouth, use it under supervision, and throw it away if pieces come off.",
+  "Barril flexible que se rellena de croquetas y las va soltando al rodar. Trae un respiradero abajo para que no le haga vacío en la lengua. Elígelo más ancho y más alto que su hocico, úsalo mientras lo cuidas y tíralo si le arranca pedazos.": "Flexible barrel you fill with kibble; it drops pieces as it rolls. A vent hole at the bottom keeps it from creating suction on the tongue. Choose one wider and taller than your pet's mouth, use it under supervision, and throw it away if pieces come off.",
   "Diámetro de la salida": "Opening diameter",
   // Perchero
   "Perchero para correas con nombre": "Leash rack with name",
@@ -63,7 +64,7 @@ export const EN_MASCOTAS: Record<string, string> = {
   "Puerta": "Door",
   // Cable
   "Protector de cable contra mordidas": "Cable guard against chewing",
-  "Canal donde el cable entra a presión, para que tu gato, conejo o cachorro no lo alcance. Imprime los tramos que necesites. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.": "Channel the cable snaps into, so your cat, rabbit, or puppy can't get to it. Print as many sections as you need. It only helps: unplug what you're not using and replace any cable that's already been bitten.",
+  "Canal donde el cable entra a presión. Pégalo con cinta doble cara y la abertura contra la pared o el piso, para que a tu gato, conejo o cachorro le cueste alcanzarlo. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.": "Channel the cable snaps into. Stick it down with double-sided tape, with the opening against the wall or floor, to make the cable harder for your cat, rabbit, or puppy to reach. It only helps: unplug what you're not using and replace any cable that's already been bitten.",
   "Largo del tramo": "Section length",
   // Guía
   "Diez piezas para tu perro, gato o hámster, a tu medida. A la base del plato, la pala, el porta bolsas, el perchero, el marco de la huella y la casita les pones su nombre en relieve.": "Ten made-to-measure parts for your dog, cat, or hamster. The bowl stand, scoop, bag holder, leash rack, paw print frame, and hideout can carry your pet's name in raised letters.",

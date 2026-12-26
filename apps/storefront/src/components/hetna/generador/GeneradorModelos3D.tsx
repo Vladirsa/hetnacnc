@@ -30,6 +30,7 @@ const DETALLE_MATERIAL = { PLA: "impreso en PLA", PETG: "impreso en PETG", TPU: 
 const LETRAS = ["lobster", "pacifico", "kaushan-script", "montserrat", "righteous", "anton", "bungee"].flatMap((id) => FUENTES.filter((f) => f.id === id))
 const LARGO_NOMBRE = 14
 
+const NOMBRE_MINIMO = 6 // mm de alto: más chico, la boquilla de 0.4 se come los trazos
 const r1 = (x: number) => Math.round(x * 10) / 10
 
 function descargar(nombre: string, datos: ArrayBuffer) {
@@ -57,19 +58,20 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const texto = modelo.conNombre ? nombre.trim() : ""
   // La tipografía y su motor se bajan hasta que alguien escribe un nombre: los demás modelos no los usan
   const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string) => P[][] } | null>(null)
-  const [errorFuente, setErrorFuente] = useState(false)
+  const [sinFuente, setSinFuente] = useState("") // la letra que no se pudo bajar
+  const [intento, setIntento] = useState(0)
   const hayTexto = !!texto
   useEffect(() => {
     if (!hayTexto || tipografia?.id === fuenteId) return
     let vivo = true
-    setErrorFuente(false)
+    setSinFuente("")
     Promise.all([import("@/lib/generador/contornosTexto"), cargarFuente(FUENTES.find((f) => f.id === fuenteId)!)])
       .then(([m, fuente]) => vivo && setTipografia({ id: fuenteId, contornos: (n) => m.contornosNombre(fuente, n) }))
-      .catch(() => vivo && setErrorFuente(true))
+      .catch(() => vivo && setSinFuente(fuenteId))
     return () => {
       vivo = false
     }
-  }, [hayTexto, fuenteId, tipografia])
+  }, [hayTexto, fuenteId, tipografia, intento])
   // undefined = sin nombre o todavía cargando; vacío = trae símbolos que no se pueden imprimir
   const letras = useMemo(() => (texto && tipografia?.id === fuenteId ? tipografia.contornos(texto) : undefined), [texto, tipografia, fuenteId])
   useEffect(() => { if (modelo.conNombre) instalarFuentesVista() }, [modelo])
@@ -207,6 +209,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const fabricar = (cantidad: number, notaPrecio: string) => {
     const datos = stl()
     if (!datos || !malla) return false
+    const limpios = limpiarValores(modelo, valores)
     return mandarArchivosAFabricar([{ nombre: nombreArchivo, contenido: datos }], locale, {
       pieza: modelo.nombre,
       medidas: pieza?.medidas || `${malla.medidas.map(r1).join(" × ")} mm`,
@@ -216,7 +219,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       proceso: "Impresión 3D",
       material: materialImpresion(modelo) === "PLA" ? undefined : materialImpresion(modelo),
       cantidad: String(cantidad),
-      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(limpios[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
     })
   }
 
@@ -302,7 +305,12 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                   </label>
                 </div>
                 <span className="text-[12px] text-[#6B675C]"><T>{texto && !mc.vista ? "Se ve blanco para que lo leas; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa."}</T></span>
-                {texto && errorFuente && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>No se pudo cargar la tipografía. Revisa tu conexión.</T></span>}
+                {texto && !letras && sinFuente === fuenteId && (
+                  <span role="alert" className="text-[13px] text-[#8A1C1C]">
+                    <T>No se pudo cargar la tipografía. Revisa tu conexión.</T> <button type="button" onClick={() => setIntento(intento + 1)} className="font-semibold underline"><T>Reintentar</T></button>
+                  </span>
+                )}
+                {texto && alDia && !!malla?.altoNombre && malla.altoNombre < NOMBRE_MINIMO && <span role="status" className="text-[13px] text-[#8A4B00]"><T>El nombre sale muy chico y se puede perder al imprimir. Usa uno más corto, otra letra o una pieza más grande.</T></span>}
                 {texto && letras && !letras.length && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.</T></span>}
               </div>
             )}
@@ -322,6 +330,11 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                         max={p.max}
                         step={paso}
                         onChange={(e) => setValores({ ...valores, [p.k]: Number(e.target.value) })}
+                        // fuera de rango la pieza sale con el tope: que el campo diga lo mismo
+                        onBlur={() => {
+                          const limpio = limpiarValores(modelo, valores)
+                          if (limpio[p.k] !== v) setValores(limpio)
+                        }}
                         // Fondo y letra del estudio oscuro (dentro de .tema-estudio el texto salía blanco sobre blanco);
                         // con el fondo blanco elegido, tema-claro-estudio.css los aclara
                         className="w-[76px] rounded-[6px] border border-[#2B3648] bg-[#1C2431] px-2 py-0.5 text-right text-[13px] text-[#E6EBF2]"

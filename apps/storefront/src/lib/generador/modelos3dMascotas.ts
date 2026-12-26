@@ -12,22 +12,40 @@ const GOTA: [number, number][] = (() => {
 })()
 const AREA_GOTA = GOTA.reduce((s, [x, y], i) => { const [u, v] = GOTA[(i + 1) % GOTA.length]; return s + (x * v - u * y) / 2 }, 0)
 
+/** Por dónde va un obstáculo del inserto: de `dentro` a la orilla, girando `giro` radianes. */
+const puntosBrazo = (R: number, g: number, dentro: number, giro: number, n = 8) =>
+  Array.from({ length: n }, (_, i): [number, number] => {
+    const t = i / (n - 1), r = dentro + (R * 0.92 - g / 2 - dentro) * t
+    return [r * Math.cos(t * giro), r * Math.sin(t * giro)]
+  })
+/** La curva más cerrada que deja 11 mm libres entre obstáculos, para que quepan la lengua y la esponja. */
+function curvaLenta(R: number, n: number, g: number): [number, number] {
+  const LIBRE = 11, c = Math.cos((2 * Math.PI) / n), s = Math.sin((2 * Math.PI) / n)
+  for (let giro = 1.25; giro > 0; giro -= 0.05)
+    for (const f of [0.45, 0.5, 0.55, 0.6]) {
+      const dentro = Math.max(R * f, 8 + g / 2 + LIBRE), a = puntosBrazo(R, g, dentro, giro, 40)
+      if (a.every(([x, y]) => a.every(([u, v]) => Math.hypot(x - (u * c - v * s), y - (u * s + v * c)) >= g + LIBRE))) return [dentro, giro]
+    }
+  return [R * 0.6, 0]
+}
+
 export const MODELOS_MASCOTAS: Modelo3D[] = [
   {
     id: "base-plato-mascota",
     nombre: "Base para plato de mascota con nombre",
-    texto: "Base donde se asienta un plato de acero: no se voltea y se saca para lavarlo. Mide el plato justo debajo del borde. Para gatos y perros chicos; a un perro grande o de pecho hondo sírvele en el piso, salvo que tu veterinario diga otra cosa.",
+    texto: "Base donde se asienta un plato de acero: se saca para lavarlo. Mide el plato justo debajo del borde y haz la base más alta que lo hondo del plato. Para gatos y perros chicos; a un perro grande o de pecho hondo sírvele en el piso, salvo que tu veterinario diga otra cosa.",
     categoria: "mascotas",
     conNombre: true,
     claves: "plato elevado comedero perro gato mascota base soporte acero bowl stand feeder nombre personalizado",
     params: [
       { k: "plato", nombre: "Diámetro del plato debajo del borde", def: 130, min: 70, max: 240 },
       { k: "alto", nombre: "Alto de la base", def: 65, min: 35, max: 160 },
-      { k: "ensancha", nombre: "Cuánto se ensancha abajo", def: 24, min: 0, max: 50 },
+      { k: "ensancha", nombre: "Cuánto se ensancha abajo (mínimo)", def: 24, min: 0, max: 50 },
       { k: "pared", nombre: "Pared", def: 4, min: 2.4, max: 8, paso: 0.2 },
     ],
     construir: (p, k) => {
-      const H = p.alto, w = p.pared, r = p.plato / 2 + 0.75, e = Math.min(p.ensancha / 2, H * 0.7), fuera = (z: number) => r + w + e * (1 - z / H)
+      const H = p.alto, w = p.pared, r = p.plato / 2 + 0.75, e = Math.max(Math.min(p.ensancha / 2, H * 0.7), H / 2 - r - w), fuera = (z: number) => r + w + e * (1 - z / H)
+      // abajo mide por lo menos lo mismo que de alto, para que no se voltee
       const cuerpo = k.revolver([[r + e, 0], [r + e + w, 0], [r + w, H], [r, H]], 128)
       // dos muescas a los lados para meter los dedos y sacar el plato
       const dedos = k.mover(k.girar(k.cil(26, 4 * fuera(0), 0, 0, -2 * fuera(0)), 0, 90, 0), 0, 0, H + 13 - Math.min(10, H * 0.2))
@@ -51,10 +69,8 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
       const R = p.diametro / 2, n = Math.round(p.brazos), g = p.grueso, base = 2.4
       // sin orillas filosas arriba: todo remata más angosto
       const poste = (d: number, x: number, y: number) => k.envolver(k.cil(d, p.alto - 2, x, y, base), k.cil(d - 3, p.alto, x, y, base))
-      const arco = Array.from({ length: 8 }, (_, i) => {
-        const t = i / 7, r = R * 0.45 + (R * 0.92 - g / 2 - R * 0.45) * t, a = t * 1.25
-        return poste(g, r * Math.cos(a), r * Math.sin(a))
-      })
+      const [dentro, giro] = curvaLenta(R, n, g)
+      const arco = puntosBrazo(R, g, dentro, giro).map(([x, y]) => poste(g, x, y))
       const brazo = k.unir(...arco.slice(1).map((s, i) => k.envolver(arco[i], s)))
       return k.unir(k.cil(p.diametro, base + 0.01), poste(16, 0, 0), ...Array.from({ length: n }, (_, i) => k.girar(brazo, 0, 0, (360 * i) / n)))
     },
@@ -118,7 +134,7 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
   {
     id: "juguete-premios",
     nombre: "Juguete para esconder premios",
-    texto: "Barril flexible que se rellena de croquetas y las va soltando al rodar. Trae un respiradero abajo para que no le haga vacío en la lengua. Elígelo más ancho que su hocico, úsalo mientras lo cuidas y tíralo si le arranca pedazos.",
+    texto: "Barril flexible que se rellena de croquetas y las va soltando al rodar. Trae un respiradero abajo para que no le haga vacío en la lengua. Elígelo más ancho y más alto que su hocico, úsalo mientras lo cuidas y tíralo si le arranca pedazos.",
     categoria: "mascotas",
     flexible: true,
     claves: "juguete premios croquetas perro gato mascota dispensador treat toy enriquecimiento",
@@ -143,7 +159,7 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
     conNombre: true,
     claves: "perchero gancho correa pechera collar perro gato mascota pared leash holder nombre orejas",
     params: [
-      { k: "ancho", nombre: "Ancho", def: 160, min: 120, max: 250 },
+      { k: "ancho", nombre: "Ancho de la placa", def: 160, min: 120, max: 250 },
       { k: "alto", nombre: "Alto de la placa", def: 90, min: 80, max: 140 },
       { k: "ganchos", nombre: "Ganchos", def: 3, min: 1, max: 4, paso: 1, unidad: "" },
       { k: "salida", nombre: "Salida del gancho", def: 40, min: 25, max: 60 },
@@ -252,7 +268,7 @@ export const MODELOS_MASCOTAS: Modelo3D[] = [
   {
     id: "protector-cable-mascota",
     nombre: "Protector de cable contra mordidas",
-    texto: "Canal donde el cable entra a presión, para que tu gato, conejo o cachorro no lo alcance. Imprime los tramos que necesites. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.",
+    texto: "Canal donde el cable entra a presión. Pégalo con cinta doble cara y la abertura contra la pared o el piso, para que a tu gato, conejo o cachorro le cueste alcanzarlo. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.",
     categoria: "mascotas",
     claves: "protector cable mordidas gato conejo perro cachorro mascota cable cover chew",
     params: [
