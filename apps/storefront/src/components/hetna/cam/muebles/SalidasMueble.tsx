@@ -21,7 +21,6 @@ type Props = {
   cobrando: boolean
   pagado: boolean
   costo: number
-  revisandoPresu: boolean
   aviso: { texto: string; login?: boolean; creditos?: boolean } | null
   maquilar: () => void
   descargar: () => void
@@ -29,14 +28,15 @@ type Props = {
   hojasCam: HojaCam[]
   nombreArchivo: string
   fresa: number
-  verPresupuesto: () => void
+  /** lleva al precio al cliente, donde está el botón que manda la cotización al Cotizador */
+  alCotizar: () => void
   alPlanos: () => void
   alEtiquetas: () => void
   alCuarto: () => void
   alAvanzado: () => void
 }
 
-export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, revisandoPresu, aviso, maquilar, descargar, hojasCam, nombreArchivo, fresa, verPresupuesto, alPlanos, alEtiquetas, alCuarto, alAvanzado }: Props) {
+export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, aviso, maquilar, descargar, hojasCam, nombreArchivo, fresa, alCotizar, alPlanos, alEtiquetas, alCuarto, alAvanzado }: Props) {
   const t = useT()
   const [verHojas, setVerHojas] = useState(false)
   return (
@@ -54,8 +54,8 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
       </div>
       {pagado && verHojas && <HojasAlCam hojas={hojasCam} nombre={nombreArchivo} fresa={fresa} />}
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={verPresupuesto} disabled={!ok || revisandoPresu} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-          {revisandoPresu ? t("Preparando…") : t("Presupuesto PDF")}
+        <button type="button" onClick={alCotizar} disabled={!ok} title={t("Se crea en tu Cotizador con folio y liga para tu cliente.")} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" data-testid="ir-a-cotizar">
+          <T>Cotizar al cliente</T>
         </button>
         <button type="button" onClick={alPlanos} disabled={!ok} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
           <T>Planos PDF</T>

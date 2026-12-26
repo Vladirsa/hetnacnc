@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { partidasPresupuesto } from "@/lib/generador/planosTaller"
 import { PRESUPUESTO_INICIO } from "@/lib/generador/presupuestoMueble"
-import { guardarVenta, numeroEscrito, precioCliente, ventaEnPdf, ventaPdf, ventaValida } from "./precioCliente"
+import { guardarVenta, numeroEscrito, pedidoCotizador, precioCliente, ventaEnPdf, ventaPdf, ventaValida } from "./precioCliente"
 
 describe("precio al cliente", () => {
   test("material más mano de obra, con ganancia y con IVA", () => {
@@ -98,5 +98,44 @@ describe("el precio al cliente en el PDF de Cuarto completo", () => {
 
   test("guardar la mano de obra no apaga lo del PDF", () => {
     expect(ventaEnPdf(guardarVenta(guardado, { manoObra: 100, margen: 10, iva: false }))).toBe(true)
+  })
+})
+
+describe("la cotización que se manda al Cotizador", () => {
+  const guardado = { manoObra: 6000, margen: 30, iva: true, anticipo: 40, vigencia: 20, entrega: "3 semanas" }
+
+  test("una partida con el precio al cliente antes de IVA: el mismo total que la pantalla", () => {
+    const p = pedidoCotizador("Mi cocina", 5246, guardado, "6 muebles, 73 piezas.")!
+    const pantalla = precioCliente(5246, ventaValida(guardado))
+    expect(p.partidas).toEqual([{ concepto: "Fabricación de Mi cocina, con materiales y herrajes", cantidad: 1, precio: pantalla.subtotal }])
+    expect(p.total).toBe(pantalla.total)
+    // el Cotizador vuelve a sumar el IVA sobre la partida: debe dar lo mismo (al centavo)
+    expect(Math.abs(p.partidas[0].precio * 1.16 - pantalla.total)).toBeLessThanOrEqual(0.01)
+    expect(p).toMatchObject({ iva: true, anticipo_pct: 40, vigencia_dias: 20, notas: "6 muebles, 73 piezas. Entrega: 3 semanas a partir del anticipo." })
+  })
+
+  test("el cliente no ve el costo del material ni la ganancia", () => {
+    const p = pedidoCotizador("Ropero", 3475, guardado)!
+    expect(p.partidas).toHaveLength(1)
+    expect(JSON.stringify(p)).not.toMatch(/3475|ganancia|material(?!es y herrajes)/i)
+  })
+
+  test("sin nada guardado van el anticipo, la vigencia y la entrega de inicio", () => {
+    const p = pedidoCotizador("Ropero", 1000, null)!
+    expect(p).toMatchObject({ iva: true, anticipo_pct: 50, vigencia_dias: 15, notas: "Entrega: 10 días hábiles a partir del anticipo.", total: 1508 })
+    expect(p.partidas[0].precio).toBe(1300)
+  })
+
+  test("sin IVA, sin anticipo y con datos raros sale algo que el Cotizador acepta", () => {
+    const p = pedidoCotizador("  ", 1000, { iva: false, margen: 0, anticipo: 0, vigencia: 9999, entrega: "" })!
+    expect(p).toMatchObject({ iva: false, anticipo_pct: 0, vigencia_dias: 365, notas: "", total: 1000 })
+    expect(p.partidas[0].concepto).toBe("Fabricación de mueble a la medida, con materiales y herrajes")
+    expect(Number.isInteger(p.vigencia_dias)).toBe(true)
+    expect(pedidoCotizador("x", 1000, { vigencia: "abc" })!.vigencia_dias).toBe(15)
+  })
+
+  test("sin material que cobrar no hay cotización", () => {
+    expect(pedidoCotizador("Ropero", 0, guardado)).toBeNull()
+    expect(pedidoCotizador("Ropero", NaN, guardado)).toBeNull()
   })
 })
