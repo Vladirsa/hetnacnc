@@ -3,6 +3,8 @@
 //
 // - revisaMalla: qué archivos se aceptan como pieza. Antes pasaban como «pieza lista» un solo punto, una figura sin
 //   espesor y un archivo con coordenadas dañadas; el problema salía hasta calcular (o no salía).
+// - ajustaRango: un número fuera del rango de su campo se lleva al límite. Antes pasaban 0 filos (25 billones de minutos
+//   de maquinado), una fresa de 0 mm o un avance máximo negativo.
 // - toastDura: cuánto dura un aviso en pantalla. Antes 2.2 s fijos, aunque el texto tuviera 150 letras.
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -65,4 +67,15 @@ test("un aviso dura lo que se tarda en leerlo", () => {
   const medio = "No se pudo abrir «pieza.stl». El STL está dañado o incompleto." // 61 letras
   assert.ok(dura(medio) > 4000 && dura(medio) < 5000, `un aviso de ${medio.length} letras: ${dura(medio)} ms`)
   assert.ok(dura("a".repeat(80)) > dura("a".repeat(40)), "más texto, más tiempo")
+})
+
+test("un número fuera del rango de su campo se lleva al límite y se dice cuál", () => {
+  const ajusta = (v: number, min: number | null, max: number | null) => lab<{ v: number; limite: string | null }>("return ajustaRango(e.v,e.min,e.max)", { v, min, max })
+  assert.deepEqual(ajusta(0, 1, null), { v: 1, limite: "min" }, "0 filos → 1")
+  assert.deepEqual(ajusta(-100, 10, null), { v: 10, limite: "min" }, "avance máximo negativo → 10")
+  assert.deepEqual(ajusta(0, 0.1, null), { v: 0.1, limite: "min" }, "fresa de 0 mm → 0.1")
+  assert.deepEqual(ajusta(250, 1, 100), { v: 100, limite: "max" })
+  assert.deepEqual(ajusta(6.35, 0.1, null), { v: 6.35, limite: null }, "un valor válido no se toca")
+  assert.deepEqual(ajusta(0.1, 0.1, 100), { v: 0.1, limite: null }, "el límite mismo es válido")
+  assert.deepEqual(ajusta(-45, null, null), { v: -45, limite: null }, "sin límites declarados (un ángulo, un desfase) se respeta")
 })

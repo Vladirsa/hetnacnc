@@ -704,9 +704,9 @@ body.sinruta .dro,body.sinruta .legend{display:none}
         <div class="group adv">
           <h2>Husillo y avances</h2>
           <div class="row3">
-            <label class="f">RPM máx<input id="m_rpm" type="number" step="500"></label>
-            <label class="f">Avance máx<input id="m_feed" type="number" step="100"></label>
-            <label class="f">Rápido<input id="m_rapid" type="number" step="100"></label>
+            <label class="f">RPM máx<input id="m_rpm" type="number" step="500" min="100"></label>
+            <label class="f">Avance máx<input id="m_feed" type="number" step="100" min="10"></label>
+            <label class="f">Rápido<input id="m_rapid" type="number" step="100" min="10"></label>
           </div>
           <h2>Cuerpo del husillo (mm)</h2>
           <div class="row">
@@ -1088,10 +1088,10 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r13"></script>
+<script src="lab-01-motor.js?v=r14"></script>
 <script src="lab-02-estrategias.js?v=r28"></script>
 <script src="lab-04-escena.js?v=r32"></script>
-<script src="lab-05-interfaz.js?v=r33"></script>
+<script src="lab-05-interfaz.js?v=r34"></script>
 <script src="lab-08-montar.js?v=r1"></script>
 <script src="lab-06-bibliotecas.js?v=r19"></script>
 <script src="lab-07-proyectos.js?v=r6"></script>
