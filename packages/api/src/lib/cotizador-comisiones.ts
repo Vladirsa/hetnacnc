@@ -9,6 +9,11 @@
 //   2. se crea un cobro en `comisiones_cobros` con su liga de pago
 //      (Mercado Pago para pesos, PayPal para dólares, ambos a la cuenta HETNA),
 //   3. se avisa al taller (alerta en la app + correo).
+//
+// Si algo falla a la mitad (auditoría del 25 dic 2026, falla 26): los pagos se
+// ligan a su cobro ANTES de crear la liga, así nunca entran otra vez al mes
+// siguiente, y completarCobrosSinLiga() (diario) termina los que quedaron sin
+// liga. Al taller se le avisa hasta que hay liga que pagar.
 // Al pagarse (aviso /api/mp-comision o regreso /api/cotizador-comision/paypal),
 // el cobro queda pagado y sus pagos con comision_cobrada = true.
 //
@@ -34,11 +39,11 @@ export function periodoAnterior(hoy = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
 }
 
-/** Inicio del mes actual en México, en ISO (los pagos antes de esto entran al corte). */
-function inicioMesActual(hoy = new Date()) {
-  const mx = new Date(hoy.toLocaleString("en-US", { timeZone: "America/Mexico_City" }))
+/** Fin de un periodo 'YYYY-MM' en México, en ISO (los pagos antes de esto son de ese corte o de uno anterior). */
+export function finDePeriodo(periodo: string) {
+  const [anio, mes] = periodo.split("-").map(Number)
   // 06:00 UTC = 00:00 en Ciudad de México (sin horario de verano desde 2022)
-  return new Date(Date.UTC(mx.getFullYear(), mx.getMonth(), 1, 6, 0, 0)).toISOString()
+  return new Date(Date.UTC(anio, mes, 1, 6, 0, 0)).toISOString()
 }
 
 async function ligaMercadoPago(cobro) {
@@ -72,7 +77,8 @@ async function ligaPaypal(cobro) {
   if (!paypalListo()) return null
   const orden = await paypal<any>("/v2/checkout/orders", {
     method: "POST",
-    headers: { "PayPal-Request-Id": `comision-${cobro.id}` },
+    // Con el monto: PayPal contesta lo mismo a la misma clave, y al retomar un cobro el monto pudo cambiar
+    headers: { "PayPal-Request-Id": `comision-${cobro.id}-${Math.round(Number(cobro.monto) * 100)}` },
     body: JSON.stringify({
       intent: "CAPTURE",
       purchase_units: [
@@ -99,52 +105,131 @@ async function ligaPaypal(cobro) {
   return (orden.links || []).find((l) => l.rel === "payer-action" || l.rel === "approve")?.href || null
 }
 
-/** Corre el corte. Devuelve cuántos cobros creó. */
+const r2 = (n: number) => Math.round(n * 100) / 100
+
+/** Lee facturas extra; si la tabla aún no existe (falta el SQL de la Fase 4) no hay. Otro error sí se lanza. */
+async function facturasExtra(filtro: string): Promise<any[]> {
+  try {
+    return await supa<any[]>(`/rest/v1/cfdi_emitidos?extra=eq.true&costo_extra=gt.0&modo=eq.real&${filtro}&select=id,negocio_id,costo_extra`)
+  } catch (e) {
+    if (/PGRST205|42P01|does not exist|could not find the table/i.test((e as Error).message)) return []
+    throw e
+  }
+}
+
+/** Cambia filas de Supabase por id, en tandas (la lista de ids va en la dirección). */
+async function ligarACobro(tabla: string, ids: string[], cobroId: string) {
+  for (let i = 0; i < ids.length; i += 100)
+    // sólo los que siguen libres: uno que ya es de otro cobro no se mueve
+    await supa(`/rest/v1/${tabla}?id=in.(${ids.slice(i, i + 100).join(",")})&comision_cobro_id=is.null`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ comision_cobro_id: cobroId }),
+    })
+}
+
+type Cobro = { id: string; negocio_id: string; periodo: string; moneda: string; monto: number }
+
+/** Todo lo que HETNA todavía no cobra, de antes de `hasta`. */
+async function sinCobrar(hasta: string, knex?: any) {
+  const antes = `creado=lt.${encodeURIComponent(hasta)}`
+  const [pagos, facturas, licitaciones] = await Promise.all([
+    supa<any[]>(
+      `/rest/v1/cotizacion_pagos?proveedor=eq.paypal&estado=eq.approved&comision_cobrada=eq.false&comision_cobro_id=is.null&${antes}&select=id,negocio_id,moneda,comision_hetna`
+    ),
+    // Facturas electrónicas extra (pasaron las incluidas en su plan)
+    facturasExtra(`comision_cobro_id=is.null&${antes}`),
+    // Licitaciones que el cliente pagó con PayPal directo al taller (Medusa DB)
+    knex ? comisionesPaypalPendientes(knex, hasta) : [],
+  ])
+  return { pagos, facturas, licitaciones }
+}
+
+/**
+ * Deja un cobro completo: le liga lo suyo, ajusta el monto a lo que de verdad
+ * le pertenece, crea la liga de pago y avisa al taller. Se puede repetir: si se
+ * cayó a la mitad, sigue donde se quedó. true si quedó con liga.
+ */
+async function completarCobro(cobro: Cobro, logger?: any, knex?: any) {
+  const moneda = cobro.moneda || "MXN"
+  const libres = await sinCobrar(finDePeriodo(cobro.periodo), knex)
+  const mio = (x: any, m = "MXN") => x.negocio_id === cobro.negocio_id && m === moneda
+  // Primero se apartan: pase lo que pase después, ya no entran al corte siguiente
+  await ligarACobro("cotizacion_pagos", libres.pagos.filter((p) => mio(p, p.moneda || "MXN")).map((p) => p.id), cobro.id)
+  await ligarACobro("cfdi_emitidos", libres.facturas.filter((f) => mio(f)).map((f) => f.id), cobro.id)
+  const lics = libres.licitaciones.filter((l: any) => mio(l)).map((l: any) => l.id)
+  if (lics.length)
+    await knex(T_PAGO_LIC).whereIn("id", lics).whereNull("comision_cobro_id").update({ comision_cobro_id: cobro.id, updated_at: knex.fn.now() })
+
+  // El monto sale de lo que quedó apartado para este cobro
+  const suyo = `comision_cobro_id=eq.${cobro.id}`
+  const pagos = await supa<any[]>(`/rest/v1/cotizacion_pagos?${suyo}&estado=eq.approved&select=id,comision_hetna`)
+  const facturas = await facturasExtra(suyo)
+  const licitaciones = knex ? ((await knex(T_PAGO_LIC).where({ comision_cobro_id: cobro.id, estado: "approved" }).select("id", "comision")) as any[]) : []
+  const totalPaypal = r2(pagos.reduce((a, p) => a + Number(p.comision_hetna || 0), 0))
+  const totalLic = r2(licitaciones.reduce((a, l) => a + Number(l.comision || 0), 0))
+  const totalCfdi = r2(facturas.reduce((a, f) => a + Number(f.costo_extra || 0), 0))
+  const monto = r2(totalPaypal + totalLic + totalCfdi)
+  const cambiar = (cambios: Record<string, unknown>) =>
+    supa(`/rest/v1/comisiones_cobros?id=eq.${cobro.id}&estado=eq.pendiente`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(cambios),
+    })
+  if (monto <= 0) {
+    // Un cobro atorado cuyos pagos ya se cobraron en otro mes: no se cobra dos veces
+    await cambiar({ estado: "cancelado" })
+    logger?.info?.(`[comisiones] cobro ${cobro.id} (${cobro.periodo}) sin nada pendiente: cancelado`)
+    return false
+  }
+  if (Math.abs(monto - Number(cobro.monto)) > 0.001) await cambiar({ monto })
+
+  const liga = moneda === "USD" ? await ligaPaypal({ ...cobro, monto }) : await ligaMercadoPago({ ...cobro, monto })
+  if (!liga) {
+    logger?.warn?.(`[comisiones] cobro ${cobro.id}: sin liga de pago todavía; se reintenta mañana`)
+    return false
+  }
+  await cambiar({ liga_pago: liga })
+  await avisarTaller(
+    {
+      negocioId: cobro.negocio_id,
+      tipo: "comision_hetna",
+      titulo: `Cargos HETNA de ${cobro.periodo}: ${dinero(monto, moneda)}`,
+      cuerpo:
+        [
+          totalPaypal > 0 ? `Comisión de tus anticipos cobrados con PayPal: ${dinero(totalPaypal, moneda)} (con Mercado Pago se descuenta sola).` : "",
+          totalLic > 0 ? `Comisión de licitaciones cobradas con PayPal: ${dinero(totalLic, "MXN")}.` : "",
+          totalCfdi > 0 ? `Facturas electrónicas extra (pasaste las incluidas en tu plan): ${facturas.length} × ${dinero(totalCfdi / facturas.length, "MXN")}.` : "",
+        ]
+          .filter(Boolean)
+          .join(" ") + ` Págalo aquí: ${liga}`,
+      correo: true,
+      boton: "Pagar la comisión",
+      liga,
+    },
+    logger
+  )
+  return true
+}
+
+/** Corre el corte del mes anterior. Se puede repetir. Devuelve cuántos cobros quedaron con liga. */
 export async function corteComisiones(logger?: any, knex?: any) {
   const periodo = periodoAnterior()
-  const hasta = inicioMesActual()
-  const pagos = await supa<any[]>(
-    `/rest/v1/cotizacion_pagos?proveedor=eq.paypal&estado=eq.approved&comision_cobrada=eq.false&comision_cobro_id=is.null` +
-      `&creado=lt.${encodeURIComponent(hasta)}&select=id,negocio_id,moneda,comision_hetna`
-  )
-  // Facturas electrónicas extra (pasaron las incluidas en su plan). Si la
-  // tabla aún no existe (falta el SQL de la Fase 4) simplemente no hay.
-  const facturas = await supa<any[]>(
-    `/rest/v1/cfdi_emitidos?extra=eq.true&costo_extra=gt.0&comision_cobro_id=is.null&modo=eq.real` +
-      `&creado=lt.${encodeURIComponent(hasta)}&select=id,negocio_id,costo_extra`
-  ).catch(() => [])
-  // Licitaciones que el cliente pagó con PayPal directo al taller (Medusa DB)
-  const licitaciones = knex ? await comisionesPaypalPendientes(knex, hasta).catch(() => []) : []
-  type Grupo = { negocio: string; moneda: string; ids: string[]; cfdi: string[]; lic: string[]; total: number; totalPaypal: number; totalCfdi: number; totalLic: number }
-  const grupos = new Map<string, Grupo>()
-  const grupo = (negocio: string, moneda: string) => {
+  const { pagos, facturas, licitaciones } = await sinCobrar(finDePeriodo(periodo), knex)
+  const grupos = new Map<string, { negocio: string; moneda: string; total: number }>()
+  const sumar = (negocio: string, moneda: string, n: unknown) => {
     const k = `${negocio}|${moneda}`
-    const g = grupos.get(k) || { negocio, moneda, ids: [], cfdi: [], lic: [], total: 0, totalPaypal: 0, totalCfdi: 0, totalLic: 0 }
+    const g = grupos.get(k) || { negocio, moneda, total: 0 }
+    g.total += Number(n || 0)
     grupos.set(k, g)
-    return g
   }
-  for (const p of pagos) {
-    const g = grupo(p.negocio_id, p.moneda || "MXN")
-    g.ids.push(p.id)
-    g.total += Number(p.comision_hetna || 0)
-    g.totalPaypal += Number(p.comision_hetna || 0)
-  }
-  for (const l of licitaciones) {
-    const g = grupo(l.negocio_id, "MXN")
-    g.lic.push(l.id)
-    g.total += Number(l.comision || 0)
-    g.totalLic += Number(l.comision || 0)
-  }
-  for (const f of facturas) {
-    const g = grupo(f.negocio_id, "MXN")
-    g.cfdi.push(f.id)
-    g.total += Number(f.costo_extra || 0)
-    g.totalCfdi += Number(f.costo_extra || 0)
-  }
+  for (const p of pagos) sumar(p.negocio_id, p.moneda || "MXN", p.comision_hetna)
+  for (const l of licitaciones) sumar(l.negocio_id, "MXN", l.comision)
+  for (const f of facturas) sumar(f.negocio_id, "MXN", f.costo_extra)
 
   let creados = 0
   for (const g of grupos.values()) {
-    const monto = Math.round(g.total * 100) / 100
+    const monto = r2(g.total)
     if (monto <= 0) continue
     try {
       const filas = await supa<any[]>(`/rest/v1/comisiones_cobros?on_conflict=negocio_id,periodo,moneda`, {
@@ -152,55 +237,31 @@ export async function corteComisiones(logger?: any, knex?: any) {
         headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
         body: JSON.stringify({ negocio_id: g.negocio, periodo, monto, moneda: g.moneda }),
       })
+      // Si ya existía: con liga, está terminado; sin liga, lo termina completarCobrosSinLiga
       const cobro = filas?.[0]
-      if (!cobro) continue // ya existía (corrida repetida)
-      const liga = g.moneda === "USD" ? await ligaPaypal(cobro) : await ligaMercadoPago(cobro)
-      await supa(`/rest/v1/comisiones_cobros?id=eq.${cobro.id}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ liga_pago: liga }),
-      })
-      if (g.ids.length)
-        await supa(`/rest/v1/cotizacion_pagos?id=in.(${g.ids.join(",")})`, {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ comision_cobro_id: cobro.id }),
-        })
-      if (g.lic.length && knex)
-        await knex(T_PAGO_LIC).whereIn("id", g.lic).update({ comision_cobro_id: cobro.id, updated_at: knex.fn.now() })
-      if (g.cfdi.length)
-        await supa(`/rest/v1/cfdi_emitidos?id=in.(${g.cfdi.join(",")})`, {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({ comision_cobro_id: cobro.id }),
-        })
-      await avisarTaller(
-        {
-          negocioId: g.negocio,
-          tipo: "comision_hetna",
-          titulo: `Cargos HETNA de ${periodo}: ${dinero(monto, g.moneda)}`,
-          cuerpo:
-            [
-              g.totalPaypal > 0
-                ? `Comisión de tus anticipos cobrados con PayPal: ${dinero(g.totalPaypal, g.moneda)} (con Mercado Pago se descuenta sola).`
-                : "",
-              g.totalLic > 0 ? `Comisión de licitaciones cobradas con PayPal: ${dinero(g.totalLic, "MXN")}.` : "",
-              g.totalCfdi > 0 ? `Facturas electrónicas extra (pasaste las incluidas en tu plan): ${g.cfdi.length} × ${dinero(g.totalCfdi / g.cfdi.length, "MXN")}.` : "",
-            ]
-              .filter(Boolean)
-              .join(" ") + (liga ? ` Págalo aquí: ${liga}` : " Te mandamos la liga de pago en breve."),
-          correo: true,
-          boton: liga ? "Pagar la comisión" : "Abrir el Cotizador",
-          liga: liga || `${SITIO}/cotizador/`,
-        },
-        logger
-      )
-      creados++
+      if (cobro && (await completarCobro(cobro, logger, knex))) creados++
     } catch (e) {
-      logger?.warn?.(`[comisiones] taller ${g.negocio} ${g.moneda}: ${(e as Error).message}`)
+      logger?.error?.(`[comisiones] taller ${g.negocio} ${g.moneda}: ${(e as Error).message}; se reintenta mañana`)
     }
   }
   return creados
+}
+
+/** Cada día: termina los cobros que se quedaron sin liga de pago. Devuelve cuántos quedaron listos. */
+export async function completarCobrosSinLiga(logger?: any, knex?: any) {
+  // Del más viejo al más nuevo: cada pago se cobra en el primer cobro que le toca
+  const atorados = await supa<Cobro[]>(
+    `/rest/v1/comisiones_cobros?estado=eq.pendiente&liga_pago=is.null&select=id,negocio_id,periodo,moneda,monto&order=periodo.asc&limit=100`
+  )
+  let listos = 0
+  for (const cobro of atorados) {
+    try {
+      if (await completarCobro(cobro, logger, knex)) listos++
+    } catch (e) {
+      logger?.error?.(`[comisiones] cobro ${cobro.id} (${cobro.periodo}) sigue sin liga: ${(e as Error).message}`)
+    }
+  }
+  return listos
 }
 
 async function marcarPagado(cobroId: string, referencia: string) {
