@@ -12,7 +12,7 @@ import { CARAS, GIROS_Z, escalaParaMaterial, loQueNoCabe, medidasDeSTL, medidasG
 import { mandarALaboratorio, trabajoLabDe } from "@/lib/generador/aLaboratorio"
 import { lienzoDesplegado, radioDeGiro, type ProyectoCam, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 
-import { CampoMedida } from "./BarraProyecto"
+import { CampoMedida, MATERIALES } from "./BarraProyecto"
 import { DibujoGiratorio } from "./DibujoGiratorio"
 import { leerProyecto, publicarProyecto } from "./proyecto-cam"
 
@@ -28,7 +28,8 @@ const boton = (activo: boolean) => `min-h-[34px] rounded-[6px] border px-2.5 tex
 
 export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: boolean; alCerrar: () => void; alEmpezar: (vaciar: boolean) => void }) {
   const t = useT()
-  const [b, setB] = useState<ProyectoCam>(() => ({ ...leerProyecto() }))
+  // sin material elegido se propone MDF (el más común en router): queda a la vista y se cambia de un toque
+  const [b, setB] = useState<ProyectoCam>(() => { const p = leerProyecto(); return { ...p, material: p.material || "mdf" } })
   const [vaciar, setVaciar] = useState(false)
   const cambiar = (c: ProyectoCam) => setB((x) => ({ ...x, ...c }))
   const tipo: TipoTrabajo = b.tipoTrabajo ?? "un_lado"
@@ -103,6 +104,14 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
                 <span className="block text-[11.5px] leading-snug text-white/60"><T>{c.nota}</T></span>
               </span>
             </button>
+          ))}
+        </div>
+
+        {/* El material se elige aquí, de entrada: antes el trabajo arrancaba con «Material —» en la barra del proyecto */}
+        <div className="mb-1 text-[12px] text-white/60"><T>Material</T></div>
+        <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Material")} data-testid="material-nuevo-trabajo">
+          {MATERIALES.map(([id, nombre]) => (
+            <button key={id} type="button" role="radio" aria-checked={b.material === id} onClick={() => cambiar({ material: id })} className={boton(b.material === id)}><T>{nombre}</T></button>
           ))}
         </div>
 
