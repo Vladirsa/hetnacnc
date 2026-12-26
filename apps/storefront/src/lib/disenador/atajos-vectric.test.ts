@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { ATAJOS_VECTRIC, atajoVectric, letraCedida, letraVectric } from "./atajos-vectric"
+import { ATAJOS_VECTRIC, PASO_GIRO_TECLA, atajoVectric, giroDeTecla, letraCedida, letraVectric } from "./atajos-vectric"
 
 test("las teclas de función hacen lo mismo que en Vectric", () => {
   expect(atajoVectric({ key: "F2" })).toBe("ver2d")
@@ -51,5 +51,25 @@ describe("letras estilo Vectric (interruptor)", () => {
     expect(["R", "U", "G", "T", "J"].every((k) => letraCedida(k, true))).toBe(true)
     expect(letraCedida("N", true)).toBe(false)
     expect(letraCedida("L", true)).toBe(false)
+  })
+})
+
+describe("girar con el teclado (0 a la derecha, 9 a la izquierda)", () => {
+  test("0 gira 15° como las manecillas y 9 gira 15° al revés", () => {
+    expect(PASO_GIRO_TECLA).toBe(15)
+    expect(giroDeTecla({ key: "0" })).toBe(-15) // en el dibujo, positivo es contra las manecillas
+    expect(giroDeTecla({ key: "9" })).toBe(15)
+  })
+  test("seis pulsaciones son un cuarto de vuelta, y una de cada una se anulan", () => {
+    const suma = (teclas: string[]) => teclas.reduce((a, key) => a + (giroDeTecla({ key }) ?? 0), 0)
+    expect(suma(["0", "0", "0", "0", "0", "0"])).toBe(-90)
+    expect(suma(["9", "0"])).toBe(0)
+  })
+  test("los demás números siguen yendo al campo de medidas, y con Ctrl, Alt o Mayús no gira", () => {
+    for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", ".", "F9"]) expect(giroDeTecla({ key })).toBeNull()
+    expect(giroDeTecla({ key: "0", ctrlKey: true })).toBeNull() // Ctrl+0 es el zoom del navegador
+    expect(giroDeTecla({ key: "9", altKey: true })).toBeNull()
+    expect(giroDeTecla({ key: "0", shiftKey: true })).toBeNull()
+    expect(giroDeTecla({ key: "9", metaKey: true })).toBeNull()
   })
 })
