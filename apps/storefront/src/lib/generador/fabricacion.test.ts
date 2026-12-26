@@ -49,6 +49,10 @@ describe("ingeniería para fabricar", () => {
     for (const r of [2, 2.575, 2.9]) for (const lados of [32, 48, 64]) for (const x of [11, 40.3]) assert.equal(zonasDelgadas(dibujo([rect(0, 0, 80, 40), { ...circulo(x, 20, r), pts: restarC([rect(0, 0, 80, 40).pts], [contornoCirculo(x, 20, r, lados)])[1] }]), 6).length, 0, `${r} ${lados} ${x}`)
   })
 
+  test("zonas delgadas: un puente casi cortado sí se marca", () => {
+    for (const w of [0.3, 0.4, 1, 3]) assert.equal(zonasDelgadas(dibujo([rect(0, 0, 90, 80), rect(10, 10, 40, 70), rect(40 + w, 10, 80, 70)]), 6).length, 1, `${w}`)
+  })
+
   test("agujeros chicos", () => {
     const d = dibujo([rect(0, 0, 50, 50), circulo(10, 10, 0.5), circulo(30, 30, 4)])
     assert.equal(agujerosChicos(d, 1.5).length, 1)

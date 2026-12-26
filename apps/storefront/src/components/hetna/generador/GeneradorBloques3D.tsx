@@ -8,9 +8,10 @@ import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
+import { descargar, numero } from "@/components/hetna/estudio3d/Controles"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
-import { ALTOS, type AltoBloque, type Armado, BLOQUES_BASE, type OpcionesBloques, type Union, listaDePiezas } from "@/lib/generador/bloques3d"
+import { ALTOS, type AltoBloque, type Armado, BLOQUES_BASE, type OpcionesBloques, type Union, cabeEnCama, listaDePiezas } from "@/lib/generador/bloques3d"
 import type { Juego, MedidasUnion } from "@/lib/generador/bloques3dPiezas"
 import type { Fuente, ImagenRGBA, PedidoBloques } from "@/lib/generador/bloques3dTrabajo"
 import { PALETA } from "@/lib/generador/multicolor"
@@ -22,7 +23,6 @@ const Vista = dynamic(() => import("./BloquesVista"), { ssr: false, loading: () 
 
 const LIMITE = 60 * 1024 * 1024
 const HEX = PALETA.map((c) => c.hex)
-const numero = (s: string) => parseFloat((s || "").replace(",", "."))
 const c = (id: string) => Math.max(0, PALETA.findIndex((p) => p.id === id))
 const TAMANOS = [8, 10, 12, 16, 20]
 const UNIONES: { id: Union; nombre: string; nota: string }[] = [
@@ -33,17 +33,9 @@ const UNIONES: { id: Union; nombre: string; nota: string }[] = [
   { id: "liso", nombre: "Lisos para pegar", nota: "Bloques sin unión, con las seis caras planas." },
 ]
 const ALTURAS: { id: AltoBloque; nombre: string }[] = [{ id: "normal", nombre: "Normal" }, { id: "cubo", nombre: "Cubo" }, { id: "bajo", nombre: "Bajo (un tercio)" }]
+const COLORES_INICIO = [c("rojo"), c("amarillo"), c("azul"), c("verde")]
 const FRANJAS_INICIO = [c("rojo"), c("blanco"), c("azul"), c("amarillo"), c("verde"), c("naranja")]
 
-function descargar(nombre: string, datos: BlobPart, tipo: string) {
-  const url = URL.createObjectURL(new Blob([datos], { type: tipo })), a = document.createElement("a")
-  a.href = url
-  a.download = nombre
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
 /** La imagen achicada: con esto sobra para sacar un color por bloque. */
 async function leerImagen(f: File): Promise<ImagenRGBA> {
   const im = await createImageBitmap(f), k = Math.min(1, 480 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k))
@@ -111,7 +103,7 @@ export function GeneradorBloques3D() {
   const [tapas, setTapas] = useState(false)
   const [modo, setModo] = useState<"franjas" | "azar">("franjas")
   const [franjas, setFranjas] = useState<{ color: number; hasta: number }[]>([{ color: c("rojo"), hasta: 1 }])
-  const [colores, setColores] = useState<number[]>([c("rojo"), c("amarillo"), c("azul"), c("verde")])
+  const [colores, setColores] = useState<number[]>(COLORES_INICIO)
   const [colorPlaca, setColorPlaca] = useState(c("gris"))
   const [cama, setCama] = useState(["220", "220"])
   const [hecho, setHecho] = useState<Hecho | null>(null)
@@ -144,13 +136,13 @@ export function GeneradorBloques3D() {
         nueva = { malla: m }
       }
       const imagen = "imagen" in nueva
-      if (imagen !== deImagen || !fuente) {
+      if (imagen !== deImagen) {
         // un cuadro es plano: bloques bajos, sin placa y con todos los colores
         setAlto(imagen ? "bajo" : "normal")
         setPlaca(!imagen)
         setMedida(imagen ? "256" : "160")
         setPaso(imagen ? "8" : "12") // 32 bloques por lado: se distingue y no gasta tanto
-        if (imagen) { setUnion("botones"); setColores(PALETA.map((_, i) => i)) } else setColores([c("rojo"), c("amarillo"), c("azul"), c("verde")])
+        if (imagen) { setUnion("botones"); setColores(PALETA.map((_, i) => i)) } else setColores(COLORES_INICIO)
       }
       setNombre(f.name.replace(/\.[^.]+$/, ""))
       setHecho(null)
@@ -173,6 +165,7 @@ export function GeneradorBloques3D() {
   }), [paso, alto, medida, arriba, pared, largoMax, anchos, apoyos, placa, union, tapas, medidas, modo, franjas, colores])
 
   const trabajador = useRef<Worker | null>(null)
+  const ocupado = useRef(false)
   const turno = useRef(0)
   useEffect(() => () => trabajador.current?.terminate(), [])
   useEffect(() => {
@@ -188,12 +181,12 @@ export function GeneradorBloques3D() {
       }
       const aqui = () => import("@/lib/generador/bloques3dTrabajo").then((m) => m.trabajarBloques(fuente, pedido)).then(listo).catch((e) => listo({ error: (e as Error).message }))
       // si va atrasado con un pedido viejo, se empieza de nuevo en vez de esperarlo
-      trabajador.current?.terminate()
-      trabajador.current = null
-      try { trabajador.current = new Worker(new URL("../../../lib/generador/bloques3d.worker.ts", import.meta.url)) } catch { return void aqui() }
+      if (ocupado.current) { trabajador.current?.terminate(); trabajador.current = null }
+      try { trabajador.current ??= new Worker(new URL("../../../lib/generador/bloques3d.worker.ts", import.meta.url)) } catch { return void aqui() }
       const w = trabajador.current
-      w.onmessage = (e) => { if (e.data.id === id) listo(e.data) }
-      w.onerror = () => { w.terminate(); trabajador.current = null; if (id === turno.current) void aqui() }
+      ocupado.current = true
+      w.onmessage = (e) => { if (e.data.id === id) { ocupado.current = false; listo(e.data) } }
+      w.onerror = () => { w.terminate(); trabajador.current = null; ocupado.current = false; if (id === turno.current) void aqui() }
       w.postMessage({ id, fuente, pedido })
     }, 300)
     return () => clearTimeout(reloj)
@@ -204,23 +197,28 @@ export function GeneradorBloques3D() {
   const alDia = !!hecho && hecho.pedido === pedido && !calculando
   const real = hecho && { x: hecho.armado.rejilla.nx * hecho.pedido.op.paso, y: hecho.armado.rejilla.ny * hecho.pedido.op.paso, z: hecho.armado.rejilla.nz * hecho.pedido.op.paso * ALTOS[hecho.pedido.op.alto] }
   const nz = hecho?.armado.rejilla.nz ?? 1
-  const camaN = [Math.max(60, numero(cama[0]) || 220), Math.max(60, numero(cama[1]) || 220), 250] as [number, number, number]
+  const camaN = [Math.max(30, numero(cama[0]) || 220), Math.max(30, numero(cama[1]) || 220), 250] as [number, number, number]
+
+  const noCaben = hecho ? Object.entries(hecho.juego.solidos).filter(([, s]) => !cabeEnCama(s.tam, camaN)).map(([id]) => id) : []
 
   const armarZip = async () => {
     if (!hecho || !armado) return null
     const [{ archivosDelJuego }, { pruebaDeAjuste }, { zipSync }] = await Promise.all([import("@/lib/generador/bloques3dArchivos"), import("@/lib/generador/bloques3dPiezas"), import("fflate")])
     const v = await archivosDelJuego({ nombre: nombre || "bloques", armado, juego: hecho.juego, medidas: hecho.pedido.medidas, tapas: hecho.pedido.op.tapas, colorPlaca, cama: camaN, prueba: await pruebaDeAjuste(hecho.pedido.medidas) }, tr)
-    return zipSync(v, { level: 6 }) as unknown as BlobPart
+    return zipSync(v, { level: 6 }) as unknown as ArrayBuffer
   }
-  const conZip = async (hacer: (z: BlobPart) => void) => {
+  const conZip = async (hacer: (z: ArrayBuffer) => void) => {
     setArmandoZip(true)
     setAviso("")
     try { const z = await armarZip(); if (z) hacer(z) } catch { setAviso("No se pudo armar el ZIP. Prueba con menos bloques.") } finally { setArmandoZip(false) }
   }
   const bajarPrueba = async () => {
-    const [{ pruebaDeAjuste }, { mallaSTL }, { zipSync }] = await Promise.all([import("@/lib/generador/bloques3dPiezas"), import("@/lib/generador/vectores"), import("fflate")])
+    setAviso("")
+    const [{ pruebaDeAjuste, revisarUnion }, { mallaSTL }, { zipSync }] = await Promise.all([import("@/lib/generador/bloques3dPiezas"), import("@/lib/generador/vectores"), import("fflate")])
+    const mal = revisarUnion(medidas)
+    if (mal) return setAviso(mal)
     const p = await pruebaDeAjuste(medidas)
-    descargar("prueba-de-ajuste.zip", zipSync(Object.fromEntries(p.map((x) => [`bloque-2x2-holgura-${x.holgura.toFixed(2)}.stl`, new Uint8Array(mallaSTL(x.malla))]))) as unknown as BlobPart, "application/zip")
+    descargar("prueba-de-ajuste.zip", zipSync(Object.fromEntries(p.map((x) => [`bloque-2x2-holgura-${x.holgura.toFixed(2)}.stl`, new Uint8Array(mallaSTL(x.malla))]))) as unknown as ArrayBuffer, "application/zip")
   }
   const fabricar = () => conZip((z) => {
     if (!armado || !real) return
@@ -290,6 +288,7 @@ export function GeneradorBloques3D() {
             {union !== "liso" && (
               <button type="button" onClick={() => void bajarPrueba().catch((e) => setAviso((e as Error).message))} className="self-start text-[13px] font-semibold text-[#A84A08] underline"><T>Descargar la prueba de ajuste</T></button>
             )}
+            {!hecho && aviso && <p role="alert" className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}
             {(union === "botones" || union === "espiga") && <Casilla activa={tapas} cambiar={setTapas}>Sin botones en los bloques que quedan arriba</Casilla>}
           </Grupo>
 
@@ -380,6 +379,8 @@ export function GeneradorBloques3D() {
                 ))}
               </dl>
               {armado.avisos.map((a) => <p key={a} className="m-0 text-[13.5px] text-[#B34D07]"><T>{a}</T></p>)}
+              {noCaben.includes("base") && <p className="m-0 text-[13.5px] text-[#B34D07]"><T>La placa no cabe en la cama de tu impresora: haz el modelo más chico o quítale la placa.</T></p>}
+              {noCaben.some((id) => id !== "base") && <p className="m-0 text-[13.5px] text-[#B34D07]"><T>Hay bloques que no caben en la cama de tu impresora: baja el «Bloque más largo».</T></p>}
               {aviso && <p role="alert" className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}
               <p className="m-0 rounded-[10px] bg-[#FFF3E6] px-3 py-2 text-[13px] text-[#7A3A06]"><T>{hecho.pedido.op.union === "imanes" ? "Con imanes es sólo para adultos: si un niño se los traga es una emergencia." : "Son piezas chicas: no es para niños menores de 3 años."}</T> <T>Imprime primero la prueba de ajuste: cada impresora aprieta distinto.</T></p>
               <div className="grid gap-2 sm:grid-cols-2">

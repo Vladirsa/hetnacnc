@@ -25,6 +25,11 @@ type Props = {
   capa: number
   alTocar?: (i: number) => void
 }
+/** Vacía el grupo y suelta lo que ocupa en la tarjeta de video. */
+function vaciar(g: THREE.Group) {
+  for (const o of g.children) if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); if (o instanceof THREE.InstancedMesh) o.dispose() }
+  g.clear()
+}
 const ROJO = new THREE.Color(0xff2020)
 
 /** Bloque de a × b con la esquina en el origen, Z hacia arriba. */
@@ -49,7 +54,7 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
   const ref = useRef<HTMLDivElement>(null)
   const tocar = useRef(alTocar)
   tocar.current = alTocar
-  const est = useRef<{ camara: THREE.PerspectiveCamera; grupo: THREE.Group; render: () => void; mallas: { m: THREE.InstancedMesh; cuales: number[] }[]; tam: string } | null>(null)
+  const est = useRef<{ camara: THREE.PerspectiveCamera; grupo: THREE.Group; base: THREE.Group; render: () => void; mallas: { m: THREE.InstancedMesh; cuales: number[] }[]; tam: string } | null>(null)
   const nz = bloques.length ? bloques[bloques.length - 1].z + 1 : 1
 
   useEffect(() => {
@@ -64,9 +69,9 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
     const luz = new THREE.DirectionalLight(0xffffff, 1.9)
     luz.position.set(3, 6, 4)
     escena.add(luz)
-    const grupo = new THREE.Group()
-    grupo.rotation.x = -Math.PI / 2
-    escena.add(grupo)
+    const grupo = new THREE.Group(), base = new THREE.Group()
+    grupo.rotation.x = base.rotation.x = -Math.PI / 2
+    escena.add(grupo, base)
     const control = new OrbitControls(camara, renderer.domElement)
     let pedido = 0, vivo = true
     const render = () => { if (!vivo) return; cancelAnimationFrame(pedido); pedido = requestAnimationFrame(() => { control.update(); renderer.render(escena, camara) }) }
@@ -89,17 +94,16 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
     }
     renderer.domElement.addEventListener("pointerdown", baja)
     renderer.domElement.addEventListener("pointerup", sube)
-    est.current = { camara, grupo, render, mallas: [], tam: "" }
+    est.current = { camara, grupo, base, render, mallas: [], tam: "" }
     const quitar = alCambiarTema(() => { pintarEscena(escena); render() })
-    return () => { vivo = false; quitar(); obs.disconnect(); cancelAnimationFrame(pedido); control.dispose(); renderer.dispose(); renderer.domElement.remove(); est.current = null }
+    return () => { vivo = false; quitar(); obs.disconnect(); cancelAnimationFrame(pedido); control.dispose(); vaciar(grupo); vaciar(base); renderer.dispose(); renderer.domElement.remove(); est.current = null }
   }, [])
 
   // las piezas: se rehacen con otro acomodo
   useEffect(() => {
     const s = est.current
     if (!s) return
-    s.grupo.clear()
-    s.mallas.forEach(({ m }) => { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose() })
+    vaciar(s.grupo)
     const tipos = new Map<string, number[]>()
     bloques.forEach((b, i) => { const c = `${b.a},${b.b},${tapas && b.tapa ? 0 : 1}`, l = tipos.get(c); if (l) l.push(i); else tipos.set(c, [i]) })
     const M = new THREE.Matrix4()
@@ -110,10 +114,17 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
       s.grupo.add(m)
       return { m, cuales }
     })
-    if (placa) { const p = new THREE.Mesh(new THREE.BoxGeometry(nx + 2, ny + 2, 0.2).translate(0, 0, (-nz / 2) * k - 0.12), new THREE.MeshStandardMaterial({ color: placa, roughness: 0.6 })); s.grupo.add(p) }
     const tam = `${nx},${ny},${nz},${k}`
     if (tam !== s.tam) { const R = Math.hypot(nx + 2, ny + 2, nz * k) / 2; if (nz * k < Math.min(nx, ny) / 6) s.camara.position.set(0, R * 2.9, R * 0.9) /* un cuadro se ve de frente */; else s.camara.position.set(R * 1.5, R * 1.25, R * 2.35); s.camara.lookAt(0, 0, 0); s.tam = tam }
-  }, [bloques, nx, ny, nz, k, union, tapas, placa])
+  }, [bloques, nx, ny, nz, k, union, tapas])
+
+  useEffect(() => {
+    const s = est.current
+    if (!s) return
+    vaciar(s.base)
+    if (placa) s.base.add(new THREE.Mesh(new THREE.BoxGeometry(nx + 2, ny + 2, 0.2).translate(0, 0, (-nz / 2) * k - 0.12), new THREE.MeshStandardMaterial({ color: placa, roughness: 0.6 })))
+    s.render()
+  }, [nx, ny, nz, k, placa])
 
   // colores y capas: sin rehacer nada
   useEffect(() => {
@@ -129,7 +140,7 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
       m.boundingSphere = null
     }
     s.render()
-  }, [bloques, nx, ny, nz, k, union, tapas, placa, colores, capa])
+  }, [bloques, nx, ny, nz, k, union, tapas, colores, capa])
 
   return <div ref={ref} role="img" aria-label={tr("Tu modelo armado con bloques")} className="h-[380px] w-full overflow-hidden rounded-[12px] border border-[#E7E4DC] lg:h-[560px]" />
 }

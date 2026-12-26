@@ -9,6 +9,7 @@
 //   5. geometría  — un sólido por tipo de bloque, con la unión elegida (bloques3dPiezas.ts)
 //
 // Pura (sin DOM). Medidas en mm.
+import { SUB, marcarTriangulo, partesDelgadas, ponerDelgadas } from "./bloques3dDelgado"
 import type { Malla } from "./vectores"
 
 export type Union = "botones" | "espiga" | "pernos" | "imanes" | "liso"
@@ -81,12 +82,14 @@ export function rejillaDeMalla(m: Malla, op: OpcionesBloques): { rejilla: Rejill
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < t.length; i += 3) for (let e = 0; e < 3; e++) { const v = t[i + g[e]]; if (v < lo[e]) lo[e] = v; if (v > hi[e]) hi[e] = v }
   // las celdas se estiran un poco para que el modelo las llene completas
-  const S = 3, NX = nx * S, NY = ny * S, fx = NX / Math.max(1e-9, hi[0] - lo[0]), fy = NY / Math.max(1e-9, hi[1] - lo[1]), fz = nz / Math.max(1e-9, hi[2] - lo[2])
+  const S = SUB, NX = nx * S, NY = ny * S, fx = NX / Math.max(1e-9, hi[0] - lo[0]), fy = NY / Math.max(1e-9, hi[1] - lo[1]), fz = nz / Math.max(1e-9, hi[2] - lo[2])
+  const fino = new Uint8Array(NX * NY * nz * S)
   const cruces: number[][] = Array.from({ length: NX * NY }, () => [])
   // el corrimiento evita que un rayo pase justo por una arista del modelo
   const dx = 0.5 + 0.00137, dy = 0.5 + 0.00219
   for (let i = 0; i < t.length; i += 9) {
     const p = [0, 3, 6].map((q) => [(t[i + q + g[0]] - lo[0]) * fx - dx, (t[i + q + g[1]] - lo[1]) * fy - dy, (t[i + q + g[2]] - lo[2]) * fz])
+    marcarTriangulo(fino, [NX, NY, nz * S], p.map(([x, y, z]) => [x + dx, y + dy, z * S]))
     const [A, B, C] = p, det = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])
     if (Math.abs(det) < 1e-12) continue
     const s = det > 0 ? 1 : -1
@@ -115,18 +118,15 @@ export function rejillaDeMalla(m: Malla, op: OpcionesBloques): { rejilla: Rejill
       vueltas += o[i][1]
       if (!vueltas) continue
       const a = Math.max(0, o[i][0]), b = Math.min(nz, o[i + 1][0])
+      for (let z = Math.ceil(a * S - 0.5); z + 0.5 < b * S; z++) fino[x + NX * (y + NY * z)] = 1
       for (let z = Math.floor(a); z < b; z++) lleno[col + nx * ny * z] += Math.min(b, z + 1) - Math.max(a, z)
     }
   }
   if (!conAlgo) throw new Error("El archivo no trae un modelo 3D.")
   if (malos > conAlgo * 0.5) throw new Error("El modelo no es un sólido cerrado (tiene huecos o caras sueltas). Repáralo en tu programa (p. ej. Meshmixer, PrusaSlicer → Reparar) y vuelve a subirlo.")
   if (malos > conAlgo * 0.03) avisos.push("El archivo tiene huecos en la superficie: revisa en la vista que no falten bloques.")
-  const cel = new Uint8Array(nx * ny * nz), parte = (i: number) => (rayos[i % (nx * ny)] ? lleno[i] / rayos[i % (nx * ny)] : 0)
-  const llenar = (minimo: number) => { let n = 0; for (let i = 0; i < cel.length; i++) if (!cel[i] && parte(i) >= minimo) cel[i] = 1; for (const c of cel) n += c; return n }
-  let volumen = 0
-  for (let i = 0; i < cel.length; i++) volumen += parte(i)
-  // paredes más delgadas que un bloque (una maceta, un florero): se perderían; mejor que salgan gruesas
-  if (llenar(op.detalle) < volumen * 0.6 && llenar(0.12)) avisos.push("El modelo tiene partes más delgadas que un bloque: salieron más gruesas.")
+  const cel = Uint8Array.from(lleno, (v, i) => { const q = rayos[i % (nx * ny)]; return q && v / q >= op.detalle ? 1 : 0 })
+  if (ponerDelgadas(cel, partesDelgadas(fino, [nx, ny, nz]), [nx, ny, nz])) avisos.push("El modelo tiene partes más delgadas que un bloque: salieron más gruesas.")
   if (!cel.some(Boolean)) throw new Error("A ese tamaño el modelo es más delgado que un bloque: hazlo más grande o usa un bloque más chico.")
   return { rejilla: recortar({ nx, ny, nz, cel }), avisos }
 }
@@ -393,7 +393,7 @@ export function armarBloques(r0: Rejilla, op: Pick<OpcionesBloques, "largoMax" |
     const suelto = g.de[i] !== g.principal
     if (suelto) sueltos++
     if (apoyo) apoyos++
-    // lo que no se ve toma el color del bloque de junto, o el primero
+    // lo que no se ve toma el color que más se usa
     return { ...b, color: b.color === LIBRE ? -1 : b.color - 1, tapa: !arriba, apoyo, suelto }
   })
   if (bl.some((b) => b.color < 0)) { const usos = new Map<number, number>(); bl.forEach((b) => b.color >= 0 && usos.set(b.color, (usos.get(b.color) || 0) + 1)); const c = [...usos].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0; bl = bl.map((b) => (b.color < 0 ? { ...b, color: c } : b)) }
@@ -415,6 +415,8 @@ export function amarres(a: Armado): { x: number; y: number; z: number }[] {
 // ───────────────────────── Lista de piezas ─────────────────────────
 export type TipoPieza = { /** 2x4, 2x4-liso… */ id: string; a: number; b: number; tapa: boolean; color: number; cuantos: number }
 export const idBloque = (a: number, b: number, tapa: boolean) => `${Math.min(a, b)}x${Math.max(a, b)}${tapa ? "-liso" : ""}`
+/** Si una pieza de ese tamaño cabe en la cama, derecha o girada. */
+export const cabeEnCama = (t: readonly number[], cama: readonly number[]) => Math.max(t[0], t[1]) <= Math.max(cama[0], cama[1]) && Math.min(t[0], t[1]) <= Math.min(cama[0], cama[1])
 /** Cuántos bloques de cada tamaño y color. */
 export function listaDePiezas(bl: Bloque[], tapas: boolean): TipoPieza[] {
   const q = new Map<string, TipoPieza>()

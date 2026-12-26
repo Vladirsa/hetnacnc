@@ -118,7 +118,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "modelos-3d": {
-    que: "Más de 40 modelos para imprimir en 3D que ajustas con deslizadores: cajas para electrónica, soportes de motor, organizadores, macetas y más. Ves el modelo en 3D y descargas el STL, sin saber CAD.",
+    que: "Más de 100 modelos para imprimir en 3D que ajustas con deslizadores: cajas para electrónica, soportes de motor, organizadores, macetas y más. Ves el modelo en 3D y descargas el STL, sin saber CAD.",
     pasos: ["Elige un modelo del catálogo", "Ajusta sus medidas", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Caja para Arduino o ESP32", texto: "Con postes para atornillar la tarjeta y ventilación.", href: `${MODELOS}?modelo=caja-electronica` },

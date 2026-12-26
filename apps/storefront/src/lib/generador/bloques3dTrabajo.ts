@@ -23,7 +23,7 @@ export async function trabajarBloques(f: Fuente, p: PedidoBloques): Promise<{ ar
   let armado: Armado
   if ("malla" in f) {
     const { rejilla, avisos } = rejillaDeMalla(f.malla, p.op)
-    armado = armarBloques(pintarFranjas(ahuecar(rejilla, p.op.pared), p.modo === "franjas" ? p.franjas : [{ color: colores[0], hasta: 1 }]), p.op, p.op.placa ? p.franjas[0]?.color : colores[0])
+    armado = armarBloques(pintarFranjas(ahuecar(rejilla, p.op.pared), p.modo === "franjas" ? p.franjas : [{ color: colores[0], hasta: 1 }]), p.op, p.modo === "franjas" ? p.franjas[0].color : colores[0])
     armado.avisos.unshift(...avisos)
     if (p.modo === "azar") armado.bloques = armado.bloques.map((b) => ({ ...b, color: colores[(Math.imul((b.x * 73856093) ^ (b.y * 19349663) ^ (b.z * 83492791), 2654435761) >>> 12) % colores.length] }))
   } else {

@@ -14,7 +14,7 @@ import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
 import { DIBUJOS_NOMBRE, type DibujoNombre } from "@/lib/generador/dibujosNombre"
 import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
-import { type P, conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
+import { type P, conPartes, mallaSTL, separarCuerpos, type Malla } from "@/lib/generador/vectores"
 import { pasarModelo } from "@/lib/generador/pasarModelo"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
@@ -200,6 +200,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     const t = cuerpos.length > 1 ? piezaPrincipal(cuerpos) : malla.tris
     const m = medidasDe(t)
     return {
+      tris: t,
       medidas: `${m.map(r1).join(" × ")} mm`,
       piezas: cuerpos.length,
       conMas: cuerpos.length > 1 && m.some((x, i) => Math.abs(x - malla.medidas[i]) > 0.5),
@@ -397,10 +398,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
               type="button"
               disabled={!malla || !alDia}
               onClick={() => {
-                if (!malla) return
+                if (!pieza) return
                 // sólo la pieza principal: la tapa o el plato acomodados al lado no van en el mismo armado
-                const cuerpos = separarCuerpos(malla.tris)
-                pasarModelo("stl-a-bloques", new File([mallaSTL({ tris: cuerpos.length > 1 ? piezaPrincipal(cuerpos) : malla.tris } as never)], nombreArchivo))
+                pasarModelo("stl-a-bloques", new File([mallaSTL({ tris: pieza.tris } as Malla)], nombreArchivo))
                 router.push(`/${locale}/disenar/stl-a-bloques`)
               }}
               className="rounded-[10px] border border-[#D8D4C9] bg-white py-2.5 text-[14px] font-semibold text-[#1B1B18] hover:border-[#C2560A] disabled:opacity-50"

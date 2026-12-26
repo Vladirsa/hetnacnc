@@ -142,7 +142,7 @@ export function zonasDelgadas(d: Dibujo, minimo: number, maxZonas = TOPE_ZONAS):
   if (!m.length) return []
   const abierto = desplazar(desplazar(m, -minimo / 2), minimo / 2)
   // sin las astillas que deja el redondeo: alrededor de un barreno chico queda un anillo de casi cero de ancho
-  const k = minimo / 25, resto = desplazar(desplazar(operar(ClipperLib.ClipType.ctDifference, m, abierto), -k), k)
+  const k = minimo / 100, resto = desplazar(desplazar(operar(ClipperLib.ClipType.ctDifference, m, abierto), -k), k)
   const zonas: Zona[] = []
   for (const c of resto) {
     const pts = deC(c)

@@ -99,9 +99,14 @@ test("caja: la medalla cabe, y la tapa entra con su holgura", async () => {
   }
 })
 
-test("soporte: la medalla pedida entra en su ranura y no la atraviesa", async () => {
+test("soporte: la medalla pedida entra en su ranura, topa abajo y no baila", async () => {
+  const { Manifold } = await manifold()
   for (const c of [{}, { diametro: 30, alto: 45 }, { diametro: 120, grosor: 12, medallas: 3 }] as Record<string, number>[]) {
-    const r = await revisar("soporte-medallas", c), b = caja(r.tris), v = (await solido(r.tris)).volume(), L = b.b[0] - b.a[0], F = b.b[1] - b.a[1], H = b.b[2]
-    assert.ok(v < L * F * H * 0.995 && v > L * F * H * 0.6, `${JSON.stringify(c)}: ${v / (L * F * H)}`)
+    const r = await revisar("soporte-medallas", c), S = await solido(r.tris), d = c.diametro ?? 65, g = c.grosor ?? 4, H = c.alto ?? 20, n = c.medallas ?? 1
+    for (let i = 0; i < n; i++) {
+      const medalla = Manifold.cylinder(g, d / 2, d / 2, 96).translate([0, d / 2, -g - 0.3]).rotate([78, 0, 0]).translate([2 + (d + 8) * (i + 0.5), 28, H - Math.min(H - 4, d * 0.3)]).translate([...S.boundingBox().min] as [number, number, number])
+      assert.ok(S.intersect(medalla).volume() < 0.05, `${JSON.stringify(c)}: choca ${S.intersect(medalla).volume()}`)
+      for (const m of [[0, 0, -1], [0, 1.5, 0], [0, -1.5, 0]] as [number, number, number][]) assert.ok(S.intersect(medalla.translate(m)).volume() > 1, `${JSON.stringify(c)}: queda floja hacia ${m}`)
+    }
   }
 })

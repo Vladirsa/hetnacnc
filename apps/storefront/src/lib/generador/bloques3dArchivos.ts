@@ -2,7 +2,7 @@
 // tipo de bloque, la prueba de ajuste, el instructivo por capas (PDF) y un LEEME. Pura (sin DOM).
 import { strToU8, zipSync } from "fflate"
 
-import { type Armado, type Bloque, amarres, idBloque, listaDePiezas } from "./bloques3d"
+import { type Armado, type Bloque, amarres, cabeEnCama, listaDePiezas } from "./bloques3d"
 import type { Juego, MedidasUnion, Solido } from "./bloques3dPiezas"
 import { PALETA } from "./multicolor"
 import { type Malla, indexar, mallaSTL } from "./vectores"
@@ -32,8 +32,7 @@ export function camasDelJuego(bloques: Bloque[], j: Juego, o: { tapas: boolean; 
     let c: Cama | null = null, x = 0, y = 0, alto = 0
     for (const p of suyas) {
       // la que no cabe ni sola va en su propia cama y se avisa
-      const grande = p.w > Math.max(o.cama[0], o.cama[1]) || p.h > Math.min(o.cama[0], o.cama[1])
-      if (grande) { noCaben.add(p.id); camas.push({ color, piezas: [{ id: p.id, x: 0, y: 0, w: p.w, h: p.h, giro: false }] }); continue }
+      if (!cabeEnCama([p.w, p.h], o.cama)) { noCaben.add(p.id); camas.push({ color, piezas: [{ id: p.id, x: 0, y: 0, w: p.w, h: p.h, giro: false }] }); continue }
       const giro = p.w > o.cama[0], w = giro ? p.h : p.w, h = giro ? p.w : p.h
       if (c && x + w > o.cama[0]) { x = 0; y += alto + sep; alto = 0 }
       if (!c || y + h > o.cama[1]) { c = { color, piezas: [] }; camas.push(c); x = y = alto = 0 }
@@ -165,5 +164,4 @@ export async function archivosDelJuego(e: Entrega, t: T = igual): Promise<Record
   ].filter((x, i, l) => x || l[i - 1]).join("\r\n"))
   return out
 }
-export { idBloque }
 export type { Solido }
