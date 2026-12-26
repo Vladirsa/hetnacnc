@@ -173,6 +173,8 @@ export const EN_ASISTENTE: Record<string, string> = {
   "El router corta madera gruesa y piezas grandes.": "The router cuts thick wood and large parts.",
   // Avisos y errores
   "Escribe tu nombre, tu estado y tu ciudad para que te coticen talleres cercanos.": "Enter your name, state and city so nearby shops can quote you.",
+  "Escribe tu nombre, tu estado y tu ciudad para que el taller cotice tu envío.": "Enter your name, state and city so the shop can quote your shipping.",
+  "Los talleres están en México; el envío a Estados Unidos se confirma en la propuesta.": "The shops are in Mexico; shipping to the US is confirmed in the quote.",
   "Escribe un correo válido: ahí te llega la liga para ver las propuestas.": "Enter a valid email: that's where we send the link to see your quotes.",
   "Escribe un correo válido.": "Enter a valid email.",
   "No se pudo enviar. Intenta de nuevo.": "It couldn't be sent. Try again.",
