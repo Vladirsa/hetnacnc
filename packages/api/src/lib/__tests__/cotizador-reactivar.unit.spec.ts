@@ -35,6 +35,28 @@ describe("reactivar clientes", () => {
   })
 })
 
+describe("anticipo pendiente", () => {
+  it("se le recuerda a quien no ha pagado, no a quien el taller le devolvió dinero", async () => {
+    const c = (id: string) => ({ id, negocio_id: "t1", folio: id, total: 1000, cliente_id: `cli-${id}`, token_publico: "x", estado: "Aprobada", aceptada_en: hace(5), anticipo_monto: 500, anticipo_pagado: 0, anticipo_estado: "pendiente", created_at: hace(8), vigencia_dias: 30 })
+    const base = supaFalsa({
+      negocios: [{ id: "t1", nombre: "Taller", plan: "pro" }],
+      configuracion_empresa: [{ negocio_id: "t1" }],
+      marketing_recetas: [{ negocio_id: "t1", receta: "anticipo_pendiente", activa: true, config: {} }],
+      marketing_envios: [],
+      cola_mensajes_wa: [],
+      cotizaciones: [c("a"), c("b"), c("d")],
+      clientes: ["a", "b", "d"].map((x, i) => ({ id: `cli-${x}`, nombre: x, whatsapp: `246123450${i}` })),
+      cotizacion_pagos: [
+        { cotizacion_id: "b", estado: "refunded", detalle: null },
+        { cotizacion_id: "d", estado: "approved", detalle: { reembolsado: 100 } },
+      ],
+    })
+    internetFalso(base)
+    await correrMarketingCotizador(null, null)
+    expect(base.tablas.cola_mensajes_wa.map((m) => m.cliente_id)).toEqual(["cli-a"])
+  })
+})
+
 describe("quién paga", () => {
   const t = (proveedor: string | null, x: any = {}) => ({ id: "n", nombre: "T", correo: "t@x.mx", plan: "taller", plan_estado: "activa", pago_proveedor: proveedor, trial_hasta: null, created_at: hace(90), ...x }) as Taller
   it("Mercado Pago, PayPal y Stripe pagan; cortesías y canceladas no", () => {

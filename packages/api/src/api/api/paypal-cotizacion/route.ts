@@ -56,10 +56,13 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
 
     const capturaId = capturaDe(evento.resource)
     if (!capturaId) return res.status(200).json({ ok: true })
-    // Estado actual de la captura (si PayPal no la deja leer, el del evento)
+    // Estado actual de la captura. Si PayPal no la deja leer, un reembolso puede ser
+    // de todo o de una parte: lo decide el monto (null)
     const captura = await paypal<any>(`/v2/payments/captures/${capturaId}`).catch(() => null)
-    const estado = String(captura?.status || (evento.event_type === "PAYMENT.CAPTURE.REVERSED" ? "REVERSED" : "REFUNDED"))
-    await unaVezALaVez(`pp:${capturaId}`, () => reversoPaypal(capturaId, estado, logger))
+    const estado = captura?.status ? String(captura.status) : evento.event_type === "PAYMENT.CAPTURE.REVERSED" ? "REVERSED" : null
+    // Lo devuelto hasta hoy de esa captura (acumulado, no sólo este reembolso)
+    const devuelto = Number(evento.resource?.seller_payable_breakdown?.total_refunded_amount?.value || 0)
+    await unaVezALaVez(`pp:${capturaId}`, () => reversoPaypal(capturaId, estado, logger, devuelto))
     res.status(200).json({ ok: true })
   } catch (e) {
     // 500: PayPal reintenta el aviso

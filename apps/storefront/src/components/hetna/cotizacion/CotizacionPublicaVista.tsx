@@ -155,7 +155,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
       {pago === "ok" && c.anticipo.estado !== "pagado" ? (
         <Aviso tono="info"><T>Recibimos tu pago. En unos segundos aparece aquí confirmado.</T></Aviso>
       ) : null}
-      {pago === "pendiente" ? <Aviso tono="info"><T>Tu pago quedó pendiente (por ejemplo, pago en efectivo). Cuando se acredite, aparecerá aquí.</T></Aviso> : null}
+      {pago === "pendiente" ? <Aviso tono="info"><T>Tu pago está en proceso (el efectivo y algunos pagos con PayPal tardan). En cuanto se confirme aparecerá aquí; no hace falta pagar otra vez.</T></Aviso> : null}
       {pago === "error" ? <Aviso tono="error"><T>El pago no se completó. Puedes intentarlo de nuevo.</T></Aviso> : null}
 
       {/* Seguimiento del pedido */}

@@ -251,9 +251,15 @@ export async function candidatos(negocioId: string, receta: string, cfg: Record<
         `/rest/v1/cotizaciones?negocio_id=eq.${negocioId}&aceptada_en=lt.${hace(dias)}&aceptada_en=gt.${hace(dias + 20)}` +
           `&anticipo_estado=eq.pendiente&estado=neq.Rechazada&select=${CAMPOS_COT}&limit=200`
       )
+      // Si el taller le devolvió dinero, no se le pide que lo pague otra vez: eso lo ve el taller con él
+      const devueltas = new Set()
+      for (let i = 0; i < filas.length; i += 100) {
+        const pagos = await supa<any[]>(`/rest/v1/cotizacion_pagos?cotizacion_id=in.(${filas.slice(i, i + 100).map((c) => c.id).join(",")})&select=cotizacion_id,estado,detalle`)
+        for (const p of pagos) if (["refunded", "charged_back"].includes(p.estado) || Number(p.detalle?.reembolsado || 0) > 0) devueltas.add(p.cotizacion_id)
+      }
       return filas
         .map((c) => ({ c, anticipo: anticipoDe(c) - Number(c.anticipo_pagado || 0) }))
-        .filter(({ c, anticipo }) => c.cliente_id && anticipo > 0)
+        .filter(({ c, anticipo }) => c.cliente_id && anticipo > 0 && !devueltas.has(c.id))
         .map(({ c, anticipo }) => ({
           clienteId: c.cliente_id,
           referencia: `${c.id}:anticipo`,
