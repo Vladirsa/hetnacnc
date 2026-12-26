@@ -116,7 +116,9 @@ export function GeneradorBloques3D() {
 
   useEffect(() => { const p = camaGuardada().propia; if (p && p.x >= 30 && p.y >= 30) setCama([String(p.x), String(p.y)]) }, [])
 
+  const abriendo = useRef(0)
   const abrir = async (f: File | undefined) => {
+    const vez = ++abriendo.current
     setError("")
     setAviso("")
     if (!f) return
@@ -135,6 +137,8 @@ export function GeneradorBloques3D() {
         if (m.tris.length < 36) return setError("El archivo no trae un modelo 3D.")
         nueva = { malla: m }
       }
+      // mientras tanto subieron otro
+      if (vez !== abriendo.current) return
       const imagen = "imagen" in nueva
       if (imagen !== deImagen) {
         // un cuadro es plano: bloques bajos, sin placa y con todos los colores
@@ -148,9 +152,9 @@ export function GeneradorBloques3D() {
       setHecho(null)
       setFuente(nueva)
     } catch (e) {
-      setError(ext === "step" || ext === "stp" ? (e as Error).message : "No pude leer el archivo. Revisa que no esté dañado.")
+      if (vez === abriendo.current) setError(ext === "step" || ext === "stp" ? (e as Error).message : "No pude leer el archivo. Revisa que no esté dañado.")
     } finally {
-      setCargando("")
+      if (vez === abriendo.current) setCargando("")
     }
   }
   // lo que mandó otra herramienta con "Convertir en bloques"
@@ -166,6 +170,7 @@ export function GeneradorBloques3D() {
 
   const trabajador = useRef<Worker | null>(null)
   const ocupado = useRef(false)
+  const enviada = useRef<Fuente | null>(null)
   const turno = useRef(0)
   useEffect(() => () => trabajador.current?.terminate(), [])
   useEffect(() => {
@@ -182,12 +187,18 @@ export function GeneradorBloques3D() {
       const aqui = () => import("@/lib/generador/bloques3dTrabajo").then((m) => m.trabajarBloques(fuente, pedido)).then(listo).catch((e) => listo({ error: (e as Error).message }))
       // si va atrasado con un pedido viejo, se empieza de nuevo en vez de esperarlo
       if (ocupado.current) { trabajador.current?.terminate(); trabajador.current = null }
-      try { trabajador.current ??= new Worker(new URL("../../../lib/generador/bloques3d.worker.ts", import.meta.url)) } catch { return void aqui() }
+      try { if (!trabajador.current) { trabajador.current = new Worker(new URL("../../../lib/generador/bloques3d.worker.ts", import.meta.url)); enviada.current = null } } catch { return void aqui() }
       const w = trabajador.current
       ocupado.current = true
-      w.onmessage = (e) => { if (e.data.id === id) { ocupado.current = false; listo(e.data) } }
-      w.onerror = () => { w.terminate(); trabajador.current = null; ocupado.current = false; if (id === turno.current) void aqui() }
-      w.postMessage({ id, fuente, pedido })
+      const sinTrabajador = () => { w.terminate(); trabajador.current = null; ocupado.current = false; if (id === turno.current) void aqui() }
+      w.onmessage = (e) => { if (e.data.id !== id) return; if (e.data.motor) return sinTrabajador(); ocupado.current = false; listo(e.data) }
+      w.onerror = sinTrabajador
+      if (enviada.current === fuente) return w.postMessage({ id, pedido })
+      enviada.current = fuente
+      if ("imagen" in fuente) return w.postMessage({ id, fuente, pedido })
+      // los números juntos pasan sin copiarse uno por uno: con un STL pesado, la página se trababa
+      const tris = Float64Array.from(fuente.malla.tris)
+      w.postMessage({ id, fuente: { malla: { tris, avisos: [] } }, pedido }, [tris.buffer])
     }, 300)
     return () => clearTimeout(reloj)
   }, [fuente, pedido])
@@ -203,9 +214,9 @@ export function GeneradorBloques3D() {
 
   const armarZip = async () => {
     if (!hecho || !armado) return null
-    const [{ archivosDelJuego }, { pruebaDeAjuste }, { zipSync }] = await Promise.all([import("@/lib/generador/bloques3dArchivos"), import("@/lib/generador/bloques3dPiezas"), import("fflate")])
+    const [{ archivosDelJuego, zipDelJuego }, { pruebaDeAjuste }] = await Promise.all([import("@/lib/generador/bloques3dArchivos"), import("@/lib/generador/bloques3dPiezas")])
     const v = await archivosDelJuego({ nombre: nombre || "bloques", armado, juego: hecho.juego, medidas: hecho.pedido.medidas, tapas: hecho.pedido.op.tapas, colorPlaca, cama: camaN, prueba: await pruebaDeAjuste(hecho.pedido.medidas) }, tr)
-    return zipSync(v, { level: 6 }) as unknown as ArrayBuffer
+    return zipDelJuego(v) as unknown as ArrayBuffer
   }
   const conZip = async (hacer: (z: ArrayBuffer) => void) => {
     setArmandoZip(true)
