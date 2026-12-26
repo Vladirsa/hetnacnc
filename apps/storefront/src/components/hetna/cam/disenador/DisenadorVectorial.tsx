@@ -35,7 +35,7 @@ import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } fro
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
-import { LETRAS_VECTRIC, atajoVectric, letraCedida, letraVectric, type AccionVectric, type LetraVectric } from "@/lib/disenador/atajos-vectric"
+import { LETRAS_VECTRIC, atajoVectric, giroDeTecla, letraCedida, letraVectric, type AccionVectric, type LetraVectric } from "@/lib/disenador/atajos-vectric"
 import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
 import { formasDeFotoLineas, fotoLineas, type OpcionesFotoLineas } from "@/lib/disenador/fotoLineas"
 import { MAX_PUNTOS_SEMITONO, formasDeSemitono, profundidadDePunto, rejillaSemitono, semitono, type OpcionesSemitono } from "@/lib/disenador/semitono"
@@ -2465,6 +2465,13 @@ export function DisenadorVectorial() {
         campoMedida.current?.focus()
         return
       }
+      // 0 y 9 con algo elegido (y sin estar dibujando): giran 15° a la derecha o a la izquierda
+      const gradosTecla = giroDeTecla(e)
+      if (gradosTecla !== null && sel.length && !puntos.length) {
+        e.preventDefault()
+        hacerGirar(gradosTecla)
+        return
+      }
       // un número mientras dibujas o con algo elegido: va directo al campo de medidas
       if (/^[0-9.]$/.test(e.key) && (puntos.length || sel.length)) {
         e.preventDefault()
@@ -2683,6 +2690,51 @@ export function DisenadorVectorial() {
   const pegarSel = () => {
     if (portapapeles.current.length) agregar(portapapeles.current.map((f) => mover(copiaForma(f, true), 10, -10)))
   }
+  // ---------------- menú del clic derecho sobre la mesa ----------------
+  // Lo que más se pide con el ratón ya en el lugar: una guía justo ahí, pegar ahí, centrar o girar lo elegido.
+  const [menuLienzo, setMenuLienzo] = useState<{ x: number; y: number; mundo: P; guiaId: string | null } | null>(null)
+  const abrirMenuLienzo = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault()
+    if (puntos.length || arrastre.current) return // a media figura el clic derecho no interrumpe
+    const r = svgRef.current!.getBoundingClientRect()
+    const p = aMundo(e.clientX, e.clientY)
+    // que el menú no se salga de la mesa: 236 × 250 px es lo más que mide
+    const x = Math.max(4, Math.min(e.clientX - r.left, r.width - 240))
+    const y = Math.max(4, Math.min(e.clientY - r.top, r.height - 254))
+    // el punto ya imantado (cuadrícula, nodos, otras guías): la guía cae donde el menú dice. Se calcula aquí y no al
+    // dibujar el menú, porque el imán enciende su marca en pantalla y eso no se puede hacer a media pintada.
+    const q = imantar(p)
+    setImantado(null)
+    setMenuLienzo({ x, y, mundo: q, guiaId: guiaCerca(p)?.id ?? null })
+  }
+  const insertarGuia = (eje: "x" | "y", q: P) => {
+    const id = nuevoId()
+    cambiar((d) => ({ ...d, guias: [...(d.guias || []), { id, eje, pos: eje === "x" ? q[0] : q[1] }] }))
+    setMarca({ tipo: "guia", id })
+  }
+  const pegarEn = (p: P) => {
+    const copias = portapapeles.current.map((f) => copiaForma(f, true))
+    const c = cajaDe(copias)
+    if (!c) return
+    const [cx, cy] = centro(c)
+    agregar(copias.map((f) => mover(f, p[0] - cx, p[1] - cy)))
+  }
+  useEffect(() => {
+    if (!menuLienzo) return
+    const cerrar = () => setMenuLienzo(null)
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar() }
+    // se cierra al tocar fuera, con Esc, o al mover la vista con la rueda
+    window.addEventListener("pointerdown", cerrar)
+    window.addEventListener("keydown", tecla)
+    window.addEventListener("wheel", cerrar, { passive: true })
+    window.addEventListener("blur", cerrar)
+    return () => {
+      window.removeEventListener("pointerdown", cerrar)
+      window.removeEventListener("keydown", tecla)
+      window.removeEventListener("wheel", cerrar)
+      window.removeEventListener("blur", cerrar)
+    }
+  }, [menuLienzo])
   const irAPanel = (p: Pestana) => setPestana(p)
   const barraMenus = useRef<HTMLDivElement>(null)
   // teclado en los menús: ← → cambian de menú, ↓ ↑ recorren las opciones, Esc cierra, Enter elige
@@ -2807,6 +2859,8 @@ export function DisenadorVectorial() {
         { n: "Espejo horizontal", f: () => hacerEspejo("h"), off: !sel.length },
         { n: "Espejo vertical", f: () => hacerEspejo("v"), off: !sel.length },
         { n: "Girar 90°", f: () => hacerGirar(90), off: !sel.length },
+        { n: "Girar 15° a la derecha", f: () => hacerGirar(-15), atajo: "0", off: !sel.length },
+        { n: "Girar 15° a la izquierda", f: () => hacerGirar(15), atajo: "9", off: !sel.length },
         "-",
         { n: "Alinear a la izquierda", f: () => hacerAlinear("izq"), off: !sel.length },
         { n: "Centrar a lo ancho", f: () => hacerAlinear("centroH"), off: !sel.length },
@@ -3215,7 +3269,7 @@ export function DisenadorVectorial() {
             onPointerMove={alMover}
             onPointerUp={alSubir}
             onDoubleClick={alDobleClic}
-            onContextMenu={(e) => e.preventDefault()}
+            onContextMenu={abrirMenuLienzo}
             role="img"
             aria-label={t("Mesa de dibujo")}
           >
@@ -3413,6 +3467,52 @@ export function DisenadorVectorial() {
             })()}
             {reglas}
           </svg>
+
+          {/* menú del clic derecho: guías en ese punto, pegar ahí, y centrar o girar lo elegido */}
+          {menuLienzo && (() => {
+            const m = menuLienzo
+            const medida = (v: number) => `${enU(v)}`
+            const opciones: ("-" | { n: string; extra?: string; atajo?: string; off?: boolean; f: () => void })[] = [
+              { n: "Pegar aquí", atajo: "Ctrl+V", off: !portapapeles.current.length, f: () => pegarEn(m.mundo) },
+              "-",
+              { n: "Insertar guía X (vertical)", extra: `X ${medida(m.mundo[0])}`, f: () => insertarGuia("x", m.mundo) },
+              { n: "Insertar guía Y (horizontal)", extra: `Y ${medida(m.mundo[1])}`, f: () => insertarGuia("y", m.mundo) },
+              ...(m.guiaId ? [{ n: "Quitar esta guía", f: () => { const id = m.guiaId; setMarca(null); cambiar((d) => ({ ...d, guias: (d.guias || []).filter((g) => g.id !== id) })) } }] : []),
+              "-",
+              { n: "Centrar en la hoja", atajo: "F9", off: !sel.length, f: centrarEnHoja },
+              { n: "Girar 15° a la derecha", atajo: "0", off: !sel.length, f: () => hacerGirar(-15) },
+              { n: "Girar 15° a la izquierda", atajo: "9", off: !sel.length, f: () => hacerGirar(15) },
+            ]
+            return (
+              <div
+                role="menu"
+                data-testid="menu-lienzo"
+                aria-label={t("Acciones en este punto")}
+                className="absolute z-30 w-[236px] rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl"
+                style={{ left: m.x, top: m.y }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {opciones.map((it, i) =>
+                  it === "-" ? (
+                    <div key={i} className="my-1 h-px bg-white/10" />
+                  ) : (
+                    <button
+                      key={it.n}
+                      type="button"
+                      role="menuitem"
+                      disabled={it.off}
+                      onClick={() => { setMenuLienzo(null); it.f() }}
+                      className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-[12.5px] text-[#E5EAF2] hover:bg-[#232E40] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <span>{t(it.n)}</span>
+                      {(it.extra || it.atajo) && <span className="shrink-0 text-[10.5px] text-[#8A97AB]">{it.extra ?? it.atajo}</span>}
+                    </button>
+                  ),
+                )}
+              </div>
+            )
+          })()}
 
           {/* lienzo vacío: una guía corta con el paso que sigue (se quita al elegir una herramienta o al haber un dibujo) */}
           {doc.formas.length === 0 && herr === "seleccionar" && !appVector && (
@@ -4763,7 +4863,7 @@ export function DisenadorVectorial() {
                         className={`flex w-full items-center justify-between rounded-[6px] px-2 py-1 text-left text-[12.5px] ${i === actual ? "bg-[#F07A1A]/25 font-semibold" : i > actual ? "text-white/40 hover:bg-white/5" : "hover:bg-white/5"}`}
                       >
                         <span>
-                          {t("Paso")} {i}
+                          {t(`Paso ${i}`)}
                         </span>
                         <span className="text-[11.5px] text-[#8A97AB]">{describir(i)}</span>
                       </button>

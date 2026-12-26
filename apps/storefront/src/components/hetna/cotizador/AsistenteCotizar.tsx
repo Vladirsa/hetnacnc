@@ -390,7 +390,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       {/* Avance */}
       <div className="flex items-center justify-between gap-3">
         <p className="text-[15px] font-semibold text-[#6B675C]">
-          <T>Paso</T> {paso + 1} <T>de</T> {total}
+          <T>{`Paso ${paso + 1} de ${total}`}</T>
         </p>
         {paso > 0 && (
           <button type="button" onClick={() => ir(paso - 1)} className="min-h-[48px] rounded-full border-2 border-[#E2DED4] bg-white px-5 text-[16px] font-semibold text-[#142033]" data-testid="asistente-atras">
@@ -503,15 +503,15 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
               <div className="mt-4 grid gap-3 rounded-[18px] border-2 border-[#C2560A]/40 bg-white p-4 sm:grid-cols-2">
                 <label className={ETIQUETA}>
                   <T>Ancho (cm)</T>
-                  <input inputMode="decimal" className={CAMPO} value={r.ancho} onChange={(e) => setR((x) => ({ ...x, ancho: e.target.value }))} placeholder="Ej. 60" data-testid="medida-ancho" />
+                  <input inputMode="decimal" className={CAMPO} value={r.ancho} onChange={(e) => setR((x) => ({ ...x, ancho: e.target.value }))} placeholder={t("Ej. 60")} data-testid="medida-ancho" />
                 </label>
                 <label className={ETIQUETA}>
                   <T>Alto (cm)</T>
-                  <input inputMode="decimal" className={CAMPO} value={r.alto} onChange={(e) => setR((x) => ({ ...x, alto: e.target.value }))} placeholder="Ej. 120" data-testid="medida-alto" />
+                  <input inputMode="decimal" className={CAMPO} value={r.alto} onChange={(e) => setR((x) => ({ ...x, alto: e.target.value }))} placeholder={t("Ej. 120")} data-testid="medida-alto" />
                 </label>
                 <p className="text-[14px] text-[#5E5A50] sm:col-span-2"><T>Mídelo con una cinta: 100 cm = 1 metro. Una hoja carta mide 22 × 28 cm.</T></p>
                 <button type="button" disabled={!medidasCm(r)} onClick={siguiente} className="min-h-[56px] rounded-full bg-[#C2560A] px-6 text-[18px] font-bold text-white disabled:opacity-50 sm:col-span-2" data-testid="medidas-seguir">
-                  <T>Seguir</T> →
+                  <T>Seguir →</T>
                 </button>
               </div>
             )}
@@ -534,7 +534,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
               <span className="text-[17px] text-[#5E5A50]"><T>{r.cantidad === 1 ? "pieza" : "piezas"}</T></span>
             </div>
             <button type="button" onClick={siguiente} className="min-h-[56px] rounded-full bg-[#C2560A] px-6 text-[18px] font-bold text-white" data-testid="cantidad-seguir">
-              <T>Seguir</T> →
+              <T>Seguir →</T>
             </button>
           </div>
         )}
@@ -581,7 +581,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
               <textarea rows={4} value={r.idea} onChange={(e) => setR((x) => ({ ...x, idea: e.target.value }))} placeholder={t("Ej. una celosía de flores para dividir la sala, color negro")} className="rounded-[14px] border-2 border-[#D9D4C8] bg-white px-4 py-3 text-[17px] font-normal outline-none focus:border-[#C2560A]" data-testid="idea" />
             </label>
             <button type="button" onClick={siguiente} className="min-h-[56px] rounded-full bg-[#C2560A] px-6 text-[18px] font-bold text-white" data-testid="idea-seguir">
-              <T>Seguir</T> →
+              <T>Seguir →</T>
             </button>
           </div>
         )}
@@ -601,7 +601,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                 {geo && datosArchivo(geo).slice(1).map((f) => (
                   <div key={f.etiqueta} className="grid grid-cols-[120px_1fr] gap-3 text-[15.5px] sm:grid-cols-[150px_1fr]">
                     <dt className="font-semibold text-[#6B675C]"><T>{f.etiqueta}</T></dt>
-                    <dd className="text-[#142033]">{f.valor}</dd>
+                    <dd className="text-[#142033]"><T>{f.valor}</T></dd>
                   </div>
                 ))}
               </dl>
@@ -614,7 +614,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                   <dl className="mt-2 grid gap-1">
                     <div className="grid grid-cols-[150px_1fr] gap-3 text-[14px]"><dt className="font-semibold text-[#6B675C]"><T>Máquina</T></dt><dd className="text-[#142033]"><T>{parametros.maquina}</T></dd></div>
                     {parametros.filas.map((f) => (
-                      <div key={f.etiqueta} className="grid grid-cols-[150px_1fr] gap-3 text-[14px]"><dt className="font-semibold text-[#6B675C]"><T>{f.etiqueta}</T></dt><dd className="text-[#142033]">{f.valor}</dd></div>
+                      <div key={f.etiqueta} className="grid grid-cols-[150px_1fr] gap-3 text-[14px]"><dt className="font-semibold text-[#6B675C]"><T>{f.etiqueta}</T></dt><dd className="text-[#142033]"><T>{f.valor}</T></dd></div>
                     ))}
                   </dl>
                 </details>
@@ -681,10 +681,10 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
           </p>
         ))}
         {leyendo > 0 && <p className="m-0 text-[15px] text-[#5E5A50]"><T>Leyendo tu archivo…</T></p>}
-        {avisoArchivo && <p className="m-0 text-[14.5px] text-[#8A3D07]" role="status" data-testid="asistente-aviso-archivo"><T>{avisoArchivo}</T></p>}
+        {avisoArchivo && <p className="m-0 text-[14.5px] text-[#8A3D07]" role="status" data-testid="asistente-aviso-archivo">{avisoArchivo.split(/ (?=«)/).map((x, i) => <span key={i}>{i ? " " : ""}<T>{x}</T></span>)}</p>}
         {(adjuntos.length > 0 || alFinal) && (
           <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 text-[14.5px] text-[#5E5A50]">
-            <span>{adjuntos.length ? <>{adjuntos.length} <T>de</T> {MAX_ARCHIVOS} <T>archivos</T></> : <b><T>No adjuntaste ningún archivo ni foto</T></b>}</span>
+            <span>{adjuntos.length ? <T>{`${adjuntos.length} de ${MAX_ARCHIVOS} archivos`}</T> : <b><T>No adjuntaste ningún archivo ni foto</T></b>}</span>
             {adjuntos.length < MAX_ARCHIVOS && (
               <button type="button" disabled={envio === "enviando"} onClick={() => selArchivo.current?.click()} className="min-h-[44px] font-semibold text-[#B34D07] underline" data-testid="asistente-otro-archivo">+ <T>{adjuntos.length ? "Agregar otro archivo" : "Agregar archivo"}</T></button>
             )}
@@ -704,7 +704,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
               <span className="text-[32px]" aria-hidden="true">📐</span>
               <span>
                 <span className="block text-[17px] font-bold text-[#142033]"><T>¿Ya tienes tu archivo? Súbelo aquí</T></span>
-                <span className="block text-[14.5px] text-[#5E5A50]"><T>DXF, SVG, STL, STEP, PDF, DWG o fotos. Leemos las medidas, el corte y las perforaciones para el taller.</T> <T>Hasta</T> {MAX_ARCHIVOS} <T>archivos de</T> {MAX_MB_ARCHIVO} MB.</span>
+                <span className="block text-[14.5px] text-[#5E5A50]"><T>DXF, SVG, STL, STEP, PDF, DWG o fotos. Leemos las medidas, el corte y las perforaciones para el taller.</T> <T>{`Hasta ${MAX_ARCHIVOS} archivos de ${MAX_MB_ARCHIVO} MB.`}</T></span>
               </span>
             </button>
             {listaAdjuntos()}
@@ -719,7 +719,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                   {datosArchivo(geo).map((f) => (
                     <div key={f.etiqueta} className="rounded-[12px] bg-[#F4F2EC] px-3 py-2">
                       <dt className="text-[12.5px] font-semibold text-[#6B675C]"><T>{f.etiqueta}</T></dt>
-                      <dd className="text-[15.5px] font-bold text-[#142033]">{f.valor}</dd>
+                      <dd className="text-[15.5px] font-bold text-[#142033]"><T>{f.valor}</T></dd>
                     </div>
                   ))}
                 </dl>

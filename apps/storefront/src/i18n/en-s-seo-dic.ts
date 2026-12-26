@@ -1,6 +1,29 @@
 // Guía de G96/G97 del foro, talleres por municipio y guías por ciudad (26 dic 2026).
 // Sólo en el servidor (diccionario-servidor.ts).
 export const EN_S_SEO_DIC: Record<string, string> = {
+  // Página Cotizar (los textos del asistente y del formulario van en en-asistente.ts)
+  "Cotiza tu idea paso a paso": "Get your idea quoted, step by step",
+  "Contesta unas preguntas sencillas con dibujos. No necesitas saber de máquinas, materiales ni medidas: nosotros armamos los datos para que los talleres te coticen.": "Answer a few simple questions with pictures. You don't need to know about machines, materials or measurements: we put together the details so shops can quote you.",
+  "días. Sin registro: sólo tu nombre, tu ciudad y tu correo.": "days. No sign-up: just your name, city and email.",
+  "Fabrícamelo: elige quién la corta": "Make it for me: choose who cuts it",
+  "Fabrícamelo: elige quién la imprime": "Make it for me: choose who prints it",
+  "De la tienda para tu proyecto": "From the store for your project",
+  "¿Tienes taller CNC? →": "Do you run a CNC shop? →",
+  "Recibe trabajos de clientes de tu ciudad: cocinas, muebles y piezas listas para cortar.": "Get jobs from customers in your city: kitchens, furniture and parts ready to cut.",
+  "Piezas fabricadas con talleres de HETNA, publicadas con permiso del cliente.": "Parts made with HETNA shops, published with the customer's permission.",
+  "Entregado en": "Delivered in",
+  "Ver los talleres verificados →": "See the verified shops →",
+  "Platicas con los talleres aquí en HETNA:": "Talk to the shops here on HETNA:",
+  "Platicas con los talleres aquí en HETNA": "Talk to the shops here on HETNA",
+  "te hacen sus preguntas en la plataforma y contestas desde tu correo, sin dar tu teléfono.": "they ask their questions on the platform and you answer from your email, without sharing your phone number.",
+  "Los talleres te hacen sus preguntas dentro de la plataforma y tú contestas desde la liga que te llega por correo. No tienes que dar tu teléfono a nadie.": "Shops ask their questions inside the platform and you answer from the link you get by email. You don't have to give anyone your phone number.",
+  "Cuando eliges una propuesta, sigues la plática con ese taller en tu pedido: dudas, avances y entrega, todo en un solo lugar.": "Once you choose a quote, you keep talking with that shop in your order: questions, progress and delivery, all in one place.",
+  // El asistente dentro de las guías
+  "Publicar mi trabajo gratis": "Post my job for free",
+  "Sólo talleres verificados por HETNA": "Only shops verified by HETNA",
+  "Comparas varias propuestas antes de decidir": "Compare several quotes before deciding",
+  "Factura (CFDI) del taller que hace tu trabajo": "Invoice (CFDI) from the shop that does your job",
+  "Seguimiento de tu pedido dentro de HETNA": "Track your order inside HETNA",
   "Talleres CNC por municipio": "CNC shops by municipality",
   "Router CNC y carpintería": "CNC router and woodworking",
   "Talleres y empresas en": "Shops and companies in",
@@ -58,4 +81,8 @@ export const REGLAS_S_SEO_DIC: [RegExp, string][] = [
   [/^(\d+) empresas$/, "$1 companies"],
   [/^Compara (\d+) talleres CNC de corte láser, router, plasma y maquinado en (.+)\. Una sola solicitud, propuestas con precio y tiempo de entrega\. Gratis\.$/, "Compare $1 CNC shops for laser cutting, router, plasma and machining in $2. One request, quotes with price and lead time. Free."],
   [/^CNC en (.+): (\d+) talleres de maquinado, láser y router$/, "CNC in $1: $2 machining, laser and router shops"],
+  [/^Cuéntanos qué necesitas y sube tu plano o fotos: los talleres de la red te mandan propuestas durante (\d+) días\. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA\.$/, "Tell us what you need and upload your drawing or photos: shops in the network send you quotes for $1 days. You'll get a link by email to compare them, choose and pay inside HETNA."],
+  [/^Cuéntanos qué necesitas, sube tu archivo \(o descríbelo si no tienes\) y los talleres de la red te mandan propuestas durante (\d+) días\. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA\.$/, "Tell us what you need, upload your file (or describe it if you don't have one) and shops in the network send you quotes for $1 days. You'll get a link by email to compare them, choose and pay inside HETNA."],
+  [/^Cotiza con (.+)$/, "Get a quote from $1"],
+  [/^Describe tu trabajo y (.+) te manda su propuesta\. Te llega una liga por correo para verla, elegir y pagar dentro de HETNA\.$/, "Describe your job and $1 sends you their quote. You'll get a link by email to view it, choose and pay inside HETNA."],
 ]

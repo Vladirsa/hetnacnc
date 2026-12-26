@@ -95,7 +95,7 @@ export default async function PaginaPrograma({ params }: Props) {
         <div className="container grid gap-5 py-10 md:grid-cols-3">
           {p.pasos.map((s, i) => (
             <div key={s.t} className="rounded-[14px] border border-[#E7E4DC] bg-white p-5">
-              <span className="text-[13px] font-bold text-[#C2560A]"><TS>Paso</TS> {i + 1}</span>
+              <span className="text-[13px] font-bold text-[#C2560A]"><TS>{`Paso ${i + 1}`}</TS></span>
               <h2 className="mt-1 text-[19px] font-bold text-[#1B1B18]"><TS>{s.t}</TS></h2>
               <p className="mt-2 text-[15px] leading-relaxed text-[#4A4943]"><TS>{s.d}</TS></p>
             </div>

@@ -717,6 +717,8 @@ function CortosVideo({ inicial }: { inicial: any }) {
     const t = setInterval(() => { pedir().then((x) => setC(x.cortos)).catch(() => {}) }, 8000)
     return () => clearInterval(t)
   }, [enCurso])
+  // Al pedir los cortos de una historia desde la lista de videos, aquí aparecen en la cola
+  useEffect(() => { if (inicial) setC(inicial) }, [inicial])
   if (!c) return null
   const conectada = (r: string) => c.conectadas?.[r] !== false
   const redesOk = redes.filter(conectada)
@@ -1217,6 +1219,7 @@ export function EstudioDiario() {
               <span style={{ color: v.estado === "listo" ? C.verde : v.estado === "error" ? C.rojo : C.tenue, fontWeight: 600 }}>{v.estado === "listo" ? "Listo" : v.estado === "error" ? "Error" : "Haciendo…"}</span>
               <span style={{ color: C.tenue }}>{v.costo.toFixed(2)} USD</span>
               {v.video && <a href={v.video} target="_blank" rel="noreferrer">Ver video</a>}
+              {v.historia && v.estado === "listo" && v.video && <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { if (!confirm("Se van a sacar de 3 a 5 cortos verticales de esta historia.\n\nCosto aproximado: 0.25 USD (imágenes verticales nuevas; la voz ya está pagada).\n\nQuedan en «Cortos desde un video» y no se publican solos. ¿Continuar?")) return; setOcupado(true); try { const r = await api({ accion: "corto_historia", id: v.id }); setD((x: any) => ({ ...x, cortos: r.cortos })); setNota({ ok: true, t: "✓ Los cortos de la historia ya están en la cola. Míralos en «Cortos desde un video»." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>✂️ Sacar cortos</button>}
               {v.publicable && <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { const r = await api({ accion: "publicar", id: v.id }); setNota({ ok: true, t: r.estado === "programada" && r.hora != null ? `✓ Programado para las ${r.hora}:00` : "✓ Quedó en Pendientes del Social Hub para que lo apruebes" }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Publicar</button>}
               {v.error && <span style={{ color: C.rojo, width: "100%" }}>{v.error}</span>}
               {v.miniatura && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}

@@ -675,7 +675,7 @@ function compatError(){
   return null;
 }
 async function compute(){
-  if(S.busy||!S.rawPos)return;const err=compatError();if(err){renderIssues([{sev:'err',title:'No se puede calcular',cause:err,fix:''}]);toast('Revisa la compatibilidad máquina / estrategia');return;}
+  if(S.busy||!S.rawPos)return;const err=compatError();if(err){renderIssues([{sev:'err',title:'No se puede calcular',cause:err,fix:''}]);toast('No se puede calcular. '+err);return;}
   S.busy=true;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=true);setPlaying(false);
   if(typeof montarModo==='function'&&MONTAR.on)montarModo(false); // al calcular vuelve la barra de simulación
   try{
@@ -716,9 +716,20 @@ async function compute(){
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();simPreparar();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();
+    avisaResultado();
   }catch(e){if(e&&e.message===CANCELADO)toast(S.moves?'Cálculo cancelado. Se queda la trayectoria que ya tenías.':'Cálculo cancelado.');
-    else{console.error(e);renderIssues([{sev:'err',title:'Error al calcular',cause:String(e.message||e),fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);}}
+    else{console.error(e);const causa=e&&e.name==='Error'&&e.message?e.message:'El programa no pudo terminar el cálculo con esta pieza y estos parámetros.'; // un error del navegador en inglés no ayuda a nadie
+      renderIssues([{sev:'err',title:'No se pudo calcular',cause:causa,fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);toast('No se pudo calcular. '+causa);}}
   finally{S.cancelable=false;S.cancelar=false;setBusy(null);S.busy=false;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=false);updateStale();}
+}
+/* Al terminar de calcular: un aviso con el resultado y, en celular, la vista 3D a la vista. En celular la página mide
+   casi 3,000 px: quien pulsaba «Calcular» desde el paso 5 no veía ni el resultado ni la simulación (quedaban arriba,
+   fuera de la pantalla) y parecía que el botón no había hecho nada. */
+function avisaResultado(){
+  const mal=$$('#issues li.err').length,ojo=$$('#issues li.warn').length,t=S.jobStats?fmtTime(S.jobStats.total):'';
+  toast(mal?`Trayectoria calculada, pero hay ${mal===1?'un problema':mal+' problemas'} por revisar antes de cortar.`
+    :`Trayectoria lista${t?' · '+t+' de maquinado':''}${ojo?` · ${ojo===1?'un aviso':ojo+' avisos'} por revisar`:''}`);
+  try{if(matchMedia('(max-width:860px)').matches){const v=$('.view');if(v){const r=v.getBoundingClientRect();if(r.top<-40||r.top>innerHeight*0.45)v.scrollIntoView({block:'start',behavior:'smooth'});}}}catch(e){}
 }
 function refreshPost(){if(!S.moves)return;S.jobStats=annotateMoves(S.moves);S.jobStats.rapid=rapidCheck(S.moves,S.strat);S.gcode=null;S.outs={};refreshOutputs();renderReport();askPreview();}
 function renderReport(){
@@ -782,6 +793,9 @@ function renderReport(){
   renderIssues(I);
   const ok=!I.some(x=>x.sev==='err');$('#jobState').className='pill '+(ok?(I.some(x=>x.sev==='warn')?'warn':'ok'):'bad');$('#jobState').textContent=ok?'Trayectoria lista':'Revisar antes de cortar';
 }
-function renderIssues(I){$('#issues').innerHTML=I.map(x=>`<li class="${x.sev}"><b>${x.title}</b>${x.cause?`<p><em>Causa</em>${x.cause}</p>`:''}${x.fix?`<p><em>Corrección</em>${x.fix}</p>`:''}</li>`).join('');}
-function updateStale(){const b=[$('#btnCompute'),$('#btnCompute2')];b.forEach(x=>x.classList.toggle('stale',S.stale));if(S.stale&&S.moves){$('#jobState').className='pill warn';$('#jobState').textContent='Parámetros cambiados · recalcula';}else if(S.stale&&S.rawPos&&!S.moves){$('#jobState').className='pill';$('#jobState').textContent='Sin calcular';}}
+function renderIssues(I){$('#issues').innerHTML=I.map(x=>`<li class="${x.sev}"><b>${x.title}</b>${x.cause?`<p>${x.sev==='info'?'':'<em>Causa</em>'}${x.cause}</p>`:''}${x.fix?`<p><em>Corrección</em>${x.fix}</p>`:''}</li>`).join('');} // un aviso informativo no lleva «Causa»: «CAUSA Pulsa Calcular trayectoria» no es una causa
+function updateStale(){const b=[$('#btnCompute'),$('#btnCompute2')];b.forEach(x=>x.classList.toggle('stale',S.stale));
+  /* Sin trayectoria la barra de simulación tenía un botón de reproducir que no hacía nada, el tiempo del trabajo anterior
+     («0:00 / 6:03») y un cuadro de coordenadas vacío. Ahora dice que falta calcular y ofrece el botón. */
+  {const sin=!S.moves,sb=$('.simbar'),v=$('#simVacia');if(sb)sb.classList.toggle('vacia',sin);if(v)v.hidden=!sin;document.body.classList.toggle('sinruta',sin);}if(S.stale&&S.moves){$('#jobState').className='pill warn';$('#jobState').textContent='Parámetros cambiados · recalcula';}else if(S.stale&&S.rawPos&&!S.moves){$('#jobState').className='pill';$('#jobState').textContent='Sin calcular';}}
 function markStale(){S.stale=true;updateStale();}
