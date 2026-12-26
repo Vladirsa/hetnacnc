@@ -82,6 +82,7 @@ const GeneradorLlaverosPlacas = dynamic(() => import("@/components/hetna/generad
 const MODO_LLAVERO: Record<string, ModoLlaveroPlaca> = { llaveros: "llavero", "etiquetas-braille": "braille", "etiquetas-cajas": "etiqueta" }
 const GeneradorModelos3D = dynamic(() => import("@/components/hetna/generador/GeneradorModelos3D").then((m) => m.GeneradorModelos3D))
 const GeneradorPartir3D = dynamic(() => import("@/components/hetna/generador/GeneradorPartir3D").then((m) => m.GeneradorPartir3D))
+const GeneradorBloques3D = dynamic(() => import("@/components/hetna/generador/GeneradorBloques3D").then((m) => m.GeneradorBloques3D))
 const GeneradorMoldes = dynamic(() => import("@/components/hetna/generador/GeneradorMoldes").then((m) => m.GeneradorMoldes))
 // Patrones de corte (desde imagen, celosía, Voronoi, radial, bisagra): una sola herramienta con modos
 const GeneradorPatronesCorte = dynamic(() => import("@/components/hetna/generador/GeneradorPatronesCorte").then((m) => m.GeneradorPatronesCorte))
@@ -99,6 +100,7 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "plantillas-empaque": GeneradorEmpaques,
   "organizador-cajon": GeneradorOrganizador,
   "partir-3d": GeneradorPartir3D,
+  "stl-a-bloques": GeneradorBloques3D,
   "moldes-3d": GeneradorMoldes,
   "modelos-3d": GeneradorModelos3D,
   "navidad-3d": GeneradorNavidad3D,

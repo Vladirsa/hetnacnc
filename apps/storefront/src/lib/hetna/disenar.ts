@@ -212,6 +212,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     imagen: "/img/partir-3d/esfera-piezas.webp",
   },
   {
+    slug: "stl-a-bloques",
+    nombre: "De STL a bloques para armar",
+    texto: "Tu modelo o tu foto convertidos en bloques que se imprimen y se arman, con instructivo.",
+    icono: "partir",
+    acceso: "gratis",
+    titulo: "Convertir STL en bloques para armar e imprimir en 3D, gratis",
+    descripcion:
+      "Sube un STL, OBJ o STEP, o una foto, y sale convertido en bloques para armar. Eliges el tamaño del bloque (8 mm estándar, 12, 16, 20 o el que quieras), la unión (botones a presión, espiga, pernos, imanes o para pegar) y los colores. Descargas las camas acomodadas por color, un STL por tipo de bloque, la prueba de ajuste y el instructivo capa por capa.",
+    meta: "Convierte gratis tu STL o tu foto en bloques para armar que se imprimen en 3D: elige tamaño, unión y colores. Camas listas e instructivo.",
+  },
+  {
     slug: "moldes-3d",
     nombre: "Generador de moldes 3D",
     texto: "Tu pieza en un molde para resina, yeso, concreto, jabón o silicona, listo para imprimir.",
@@ -929,6 +940,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "ferulas-3d", corto: "Férulas" },
       { slug: "patrones-3d", corto: "Patrones paramétricos" },
       { slug: "partir-3d", corto: "Partir modelo" },
+      { slug: "stl-a-bloques", corto: "STL a bloques" },
       { slug: "moldes-3d", corto: "Moldes" },
     ],
   },
@@ -1048,7 +1060,7 @@ export const MODULOS_3D: Modulo[] = [
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
   { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
-  { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
+  { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 
 export const MODULOS: Record<Estudio, Modulo[]> = { "3d": MODULOS_3D, "2d": MODULOS_2D }

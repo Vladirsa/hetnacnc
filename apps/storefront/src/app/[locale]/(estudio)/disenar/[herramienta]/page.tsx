@@ -39,7 +39,7 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // "letreros" se pinta oscuro dentro de Letreros y placas (los tres modos)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
-const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina", "mascotas-3d"])
+const CLARAS = new Set(["plantillas-empaque", "partir-3d", "stl-a-bloques", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina", "mascotas-3d"])
 
 // Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
 // se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
@@ -109,6 +109,7 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
   "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF: pide precio a los talleres"],
   "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D: pide precio a los talleres"],
   "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "stl-a-bloques": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "fundas-celular": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "piezas-dron": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "armazones-lentes": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],

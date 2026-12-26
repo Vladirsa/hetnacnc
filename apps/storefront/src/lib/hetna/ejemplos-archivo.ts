@@ -42,6 +42,11 @@ export const EJEMPLOS_ARCHIVO: Record<string, EjemploArchivo[]> = {
   "partir-3d": [
     { id: "jarron", nombre: "Jarrón de 36 cm", archivo: "", tipo: "model/stl", generar: async () => { const m = await import("@/lib/generador/piezas-ejemplo"); return m.archivoSTL("jarron-36cm.stl", m.jarronDeEjemplo()) } },
   ],
+  "stl-a-bloques": [
+    { id: "corazon", nombre: "Corazón", archivo: "", tipo: "model/stl", generar: async () => { const m = await import("@/lib/generador/piezas-ejemplo"); return m.archivoSTL("corazon.stl", m.corazonDeEjemplo()) } },
+    { id: "peon", nombre: "Peón de ajedrez", archivo: "", tipo: "model/stl", generar: async () => { const m = await import("@/lib/generador/piezas-ejemplo"); return m.archivoSTL("peon.stl", m.peonDeEjemplo()) } },
+    { id: "osito", nombre: "Osito (imagen)", archivo: "/ejemplos/osito.png", tipo: "image/png" },
+  ],
   convertidor: [
     { id: "svg", nombre: "SVG de letrero", archivo: "/ejemplos/placa-letrero.svg", tipo: "image/svg+xml" },
     { id: "dxf", nombre: "DXF de escuadra", archivo: "/ejemplos/escuadra.dxf", tipo: "application/dxf" },

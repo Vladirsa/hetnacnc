@@ -135,6 +135,15 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     pasos: ["Sube tu STL, OBJ o STEP", "Elige tu cama y dónde cortar", "Descarga las piezas con pernos"],
     ejemplos: [],
   },
+  "stl-a-bloques": {
+    que: "Convierte un modelo 3D o una foto en bloques para armar. Eliges el tamaño del bloque, cómo se unen y los colores; descargas las camas acomodadas por color y el instructivo capa por capa.",
+    pasos: ["Sube tu STL o tu foto", "Elige bloque, unión y colores", "Descarga las camas y el instructivo"],
+    ejemplos: [
+      { titulo: "Corazón en bloques", texto: "Un regalo que se arma, en el color que quieras.", href: "/disenar/stl-a-bloques?ejemplo=corazon" },
+      { titulo: "Cuadro de bloques", texto: "Una imagen hecha cuadro, con los colores de filamento que tengas.", href: "/disenar/stl-a-bloques?ejemplo=osito" },
+      { titulo: "Peón de ajedrez", texto: "Hueco por dentro, para gastar menos.", href: "/disenar/stl-a-bloques?ejemplo=peon" },
+    ],
+  },
   "moldes-3d": {
     que: "Convierte tu pieza en un molde de 2 partes, un molde abierto o una caja para silicona. Sube el STL y descarga el molde listo para imprimir y colar resina, yeso, jabón o chocolate.",
     pasos: ["Sube el STL de tu pieza", "Elige el tipo de molde", "Descarga las partes del molde"],
@@ -160,5 +169,6 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },
   "patrones-3d": { imagen: "/img/estudio/3d/patrones-3d.svg", alt: "Florero con patrón Voronoi" },
   "partir-3d": { imagen: "/img/estudio/3d/partir-3d.svg", alt: "Florero partido en dos piezas" },
+  "stl-a-bloques": { imagen: "/img/estudio/3d/stl-a-bloques.svg", alt: "Corazón armado con bloques impresos en 3D" },
   "moldes-3d": { imagen: "/img/estudio/3d/moldes-3d.svg", alt: "Molde de dos partes con la cavidad de la pieza" },
 }

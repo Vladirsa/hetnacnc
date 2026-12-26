@@ -6,7 +6,7 @@
 // lib/generador/modelos3d.ts (manifold-3d: sólidos cerrados, sin errores de malla).
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
@@ -15,6 +15,7 @@ import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, 
 import { DIBUJOS_NOMBRE, type DibujoNombre } from "@/lib/generador/dibujosNombre"
 import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
 import { type P, conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
+import { pasarModelo } from "@/lib/generador/pasarModelo"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
 
@@ -50,6 +51,7 @@ function descargar(nombre: string, datos: ArrayBuffer) {
 export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?: string; titulo?: string; descripcion?: string } = {}) {
   const t = useT()
   const { locale } = useParams<{ locale: string }>()
+  const router = useRouter()
   const [modelo, setModelo] = useState<Modelo3D>(() => (inicial && modeloPorId(inicial)) || MODELOS[0])
   const [valores, setValores] = useState<Record<string, number>>(() => valoresIniciales(modelo))
   const [error, setError] = useState("")
@@ -390,6 +392,20 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
             {error && malla && <p role="alert" className="m-0 text-[13px] text-[#8A1C1C]"><T>{error}</T></p>}
             <button type="button" disabled={!malla || !alDia} onClick={() => !fabricar(1, "") && setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")} className="rounded-[10px] bg-[#FF6A1A] py-3 text-[15px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-50">
               <T>Fabrícamelo: que un taller lo imprima</T>
+            </button>
+            <button
+              type="button"
+              disabled={!malla || !alDia}
+              onClick={() => {
+                if (!malla) return
+                // sólo la pieza principal: la tapa o el plato acomodados al lado no van en el mismo armado
+                const cuerpos = separarCuerpos(malla.tris)
+                pasarModelo("stl-a-bloques", new File([mallaSTL({ tris: cuerpos.length > 1 ? piezaPrincipal(cuerpos) : malla.tris } as never)], nombreArchivo))
+                router.push(`/${locale}/disenar/stl-a-bloques`)
+              }}
+              className="rounded-[10px] border border-[#D8D4C9] bg-white py-2.5 text-[14px] font-semibold text-[#1B1B18] hover:border-[#C2560A] disabled:opacity-50"
+            >
+              <T>Convertir en bloques para armar</T>
             </button>
             {mc.disponible && (
               <div className="tema-estudio flex flex-col gap-3 rounded-[10px] bg-[#121925] p-3 text-white">
