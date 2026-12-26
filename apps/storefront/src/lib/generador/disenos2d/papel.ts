@@ -1,5 +1,6 @@
 // Diseños 2D › Papel, vinil, piel y tela. Puros (sin DOM), en mm.
-import { type P, area, bez, caja, circulo, desplazarC, engrosar, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, desplazarC, engrosar, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { entera, firme, fotoEn, type Forma, placa } from "./comunes"
 import { type Figura, elipse, figura, opcionesFigura } from "./figuras"
 import { type Ajena, type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, img, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"

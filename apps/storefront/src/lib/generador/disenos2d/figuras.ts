@@ -2,7 +2,8 @@
 // cápsulas que se funden, así salen de una pieza y sin puntas delgadas. Puras (sin DOM).
 // Cada una se dibuja en un cuadro de unas 100 unidades; `figura` la lleva a su tamaño en mm.
 import { calaverita, engranito, florecita } from "../fiestas"
-import { type P, bez, caja, circulo, corazon, desplazarC, engrosar, estrella, exteriores, girar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { bez, caja, circulo, corazon, desplazarC, engrosar, estrella, exteriores, girar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 
 export type Figura =
   | "hombre" | "mujer" | "silla" | "bebe" | "cigarro" | "camara" | "corre" | "extintor" | "basura" | "celular" | "casco" | "taza" | "wifi" | "flecha"

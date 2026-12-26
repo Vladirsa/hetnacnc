@@ -1,5 +1,6 @@
 // Diseños 2D › Recuerdo y religión. Puros (sin DOM), en mm.
-import { type P, bez, caja, circulo, corazon, desplazarC, engrosar, estrella, moverC, rect, restarC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { bez, caja, circulo, corazon, desplazarC, engrosar, estrella, moverC, rect, restarC, unirFiguras } from "../poligonos"
 import { barrenos, casita, enPared, entera, filete, firme, type Forma, fotoEn, opForma, placa } from "./comunes"
 import { type Figura, elipse, figura } from "./figuras"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, conPie, img, lis, noSale, num, op, r1, sec, sw, txt } from "./kit"

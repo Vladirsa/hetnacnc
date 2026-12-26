@@ -1,5 +1,6 @@
 // Diseños 2D › Mascotas. Puros (sin DOM), en mm.
-import { type P, area, bez, caja, circulo, desplazarC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, desplazarC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { barrenos, cajaTapa, casita, entera, filete, firme, type Forma, fotoEn, opForma, placa } from "./comunes"
 import { type Figura, figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, CURSIVA, MOLDE, cajon, conPie, espigas, img, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"

@@ -1,6 +1,7 @@
 // Diseños 2D › Escuela y juegos. Puros (sin DOM), en mm.
 import { NOMBRE_FIGURA, type Figura, elipse, figura, opcionesFigura } from "./figuras"
-import { type P, area, bez, caja, circulo, dentro, desplazarC, engrosar, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, dentro, desplazarC, engrosar, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { azar } from "../voronoi"
 import { cajaTapa, entera, firme } from "./comunes"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, type Zona, aliviar, espigas, lis, noSale, num, op, r1, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
@@ -356,6 +357,8 @@ const medidor: Diseno2D = {
 
 // ───────────────────────── Mapa de México ─────────────────────────
 const CORTO: Record<string, string> = { "Ciudad de México": "CDMX", "Estado de México": "Edo / Méx", "Baja California": "Baja / Calif", "Baja California Sur": "BCS", "San Luis Potosí": "San Luis / Potosí", "Nuevo León": "Nuevo / León", "Quintana Roo": "Q. Roo", Aguascalientes: "Ags", Querétaro: "Qro", Hidalgo: "Hgo", Guanajuato: "Gto", Tlaxcala: "Tlax", Morelos: "Mor", Colima: "Col" }
+/** Lo que dos figuras tienen en común, y dos vecinas hechas una sola (sin la rayita de en medio). */
+const cruceC = (a: P[][], b: P[][]) => restarC(a, restarC(a, b)), pegar = (f: P[][]) => unirC(desplazarC(desplazarC(f, 0.02), -0.02)).filter((q) => area(q) > 0)
 /** Los estados a escala: el país de x = 0 a `ancho`. */
 let hechos: { ancho: number; lista: { nombre: string; p: P[]; centro: { x: number; y: number; r: number } }[] } | null = null
 function estados(ancho: number) {
@@ -395,7 +398,7 @@ const mapa: Diseno2D = {
       const v = grupos.filter((x) => x !== g).map((x) => [orilla(x.p), x] as const).sort((a, b) => b[0] - a[0])[0]
       seguir = v[0] > 0
       if (!seguir) break
-      v[1].p = unirC(desplazarC(desplazarC([...v[1].p, ...g.p], 0.02), -0.02)).filter((q) => area(q) > 0); v[1].nombres.push(...g.nombres); v[1].r = Math.max(v[1].r, g.r); grupos.splice(grupos.indexOf(g), 1)
+      v[1].p = pegar([...v[1].p, ...g.p]); v[1].nombres.push(...g.nombres); v[1].r = Math.max(v[1].r, g.r); grupos.splice(grupos.indexOf(g), 1)
     }
     const alto = Math.max(W * 0.016, 3.2), letrero = (n: string, p: P[], q: { x: number; y: number; r: number }): P[][] => {
       if (!c.b("nombres")) return []
@@ -416,7 +419,15 @@ const mapa: Diseno2D = {
     const punta = Math.max(min * 0.55, c.m.fresa / 2 + 0.05)
     // del marco sólo va el contorno del país: sin huequitos entre estados
     const hueco = exteriores(entera(c, desplazarC(unirC(desplazarC(todos.map((x) => x.p), 0.05)), juego * 0.5))).sort((a, b) => area(b) - area(a)).slice(0, 1), marco = restarC(caja0, hueco), TONOS = ["madera", "papel", "metal", "frente"] as const
-    const piezas = grupos.flatMap((g, i): Pieza2D[] => { const p = exteriores(desplazarC(desplazarC(g.p, -juego - punta), punta)).sort((a, b) => area(b) - area(a)).slice(0, 1); return p.length ? [{ nombre: g.nombres[0], corte: p, grabado: g.nombres.flatMap((n) => tx[todos.findIndex((x) => x.nombre === n)]), en: [acostada(0, 0, e)], tono: g.nombres.includes(elegido) ? "acento" : TONOS[i % 4] }] : [] })
+    // lo que la herramienta puede dejar de cada pieza, de mayor a menor: si se parte en un cuello angosto, el pedazo suelto pasa al vecino
+    const islas = (p: P[][]) => exteriores(desplazarC(p, -juego - punta)).sort((a, b) => area(b) - area(a))
+    for (const g of grupos) for (const isla of islas(g.p).slice(1)) {
+      if (area(isla) < (2 * min) ** 2) continue
+      const trozo = cruceC(g.p, desplazarC([isla], juego + punta + 0.05)), cerca = desplazarC(trozo, 0.5), toca = (x: P[][]) => cruceC(x, cerca).reduce((n, q) => n + area(q), 0)
+      const v = grupos.filter((x) => x !== g).map((x) => [toca(x.p), x] as const).sort((a, b) => b[0] - a[0])[0]
+      if (v?.[0] > 0) { g.p = restarC(g.p, trozo); v[1].p = pegar([...v[1].p, ...trozo]) }
+    }
+    const piezas = grupos.flatMap((g, i): Pieza2D[] => { const p = exteriores(desplazarC(islas(g.p).slice(0, 1), punta)); return p.length ? [{ nombre: g.nombres[0], corte: p, grabado: g.nombres.flatMap((n) => tx[todos.findIndex((x) => x.nombre === n)]), en: [acostada(0, 0, e)], tono: g.nombres.includes(elegido) ? "acento" : TONOS[i % 4] }] : [] })
     return {
       piezas: [{ nombre: "Base", corte: caja0, en: [acostada(0, 0, 0)], tono: "fondo" }, { ...c.marca("Marco", marco, [tit]), en: [acostada(0, 0, e)], tono: "oscuro" }, ...piezas],
       avisos: ["Pega el marco sobre la base. Es un mapa simplificado: no trae islas y las orillas van redondeadas.", ...(grupos.length < 32 ? [`Salen ${piezas.length} piezas: los estados más chicos van junto con su vecino. Haz más ancho el mapa para separarlos.`] : [])], datos: [["Piezas", String(piezas.length)], ["Marco", `${r1(W + 2 * M)} × ${r1(H + 2 * M)} mm`]],

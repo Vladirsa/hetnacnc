@@ -2,7 +2,8 @@
 // placa, sus barrenos y los patrones calados.
 import { hacerCelosia, type Patron, PATRONES } from "../celosias"
 import { redondear, siluetaPlaca } from "../marcalugares"
-import { type P, area, bez, caja, circulo, dentro, desplazarC, exteriores, moverC, rect, restarC, unirFiguras, unirTexto } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, dentro, desplazarC, exteriores, moverC, rect, restarC, unirFiguras, unirTexto } from "../poligonos"
 import { codigoQR } from "../qr"
 import { contornos } from "../trazado"
 import { type Figura, capsula, parada, proporcion } from "./figuras"
@@ -193,3 +194,6 @@ export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; 
     fuera: [W + 2 * vuelo * cs, D, Hr], z0: m.z0, Hw, W,
   }
 }
+
+/** Quita los huecos donde no entra el corte. */
+export const sinRendijas = (q: P[][], r: number): P[][] => q.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -r).length > 0)

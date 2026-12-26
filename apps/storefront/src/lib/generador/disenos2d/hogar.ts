@@ -1,5 +1,6 @@
 // Diseños 2D › Hogar y decoración. Puros (sin DOM), en mm.
-import { type P, area, bez, caja, circulo, desplazarC, engrosar, exteriores, girar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, desplazarC, engrosar, exteriores, girar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { barrenos, camposPatron, despejar, entera, filete, firme, fotoEn, huecosDe, opForma, opPatron, type Forma, placa, ramas } from "./comunes"
 import { type Figura, elipse, figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, type Tramo, aliviar, cajon, conPie, espigas, img, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"

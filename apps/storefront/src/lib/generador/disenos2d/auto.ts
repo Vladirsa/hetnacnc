@@ -1,6 +1,7 @@
 // Diseños 2D › Auto, moto y audio. Puros (sin DOM), en mm.
 import { textoEnArco } from "../letreros2d"
-import { type P, area, bez, caja, circulo, desplazarC, exteriores, moverC, rect, restarC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, desplazarC, exteriores, moverC, rect, restarC, unirFiguras } from "../poligonos"
 import { filete, firme, fotoEn } from "./comunes"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, img, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"

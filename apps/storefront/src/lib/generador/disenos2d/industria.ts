@@ -2,7 +2,8 @@
 // radio de adentro igual al grueso y factor K de 0.42 (lo común en acero con dado de 8 veces el grueso).
 import { descuentoDoblez } from "../casa"
 import { barrenoConCunero } from "../engranes"
-import { type P, area, caja, circulo, desplazarC, rect, restarC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { area, caja, circulo, desplazarC, rect, restarC, unirFiguras } from "../poligonos"
 import { type Ajena, type Ctx, type Diseno2D, type Lugar, MOLDE, type Pieza2D, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
 
@@ -339,12 +340,12 @@ const guarda: Diseno2D = {
     if (C < r0 + r9 + 5) noSale("Las poleas se tocan: separa los centros.")
     const [f1, f2] = [c.n("f1"), c.n("f2")]
     if (f1 / 2 > r0 + a - 12 || f2 / 2 > r9 + a - 12) noSale("El hueco de la flecha no cabe en la guarda.")
-    const sil = envolver([[0, 0, r0 + a], [C, 0, r9 + a]]), k = caja(sil), nT = 6, d = c.d(6.5), oreja = Math.max(14, d + 2 * min)
+    const sil = envolver([[0, 0, r0 + a], [C, 0, r9 + a]]), k = caja(sil), d = c.d(6.5), oreja = Math.max(14, d + 2 * min)
     // orejas para fijarla, repartidas en el contorno
     const orejas: P[][] = [], hoyos: P[][] = []
     const inc = Math.asin((r0 - r9) / C)
-    const pon = (x: number, y: number, t: number) => { const u = [Math.cos(t), Math.sin(t)], p = (l: number, w: number): P => [x + u[0] * l - u[1] * w, y + u[1] * l + u[0] * w]; orejas.push([p(-4, -oreja), p(oreja, -oreja), p(oreja, oreja), p(-4, oreja)], circulo(...p(oreja, 0), oreja, 40)); hoyos.push(circulo(...p(oreja, 0), d / 2, 40)) }
-    for (const s of [-1, 1]) { const t = s * (Math.PI / 2 - inc); for (const q of nT === 6 ? [0.12, 0.88] : [0.5]) { const R = r0 + a + (r9 - r0) * q; pon(C * q + R * Math.cos(t), R * Math.sin(t), t) } }
+    const pon = (x: number, y: number, t: number) => { const u = [Math.cos(t), Math.sin(t)], p = (l: number, w: number): P => [x + u[0] * l - u[1] * w, y + u[1] * l + u[0] * w], [ox, oy] = p(oreja, 0); orejas.push([p(-4, -oreja), p(oreja, -oreja), p(oreja, oreja), p(-4, oreja)], circulo(ox, oy, oreja, 40)); hoyos.push(circulo(ox, oy, d / 2, 40)) }
+    for (const s of [-1, 1]) { const t = s * (Math.PI / 2 - inc); for (const q of [0.12, 0.88]) { const R = r0 + a + (r9 - r0) * q; pon(C * q + R * Math.cos(t), R * Math.sin(t), t) } }
     pon(-r0 - a, 0, Math.PI); pon(C + r9 + a, 0, 0)
     // el respaldo se abre por abajo para meterlo con las poleas puestas
     const boca = (x: number, D: number, r: number): P[][] => [circulo(x, 0, D / 2, 80), rect(x - D / 2, -r - a - oreja * 3, x + D / 2, 0)]

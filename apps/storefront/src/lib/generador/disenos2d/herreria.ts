@@ -1,7 +1,8 @@
 // Diseños 2D › Herrería. Puros (sin DOM), en mm. Las piezas que cargan o protegen llevan su aviso:
 // aquí sale el corte, no el cálculo.
-import { type P, area, bez, caja, circulo, desplazarC, engrosar, exteriores, rect, restarC, unirC, unirFiguras } from "../poligonos"
-import { camposPatron, despejar, firme, huecosDe } from "./comunes"
+import type { P } from "../geo2d"
+import { area, bez, caja, circulo, desplazarC, engrosar, exteriores, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import { camposPatron, despejar, firme, huecosDe, sinRendijas } from "./comunes"
 import { type Figura, figura, opcionesFigura, parada } from "./figuras"
 import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, noSale, num, op, r1, ranurasX, redondear, sec, sw, txt } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
@@ -240,7 +241,7 @@ const veleta: Diseno2D = {
       // cuatro brazos que se sueldan a un tubo suelto en la varilla, cada uno con su letra
       const brazo = (t: string, s: number): P[][] => {
         const x = s * (B - l * 0.5), q = c.t(t, { x0: x - l, x1: x + l, y0: W * 0.7, y1: W * 0.7 + l }), islas = q.filter((p) => area(p) < 0).map((p) => [...p].reverse()).filter((p) => desplazarC([p], -Math.max(0.2, c.m.fresa / 2)).length)
-        return restarC(unirFiguras([rect(Math.min(s * tubo, s * B), 0, Math.max(s * tubo, s * B), W), ...exteriores(q)]), islas)
+        return sinRendijas(restarC(unirFiguras([rect(Math.min(s * tubo, s * B), 0, Math.max(s * tubo, s * B), W), ...exteriores(q)]), islas), Math.max(0.2, c.m.fresa / 2))
       }
       piezas.push({ nombre: "Rumbo E", corte: brazo("E", 1), en: [deFrente(0, e / 2, zR)], tono: "metal" }, { nombre: `Rumbo ${o}`, corte: brazo(o, -1), en: [deFrente(0, e / 2, zR)], tono: "metal" }, { nombre: "Rumbo N", corte: brazo("N", 1), en: [deLado(-e / 2, 0, zR)], tono: "metal" }, { nombre: "Rumbo S", corte: brazo("S", -1), en: [deLado(-e / 2, 0, zR)], tono: "metal" })
     }

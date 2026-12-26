@@ -1,7 +1,8 @@
 // Diseños 2D › Bodas, XV y eventos. Puros (sin DOM), en mm.
 import { birrete, coronita } from "../fiestas"
 import { textoEnArco } from "../letreros2d"
-import { type P, bez, caja, circulo, corazon, desplazarC, engrosar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
+import type { P } from "../geo2d"
+import { bez, caja, circulo, corazon, desplazarC, engrosar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { type Forma, aire, barrenos, cajaTapa, camposPatron, despejar, enPared, entera, filete, firme, huecosDe, opForma, patas, placa, ramas } from "./comunes"
 import { type Figura, elipse, figura, opcionesFigura } from "./figuras"
 import { type Ctx, type Diseno2D, DOS_LETRAS, type Pieza2D, conPie, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
