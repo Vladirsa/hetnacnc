@@ -3,6 +3,7 @@
 // productos de la tienda para el proyecto y talleres de la red, y al final el
 // cuadro para que un taller se afilie.
 import { TS } from "@/i18n/TS"
+import { traductor } from "@/i18n/servidor"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listProducts } from "@/lib/data/products"
 import { precioMinimo } from "@/lib/helpers/filtrar-listado"
@@ -20,7 +21,7 @@ async function productosTienda(locale: string) {
 }
 
 export async function LateralCotizar({ locale, talleres }: { locale: string; talleres: Taller[] }) {
-  const productos = await productosTienda(locale)
+  const [productos, t] = await Promise.all([productosTienda(locale), traductor()])
   // primero los verificados y fundadores, luego los mejor calificados
   const destacados = talleres
     .filter((t) => t.handle && t.nombre)
@@ -29,7 +30,7 @@ export async function LateralCotizar({ locale, talleres }: { locale: string; tal
   return (
     <>
       {productos.length > 0 && (
-        <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4" aria-label="De la tienda para tu proyecto">
+        <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4" aria-label={t("De la tienda para tu proyecto")}>
           <div className="mb-2 flex items-center justify-between">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#6B6A63]"><TS>De la tienda para tu proyecto</TS></p>
             <LocalizedClientLink href="/tienda" className="text-[12px] font-semibold text-[#C2560A]"><TS>Ver todo →</TS></LocalizedClientLink>
@@ -56,7 +57,7 @@ export async function LateralCotizar({ locale, talleres }: { locale: string; tal
         </section>
       )}
       {destacados.length > 0 && (
-        <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4" aria-label="Talleres de la red">
+        <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4" aria-label={t("Talleres de la red")}>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#6B6A63]"><TS>Talleres de la red</TS></p>
           <div className="grid gap-1.5">
             {destacados.map((t) => {

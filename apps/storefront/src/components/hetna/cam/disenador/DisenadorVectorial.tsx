@@ -4763,7 +4763,7 @@ export function DisenadorVectorial() {
                         className={`flex w-full items-center justify-between rounded-[6px] px-2 py-1 text-left text-[12.5px] ${i === actual ? "bg-[#F07A1A]/25 font-semibold" : i > actual ? "text-white/40 hover:bg-white/5" : "hover:bg-white/5"}`}
                       >
                         <span>
-                          {t("Paso")} {i}
+                          {t(`Paso ${i}`)}
                         </span>
                         <span className="text-[11.5px] text-[#8A97AB]">{describir(i)}</span>
                       </button>

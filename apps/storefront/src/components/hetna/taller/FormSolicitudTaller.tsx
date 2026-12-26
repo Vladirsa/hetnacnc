@@ -703,8 +703,8 @@ export default function FormSolicitudTaller({
       {prellenado?.desde === "producto" && !prellenado.archivos?.length && (
         <div className="rounded-xl border-2 border-[#19B374] bg-[#E7F5EC] px-4 py-3 text-sm text-[#0F5F36]">
           <strong className="text-[#0F7A4A]"><T>Diseño de la tienda:</T></strong> <T>{prellenado.pieza}</T>
-          <T>{prellenado.medidas ? ` · ${prellenado.medidas}` : ""}</T>
-          <T>{prellenado.material ? ` · ${prellenado.material}` : ""}</T><T>. Si ya compraste el archivo, súbelo abajo; si no, el taller lo verá en la tienda y lo
+          {prellenado.medidas && <> · <T>{prellenado.medidas}</T></>}
+          {prellenado.material && <> · <T>{prellenado.material}</T></>}<T>. Si ya compraste el archivo, súbelo abajo; si no, el taller lo verá en la tienda y lo
           incluirá en su propuesta. Revisa la cantidad, pon tu ciudad y envía.</T>
         </div>
       )}
@@ -723,7 +723,7 @@ export default function FormSolicitudTaller({
               {PARTES.map((x) => (
                 <label key={x.id} className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-[#E7E4DC] bg-white px-2.5 py-1.5 text-xs text-[#142033] has-[:checked]:border-[#142033] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#142033]">
                   <input type="checkbox" name="partes" value={x.id} className="h-4 w-4 accent-[#142033]" checked={partes.includes(x.id)} onChange={(e) => setPartes((ps) => (e.target.checked ? [...ps, x.id] : ps.filter((y) => y !== x.id)))} />
-                  <span><b><T>{x.nombre}</T>{x.dato(prellenado.partes || {}) ? ` (${x.dato(prellenado.partes || {})})` : ""}</b> <span className="text-[#6B675C]">· <T>{x.nota(prellenado.partes || {})}</T></span></span>
+                  <span><b><T>{x.nombre}</T>{x.dato(prellenado.partes || {}) && <> (<T>{x.dato(prellenado.partes || {})}</T>)</>}</b> <span className="text-[#6B675C]">· <T>{x.nota(prellenado.partes || {})}</T></span></span>
                 </label>
               ))}
             </div>
@@ -762,8 +762,8 @@ export default function FormSolicitudTaller({
         // calculadora sin archivo antes lo decía y luego lo pedía (prueba 2, dic 2026)
         <div className="rounded-xl border-2 border-[#19B374] bg-[#E7F5EC] px-4 py-3 text-sm text-[#0F5F36]">
           <strong className="text-[#0F7A4A]"><T>{conArchivo ? (prellenado.archivos?.length ? "Tu archivo ya viene cargado:" : "Tu diseño ya viene cargado:") : "Tus datos ya vienen llenos:"}</T></strong> <T>{prellenado.pieza}</T>
-          <T>{prellenado.medidas ? ` · ${prellenado.medidas}` : ""}</T>
-          <T>{prellenado.material ? ` · ${prellenado.material}` : ""}</T>
+          {prellenado.medidas && <> · <T>{prellenado.medidas}</T></>}
+          {prellenado.material && <> · <T>{prellenado.material}</T></>}
           {prellenado.texto && <> · <T>Texto:</T> <b>«{prellenado.texto}»</b></>}
           {conArchivo ? (
             <T>{prellenado.archivos?.length
