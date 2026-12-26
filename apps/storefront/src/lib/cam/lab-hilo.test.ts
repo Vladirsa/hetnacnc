@@ -57,10 +57,10 @@ test("calcula una placa completa y el resultado se puede copiar a la página", a
   assert.ok(r.moves.every((m: any) => m.pm.every(Number.isFinite)))
 })
 test("un trabajo que pide demasiados puntos se explica en vez de llenar la memoria", async () => {
-  const { fin, error } = await calcula(600, 600, 600, "null", "TOPE_PUNTOS=1e6") // tope chico: la prueba no necesita gastar toda esa memoria
-  assert.equal(fin, undefined)
+  const { fin, error } = await calcula(600, 600, 600, "null", "TOPE_PUNTOS=2e5") // tope chico: la prueba no necesita gastar toda esa memoria
+  assert.ok(!fin, "debía detenerse en el tope") // sin imprimir el resultado: son cientos de miles de puntos
   assert.equal(error!.nombre, "Error")
-  assert.match(error!.mensaje!, /más de 1 millones de puntos.*606 × 606 × 600 mm.*Montar pieza/)
+  assert.match(error!.mensaje!, /más de 0\.2 millones de puntos.*606 × 606 × 600 mm.*Montar pieza/)
 })
 test("la firma cambia con lo que altera el resultado y no con lo demás", () => {
   const { ctx } = abreHilo()
