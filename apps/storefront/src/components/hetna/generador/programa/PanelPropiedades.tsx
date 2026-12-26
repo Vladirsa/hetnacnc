@@ -17,6 +17,7 @@ import { CompraAccesorio } from "./AccesoriosProveedor"
 import CantoPieza from "./CantoPieza"
 import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
+import { HojasPorTablero } from "./HojasCuarto"
 import { MisTablerosCuarto, abrirPreciosCuarto } from "./MisTablerosCuarto"
 import { RecorteCostados } from "./RecorteCostados"
 import { ReglasCuarto } from "./ReglasCuarto"
@@ -42,6 +43,10 @@ const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string)
 type Props = {
   gruesoCanto: number
   precio: PrecioCuarto
+  /** los precios guardados (de ahí sale la hoja de compra de cada tablero) */
+  precios: Record<string, unknown>
+  /** el diseño cambió y el costo que se ve todavía es el anterior */
+  calculando: boolean
   /** guarda el precio de un material, el mismo que usa Un mueble */
   ponerPrecio: (k: string, v: string) => void
   nMuebles: number
@@ -91,8 +96,9 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
+export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
+  const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
   const idSel = sel?.id
@@ -524,25 +530,26 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
         <section className="space-y-3" aria-label="Costo" data-testid="costo-cuarto">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Material: tableros, canto y herrajes, aprox.</p>
-            <p className="text-[26px] font-black leading-tight text-white" data-testid="cuarto-material">{pesos(precio.total)}{precio.aparte.length > 0 ? "+" : ""}</p>
+            <p className={`text-[26px] font-black leading-tight text-white ${calculando ? "opacity-60" : ""}`} data-testid="cuarto-material" aria-busy={calculando}>{pesos(precio.total)}{precio.faltan > 0 ? "+" : ""}</p>
           </div>
           <dl className="space-y-1.5 text-[13px] text-[#C9D2E0]">
-            <div className="flex justify-between gap-2"><dt>Tableros ({precio.hojas} {precio.hojas === 1 ? "hoja" : "hojas"} aprox.)</dt><dd className="font-semibold text-white">{pesos(precio.tableros)}</dd></div>
+            <div className="flex justify-between gap-2"><dt data-testid="cuarto-hojas">Tableros ({precio.hojas} {precio.hojas === 1 ? "hoja" : "hojas"})</dt><dd className="font-semibold text-white">{pesos(precio.tableros)}</dd></div>
             <div className="flex justify-between gap-2"><dt>Herrajes y accesorios</dt><dd className="font-semibold text-white">{pesos(precio.herrajes)}</dd></div>
             {m.cantoMetros > 0 && <div className="flex justify-between gap-2"><dt>Canto de PVC ({Math.round(precio.renglones.reduce((t, r) => (r.unidad === "m" ? t + r.cantidad : t), 0) * 10) / 10 || m.cantoMetros} m, con 10% extra)</dt><dd className="font-semibold text-white">{precio.canto ? pesos(precio.canto) : "sin precio"}</dd></div>}
             <div className="flex justify-between gap-2"><dt>Muebles</dt><dd className="font-semibold text-white">{nMuebles}</dd></div>
             <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
           </dl>
+          <HojasPorTablero precio={precio} precios={precios} calculando={calculando} poner={ponerPrecio} />
           {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio y sin sumar: {precio.aparte.join(", ")}.</p>}
           {precio.renglones.length > 0 && (
             <>
-              <button type="button" aria-expanded={verPrecios} onClick={() => setVerPrecios((v) => !v)} data-testid="cuarto-ver-precios" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white">{verPrecios ? "Ocultar precios ▴" : "Ver y cambiar precios ▾"}</button>
-              {verPrecios && <ListaPrecios renglones={precio.renglones} poner={ponerPrecio} />}
+              {/* los tableros ya están arriba, cada uno con su hoja y su precio: aquí quedan el canto y los herrajes */}
+              {otros.length > 0 && <button type="button" aria-expanded={verPrecios} onClick={() => setVerPrecios((v) => !v)} data-testid="cuarto-ver-precios" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white">{verPrecios ? "Ocultar precios de canto y herrajes ▴" : "Precios de canto y herrajes ▾"}</button>}
+              {verPrecios && <ListaPrecios renglones={otros} poner={ponerPrecio} />}
               <button type="button" onClick={() => abrirPreciosCuarto(m, locale)} data-testid="cuarto-costo-materiales" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white hover:border-[#FF6A1A]">Mis materiales: tableros, hojas y canto</button>
             </>
           )}
-          <PrecioCliente material={precio.total} faltan={precio.aparte.length} conPdf />
-          <p className="text-[11px] leading-snug text-[#8A97AB]">Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
+          <PrecioCliente material={precio.total} faltan={precio.faltan} conPdf />
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>

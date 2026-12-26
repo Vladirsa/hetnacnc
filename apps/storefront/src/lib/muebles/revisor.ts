@@ -12,12 +12,13 @@
 import { seVoltea } from "@/lib/generador/caraArriba"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { type MuebleCompleto, materialDe } from "@/lib/generador/componentes"
+import { HOJAS_DE_TABLERO, baseDeGrupo, claveGrupo } from "@/lib/generador/presupuestoMueble"
 import { medidasPieza } from "@/lib/generador/planosTaller"
 
-import { type AcomodoMueble, type EstadoMueble, acomodarMueble, armar, divisionesDe, maxDivisiones, plantillaDe } from "./estudio"
+import { type AcomodoMueble, type EstadoMueble, type OpcionesAcomodo, acomodarMueble, armar, divisionesDe, maxDivisiones, plantillaDe } from "./estudio"
 
 export type Nivel = "urgente" | "atencion" | "info"
-export type Accion = { tipo: "estado"; cambio: Partial<EstadoMueble>; etiqueta: string } | { tipo: "hoja"; id: string }
+export type Accion = { tipo: "estado"; cambio: Partial<EstadoMueble>; etiqueta: string } | { tipo: "hoja"; id: string; /** con la hoja de cada tablero: a cuáles se les cambia la hoja de compra (como los conoce Mis materiales) */ bases?: string[] }
 export type Sugerencia = {
   id: string
   nivel: Nivel
@@ -37,6 +38,8 @@ export type EntradaRevisor = {
   acomodo: AcomodoMueble | null
   hoja: HojaElegida
   conVeta: boolean
+  /** cada tablero en su hoja de compra; si no viene, todos en `hoja` */
+  hojaDe?: OpcionesAcomodo["hojaDe"]
 }
 
 /** Repisa más larga que esto, con tablero delgado, se pandea con peso. */
@@ -94,9 +97,21 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
   if (noCaben.length) {
     const unicas = [...new Set(noCaben)]
     const area = (h: { largo: number; ancho: number }) => h.largo * h.ancho
-    const otra = HOJAS_TABLERO.filter((h) => h.id !== e.hoja.id && area(h) > area(e.hoja))
-      .sort((a, b) => area(a) - area(b))
-      .find((h) => acomodarMueble(e.mueble, opcionesHoja(h, e.conVeta)).noCaben.length === 0)
+    // con la hoja de cada tablero, sólo se les busca hoja más grande a los tableros donde algo no cabe
+    const apretados = e.hojaDe ? (e.acomodo?.grupos || []).filter((g) => g.noCaben.length) : []
+    const deCadaUno = e.hojaDe
+    const otra = deCadaUno
+      ? HOJAS_DE_TABLERO.filter((h) => apretados.some((g) => area(h) > area(g)))
+          .sort((a, b) => area(a) - area(b))
+          .find((h) => {
+            const cambia = new Set(apretados.filter((g) => area(h) > area(g)).map((g) => g.clave))
+            const a = acomodarMueble(e.mueble, { ...opcionesHoja(e.hoja, e.conVeta), hojaDe: (material, grosor) => (cambia.has(claveGrupo(material, grosor)) ? h : deCadaUno(material, grosor)) })
+            return a.noCaben.length === 0
+          })
+      : HOJAS_TABLERO.filter((h) => h.id !== e.hoja.id && area(h) > area(e.hoja))
+          .sort((a, b) => area(a) - area(b))
+          .find((h) => acomodarMueble(e.mueble, opcionesHoja(h, e.conVeta)).noCaben.length === 0)
+    const bases = deCadaUno && otra ? [...new Set(apretados.filter((g) => area(otra) > area(g)).map((g) => baseDeGrupo(g.clave, e.estado.grosor)))] : undefined
     const una = unicas.length === 1
     const quienes = listaNombres(unicas)
     s.push({
@@ -104,7 +119,7 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
       nivel: "urgente",
       titulo: una ? "Una pieza no cabe en la hoja" : "Piezas que no caben en la hoja",
       detalle: `${una ? "No cabe" : "No caben"} en la hoja elegida: ${quienes}. ${otra ? `Con la hoja ${otra.nombre} sí cabe.` : "Ninguna hoja de la lista la acepta: divide la pieza o usa tablero más grande."}`,
-      aplicar: otra ? { texto: "Usar esa hoja", accion: { tipo: "hoja", id: otra.id } } : undefined,
+      aplicar: otra ? { texto: "Usar esa hoja", accion: { tipo: "hoja", id: otra.id, ...(bases ? { bases } : {}) } } : undefined,
       revisar: { espacio: "hojas" },
     })
   }
@@ -241,9 +256,9 @@ export type AyudaBusqueda = {
  * Prueba bajar el ancho, el alto o el fondo de 2 en 2 mm (hasta 30) y devuelve la
  * bajada más chica con la que el mueble cabe en menos hojas. null si no hay.
  */
-export async function buscarAhorroHoja(e: Pick<EntradaRevisor, "estado" | "hoja" | "conVeta"> & { hojasActuales: number; /** separación de corte del taller (si no, la de inicio) */ separacion?: number }, ayuda: AyudaBusqueda = {}): Promise<Sugerencia | null> {
+export async function buscarAhorroHoja(e: Pick<EntradaRevisor, "estado" | "hoja" | "conVeta" | "hojaDe"> & { hojasActuales: number; /** separación de corte del taller (si no, la de inicio) */ separacion?: number }, ayuda: AyudaBusqueda = {}): Promise<Sugerencia | null> {
   const limites = plantillaDe(e.estado.plantilla).limites
-  const opciones = opcionesHoja(e.hoja, e.conVeta, e.separacion)
+  const opciones = { ...opcionesHoja(e.hoja, e.conVeta, e.separacion), ...(e.hojaDe ? { hojaDe: e.hojaDe } : {}) }
   let mejor: { medida: MedidaAjustable; baja: number; nuevo: number; hojas: number } | null = null
 
   for (const medida of MEDIDAS) {

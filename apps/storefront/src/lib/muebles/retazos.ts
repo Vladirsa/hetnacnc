@@ -59,9 +59,12 @@ export function retazosDeHoja(h: HojaAcomodada, m: MedidasHoja): Omit<Retazo, "m
   return salida
 }
 
-/** Todos los retazos de un acomodo, por grupo de material. */
-export function retazosDeAcomodo(grupos: { nombre: string; hojas: HojaAcomodada[] }[], m: MedidasHoja): Retazo[] {
-  return grupos.flatMap((g) => g.hojas.flatMap((h, i) => retazosDeHoja(h, m).map((r) => ({ ...r, material: g.nombre, hoja: i + 1 }))))
+/** Todos los retazos de un acomodo, por grupo de material. Cada grupo se mide con su hoja (la de `m` si el grupo no la trae). */
+export function retazosDeAcomodo(grupos: { nombre: string; hojas: HojaAcomodada[]; largo?: number; ancho?: number }[], m: MedidasHoja): Retazo[] {
+  return grupos.flatMap((g) => {
+    const suya = { ...m, largo: g.largo || m.largo, ancho: g.ancho || m.ancho }
+    return g.hojas.flatMap((h, i) => retazosDeHoja(h, suya).map((r) => ({ ...r, material: g.nombre, hoja: i + 1 })))
+  })
 }
 
 export const areaRetazosM2 = (rs: { largo: number; ancho: number }[]) => rs.reduce((t, r) => t + (r.largo * r.ancho) / 1e6, 0)

@@ -510,6 +510,15 @@ export default function Mueble3D({
       return ray.intersectObjects(s.mallas, false)[0] || null
     }
     let inicio: { x: number; y: number } | null = null
+    // El dedo se corre al tocar (el teléfono mismo perdona unos 8 px): hasta 12 px es un toque, no un
+    // arrastre, y el arrastre con dedo cuenta desde esa orilla para que nada brinque. El ratón, como siempre.
+    const holgura = (e: PointerEvent) => (e.pointerType === "mouse" ? 5 : 12)
+    const corrido = (e: PointerEvent, yaSeMovia: boolean) => {
+      const m = new THREE.Vector2(e.clientX - inicio!.x, e.clientY - inicio!.y)
+      const l = m.length(), h = holgura(e)
+      if (e.pointerType === "mouse") return yaSeMovia || l >= h ? m : null
+      return l >= h ? m.multiplyScalar((l - h) / l) : yaSeMovia ? m.set(0, 0) : null
+    }
     let arrastre: { indice: number; eje: Eje; lado: 0 | 1; delgada: boolean; base: CajaVista; dir: THREE.Vector2; mmPorPx: number; delta: number } | null = null
     const aPantalla = (v: THREE.Vector3) => {
       const p = v.clone().project(camera)
@@ -555,8 +564,8 @@ export default function Mueble3D({
     const moverGrupo = (e: PointerEvent) => {
       const a = grupoArr
       if (!a || !inicio) return
-      const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
-      if (!a.movio && m.length() < 5) return
+      const m = corrido(e, a.movio)
+      if (!m) return
       a.movio = true
       const r0 = props.current.arrastreMueble!.medir(a.modo, m.dot(a.dirPx) * a.mmPorPx, a.mmPorPx)
       a.ds = r0.ds
@@ -623,8 +632,8 @@ export default function Mueble3D({
     }
     const seguirTiron = (e: PointerEvent) => {
       if (!tiron || !inicio) return
-      const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
-      if (!tiron.movio && m.length() < 5) return
+      const m = corrido(e, tiron.movio)
+      if (!m) return
       tiron.movio = true
       const x = tiron.t.medir(m.dot(tiron.dirPx) * tiron.mmPorPx, e.shiftKey)
       tiron.ds = x.ds
@@ -693,7 +702,7 @@ export default function Mueble3D({
       }
       if (grupoArr) return moverGrupo(e)
       if (!arrastre || !inicio) return
-      const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
+      const m = corrido(e, true)!
       const paso = e.shiftKey ? 1 : 5
       const pide = Math.round((m.dot(arrastre.dir) * arrastre.mmPorPx) / paso) * paso
       // el imán alcanza unos 8 pixeles, sin pasar de 12 mm; con Shift no jala
@@ -731,8 +740,9 @@ export default function Mueble3D({
         if (st.current) st.current.sucio = 3
         setEtiqueta(null)
         if (a.delta) props.current.alEmpujar?.(a.indice, a.eje, a.lado, a.delta)
-      } else if (movido < 5) {
-        const g = golpe(e)
+      } else if (movido < holgura(e)) {
+        // con el dedo cuenta dónde se apoyó, no a dónde se corrió al levantarlo
+        const g = golpe(e.pointerType === "mouse" || !inicio ? e : ({ clientX: inicio.x, clientY: inicio.y } as PointerEvent))
         const pt = g ? g.point.clone().sub(st.current!.grupo.position) : null
         if (pt && g!.object.userData.inv) pt.applyMatrix4(g!.object.userData.inv as THREE.Matrix4)
         props.current.alSeleccionar?.(g ? (g.object.userData.indice as number) : null, pt ? deThree(pt) : null)

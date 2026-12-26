@@ -529,11 +529,11 @@ function buildCompareMesh(){
    (pasa a ser el lado de abajo) y se junta con el de la cara B: lo que queda entre los dos es la pieza con su marco y puentes. */
 let dosMesh=null;
 function dosFirma(dos){const k=S.stock;return[S.partName,k.min.map(v=>v.toFixed(2)),k.max.map(v=>v.toFixed(2)),dos.eje,dos.plano,S.scale,S.rotSeq.join('')].join('|');}
-function dosGuardarOArmar(B){
+function dosGuardarOArmar(G){ // G: rejilla del material que dejó esta cara
   if(dosMesh){workGroup.remove(dosMesh);dosMesh.geometry.dispose();dosMesh.material.dispose();dosMesh=null;}
   const bt=document.querySelector('#viewToggles [data-v="dos"]');const fin=()=>{if(bt){bt.hidden=!dosMesh;if(!dosMesh){VIS.dos=false;bt.classList.remove('on');}}applyVisibility();};
-  const dos=S.strat.kind==='top3'&&S.dosInfo?dosOf(S.strat):null;if(!dos||!B||!S.stock||S.stock.type!=='box'){if(!dos)S.dosA=null;return fin();}
-  const G=B.grid(),firma=dosFirma(dos);
+  const dos=S.strat.kind==='top3'&&S.dosInfo?dosOf(S.strat):null;if(!dos||!G||!S.stock||S.stock.type!=='box'){if(!dos)S.dosA=null;return fin();}
+  const firma=dosFirma(dos);
   if(dos.lado==='A'){S.dosA={H:Float32Array.from(G.H),nx:G.nx,ny:G.ny,firma};return fin();}
   const A=S.dosA;if(!A||A.firma!==firma||A.nx!==G.nx||A.ny!==G.ny)return fin();
   const nx=G.nx,ny=G.ny,n=nx*ny,zT=S.stock.max[2],zB=S.stock.min[2],ejeY=dos.eje==='y';
@@ -674,49 +674,68 @@ function compatError(){
   if((k==='top5'||k==='rot5')&&(tool().type==='vbit'||tool().type==='drill'))return'Para 5 ejes simultáneos usa una herramienta de bola, plana, toroidal o cónica de bola.';
   return null;
 }
+/* ---------------- Cálculo en un hilo aparte ----------------
+   El cálculo corre en un Web Worker (lab-calculo-hilo.js): la pantalla no se congela, «Cancelar» es inmediato aunque el
+   cálculo esté a media cuenta, y una pieza que no quepa en memoria no se lleva la página. Si el navegador no puede abrir
+   el hilo, se calcula aquí mismo, como antes. */
+const HILO={w:null,listo:false,no:false,pieza:null,id:0,falla:null};
+function hiloCierra(){if(HILO.w)HILO.w.terminate();HILO.w=null;HILO.listo=false;HILO.pieza=null;}
+function hiloAbre(){
+  if(HILO.w)return Promise.resolve();
+  return new Promise((ok,mal)=>{
+    const src=n=>{const e=$(`script[src^="${n}"]`);return encodeURIComponent(e?e.getAttribute('src'):'');};
+    const w=new Worker(`lab-calculo-hilo.js?v=r1&motor=${src('lab-01-motor')}&estrategias=${src('lab-02-estrategias')}`);HILO.w=w;
+    const reloj=setTimeout(()=>mal(new Error('El hilo de cálculo no abrió.')),15000);
+    HILO.falla=e=>{clearTimeout(reloj);mal(e);};
+    w.onmessage=e=>{if(e.data.t==='listo'){clearTimeout(reloj);HILO.listo=true;HILO.falla=null;ok();}};
+    w.onerror=e=>{if(e.preventDefault)e.preventDefault();clearTimeout(reloj);mal(new Error('El hilo de cálculo no abrió.'));};
+  });
+}
+async function calculaAparte(){
+  S.cancelar=false;S.cancelable=true;setBusy('Preparando el cálculo…',0.4);
+  if(!HILO.no&&typeof Worker==='function'){
+    let abierto=false;
+    try{await hiloAbre();abierto=true;}
+    catch(e){if(e&&e.message===CANCELADO)throw e;console.warn('Se calcula sin hilo aparte:',e);hiloCierra();HILO.no=true;}
+    if(abierto){
+      const w=HILO.w,id=++HILO.id,m={id,datos:datosDelCalculo()},pieza=HILO.pieza!==S.M;if(pieza)m.pieza=piezaDelCalculo();
+      try{return await new Promise((ok,mal)=>{
+          HILO.falla=mal;
+          w.onmessage=e=>{const d=e.data;if(d.t==='avance')setBusy(d.txt,d.f);else if(d.id!==id)return;else if(d.t==='fin')ok(d.r);else if(d.t==='error'){const x=new Error(d.mensaje);x.name=d.nombre;mal(x);}};
+          w.onerror=e=>{if(e.preventDefault)e.preventDefault();hiloCierra();mal(new Error('El cálculo no cupo en la memoria del navegador. Revisa que la medida de la pieza esté en milímetros, o usa un paso lateral más grande.'));};
+          w.postMessage(m);HILO.pieza=S.M;});
+      }catch(e){if(!e||e.name!=='Error')hiloCierra();throw e;} // tras un error raro se empieza con un hilo limpio
+      finally{HILO.falla=null;}
+    }
+  }
+  return armarTrabajo();
+}
+function cancelaCalculo(){
+  if(!S.cancelable)return;S.cancelar=true;$('#busyText').textContent='Cancelando…';
+  if(HILO.w){const f=HILO.falla;hiloCierra();HILO.falla=null;if(f)f(new Error(CANCELADO));}
+}
 async function compute(){
   if(S.busy||!S.rawPos)return;const err=compatError();if(err){renderIssues([{sev:'err',title:'No se puede calcular',cause:err,fix:''}]);toast('No se puede calcular. '+err);return;}
   S.busy=true;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=true);setPlaying(false);
   if(typeof montarModo==='function'&&MONTAR.on)montarModo(false); // al calcular vuelve la barra de simulación
   try{
     if(!S.M||S.frame!==frameOf(S.strat.kind)||S.partDirty){await preparePart();S.partDirty=false;}
-    const tl=tool(),st=S.strat;let res;const t0=now();
-    S.cancelar=false;S.cancelable=true; // armar la trayectoria es lo que puede tardar: desde aquí se puede cancelar
-    // desbaste con otra fresa: cada una calcula su trayectoria con su propia forma
-    const rt=st.rough&&st.roughTool&&st.roughTool!==tl.id?S.tools.find(t=>t.id===st.roughTool):null;S.rtool=rt||null;
-    // repaso de restos: en 3 ejes y en 4.º eje continuo, con una fresa más delgada que la del acabado
-    const dt0=st.detail&&st.detailTool&&(st.kind==='top3'||st.kind==='rot4')?S.tools.find(t=>t.id===st.detailTool):null;const dt=dt0&&dt0.id!==tl.id&&dt0.D<tl.D-1e-6?dt0:null;
-    if(st.kind==='top5'||st.kind==='rot5')res=await gen5(tl,st);
-    else{const gen=st.kind==='top3'?genTop3:st.kind==='idx4'?genIdx4:st.kind==='pos5'?genPos5:genRot4;
-      if(rt){const rr=await gen(rt,st,{roughOnly:true}),rf=await gen(tl,{...st,rough:false});rr.passes.forEach(p=>{p.tid=rt.id;p.lk=p.lk||rr.linkOK;});
-        res={...rf,passes:rr.passes.concat(rf.passes),maxDepth:Math.max(rr.maxDepth,rf.maxDepth)};}
-      else res=await gen(tl,st,dt?{keepLeft:true}:{});
-      /* Repaso de restos: una fresa más chica entra sólo donde la del acabado no cupo. */
-      if(dt){const left=res.left||(await gen(tl,{...st,rough:false},{keepLeft:true})).left; // con otra fresa de desbaste, el acabado se midió aparte
-        const dso=clamp(st.stepover/tl.D*dt.D,0.08,dt.D*0.5);
-        const rd=await gen(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
-        rd.passes.forEach(p=>{p.tid=dt.id;if(rd.linkOK)p.lk=rd.linkOK;p.detail=true;});
-        res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null};}}
-    if(st.kind==='top3'&&S.dosInfo&&S.dosInfo.falta){const f=S.dosInfo.falta;toast(`Dos caras: el plano de unión deja ${nf(f.area/100,1)} cm² sin maquinar. Prueba con ${nf(f.pct,1)} %.`);}
+    const firma=firmaDelCalculo();
+    const r=await calculaAparte();
+    // desde aquí se guarda el resultado: antes de este punto no se tocó nada de la trayectoria anterior
+    if(r.mapa&&!r.cmp.map)Object.defineProperty(r.cmp,'map',{enumerable:false,value:r.mapa});
+    S.moves=r.moves;S.job={res:r.res,kind:r.kind,ms:r.ms,toolId:r.toolId};S.jobStats=r.jobStats;S.cmp=r.cmp;S.hold=r.hold;S.registro=r.registro;S.dosInfo=r.dosInfo;
+    S.rtool=r.rtool?S.tools.find(t=>t.id===r.rtool)||null:null;
+    if(r.kind==='top3'&&S.dosInfo&&S.dosInfo.falta){const f=S.dosInfo.falta;toast(`Dos caras: el plano de unión deja ${nf(f.area/100,1)} cm² sin maquinar. Prueba con ${nf(f.pct,1)} %.`);}
     if(typeof syncExtrasUI==='function')try{syncExtrasUI();}catch(e){}
-    // dos caras: los barrenos de registro van primero y sólo en la cara A
-    {const dos=st.kind==='top3'?dosOf(st):null;S.registro=null;if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};S.registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}}
-    S.cancelable=false; // de aquí en adelante se guarda el resultado: ya no se corta a medias
-    setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
-    const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
-    S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
-    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();
-    {// por tandas: con la fresa inclinada y muchos movimientos tarda, y así la pantalla sigue viva
-      const B=cutCompareReady()?stockTracker(S.stock):null;let tilted=0,t1=now();
-      if(B)for(let q=1;q<moves.length;q+=1500){tilted+=cutReplay(B,moves,q,q+1500);if(now()-t1>120){setBusy('Comparando lo cortado contra la pieza…',0.9+0.09*q/moves.length);await tick();t1=now();}}
-      S.cmp=cutCompare(moves,B?{B,tilted}:undefined);
-      try{dosGuardarOArmar(B);}catch(e){console.error(e);}}
-    setBusy('Revisando el portaherramienta contra el material…',0.995);await tick();S.hold=holderStockCheck(moves);
+    try{dosGuardarOArmar(r.rejilla);}catch(e){console.error(e);}
     buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();simPreparar();stockSolid(false);SIM.t=0;
-    S.stale=false;refreshOutputs();renderReport();askPreview();
-    avisaResultado();
+    const movido=firmaDelCalculo()!==firma; // ¿cambió algo mientras se calculaba?
+    S.stale=movido;refreshOutputs();renderReport();
+    if(movido)toast('Cambiaste algo mientras se calculaba: esta trayectoria es con los valores anteriores. Pulsa Calcular trayectoria otra vez.');
+    else{askPreview();avisaResultado();}
   }catch(e){if(e&&e.message===CANCELADO)toast(S.moves?'Cálculo cancelado. Se queda la trayectoria que ya tenías.':'Cálculo cancelado.');
     else{console.error(e);const causa=e&&e.name==='Error'&&e.message?e.message:'El programa no pudo terminar el cálculo con esta pieza y estos parámetros.'; // un error del navegador en inglés no ayuda a nadie
       renderIssues([{sev:'err',title:'No se pudo calcular',cause:causa,fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);toast('No se pudo calcular. '+causa);}}
@@ -752,7 +771,7 @@ function renderReport(){
   if(S.hold&&S.hold.checked)k.push({l:'Porta contra material',v:S.hold.hits?String(S.hold.hits):'Libre',c:S.hold.hits?'bad':'ok'});
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.checked)k.push({l:'Rápidos contra material',v:js.rapid.stock.hits?String(js.rapid.stock.hits):'Libre',c:js.rapid.stock.hits?'bad':'ok'});
   if(s5){k.push({l:'Reorientados',v:s5.adjusted.toLocaleString('es-MX'),c:s5.adjusted?'warn':'ok'});k.push({l:'Colisión sin resolver',v:(s5.coll).toLocaleString('es-MX'),c:s5.coll?'bad':'ok'});}
-  else{const cc=S.job.res.passes.reduce((s,p)=>s+p.pts.filter(q=>q.st>=2).length,0);k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
+  else{const cc=res.choques;k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
   axes.forEach((a,q)=>{const r=js.rng[q];k.push({l:`Rango ${a}`,v:Number.isFinite(r[0])?`${r[0].toFixed(0)}…${r[1].toFixed(0)}°`:'—'});});
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x.c||''}"><small>${x.l}</small><strong>${x.v}</strong></div>`).join('');
   const I=[];
@@ -762,7 +781,7 @@ function renderReport(){
   if(s5&&s5.coll)I.push({sev:'err',title:`${s5.coll} puntos con colisión sin resolver`,cause:`Toca ${Object.entries(s5.why||{}).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} aun inclinando hasta ${st.maxTilt}°.`,fix:`${st.skip?'Se omitieron del G-code. ':''}Aumenta el voladizo, usa un porta más delgado, sube la inclinación máxima o usa herramienta de cuello largo.`});
   if(s5&&s5.adjusted)I.push({sev:'info',title:`${s5.adjusted} puntos reorientados automáticamente`,cause:`Desvío promedio ${nf(s5.devSum/Math.max(1,s5.adjusted),1)}° respecto a la normal para librar la pieza.`,fix:'Revisa la zona en amarillo durante la simulación.'});
   if(s5&&s5.lim)I.push({sev:'err',title:`${s5.lim} puntos fuera de los límites rotativos`,cause:`La orientación requerida excede ${axes.map((a,q)=>`${a} ${m.rot[q][0]}…${m.rot[q][1]}°`).join(', ')}.`,fix:'Reduce la inclinación máxima, cambia la cinemática o reposiciona la pieza.'});
-  if(!s5){const cc=res.passes.reduce((s,p)=>s+p.pts.filter(q=>q.st>=2).length,0);if(cc)I.push({sev:'err',title:`Zanco o portaherramienta tocan en ${cc} puntos`,cause:'La herramienta vertical no alcanza la profundidad sin que el zanco o el porta toquen material o sujeción.',fix:'Aumenta el voladizo o usa una herramienta más larga. En 4 ejes revisa la distancia al plato.'});
+  if(!s5){const cc=res.choques;if(cc)I.push({sev:'err',title:`Zanco o portaherramienta tocan en ${cc} puntos`,cause:'La herramienta vertical no alcanza la profundidad sin que el zanco o el porta toquen material o sujeción.',fix:'Aumenta el voladizo o usa una herramienta más larga. En 4 ejes revisa la distancia al plato.'});
     if(res.unreachedPct>0.5)I.push({sev:'warn',title:`${nf(res.unreachedPct,1)} % de la superficie no se alcanza`,cause:`El diámetro de ${tl.D} mm no cabe en detalles más finos.`,fix:'Programa un repaso con una herramienta de menor diámetro o cónica de bola.'});}
   if(res.maxDepth>tl.fluteLen+0.1)I.push({sev:'warn',title:`Profundidad de ${nf(res.maxDepth,1)} mm mayor que la longitud de corte (${tl.fluteLen} mm)`,cause:'El zanco puede rozar las paredes en zonas profundas.',fix:'Usa desbaste por niveles y una herramienta con más longitud de corte.'});
   if(js.rapid&&js.rapid.hits)I.push({sev:'err',title:`${js.rapid.hits} movimientos rápidos atraviesan la pieza`,cause:`En un rápido (G0) la máquina no corta: ${Object.entries(js.rapid.why).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} pasan por dentro de la pieza terminada.`,fix:'Sube la altura segura, usa enlaces con retiro completo o revisa el cero de pieza. No cortes hasta que desaparezca este aviso.'});

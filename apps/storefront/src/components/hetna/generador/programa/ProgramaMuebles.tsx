@@ -21,7 +21,7 @@ import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { PRESUPUESTO_GUARDADO, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { permisoPresupuesto } from "@/lib/muebles/acciones"
 import { ventaPdf } from "@/lib/muebles/precioCliente"
-import { precioCuarto } from "@/lib/muebles/precioCuarto"
+import { opcionesCuarto } from "@/lib/muebles/precioCuarto"
 
 import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
@@ -44,6 +44,7 @@ import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
 import { DOC_INICIO, FRENTES, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { FaltaBarra, HojasBarra, PrecioBarra, usePrecioCuarto } from "./HojasCuarto"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
 import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
 import { TarjetaMueble } from "./TarjetaMueble"
@@ -62,7 +63,6 @@ const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente"
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
 /** Tamaño de la tarjeta del mueble en computadora (px). */
 const TARJETA = { ancho: 312, alto: 415 }
-const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 
 
 /**
@@ -72,7 +72,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 /** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
 export type EntradaMueble = { n: number; item: ItemEscena }
 
-export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller & { separacionCorte?: number }; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
   const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
@@ -236,7 +236,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
   // los precios del taller (los mismos de Un mueble); se releen al volver del paso 2, que también los cambia
   const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
-  const precio = useMemo(() => precioCuarto(m, precios), [m, precios])
+  // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
+  const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
+  const { precio, calculando, alDia } = usePrecioCuarto(m, precios, corte)
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
@@ -522,8 +524,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const { locale } = useParams<{ locale: string }>()
   const [avisoMaquila, setAvisoMaquila] = useState("")
   const [armandoArchivos, setArmandoArchivos] = useState(false)
-  // con veta (encino, nogal…) las piezas no se giran contra la veta
-  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, conVeta: (mat) => materialDe(mat).veta, canto: gruesoCanto })
+  // el mismo acomodo del costo: cada tablero en su hoja de compra
+  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, ...opcionesCuarto(precios, corte) })
   const nombreArchivo = (fin: string) => `${slugArchivo(nombre, "proyecto")}-${fin}`
   const enviando = useRef(false) // un solo envío aunque le den doble clic
   // lista de corte y etiquetas con QR (el número de cada pieza es el que va en el DXF)
@@ -689,6 +691,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         })
       const forma = cuarto.forma === "recta" ? "En línea" : cuarto.forma === "L" ? "En L" : "En U"
       const { pdfProyecto } = await import("@/lib/generador/pdfProyecto")
+      const pr = alDia()
       const bytes = await pdfProyecto({
         nombre,
         fecha: new Date(),
@@ -701,8 +704,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
           ["Cubierta", escena.cubiertas.length ? "Madera de encino 28 mm" : "Sin cubierta"],
           ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
         ],
-        venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), precio.total),
-        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, canto: precio.canto, total: precio.total, aparte: precio.aparte },
+        venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), pr.total),
+        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: pr.hojas, tableros: pr.tableros, herrajes: pr.herrajes, canto: pr.canto, total: pr.total, aparte: [...pr.aparte, ...(pr.noCaben.length ? ["piezas que no caben en su hoja"] : [])] },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: [...avisosGrosor, ...escena.avisos],
         leyenda: LEYENDA_REFERENCIA,
@@ -803,7 +806,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
             <div className="hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
-            <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio title={precio.aparte.length ? `Falta sumar: ${precio.aparte.join(", ")}` : undefined}>{pesos(precio.total)}{precio.aparte.length ? "+" : ""}</div>
+            <PrecioBarra precio={precio} calculando={calculando} />
           </div>
         )}
         {avisoMaquila && <span className={`${paso === 1 ? "max-sm:hidden " : ""}max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]`} role="status">{avisoMaquila}</span>}
@@ -1017,7 +1020,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
@@ -1037,12 +1040,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       <footer className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0B0F15] px-3 text-[12px] text-[#8A97AB]">
         <span><b className="text-white">{nMuebles}</b> muebles</span>
         <span><b className="text-white">{m.piezas.length}</b> piezas</span>
-        <span><b className="text-white">{precio.hojas}</b> hojas aprox.</span>
+        <HojasBarra precio={precio} calculando={calculando} />
         {m.cantoMetros > 0 && <span title="Canto de PVC de las orillas marcadas (sin desperdicio). El enchapado lo cotiza el taller aparte."><b className="text-white">{m.cantoMetros} m</b> de canto</span>}
         {paredes.map((p) => (
           <span key={p}>{CORTO_PARED[p]} <b className="text-white">{(escena.largo[p] / 1000).toFixed(2)} m</b></span>
         ))}
-        {precio.aparte.length > 0 && <span>Sin precio: {precio.aparte.join(", ")}</span>}
+        <FaltaBarra precio={precio} />
         <span className="ml-auto">{LEYENDA_REFERENCIA}</span>
       </footer>
       </>

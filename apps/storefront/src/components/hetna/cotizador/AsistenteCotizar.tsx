@@ -10,6 +10,7 @@
 // precio (el precio lo pone el taller).
 
 import { AceptaTerminos } from "@/components/hetna/AceptaTerminos"
+import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
@@ -40,6 +41,8 @@ import {
   respuestasEscribirYo,
   resumen,
 } from "@/lib/cotizador/asistente"
+import { ESTADOS_EUA, estadoDesdeUs } from "@/lib/cotizador/estado-cliente"
+import { usePais } from "@/lib/hetna/con-pais"
 import { PLAZOS, type Plazo } from "@/lib/cotizador/rapido"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
@@ -126,6 +129,8 @@ type Props = {
 
 export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInicial, emailInicial }: Props) {
   const t = useT()
+  // En /us el estado se escribe (Texas, TX…) en vez de elegir uno de México
+  const enEua = usePais() === "us"
   const [r, setR] = useState<Respuestas>(RESPUESTAS_INICIALES)
   const [paso, setPaso] = useState(0)
   // Hasta MAX_ARCHIVOS diseños y fotos; las medidas salen del primer diseño que se pudo leer
@@ -145,7 +150,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const [nombre, setNombre] = useState(nombreInicial || "")
   const [estadoMx, setEstadoMx] = useState("")
   const [ciudad, setCiudad] = useState("")
-  const [whatsapp, setWhatsapp] = useState("")
+  const [whatsapp, setWhatsapp] = useState(enEua ? "+1 " : "")
   const [email, setEmail] = useState(emailInicial || "")
   const [plazo, setPlazo] = useState<Plazo>("Este mes")
   const [envio, setEnvio] = useState<"listo" | "enviando" | "ok" | "error">("listo")
@@ -284,9 +289,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!nombre.trim() || !estadoMx || !ciudad.trim()) {
+    if (!nombre.trim() || !estadoMx.trim() || !ciudad.trim()) {
       setEnvio("error")
-      return setMensaje("Escribe tu nombre, tu estado y tu ciudad para que te coticen talleres cercanos.")
+      return setMensaje(enEua ? "Escribe tu nombre, tu estado y tu ciudad para que el taller cotice tu envío." : "Escribe tu nombre, tu estado y tu ciudad para que te coticen talleres cercanos.")
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setEnvio("error")
@@ -311,9 +316,10 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         abierta: true,
         nombre: nombre.trim(),
         email: email.trim(),
-        whatsapp: whatsapp.trim() || undefined,
+        // «+1» solo es lo que ya traía el campo
+        whatsapp: whatsapp.replace(/\D/g, "").length > 3 ? whatsapp.trim() : undefined,
         ciudad: ciudad.trim(),
-        estado_mx: estadoMx,
+        estado_mx: enEua ? estadoDesdeUs(estadoMx) : estadoMx,
         // Sin máquina clara (dijo «No sé»), sin servicio: le llega a todos los talleres
         servicio: proceso.servicio || servicio || undefined,
         material: materialTexto(r),
@@ -629,10 +635,17 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
               </label>
               <label className={ETIQUETA}>
                 <T>Tu estado</T>
-                <select required value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)} className={CAMPO} data-testid="dato-estado">
-                  <option value="">{t("Elige tu estado")}</option>
-                  {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
-                </select>
+                {enEua ? (
+                  <>
+                    <input required list="estados-eua" autoComplete="address-level1" maxLength={60} value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)} className={CAMPO} data-testid="dato-estado" />
+                    <datalist id="estados-eua">{ESTADOS_EUA.map((e) => <option key={e} value={e} />)}</datalist>
+                  </>
+                ) : (
+                  <select required value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)} className={CAMPO} data-testid="dato-estado">
+                    <option value="">{t("Elige tu estado")}</option>
+                    {ESTADOS.map((e) => <option key={e} value={e}>{e}</option>)}
+                  </select>
+                )}
               </label>
               <label className={ETIQUETA}>
                 <T>Tu ciudad o municipio</T>
@@ -643,9 +656,15 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                 <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={CAMPO} data-testid="dato-email" />
               </label>
               <label className={ETIQUETA}>
-                <span>WhatsApp <span className="font-normal text-[#6B675C]"><T>(opcional, para avisarte)</T></span></span>
-                <input type="tel" autoComplete="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={CAMPO} placeholder={t("10 dígitos")} />
+                <span>WhatsApp <span className="font-normal text-[#6B675C]"><T>{enEua ? "(opcional)" : "(opcional, para avisarte)"}</T></span></span>
+                <input type="tel" autoComplete="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} className={CAMPO} placeholder={enEua ? "+1 210 555 0123" : t("10 dígitos")} data-testid="dato-whatsapp" />
               </label>
+              {enEua && (
+                <div className="grid gap-2 sm:col-span-2" data-testid="asistente-eua">
+                  <p className="m-0 text-[15px] text-[#5E5A50]"><T>Los talleres están en México; el envío a Estados Unidos se confirma en la propuesta.</T></p>
+                  <AvisoEnvioFueraMexico />
+                </div>
+              )}
             </div>
             <div>
               <p className="text-[16px] font-semibold text-[#142033]"><T>¿Para cuándo lo necesitas?</T></p>
