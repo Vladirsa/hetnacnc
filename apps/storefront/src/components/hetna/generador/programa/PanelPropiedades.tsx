@@ -51,6 +51,9 @@ type Props = {
   ponerPrecio: (k: string, v: string) => void
   nMuebles: number
   alDescargar: () => void
+  /** la hora del último toque a «Cotizar» de la barra: abre Costo en el precio al cliente */
+  irACotizar: number
+  nombreProyecto: string
   paneles: Paneles
   setPaneles: Dispatch<SetStateAction<Paneles>>
   estirar: Estirar
@@ -96,7 +99,7 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
+export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
@@ -105,6 +108,13 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
   useEffect(() => {
     if (idSel) setPestana("mueble")
   }, [idSel])
+  // «Cotizar» de la barra: a la pestaña Costo, donde están el precio al cliente y el botón que la manda
+  useEffect(() => {
+    if (!irACotizar || Date.now() - irACotizar > 1500) return
+    setPestana("costo")
+    const t = setTimeout(() => document.querySelector("[data-panel-propiedades] [data-testid=cotizar-en-cotizador]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 150)
+    return () => clearTimeout(t)
+  }, [irACotizar])
   return (
     <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades>
       <div
@@ -549,7 +559,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
               <button type="button" onClick={() => abrirPreciosCuarto(m, locale)} data-testid="cuarto-costo-materiales" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white hover:border-[#FF6A1A]">Mis materiales: tableros, hojas y canto</button>
             </>
           )}
-          <PrecioCliente material={precio.total} faltan={precio.faltan} conPdf />
+          <PrecioCliente material={precio.total} faltan={precio.faltan} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true) }} />
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>
