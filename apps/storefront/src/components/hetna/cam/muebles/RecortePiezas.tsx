@@ -23,7 +23,6 @@ type Props = {
   alLimpiar: () => void
   /** el acomodo sólo de las piezas marcadas */
   recorte: AcomodoMueble | null
-  hoja: { largo: number; ancho: number }
   sel: number | null
   alElegir: (indice: number) => void
   /** ¿ya se pagaron los archivos de corte de este diseño? */
@@ -36,7 +35,7 @@ type Props = {
   fresa: number
 }
 
-export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar, recorte, hoja, sel, alElegir, pagado, dxf, nombreArchivo, hojasCam, fresa }: Props) {
+export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar, recorte, sel, alElegir, pagado, dxf, nombreArchivo, hojasCam, fresa }: Props) {
   const t = useT()
   const [verHojas, setVerHojas] = useState(false)
   const descargar = () => {
@@ -108,7 +107,7 @@ export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar
                   </>
                 )}
               </p>
-              <HojasAcomodadas acomodo={recorte} hoja={hoja} retazos={[]} sel={sel} alElegir={alElegir} />
+              <HojasAcomodadas acomodo={recorte} retazos={[]} sel={sel} alElegir={alElegir} />
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={descargar} disabled={!pagado} className="min-h-[40px] rounded-[9px] bg-[#F07A1A] px-3.5 text-[12.5px] font-bold text-[#0B0E13] transition hover:bg-[#FF8B2E] disabled:bg-white/10 disabled:text-white/45">
                   <T>Descargar el recorte (DXF)</T>
