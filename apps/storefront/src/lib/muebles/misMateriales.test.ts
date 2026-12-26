@@ -4,12 +4,13 @@ import { HOJA_MELAMINA_16 } from "@/lib/cotizador/referencias-dueno"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { esIdPropio, esMaterialQuitado, materialDe, materialesPropios, registrarMaterialesPropios, versionMateriales, vieneEnGrosor } from "@/lib/generador/componentes"
 import { GROSORES_PROYECTO } from "@/components/hetna/generador/programa/docEstudio"
-import { basesDePrecio, claveHoja, costoMaterial, medidaHoja, renglonesCosto } from "@/lib/generador/presupuestoMueble"
+import { baseDeGrupo, basesDePrecio, claveHoja, costoMaterial, hojaEnUso, hojasDeCompra, medidaHoja, medidasDeHoja, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 
 import { materialRouterDePiezas } from "@/lib/generador/aCotizador"
 
 import { type EstadoMueble, GROSORES_NOMINALES, GROSOR_REAL, type OpcionesAcomodo, acomodarMueble, armar, estadoDe, estadoValido, paqueteMaquila } from "./estudio"
-import { GROSOR_PROPIO, type Propios, aMateriales, aTexto, agregarDeLista, agregarHoja, aplicarCambios, baseDe, deTexto, grosorEnMueble, hojasPorAgregar, idPropioNuevo, mudarPrecios, ponerCanto, ponerPrecioHoja, precioEscrito, propioValido, propiosValidos, quitarHoja, quitarTablero, resumenTableros, tablerosDeLista, tablerosDelTaller } from "./misMateriales"
+import { GROSOR_PROPIO, type Propios, aMateriales, aTexto, agregarDeLista, agregarHoja, aplicarCambios, baseDe, deTexto, grosorEnMueble, hojasPorAgregar, idPropioNuevo, mudarPrecios, ponerCanto, ponerPrecioHoja, precioEscrito, propioValido, propiosValidos, quitarHoja, quitarTablero, resumenTableros, tablerosDeLista, tablerosDelTaller, usarHoja } from "./misMateriales"
+import { retazosDeAcomodo } from "./retazos"
 
 const NOGAL = { nombre: "Nogal Neo, Arauco", tipo: "melamina", grosor: 18.3, veta: true, canto: true, color: "#96643A", creado: "2026-12-25" } as const
 const ID = "propio-nogal001"
@@ -76,14 +77,16 @@ describe("la lista del taller", () => {
     const blanca = f[1]
     expect(blanca).toMatchObject({ nombre: "Melamina blanca", grosor: 16, familia: "melamina", propio: false, enProyecto: true, canto: { clave: "c:melamina-blanca", precio: 6.5 } })
     expect(blanca.hojas).toEqual([
-      { hoja: "2440x1220", medida: "1.22 × 2.44 m", clave: "melamina-blanca|16", origen: "referencia", precio: HOJA_MELAMINA_16 },
-      { hoja: "2440x1830", medida: "1.83 × 2.44 m", clave: "melamina-blanca|16|2440x1830", origen: "falta", precio: 0 },
+      { hoja: "2440x1220", medida: "1.22 × 2.44 m", clave: "melamina-blanca|16", origen: "referencia", precio: HOJA_MELAMINA_16, enUso: true },
+      { hoja: "2440x1830", medida: "1.83 × 2.44 m", clave: "melamina-blanca|16|2440x1830", origen: "falta", precio: 0, enUso: false },
     ])
     expect(f[0]).toMatchObject({ nombre: "HDF / fibracel", familia: "mdf", canto: null })
-    expect(f[0].hojas[0].origen).toBe("falta")
+    // el fibracel trae el precio de referencia del cotizador, igual que en el costo
+    expect(f[0].hojas[0]).toMatchObject({ origen: "referencia", precio: 190 })
     expect(f[2]).toMatchObject({ nombre: "Nogal Neo, Arauco", propio: true, enProyecto: false, familia: "melamina", veta: true })
-    expect(f[4].hojas).toEqual([{ hoja: "2440x1220", medida: "1.22 × 2.44 m", clave: "melamina-nogal|16", origen: "tuyo", precio: 849 }])
-    expect(resumenTableros(f)).toEqual({ tableros: 5, referencia: 1, sinPrecio: 4 })
+    expect(f[4].hojas).toEqual([{ hoja: "2440x1220", medida: "1.22 × 2.44 m", clave: "melamina-nogal|16", origen: "tuyo", precio: 849, enUso: true }])
+    // de referencia: el fibracel, la melamina blanca y el MDF de 15; sin precio: la hoja de 1.83 de la blanca y el tablero propio
+    expect(resumenTableros(f)).toEqual({ tableros: 5, referencia: 3, sinPrecio: 2 })
   })
   test("un tablero propio quitado, o con el grosor de antes, no sale aunque queden sus precios", () => {
     const precios = { "propio-yanoesta|18": "900", [`${ID}|17.9`]: "800", [`${ID}|18.3|2500x1830`]: "1310" }
@@ -127,6 +130,108 @@ describe("cambios a los precios", () => {
     const c = mudarPrecios(precios, ID, 18.3, 18.1)
     expect(aplicarCambios(precios, c)).toEqual({ [`${ID}|18.1`]: "869", [`${ID}|18.1|2500x1830`]: "1310", [`t:${ID}|18.1`]: "1", "melamina-blanca|18": "780", [`c:${ID}`]: "7.5" })
     expect(mudarPrecios(precios, ID, 18.3, 18.3)).toEqual({})
+  })
+})
+
+describe("la hoja de compra de cada tablero", () => {
+  test("sin marcar es la de 1.22 × 2.44; lo que no sea una medida de tablero no cuenta", () => {
+    expect(hojaEnUso({}, "melamina-blanca|16")).toBe("2440x1220")
+    expect(hojaEnUso({ "hoja:melamina-blanca|16": "2440x1830" }, "melamina-blanca|16")).toBe("2440x1830")
+    // la marca es de ese tablero y de ese grosor
+    expect(hojaEnUso({ "hoja:melamina-blanca|16": "2440x1830" }, "melamina-blanca|18")).toBe("2440x1220")
+    // la hoja de láser, una medida inventada, un número: no son hojas de tablero
+    for (const mala of ["1300x900", "9999x1", "", "x", 2440]) expect(hojaEnUso({ "hoja:mdf|15": mala }, "mdf|15")).toBe("2440x1220")
+    expect(medidasDeHoja("2750x1830")).toEqual({ id: "2750x1830", largo: 2750, ancho: 1830 })
+    expect(medidasDeHoja("nada")).toEqual({ id: "2440x1220", largo: 2440, ancho: 1220 })
+  })
+  test("marcarla la mete a la tarjeta del tablero aunque todavía no tenga precio", () => {
+    expect(usarHoja({}, "mdf|15", "2500x1830")).toEqual({ "hoja:mdf|15": "2500x1830", "mdf|15|2500x1830": "" })
+    // si ya tenía precio en esa medida, el precio no se toca
+    expect(usarHoja({ "mdf|15|2500x1830": "800" }, "mdf|15", "2500x1830")).toEqual({ "hoja:mdf|15": "2500x1830" })
+    // volver a la de 1.22 × 2.44 es quitar la marca; lo que no es hoja de tablero no hace nada
+    expect(usarHoja({ "hoja:mdf|15": "2500x1830" }, "mdf|15", "2440x1220")).toEqual({ "hoja:mdf|15": null })
+    expect(usarHoja({}, "mdf|15", "1300x900")).toEqual({})
+    const precios = aplicarCambios<string>({ "mdf|15": "540" }, usarHoja({ "mdf|15": "540" }, "mdf|15", "2500x1830") as Record<string, string | null>)
+    const f = tablerosDelTaller({ precios, propios: {} })[0]
+    expect(f.hojas.map((h) => [h.medida, h.origen, h.enUso])).toEqual([["1.22 × 2.44 m", "tuyo", false], ["1.83 × 2.50 m", "falta", true]])
+    expect(resumenTableros([f]).sinPrecio).toBe(1)
+  })
+  test("la hoja marcada sale en la tarjeta aunque le hayan borrado su renglón", () => {
+    const f = tablerosDelTaller({ precios: { "t:mdf|15": "1", "hoja:mdf|15": "2440x1830" }, propios: {} })[0]
+    expect(f.hojas.map((h) => [h.hoja, h.enUso])).toEqual([["2440x1220", false], ["2440x1830", true]])
+    expect(hojasPorAgregar(f).some((h) => h.id === "2440x1830")).toBe(false)
+  })
+  test("quitar la medida que se usaba regresa el tablero a la de 1.22 × 2.44", () => {
+    const precios = { "mdf|15": "540", "mdf|15|2500x1830": "800", "hoja:mdf|15": "2500x1830" }
+    expect(quitarHoja("mdf|15", "2500x1830", true)).toEqual({ "mdf|15|2500x1830": null, "hoja:mdf|15": null })
+    expect(hojaEnUso(aplicarCambios(precios, quitarHoja("mdf|15", "2500x1830", true)), "mdf|15")).toBe("2440x1220")
+    // la que no se usaba se quita sin tocar la marca
+    expect(quitarHoja("mdf|15", "2750x1830")).toEqual({ "mdf|15|2750x1830": null })
+  })
+  test("quitar el tablero se lleva su marca, y corregir su grosor la muda", () => {
+    const precios = { "mdf|15": "540", "mdf|15|2500x1830": "800", "hoja:mdf|15": "2500x1830", "t:mdf|15": "1", "hoja:mdf|18": "2440x1830" }
+    const f = tablerosDelTaller({ precios, propios: {} }).find((x) => x.base === "mdf|15")!
+    expect(aplicarCambios(precios, quitarTablero(f))).toEqual({ "hoja:mdf|18": "2440x1830" })
+    const suyos = { [`${ID}|18.3`]: "869", [`${ID}|18.3|2500x1830`]: "1310", [`hoja:${ID}|18.3`]: "2500x1830", "hoja:mdf|18": "2440x1830" }
+    expect(aplicarCambios(suyos, mudarPrecios(suyos, ID, 18.3, 18.1))).toEqual({ [`${ID}|18.1`]: "869", [`${ID}|18.1|2500x1830`]: "1310", [`hoja:${ID}|18.1`]: "2500x1830", "hoja:mdf|18": "2440x1830" })
+  })
+  test("el acomodo y el costo leen la misma hoja: no pueden dar medidas distintas", () => {
+    const precios = { "hoja:melamina-blanca|18": "2440x1830", "hoja:hdf|3": "2500x1830", [`hoja:${ID}|18.3`]: "2750x1830" }
+    const compra = hojasDeCompra(precios)
+    expect(compra("melamina-blanca", 18)).toEqual({ id: "2440x1830", largo: 2440, ancho: 1830 })
+    expect(compra.deGrupo("melamina-blanca|18")).toBe("2440x1830")
+    expect(compra("hdf", 3).id).toBe(compra.deGrupo("hdf|3"))
+    expect(compra("melamina-nogal", 18).id).toBe("2440x1220")
+    // medido con vernier (17.6 de un «18»): es el tablero de 18 de Mis materiales
+    const medido = hojasDeCompra(precios, 18)
+    expect(medido("melamina-blanca", 17.6).id).toBe("2440x1830")
+    expect(medido.deGrupo("melamina-blanca|17.6")).toBe("2440x1830")
+    expect(baseDeGrupo("melamina-blanca|17.6", 18)).toBe("melamina-blanca|18")
+    expect(baseDeGrupo("melamina-blanca|17.6")).toBe("melamina-blanca|17.6")
+    // el propio se busca con su grosor medido, se dibuje con el que se dibuje
+    registrarMaterialesPropios(aMateriales(propios))
+    try {
+      expect(baseDeGrupo(`${ID}|18`)).toBe(`${ID}|18.3`)
+      expect(compra(ID, 18).id).toBe("2750x1830")
+      expect(compra.deGrupo(`${ID}|15`)).toBe("2750x1830")
+    } finally {
+      registrarMaterialesPropios([])
+    }
+  })
+  test("Un mueble: cada tablero en su hoja, y sin marcas queda idéntico al de una sola hoja", () => {
+    const { mueble } = armar(valido({ ...estadoDe("ropero"), material: "melamina-blanca", grosor: 18 }))
+    const una = acomodarMueble(mueble, HOJA_122)
+    // sin marcas: la de 1.22 × 2.44 para todos, igual que siempre
+    const sinMarcas = acomodarMueble(mueble, { ...HOJA_122, hojaDe: hojasDeCompra({}, 18) })
+    expect(sinMarcas.grupos.map((g) => [g.nombre, g.hojas, g.aprovechamiento])).toEqual(una.grupos.map((g) => [g.nombre, g.hojas, g.aprovechamiento]))
+    expect(sinMarcas.trazos).toEqual(una.trazos)
+    for (const g of una.grupos) expect([g.largo, g.ancho, g.hojaId, g.noCaben]).toEqual([2440, 1220, undefined, []])
+    for (const g of sinMarcas.grupos) expect([g.largo, g.ancho, g.hojaId]).toEqual([2440, 1220, "2440x1220"])
+    // la melamina en 1.83 × 2.44 y el fondo se queda en su hoja
+    const precios = { "hoja:melamina-blanca|18": "2440x1830" }
+    const mixto = acomodarMueble(mueble, { ...HOJA_122, hojaDe: hojasDeCompra(precios, 18) })
+    const blanca = (a: typeof una) => a.grupos.find((g) => g.clave === "melamina-blanca|18")!
+    const fondo = (a: typeof una) => a.grupos.find((g) => g.clave !== "melamina-blanca|18")!
+    expect([blanca(mixto).largo, blanca(mixto).ancho, blanca(mixto).hojaId]).toEqual([2440, 1830, "2440x1830"])
+    expect(blanca(mixto).hojas.length).toBeLessThan(blanca(una).hojas.length)
+    expect([fondo(mixto).ancho, fondo(mixto).hojas.length]).toEqual([1220, fondo(una).hojas.length])
+    expect(fondo(mixto).hojas).toEqual(fondo(una).hojas)
+    // ninguna pieza se sale de su hoja y las hojas del dibujo no se enciman
+    for (const g of mixto.grupos) for (const h of g.hojas) for (const c of h.colocadas) expect(c.x + c.w <= g.largo + 0.01 && c.y + c.h <= g.ancho + 0.01).toBe(true)
+    const orillas = mixto.trazos.filter((t) => t.capa === "hoja").map((t) => [Math.min(...t.pts.map((q) => q[1])), Math.max(...t.pts.map((q) => q[1]))]).sort((a, b) => b[1] - a[1])
+    expect(orillas.length).toBe(mixto.hojas.length)
+    for (let i = 1; i < orillas.length; i++) expect(orillas[i][1]).toBeLessThan(orillas[i - 1][0])
+    // el costo cobra cada tablero en su medida: el renglón de la melamina dice la hoja y no hereda precio
+    const hojas = Object.fromEntries(mixto.grupos.map((g) => [g.nombre, g.hojas.length]))
+    const r = renglonesCosto(mueble, hojas, mueble.cantoMetros || 0, { ...precios, "melamina-blanca|18": "700" }, 18, hojasDeCompra(precios, 18).deGrupo).filter((x) => x.unidad === "hoja")
+    expect(r.map((x) => [x.k, x.nombre, x.cantidad, x.origen])).toEqual([
+      ["melamina-blanca|18|2440x1830", "Melamina blanca 18 mm, hoja de 1.83 × 2.44 m", blanca(mixto).hojas.length, "falta"],
+      [fondo(mixto).clave, fondo(mixto).nombre, fondo(mixto).hojas.length, "inicio"],
+    ])
+    // los retazos de cada tablero se miden con su hoja
+    const sobras = retazosDeAcomodo(mixto.grupos, { largo: 2440, ancho: 1220, separacion: 8 })
+    for (const z of sobras.filter((x) => x.material === blanca(mixto).nombre)) expect(z.x + z.w <= 2440 && z.y + z.h <= 1830).toBe(true)
+    expect(sobras.filter((x) => x.material === blanca(mixto).nombre)).toEqual(retazosDeAcomodo([blanca(mixto)], { largo: 2440, ancho: 1830, separacion: 8 }))
   })
 })
 
@@ -263,7 +368,7 @@ describe("las cajas de los cajones con un tablero propio", () => {
     expect(new Set(mueble.piezas.filter((p) => p.rol === "frente").map((p) => p.material))).toEqual(new Set([ID]))
     // el costo: cada tablero con su precio, sin repetir renglones
     const filas = renglonesCosto(mueble, hojas, mueble.cantoMetros, { [`${ID}|18.3`]: "869" }, estado.grosor).filter((r) => r.unidad === "hoja")
-    expect(filas.map((r) => [r.k, r.nombre, r.origen])).toEqual([[`${ID}|18.3`, "Nogal Neo, Arauco 18.3 mm", "guardado"], ["hdf|3", "HDF / fibracel 3 mm", "falta"], ["melamina-blanca|15", "Melamina blanca 15 mm", "inicio"]].sort((a, b) => filas.findIndex((r) => r.k === a[0]) - filas.findIndex((r) => r.k === b[0])))
+    expect(filas.map((r) => [r.k, r.nombre, r.origen])).toEqual([[`${ID}|18.3`, "Nogal Neo, Arauco 18.3 mm", "guardado"], ["hdf|3", "HDF / fibracel 3 mm", "inicio"], ["melamina-blanca|15", "Melamina blanca 15 mm", "inicio"]].sort((a, b) => filas.findIndex((r) => r.k === a[0]) - filas.findIndex((r) => r.k === b[0])))
     expect(new Set(filas.map((r) => r.k)).size).toBe(filas.length)
     expect(basesDePrecio(mueble, estado.grosor).sort()).toEqual([`${ID}|18.3`, "hdf|3", "melamina-blanca|15"].sort())
     registrarMaterialesPropios([])
