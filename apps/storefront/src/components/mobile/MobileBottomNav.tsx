@@ -54,7 +54,8 @@ export function MobileBottomNav() {
   // En el checkout no: tapa el botón de pagar y distrae (Baymard: checkout sin salidas)
   if (rest.startsWith('/checkout')) return null;
   // Ni en las apps de CAM: tapa los controles de reproducción y el aviso de descarga.
-  if (/^\/cam\/(lab|subir|torno)/.test(rest)) return null;
+  // Tampoco en el diseñador: en celular le quitaba 60 px a un lienzo que ya era chico y tapaba su barra de estado.
+  if (/^\/cam\/(lab|subir|torno|disenar)/.test(rest)) return null;
   // Ni en los estudios de diseño (generadores, visor): ya traen su barra y su
   // pie fijo con DXF/SVG/Fabrícamelo; el menú de abajo se comía esos toques
   // (ronda 10: Paola, Ana, Kevin en la cajonera).

@@ -360,6 +360,13 @@ label.c input{width:17px;height:17px}
 @media (min-width:640px) and (max-width:1240px){body.embed .report{padding-bottom:68px}}
 @media (max-width:1240px){.icob.lay{display:none}.topbar{margin-top:10px}.steps button{font-size:10.5px;letter-spacing:0;white-space:nowrap}}
 @media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd,.simbar #simCal{display:none}.simbar .goline{font-size:0}.simbar .goline input{font-size:12px;width:54px}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
+/* Celular: la barra de simulación va en dos renglones. Antes la barra para recorrer el corte medía 60 px, el tiempo salía
+   cortado y no había botón para ir al final. Arriba, la barra de recorrido a todo lo ancho; abajo, los botones y el tiempo. */
+@media (max-width:560px){.simbar{flex-wrap:wrap;row-gap:2px;padding:8px 12px}.simbar input[type=range]{order:-1;flex:1 0 100%;margin:10px 2px 8px}.simbar #simEnd{display:grid}.simbar .goline{display:none}.simbar .time{margin-left:auto}}
+/* Con el dedo: los botones de vista eran de 26 px de alto */
+@media (max-width:860px){.vt button{padding:10px 11px}}
+/* Los rótulos de los pasos nunca se parten en dos renglones («G-» / «code») */
+.steps button{white-space:nowrap}
 /* ---- Montar la pieza ---- */
 .montar{display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:4;flex-direction:column;gap:8px;padding:10px 14px;border:1px solid var(--edge);border-radius:16px;background:color-mix(in srgb,var(--panel) 96%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.22)}
 body.montando .montar{display:flex}
@@ -409,6 +416,7 @@ body.soltando .soltar{display:flex}
 @media (min-width:1241px){.dro{bottom:122px;max-width:min(560px,calc(100% - var(--L) - var(--R) - 40px))}}
 @media (max-width:1240px){.dro{bottom:120px}}
 @media (max-width:860px){.dro{bottom:84px}.dro .ttl,.dro .gl{display:none}.dro table{font-size:12px}}
+@media (max-width:560px){.dro{bottom:102px}} /* la barra de simulación de dos renglones es más alta */
 </style>
 
 <div id="app">

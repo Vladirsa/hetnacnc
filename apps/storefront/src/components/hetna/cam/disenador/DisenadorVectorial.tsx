@@ -2956,8 +2956,9 @@ export function DisenadorVectorial() {
                 {mandandoRelieve ? <T>Preparando…</T> : <><T>Maquinar relieve</T> →</>}
               </button>
             )}
-            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Maquilar</T>
+            {/* decía «Maquilar», a una letra de «Maquinar»: parecía el mismo botón dos veces */}
+            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar: pide precio a un taller para que te lo fabrique")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Cotizar maquila</T>
             </button>
     </>
   )
@@ -3017,7 +3018,8 @@ export function DisenadorVectorial() {
       </nav>
 
       {/* Lienzo */}
-      <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+      {/* en celular el lienzo se lleva casi toda la pantalla (antes 60 % del alto, y de eso la mitad eran barras) */}
+      <section className="flex min-h-[78dvh] min-w-0 flex-1 flex-col lg:min-h-[60vh]">
         {/* barra de menús y pestañas de la cinta: una sola franja en pantallas grandes (más alto para el lienzo) */}
         <div className="relative z-30 flex flex-col border-b border-[#1F2937] bg-[#0A0D12] min-[1400px]:flex-row min-[1400px]:items-end">
         <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex shrink-0 items-center gap-0.5 border-b border-[#1F2937] px-2 py-0.5 min-[1400px]:border-b-0 min-[1400px]:border-r min-[1400px]:py-1">
