@@ -1314,7 +1314,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const pagoDe = (texto) => (hetnaSiempre && texto ? condicionesSiCobraHetna(texto) : texto)
   const base = p ? null : leerBase()
   const materialPedido = sol.trabajo?.material ? `${sol.trabajo.material} (el que pidió el cliente)` : ""
-  const [f, setF] = useState({
+  const [f, setF] = useState(() => {
+   const inicial = {
     precio: p?.precio ?? "", dias: p?.dias ?? "", vigencia_dias: p?.vigencia_dias ?? base?.vigencia_dias ?? 15,
     incluye_envio: p?.incluye_envio ?? base?.incluye_envio ?? false, condiciones: p?.condiciones ?? "",
     anticipo_pct: p?.anticipo_pct ?? base?.anticipo_pct ?? 50,
@@ -1326,6 +1327,9 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     desglose: p?.desglose ?? {},
     // Lo que ya había escrito antes de ir a activar su cuenta (lib/trabajo-pendiente.ts)
     ...(p ? {} : leerBorrador(sol.id) || {}),
+   }
+   // Un borrador guardado antes también puede traer una opción con anticipo
+   return { ...inicial, condiciones_pago: pagoDe(inicial.condiciones_pago) }
   })
   // Lo opcional empieza cerrado, salvo que ya haya escrito algo ahí
   const [conDetalles] = useState(Boolean(f.operaciones || f.observaciones || f.condiciones))

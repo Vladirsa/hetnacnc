@@ -39,7 +39,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     moneda: p.moneda || "MXN",
     dias: p.dias,
     incluye_envio: p.incluye_envio === "si",
-    anticipo_pct: !cobraSiempreHetna() && p.anticipo_pct ? Number(p.anticipo_pct) : 100,
+    anticipo_pct: (s.cobro === "taller" || !cobraSiempreHetna()) && p.anticipo_pct ? Number(p.anticipo_pct) : 100,
     materiales: p.materiales,
     operaciones: p.operaciones,
     fecha_entrega: p.fecha_entrega ? new Date(p.fecha_entrega).toISOString().slice(0, 10) : null,

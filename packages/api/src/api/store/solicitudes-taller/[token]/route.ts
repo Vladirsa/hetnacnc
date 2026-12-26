@@ -95,8 +95,9 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
         fecha: p.created_at,
         cotizo_en_horas: horasCotizo(p),
         primera: p.id === primeraId && props.length > 1,
-        // Si HETNA cobra siempre, el cliente paga completo aunque la propuesta sea de antes
-        anticipo_pct: !cobraSiempreHetna() && p.anticipo_pct && p.anticipo_pct < 100 ? Number(p.anticipo_pct) : null,
+        // Si HETNA cobra siempre, el cliente paga completo aunque la propuesta sea de antes.
+        // Un trabajo ya elegido con cobro directo sigue con su anticipo.
+        anticipo_pct: (s.cobro === "taller" || !cobraSiempreHetna()) && p.anticipo_pct && p.anticipo_pct < 100 ? Number(p.anticipo_pct) : null,
         // Licitaciones 3.0 (Fase 2): propuesta formal
         moneda: p.moneda || "MXN",
         materiales: p.materiales || "",
