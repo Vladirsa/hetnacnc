@@ -4,7 +4,7 @@ import os from "os"
 import path from "path"
 
 import {
-  LARGOS, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, redesCorto, resultadoLargo, resumenCortos, siguienteLargo, sumarRedesCorto, textoConLargo, textosCorto, urlYoutube,
+  COLA, LARGOS, MAX_COLA, TRABAJO, atenderCola, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, hacerLugar, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, recuperarColgadas, redesCorto, rehacerCorto, resultadoLargo, resumenCortos, siguienteEnCola, siguienteLargo, sumarRedesCorto, textoConLargo, textosCorto, urlYoutube,
 } from "../fabrica/cortos-video"
 
 const YT = "dQw4w9WgXcQ"
@@ -317,5 +317,86 @@ describe("cortos a todas las redes", () => {
     post = { id: "spost_1", estado: "publicada", redes: ["youtube"], textos: {} }
     await expect(sumarRedesCorto(k, "fuente_1", "c1")).rejects.toThrow(/ya salió/)
     expect(post.redes).toEqual(["youtube"])
+  })
+})
+
+describe("cola de varios videos", () => {
+  const viejo = new Date(Date.now() - 20 * 60_000).toISOString()
+  const enCola = (id: string, x: any = {}) => fuente({ id, url: `https://hetnacnc.com/static/${id}.mp4`, estado: "en_cola", largo: null, ...x })
+  const k1 = (x: any = {}) => ({ id: "c1", ini: 0, fin: 30, estado: "listo", titulo: "A", descripcion: "", ...x })
+  // Hace lo que procesarFuente al terminar, sin FFmpeg
+  const arma = (knex: any, orden: string[], filas: any, alPaso?: (id: string) => any) => async (_s: any, id: string, _l: any, o: any = {}) => {
+    orden.push(o.solo ? `${id}/${o.solo}` : id)
+    await alPaso?.(id)
+    const f = filas.estudio_cortos.find((x: any) => x.id === id)
+    if (!f) return
+    f.estado = "listo"
+    for (const c of f.cortos) if (c.id === o.solo) c.rehacer = null
+  }
+  afterEach(() => { COLA.activa = false; TRABAJO.fuente = null })
+
+  it("van de uno en uno por orden de llegada, y los cortos por rehacer pasan antes", async () => {
+    // La lista guarda el más nuevo arriba
+    const { knex, scope, filas } = knexFalso([enCola("tres"), enCola("dos"), enCola("uno"), fuente({ id: "viejo", cortos: [k1({ rehacer: viejo })] })])
+    const orden: string[] = []
+    await atenderCola(scope, null, arma(knex, orden, filas))
+    expect(orden).toEqual(["viejo/c1", "uno", "dos", "tres"])
+    expect(COLA.activa).toBe(false)
+  })
+  it("lo que se agrega mientras trabaja también se atiende, y nunca hay dos a la vez", async () => {
+    const { knex, scope, filas } = knexFalso([enCola("uno")])
+    const orden: string[] = []
+    let dentro = 0, maximo = 0
+    const procesar: any = arma(knex, orden, filas, async (id) => {
+      maximo = Math.max(maximo, ++dentro)
+      if (id === "uno") { filas.estudio_cortos.unshift(enCola("dos")); await atenderCola(scope, null, procesar) }
+      dentro--
+    })
+    await atenderCola(scope, null, procesar)
+    expect(orden).toEqual(["uno", "dos"])
+    expect(maximo).toBe(1)
+  })
+  it("si algo no avanza no se queda dando vueltas; con otro armándose, espera", async () => {
+    const { scope } = knexFalso([enCola("uno")])
+    const nada = jest.fn(async () => {})
+    await atenderCola(scope, null, nada)
+    expect(nada).toHaveBeenCalledTimes(1)
+    expect(siguienteEnCola([enCola("b"), fuente({ id: "a", estado: "procesando" })])).toBeNull()
+    expect(siguienteEnCola([enCola("b"), fuente({ id: "a", estado: "procesando", updated_at: viejo })])).toEqual({ id: "b" })
+  })
+  it("tras un reinicio vuelve a la cola una sola vez, y nunca repite sola una transcripción", async () => {
+    const p = { estado: "procesando", updated_at: viejo, largo: null }
+    const { knex } = knexFalso([
+      fuente({ id: "medias", ...p, cortos: [k1(), k1({ id: "c2", estado: "procesando" })] }),
+      fuente({ id: "analisis", ...p }),
+      fuente({ id: "con_costo", ...p, transcribir: true }),
+      fuente({ id: "segunda", ...p, reintentos: 1, cortos: [k1({ estado: "procesando" })] }),
+      fuente({ id: "viva", ...p, updated_at: new Date().toISOString() }),
+    ])
+    await recuperarColgadas(knex)
+    const e = Object.fromEntries((await leer(knex)).map((f) => [f.id, f]))
+    expect(Object.fromEntries(Object.entries(e).map(([i, f]: any) => [i, f.estado]))).toEqual({ medias: "en_cola", analisis: "en_cola", con_costo: "error", segunda: "error", viva: "procesando" })
+    expect(e.medias.cortos.map((c: any) => c.estado)).toEqual(["listo", "procesando"])
+    expect(e.segunda.cortos[0].estado).toBe("error")
+  })
+  it("con la lista llena sale el más viejo ya terminado, nunca uno con trabajo pendiente", () => {
+    const lista = [enCola("nuevo"), fuente({ id: "hecho1", largo: null }), fuente({ id: "hecho2", largo: null }), fuente({ id: "por_programar", largo: null, cortos: [k1()] }), fuente({ id: "sube", largo: { estado: "subiendo" } })]
+    expect(hacerLugar(lista, 6)).toHaveLength(5)
+    expect(hacerLugar(lista, 5).map((f) => f.id)).toEqual(["nuevo", "hecho1", "por_programar", "sube"])
+    expect(() => hacerLugar([lista[0], lista[3], lista[4]], 3)).toThrow(/lista está llena/)
+  })
+  it("rehacer se forma aunque haya otro video armándose; uno programado ya no se rehace", async () => {
+    const { knex, scope } = knexFalso([fuente({ id: "otro", estado: "procesando" }), fuente({ id: "f", cortos: [k1(), k1({ id: "c2", estado: "programado" })] })])
+    COLA.activa = true
+    await rehacerCorto(scope, "f", "c1")
+    expect((await leer(knex))[1].cortos[0].rehacer).toBeTruthy()
+    await expect(rehacerCorto(scope, "f", "c2")).rejects.toThrow(/ya no se puede/)
+    await expect(rehacerCorto(scope, "f", "nada")).rejects.toThrow(/No encontré/)
+  })
+  it("el panel ve el turno de cada uno y cuántos caben", async () => {
+    const { knex } = knexFalso([enCola("dos"), enCola("uno"), fuente({ id: "a", estado: "procesando", largo: null })])
+    const r: any = await resumenCortos(knex)
+    expect(r.fuentes.map((f: any) => f.turno)).toEqual([2, 1, null])
+    expect(r).toMatchObject({ ocupado: true, cola_libre: MAX_COLA - 2 })
   })
 })

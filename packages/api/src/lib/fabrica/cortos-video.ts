@@ -1,5 +1,6 @@
 // @ts-nocheck
-// «Cortos desde un video» del Estudio: el dueño sube UN video largo suyo (y, si
+// «Cortos desde un video» del Estudio: el dueño sube uno o varios videos largos
+// suyos, que hacen cola y se arman de uno en uno; en cada uno puede sumar (si
 // quiere, fotos) y de ahí salen varios cortos verticales para YouTube, armados
 // con FFmpeg en el servidor (sin fal ni IA de imagen):
 //   - encuadre vertical (si el video es horizontal, va sobre su propio fondo borroso)
@@ -617,11 +618,15 @@ export function conVideoCompleto(texto: string, url?: string | null) {
 // Estado (config del Social Hub, sin tablas nuevas)
 // ---------------------------------------------------------------------
 
-export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null }
-export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean }
+export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null; rehacer?: string | null }
+export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "en_cola" | "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean; reintentos?: number }
 
 const CLAVE = "estudio_cortos"
-const MAX_FUENTES = 8
+const MAX_FUENTES = 20
+/** Videos esperando turno, como máximo. */
+export const MAX_COLA = 10
+/** Sin avances en este tiempo, un armado se da por interrumpido. */
+const COLGADO_MS = 15 * 60_000
 export async function leerFuentes(knex: any): Promise<Fuente[]> {
   const r = await knex(T_CONFIG_S).where({ clave: CLAVE }).first().catch(() => null)
   return Array.isArray(r?.valor) ? r.valor : []
@@ -653,6 +658,75 @@ async function cambiar(knex: any, id: string, fn: (f: Fuente) => void, o: { toca
 /** Un solo video largo a la vez en este proceso. */
 export const TRABAJO = { fuente: null as string | null }
 
+/** Lo que sigue: primero los cortos por rehacer (tardan poco) y luego los videos, por orden de llegada. */
+export function siguienteEnCola(fuentes: Fuente[], ahora = Date.now()): { id: string; solo?: string } | null {
+  if (fuentes.some((f) => f.estado === "procesando" && ahora - Date.parse(f.updated_at) < COLGADO_MS)) return null
+  const rehacer = fuentes.flatMap((f) => f.cortos.filter((c) => c.rehacer).map((c) => ({ id: f.id, solo: c.id, en: String(c.rehacer) }))).sort((a, b) => a.en.localeCompare(b.en))[0]
+  if (rehacer) return { id: rehacer.id, solo: rehacer.solo }
+  const f = enEspera(fuentes)[0]
+  return f ? { id: f.id } : null
+}
+/** Videos en cola, el que lleva más tiempo primero (la lista guarda el más nuevo arriba). */
+const enEspera = (fuentes: Fuente[]) => fuentes.filter((f) => f.estado === "en_cola").reverse()
+
+/**
+ * Al agregar un video con la lista llena sale el más viejo ya terminado. Nunca sale
+ * uno en cola, en proceso, subiéndose a YouTube o con cortos listos sin programar.
+ */
+export function hacerLugar(todas: Fuente[], max = MAX_FUENTES): Fuente[] {
+  if (todas.length < max) return todas
+  const libre = [...todas].reverse().find((f) => ["listo", "error"].includes(f.estado) && f.largo?.estado !== "subiendo" && !f.cortos.some((c) => c.estado === "listo" || c.rehacer))
+  if (!libre) throw new Error("La lista está llena: programa o descarta los cortos listos, o quita un video que ya no uses.")
+  return todas.filter((f) => f !== libre)
+}
+
+/**
+ * Armados que se quedaron a medias (reinicio del servidor): vuelven a la cola una
+ * vez y siguen con lo que faltaba. Si hubiera que transcribir otra vez (tiene
+ * costo) no se repite solo: queda con error y el dueño decide.
+ */
+export async function recuperarColgadas(knex: any) {
+  const colgada = (f: Fuente) => f.estado === "procesando" && TRABAJO.fuente !== f.id && Date.now() - Date.parse(f.updated_at) > COLGADO_MS
+  const lista = (await leerFuentes(knex)).filter(colgada)
+  for (const f of lista) await cambiar(knex, f.id, (x) => {
+    if (!colgada(x)) return
+    const faltan = x.cortos.some((c) => c.estado === "procesando")
+    if (!x.reintentos && (faltan || (!x.cortos.length && !x.transcribir))) return void Object.assign(x, { estado: "en_cola", paso: "En cola", reintentos: 1 })
+    x.estado = x.cortos.some((c) => c.estado === "listo") ? "listo" : "error"
+    x.error = "Se interrumpió (se reinició el servidor). Vuelve a subirlo o rehaz los cortos con error."
+    x.paso = "Interrumpido"
+    for (const c of x.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "Se interrumpió." })
+  })
+  return lista.length
+}
+
+export const COLA = { activa: false, otra: false }
+/** Arma lo que haya en la cola, de uno en uno, hasta vaciarla. Si ya hay alguien atendiéndola, sólo le avisa. */
+export async function atenderCola(scope: any, logger?: any, procesar: (scope: any, id: string, logger?: any, o?: { solo?: string }) => Promise<any> = procesarFuente) {
+  if (COLA.activa) { COLA.otra = true; return }
+  COLA.activa = true
+  try {
+    const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+    let previo = ""
+    for (;;) {
+      COLA.otra = false
+      await recuperarColgadas(knex)
+      const s = siguienteEnCola(await leerFuentes(knex))
+      if (!s) {
+        if (COLA.otra) continue
+        return
+      }
+      // Si lo mismo sigue pendiente después de atenderlo, no se queda dando vueltas
+      const clave = `${s.id}|${s.solo || ""}`
+      if (clave === previo) return void logger?.warn?.(`[cortos] la cola no avanza con ${clave}`)
+      previo = clave
+      await procesar(scope, s.id, logger, { solo: s.solo })
+    }
+  } finally {
+    COLA.activa = false
+  }
+}
+
 /** Ruta local del archivo si está en el almacenamiento del servidor; si no, null. */
 export function rutaLocal(url: string) {
   const base = (process.env.FILE_BACKEND_URL || "http://localhost:9000/static").replace(/\/$/, "")
@@ -675,7 +749,7 @@ async function bajarADisco(url: string, archivo: string, topeMb = 2048) {
   await new Promise((ok) => w.end(ok))
 }
 
-/** Registra el video y arranca el trabajo en segundo plano. */
+/** Registra el video y lo forma en la cola; el trabajo corre en segundo plano. */
 export async function nuevaFuente(scope: any, d: { url: string; nombre?: string; fotos?: string[]; permiso?: boolean; transcribir?: boolean; cortos?: boolean; largo?: { titulo?: string; descripcion?: string; etiquetas?: string; visibilidad?: string } | null }, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   if (d.permiso !== true) throw new Error(MSG_PERMISO)
@@ -689,21 +763,20 @@ export async function nuevaFuente(scope: any, d: { url: string; nombre?: string;
   // Sólo archivos del propio sitio (o de su almacenamiento): no se bajan videos de otras páginas
   const base = (process.env.FILE_BACKEND_URL || "http://localhost:9000/static").replace(/\/$/, "")
   if (!url.startsWith(base + "/")) throw new Error("Ese video no está en el almacenamiento del sitio. Súbelo desde aquí.")
-  if (sacar && (TRABAJO.fuente || (await leerFuentes(knex)).some((f) => f.estado === "procesando" && Date.now() - Date.parse(f.updated_at) < 15 * 60_000))) throw new Error("Ya se está procesando un video. Espera a que termine.")
   if (largo && !rutaLocal(url)) throw new Error("No encontré ese video en el almacenamiento del sitio. Súbelo desde aquí.")
   const fotos = (Array.isArray(d.fotos) ? d.fotos : []).map((x) => String(x || "").trim()).filter((x) => x.startsWith(base + "/")).slice(0, 12)
   const ahora = new Date().toISOString()
-  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "procesando" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar }
+  const f: Fuente = { id: nuevoId("fuente"), url, nombre: String(d.nombre || "").slice(0, 120), fotos, transcribir: d.transcribir === true, estado: sacar ? "en_cola" : "listo", avance: sacar ? 0 : 1, paso: sacar ? "En cola" : "Sin cortos", cortos: [], created_at: ahora, updated_at: ahora, largo, sin_cortos: !sacar }
   await enFila(async () => {
     const todas = await leerFuentes(knex)
     // El mismo archivo no se registra dos veces si ya tiene (o va a tener) su video en YouTube: sería subirlo doble
     if (largo && todas.some((x) => x.url === url && x.largo && x.largo.estado !== "error")) throw new Error("Ese video ya está en la lista con su publicación en YouTube.")
-    // La lista guarda 8: no se saca de ella un video que se está subiendo a YouTube
-    if (todas.length >= MAX_FUENTES && todas.slice(MAX_FUENTES - 1).some((x) => x.largo?.estado === "subiendo")) throw new Error("La lista está llena y el video más viejo se está subiendo a YouTube. Espera a que termine o quita uno.")
-    await guardarFuentes(knex, [f, ...todas])
+    if (sacar && todas.some((x) => x.url === url && ["en_cola", "procesando"].includes(x.estado))) throw new Error("Ese video ya está en la cola.")
+    if (sacar && enEspera(todas).length >= MAX_COLA) throw new Error(`Ya hay ${MAX_COLA} videos en cola: espera a que avance.`)
+    await guardarFuentes(knex, [f, ...hacerLugar(todas)])
   })
   // Las dos cosas corren aparte: si una falla, la otra sigue
-  if (sacar) procesarFuente(scope, f.id, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+  if (sacar) atenderCola(scope, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
   // El dueño ya confirmó título y visibilidad en el panel al apretar el botón
   if (largo) await publicarLargo(scope, f.id, logger).catch((e) => cambiar(knex, f.id, (x) => { if (x.largo) x.largo.error = (e as Error).message.slice(0, 300) }, { tocar: false }))
   return f
@@ -810,7 +883,8 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
  * El trabajo completo de un video largo. `solo` = rehacer un corto (con el
- * título que escribió el dueño) sin volver a analizar.
+ * título que escribió el dueño) sin volver a analizar. Si el video ya tiene
+ * cortos por armar (se interrumpió), sigue con ésos. Lo llama atenderCola.
  */
 export async function procesarFuente(scope: any, id: string, logger?: any, o: { solo?: string } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -822,7 +896,7 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
     let fuente = (await leerFuentes(knex)).find((f) => f.id === id)
     if (!fuente) throw new Error("No encontré ese video.")
     if (!ffmpegDisponible()) throw new Error("Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.")
-    await paso("Leyendo el video", 0.02)
+    await cambiar(knex, id, (f) => { f.estado = "procesando"; f.error = null; f.paso = "Leyendo el video"; f.avance = 0.02 })
     let origen = rutaLocal(fuente.url)
     if (!origen) { origen = path.join(dir, "origen.mp4"); await bajarADisco(fuente.url, origen) }
     const dv = await datosVideo(origen)
@@ -831,7 +905,8 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
     if (dv.duracion > maxMinutos() * 60) throw new Error(`El video dura ${Math.round(dv.duracion / 60)} min: el máximo es ${maxMinutos()} min.`)
     if (dv.duracion < MIN_SEG) throw new Error(`El video dura ${Math.round(dv.duracion)} s: necesita al menos ${MIN_SEG} s.`)
 
-    if (!o.solo) {
+    const seguir = !o.solo && fuente.cortos.some((c) => c.estado === "procesando")
+    if (!o.solo && !seguir) {
       // 1. Análisis: silencios y cambios de escena
       await paso("Buscando pausas y cambios de escena", 0.08)
       const salida = await analizar(origen, true)
@@ -877,8 +952,9 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
         } catch {}
       }
       fuente = (await cambiar(knex, id, (f) => { f.duracion = r2(dv.duracion); f.escenas = escenas.slice(0, 400); f.cuadros = cuadros; f.cortos = cortos; f.nota = nota; f.avance = 0.35 }))!
-    } else {
-      await cambiar(knex, id, (f) => { const c = f.cortos.find((x) => x.id === o.solo); if (c) { c.estado = "procesando"; c.error = null } ; f.estado = "procesando" })
+    } else if (o.solo) {
+      // Mientras esperaba pudo programarse o descartarse: entonces ya no se toca
+      await cambiar(knex, id, (f) => { const c = f.cortos.find((x) => x.id === o.solo); if (c) { c.rehacer = null; if (siguienteEstado(c.estado, "rehacer")) { c.estado = "procesando"; c.error = null } } })
       fuente = (await leerFuentes(knex)).find((f) => f.id === id)!
     }
 
@@ -942,12 +1018,13 @@ export async function procesarFuente(scope: any, id: string, logger?: any, o: { 
       f.estado = buenos ? "listo" : "error"
       f.error = buenos ? null : "Ningún corto pasó la revisión. Revisa el motivo de cada uno."
       f.avance = 1
+      f.reintentos = 0
       f.paso = buenos ? "Listo" : "Con error"
     })
     logger?.info?.(`[cortos] ${id}: ${fin?.cortos.filter((c) => c.estado === "listo").length || 0} cortos listos`)
     return fin
   } catch (e) {
-    await cambiar(knex, id, (f) => { f.estado = "error"; f.error = (e as Error).message.slice(0, 400); f.paso = "Con error"; for (const c of f.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "No se llegó a armar." }) })
+    await cambiar(knex, id, (f) => { f.estado = "error"; f.error = (e as Error).message.slice(0, 400); f.paso = "Con error"; for (const c of f.cortos) if (c.id === o.solo) c.rehacer = null; for (const c of f.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "No se llegó a armar." }) })
     logger?.warn?.(`[cortos] ${id}: ${(e as Error).message}`)
     return null
   } finally {
@@ -1125,14 +1202,17 @@ export async function tiktokCorto(scope: any, fuente: string, corto: string, o: 
   }
 }
 
-/** Vuelve a armar un corto (p. ej. ya con el título que escribió el dueño). En segundo plano. */
+/** Vuelve a armar un corto (p. ej. ya con el título que escribió el dueño). Pasa antes que los videos en cola. */
 export async function rehacerCorto(scope: any, fuente: string, corto: string, logger?: any) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
-  const c = (await leerFuentes(knex)).find((f) => f.id === fuente)?.cortos.find((x) => x.id === corto)
-  if (!c) throw new Error("No encontré ese corto.")
-  if (!siguienteEstado(c.estado, "rehacer")) throw new Error("Ese corto ya no se puede rehacer.")
-  if (TRABAJO.fuente) throw new Error("Ya se está procesando un video. Espera a que termine.")
-  procesarFuente(scope, fuente, logger, { solo: corto }).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
+  const f = await cambiar(knex, fuente, (x) => {
+    const c = x.cortos.find((y) => y.id === corto)
+    if (!c) throw new Error("No encontré ese corto.")
+    if (!siguienteEstado(c.estado, "rehacer")) throw new Error("Ese corto ya no se puede rehacer.")
+    c.rehacer ||= new Date().toISOString()
+  }, { tocar: false })
+  if (!f) throw new Error("No encontré ese corto.")
+  atenderCola(scope, logger).catch((e) => logger?.warn?.(`[cortos] ${(e as Error).message}`))
 }
 
 export async function quitarFuente(knex: any, id: string) {
@@ -1149,20 +1229,17 @@ export async function quitarFuente(knex: any, id: string) {
   if (archivo && require("./subida-grande").esSubidaGrande(archivo)) fs.rmSync(archivo, { force: true })
 }
 
-/** Lo que ve el panel. Un trabajo que se quedó a medias (reinicio del servidor) se marca con error. */
+/** Lo que ve el panel. Lo que se quedó a medias vuelve a la cola o se marca con error. */
 export async function resumenCortos(knex: any) {
+  await recuperarColgadas(knex)
   let fuentes = await leerFuentes(knex)
-  const colgadas = fuentes.filter((f) => f.estado === "procesando" && TRABAJO.fuente !== f.id && Date.now() - Date.parse(f.updated_at) > 15 * 60_000)
-  if (colgadas.length) {
-    for (const f of colgadas) await cambiar(knex, f.id, (x) => { x.estado = x.cortos.some((c) => c.estado === "listo") ? "listo" : "error"; x.error = "Se interrumpió (se reinició el servidor). Vuelve a subirlo o rehaz los cortos con error."; x.paso = "Interrumpido"; for (const c of x.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "Se interrumpió." }) })
-    fuentes = await leerFuentes(knex)
-  }
   // Una subida a YouTube de la que n8n nunca avisó: no se sabe si llegó
   const sueltas = fuentes.filter((f) => f.largo?.estado === "subiendo" && !LARGOS.has(f.id) && Date.now() - Date.parse(f.largo.desde || f.created_at) > topeLargoMin() * 60_000)
   if (sueltas.length) {
     for (const f of sueltas) await cambiar(knex, f.id, (x) => { if (x.largo?.estado === "subiendo" && !LARGOS.has(x.id)) Object.assign(x.largo, resultadoLargo({ ok: false, sin_respuesta: true, error: `n8n no avisó en ${topeLargoMin()} minutos` })) }, { tocar: false })
     fuentes = await leerFuentes(knex)
   }
+  const espera = enEspera(fuentes)
   // Lo que ha traído cada corto ya programado (misma medición que los videos del Estudio)
   const A = require("./estudio-aprendizaje")
   const programados = fuentes.flatMap((f) => f.cortos).filter((c) => c.post_id).map((c) => ({ id: c.id, post_id: c.post_id }))
@@ -1185,11 +1262,13 @@ export async function resumenCortos(knex: any) {
     max_cortos: maxCortos(),
     max_minutos: maxMinutos(),
     subida_max_bytes: require("./subida-grande").maxBytes(),
-    ocupado: !!TRABAJO.fuente || fuentes.some((f) => f.estado === "procesando"),
+    ocupado: !!TRABAJO.fuente || fuentes.some((f) => ["en_cola", "procesando"].includes(f.estado) || f.cortos.some((c) => c.rehacer)),
+    cola_libre: Math.max(0, MAX_COLA - espera.length),
     subiendo_largo: fuentes.some((f) => f.largo?.estado === "subiendo"),
     youtube: !!(process.env.N8N_SOCIAL_URL || process.env.N8N_REDES_URL),
     fuentes: fuentes.map((f) => ({
       id: f.id, nombre: f.nombre || "video", url: f.url, estado: f.estado, avance: f.avance, paso: f.paso || null, error: f.error || null, nota: f.nota || null, duracion: f.duracion || null, fotos: (f.fotos || []).length, created_at: f.created_at, sin_cortos: !!f.sin_cortos,
+      turno: f.estado === "en_cola" ? espera.indexOf(f) + 1 : null,
       largo: f.largo ? { estado: f.largo.estado, titulo: f.largo.titulo, visibilidad: f.largo.visibilidad, url: f.largo.url || null, error: f.largo.error || null, dudoso: !!f.largo.dudoso } : null,
       cortos: f.cortos.filter((c) => c.estado !== "descartado").map((c) => ({
         id: c.id, estado: c.estado, desde: c.ini, hasta: c.fin, segundos: c.segundos || null, titulo: c.titulo, descripcion: c.descripcion, gancho: c.gancho, falta_texto: !!c.falta_texto, subtitulos: (c.subs || []).length > 0, apoyos: c.apoyos ?? null,
@@ -1197,6 +1276,7 @@ export async function resumenCortos(knex: any) {
         liga: c.video_url ? A.ligaVideo(c.id, "youtube") : null,
         medicion: medidos.find((m: any) => m.id === c.id) || null,
         salida: salida(c.post_id),
+        por_rehacer: !!c.rehacer,
         tiktok: enTikTok.find((p) => p.id === c.tiktok_id) || null,
       })),
     })),

@@ -1,6 +1,6 @@
 // Social Hub: Plan, Estrategia, Radar, Fábrica de contenido, Estudio diario,
 // fechas especiales y campañas. Separado de routes/social/page.tsx (24 nov 2026).
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import { C, api, boton, caja, campo, copiar, fecha, cabeceras, MSG_SESION, subirImagen } from "./comun"
 
@@ -584,7 +584,7 @@ export function textoTikTok(titulo: string, descripcion: string) {
 }
 const ESTADO_TIKTOK: Record<string, [string, string]> = { lista: ["sin enviar", C.tenue], enviando: ["enviando…", "#8A5A00"], procesando: ["TikTok lo está recibiendo…", "#8A5A00"], bandeja: ["en tu bandeja de TikTok: ábrelo ahí y publícalo", C.verde], publicada: ["publicado", C.verde], error: ["no se pudo enviar", C.rojo], dudoso: ["no sabemos si llegó: revisa tu bandeja de TikTok", "#8A5A00"] }
 const REDES_CORTO: [string, string][] = [["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"]]
-const ESTADO_CORTO: Record<string, [string, string]> = { procesando: ["Procesando", "#8A5A00"], listo: ["Listo", C.verde], error: ["Error", C.rojo], programado: ["Programado", C.verde] }
+const ESTADO_CORTO: Record<string, [string, string]> = { en_cola: ["En cola", "#8A5A00"], procesando: ["Procesando", "#8A5A00"], listo: ["Listo", C.verde], error: ["Error", C.rojo], programado: ["Programado", C.verde] }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
 const ESTADO_LARGO: Record<string, [string, string]> = { pendiente: ["Sin subir a YouTube", "#8A5A00"], subiendo: ["Subiendo a YouTube…", "#8A5A00"], publicado: ["En YouTube", C.verde], error: ["YouTube: error", C.rojo] }
@@ -647,7 +647,9 @@ function CortosVideo({ inicial }: { inicial: any }) {
   const [c, setC] = useState<any>(inicial || null)
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [video, setVideo] = useState<{ url: string; nombre: string } | null>(null)
+  // Videos ya subidos, listos para entrar a la cola; `porSubir`: los que esperan a que acabe la subida en curso
+  const [videos, setVideos] = useState<{ url: string; nombre: string }[]>([])
+  const porSubir = useRef<File[]>([])
   const [liga, setLiga] = useState("")
   const [fotos, setFotos] = useState<string[]>([])
   const [permiso, setPermiso] = useState(false)
@@ -696,28 +698,43 @@ function CortosVideo({ inicial }: { inicial: any }) {
     try {
       const url = await subirPorPartes(a, { id, alEmpezar: (nuevo) => setSubida((x) => (x ? { ...x, id: nuevo } : x)), avance: (hecho) => setSubida((x) => (x ? { ...x, hecho, error: undefined } : x)) })
       setSubida(null)
-      setVideo({ url, nombre: a.name })
+      setVideos((x) => [...x, { url, nombre: a.name }])
       if (!yt.titulo) setYt((x) => ({ ...x, titulo: a.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 100) }))
       setNota({ ok: true, t: "✓ Video subido. Revisa el título y aprieta el botón." })
     } catch (e) {
       // Si la subida a medias ya no existe en el servidor, se empieza de cero en el siguiente intento
       setSubida((x) => (x ? { ...x, id: (e as any).perdida ? undefined : x.id, error: (e as Error).message } : x))
       setNota({ ok: false, t: `✗ ${(e as Error).message} Aprieta «Continuar subida» para seguir donde se quedó.` })
+      return false
     } finally { setOcupado(false) }
+    return true
   }
   const cancelarSubida = () => {
     const id = subida?.id
+    porSubir.current = []
     setSubida(null)
     setNota(null)
     if (id) void fetch("/admin/hetna-fabrica/subida", { method: "POST", credentials: "include", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify({ accion: "cancelar", id }) }).catch(() => {})
   }
   const subirVideo = async (a: File) => {
-    if (!TIPOS_VIDEO.test(a.name)) return setNota({ ok: false, t: "✗ Sólo se aceptan videos MP4, MOV, M4V o WebM." })
-    if (a.size > maxBytes) return setNota({ ok: false, t: `✗ El video pesa ${pesoMb(a.size)} y el máximo es ${pesoMb(maxBytes)}. Expórtalo más ligero (1080p alcanza).` })
     if (a.size > 95 * 1024 * 1024) return subirGrande(a)
     setOcupado(true)
-    setNota({ ok: true, t: "Subiendo el video… no cierres esta página." })
-    try { setVideo({ url: await subirImagen(a), nombre: a.name }); setNota({ ok: true, t: "✓ Video subido. Agrega fotos si quieres y aprieta «Hacer cortos»." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
+    setNota({ ok: true, t: `Subiendo ${a.name}… no cierres esta página.` })
+    try { const url = await subirImagen(a); setVideos((x) => [...x, { url, nombre: a.name }]); setNota({ ok: true, t: "✓ Video subido. Agrega fotos si quieres y aprieta el botón." }); return true } catch (e) { setNota({ ok: false, t: `✗ ${a.name}: ${(e as Error).message}` }); return false } finally { setOcupado(false) }
+  }
+  // Uno tras otro: si uno se corta, los demás esperan a que se continúe
+  const seguirSubiendo = async () => {
+    while (porSubir.current.length) if (!(await subirVideo(porSubir.current.shift()!))) return
+  }
+  const libres = Math.max(0, (c.cola_libre ?? 10) - videos.length)
+  const elegirVideos = async (lista: File[]) => {
+    const malo = lista.find((a) => !TIPOS_VIDEO.test(a.name))
+    if (malo) return setNota({ ok: false, t: `✗ ${malo.name}: sólo se aceptan videos MP4, MOV, M4V o WebM.` })
+    const a = lista.find((x) => x.size > maxBytes)
+    if (a) return setNota({ ok: false, t: `✗ ${a.name} pesa ${pesoMb(a.size)} y el máximo es ${pesoMb(maxBytes)}. Expórtalo más ligero (1080p alcanza).` })
+    if (lista.length > libres) return setNota({ ok: false, t: `✗ Elegiste ${lista.length} videos y en la cola caben ${libres} más.` })
+    porSubir.current = lista
+    await seguirSubiendo()
   }
   const subirFotos = async (lista: File[]) => {
     setOcupado(true)
@@ -727,15 +744,26 @@ function CortosVideo({ inicial }: { inicial: any }) {
       setFotos([...fotos, ...nuevas])
     } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
   }
-  const origen = video?.url || liga.trim()
-  const conLargo = pubLargo && !!c.youtube
+  const lote = videos.length ? videos : liga.trim() ? [{ url: liga.trim(), nombre: liga.trim().split("/").pop() || "video" }] : []
+  // Con varios a la vez sólo se sacan cortos: el video completo necesita su propio título
+  const varios = lote.length > 1
+  const conLargo = pubLargo && !!c.youtube && !varios
+  const conCortos = sacar || varios
   const empezar = async () => {
     // Nada sale a YouTube sin que el dueño lo confirme con título y visibilidad a la vista
-    if (conLargo && !confirm(`Se va a subir el video completo a YouTube:\n\nTítulo: ${yt.titulo.trim()}\nVisibilidad: ${VISIBILIDAD[yt.visibilidad]}\n\n${sacar ? "Además se arman los cortos (esos no se publican solos)." : "No se sacan cortos."}\n\n¿Continuar?`)) return
-    const x = await hacer({ accion: "corto_nuevo", url: origen, nombre: video?.nombre || liga.trim().split("/").pop(), fotos, permiso, transcribir, cortos: sacar, largo: conLargo ? yt : null }, () => `✓ ${conLargo ? "Subiendo el video completo a YouTube (tarda varios minutos). " : ""}${sacar ? "Procesando el video: busca los mejores momentos y arma los cortos uno por uno. " : ""}Puedes cerrar esta página; el avance aparece aquí.`)
-    if (x) { setVideo(null); setLiga(""); setFotos([]); setPermiso(false); setYt({ titulo: "", descripcion: "", etiquetas: "", visibilidad: "unlisted" }) }
+    if (conLargo && !confirm(`Se va a subir el video completo a YouTube:\n\nTítulo: ${yt.titulo.trim()}\nVisibilidad: ${VISIBILIDAD[yt.visibilidad]}\n\n${conCortos ? "Además se arman los cortos (esos no se publican solos)." : "No se sacan cortos."}\n\n¿Continuar?`)) return
+    if (varios && transcribir && !confirm(`Se van a transcribir ${lote.length} videos en RunPod (tiene costo por cada uno).\n\n¿Continuar?`)) return
+    const van = lote.length
+    for (const v of lote) {
+      const x = await hacer({ accion: "corto_nuevo", url: v.url, nombre: v.nombre, fotos, permiso, transcribir, cortos: conCortos, largo: conLargo ? yt : null })
+      // Si uno falla se queda en la lista, junto con los que faltaban
+      if (!x) return
+      setVideos((y) => y.filter((z) => z.url !== v.url))
+    }
+    setLiga(""); setFotos([]); setPermiso(false); setYt({ titulo: "", descripcion: "", etiquetas: "", visibilidad: "unlisted" })
+    setNota({ ok: true, t: `✓ ${conLargo ? "Subiendo el video completo a YouTube (tarda varios minutos). " : ""}${varios ? `${van} videos en la cola: se arman de uno en uno, en orden. ` : conCortos ? "Video en la cola: busca los mejores momentos y arma los cortos uno por uno. " : ""}Puedes cerrar esta página o agregar más videos.` })
   }
-  const falta = !origen ? "Sube el video primero" : !permiso ? "Marca que el video es tuyo o tienes permiso" : !conLargo && !sacar ? "Marca al menos una: publicar el video completo o sacar cortos" : conLargo && !yt.titulo.trim() ? "Escribe el título para YouTube" : sacar && !c.listo ? "Falta FFmpeg en el servidor" : sacar && trabajando ? "Ya se está procesando un video" : ""
+  const falta = !lote.length ? "Sube el video primero" : subida ? "Espera a que termine la subida" : !permiso ? "Marca que el video es tuyo o tienes permiso" : !conLargo && !conCortos ? "Marca al menos una: publicar el video completo o sacar cortos" : conLargo && !yt.titulo.trim() ? "Escribe el título para YouTube" : conCortos && !c.listo ? "Falta FFmpeg en el servidor" : conCortos && lote.length > (c.cola_libre ?? 10) ? "La cola está llena: espera a que avance" : ""
   const txt = (k: any) => textos[k.id] || { titulo: k.titulo || "", descripcion: k.descripcion || "" }
   const cambiado = (k: any) => !!textos[k.id] && (textos[k.id].titulo !== (k.titulo || "") || textos[k.id].descripcion !== (k.descripcion || ""))
   const guardar = async (f: any, k: any) => !cambiado(k) || !!(await hacer({ accion: "corto_texto", fuente: f.id, corto: k.id, ...txt(k) }))
@@ -744,26 +772,36 @@ function CortosVideo({ inicial }: { inicial: any }) {
     <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginTop: 8 }}>
       <b>✂️ Cortos desde un video</b>
       <p style={{ margin: "2px 0 6px", color: C.tenue }}>
-        Sube <b>un video largo tuyo</b> una sola vez (hasta {c.max_minutos} min y {pesoMb(maxBytes)}): si quieres, se publica <b>completo en YouTube</b>, y además salen hasta {c.max_cortos} cortos verticales de 20 a 55 s para YouTube: encuadre vertical, acercamientos en los cortes, cuadros del mismo video y tus fotos como tomas de apoyo, gancho, barra de avance y cierre con el logo. Se arman en el servidor, sin gasto en IA de video ni de imagen. Nada se publica solo: el video completo sale cuando aprietas el botón y lo confirmas; los cortos los revisas y programas tú (cuando el completo ya está en YouTube, cada corto lo enlaza en su descripción).
+        Sube <b>uno o varios videos largos tuyos</b> (cada uno hasta {c.max_minutos} min y {pesoMb(maxBytes)}): si quieres, se publica <b>completo en YouTube</b>, y además salen hasta {c.max_cortos} cortos verticales de 20 a 55 s para YouTube: encuadre vertical, acercamientos en los cortes, cuadros del mismo video y tus fotos como tomas de apoyo, gancho, barra de avance y cierre con el logo. Se arman en el servidor, sin gasto en IA de video ni de imagen. Nada se publica solo: el video completo sale cuando aprietas el botón y lo confirmas; los cortos los revisas y programas tú (cuando el completo ya está en YouTube, cada corto lo enlaza en su descripción).
       </p>
       {!c.listo && <div style={{ color: C.rojo, fontWeight: 600 }}>Falta FFmpeg en el servidor: sin él no se pueden armar los cortos.</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <label style={{ ...boton("normal"), display: "inline-block", cursor: ocupado ? "wait" : "pointer" }}>
-          {video ? `🎞️ ${video.nombre.slice(0, 30)}` : `⬆️ Subir video (MP4, MOV, M4V o WebM, hasta ${pesoMb(maxBytes)})`}
-          <input type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/webm,.mp4,.mov,.m4v,.webm" style={{ display: "none" }} disabled={ocupado || !!subida} onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void subirVideo(a) }} />
+          ⬆️ {videos.length ? "Agregar más videos" : `Subir videos (MP4, MOV, M4V o WebM, hasta ${pesoMb(maxBytes)} cada uno)`}
+          <input type="file" accept="video/mp4,video/quicktime,video/x-m4v,video/webm,.mp4,.mov,.m4v,.webm" multiple style={{ display: "none" }} disabled={ocupado || !!subida} onChange={(e) => { const l = Array.from(e.target.files || []); e.target.value = ""; if (l.length) void elegirVideos(l) }} />
         </label>
-        {!video && <input value={liga} onChange={(e) => setLiga(e.target.value)} placeholder="…o la liga de un video que ya está en el almacenamiento del sitio" style={{ ...chico, flex: 1, minWidth: 240, width: "auto" }} />}
+        {!videos.length && <input value={liga} onChange={(e) => setLiga(e.target.value)} placeholder="…o la liga de un video que ya está en el almacenamiento del sitio" style={{ ...chico, flex: 1, minWidth: 240, width: "auto" }} />}
         <label style={{ ...boton("normal"), display: "inline-block", cursor: ocupado ? "wait" : "pointer" }}>
           🖼️ Agregar fotos ({fotos.length})
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple style={{ display: "none" }} disabled={ocupado || fotos.length >= 12} onChange={(e) => { const l = Array.from(e.target.files || []); e.target.value = ""; if (l.length) void subirFotos(l) }} />
         </label>
         {fotos.length > 0 && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => setFotos([])}>Quitar fotos</button>}
       </div>
+      {videos.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+          {videos.map((v, i) => (
+            <span key={v.url} style={{ border: `1px solid ${C.borde}`, borderRadius: 6, padding: "2px 8px" }}>
+              {i + 1}. 🎞️ {v.nombre.slice(0, 40)} <button type="button" title="Quitar de esta tanda" disabled={ocupado} style={{ border: 0, background: "none", cursor: "pointer", color: C.rojo }} onClick={() => setVideos(videos.filter((x) => x.url !== v.url))}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+      {varios && <div style={{ color: C.tenue, marginTop: 4 }}>Con varios videos a la vez sólo se sacan cortos. Para publicar también el video completo en YouTube, agrégalos de uno en uno: cada uno lleva su título.</div>}
       {subida && (
         <div style={{ marginTop: 6 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <span>⬆️ {subida.archivo.name.slice(0, 40)} · {pesoMb(subida.hecho)} de {pesoMb(subida.archivo.size)} ({Math.floor((subida.hecho / subida.archivo.size) * 100)}%)</span>
-            {subida.error && <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void subirGrande(subida.archivo, subida.id)}>Continuar subida</button>}
+            <span>⬆️ {subida.archivo.name.slice(0, 40)} · {pesoMb(subida.hecho)} de {pesoMb(subida.archivo.size)} ({Math.floor((subida.hecho / subida.archivo.size) * 100)}%){porSubir.current.length ? ` · faltan ${porSubir.current.length} más` : ""}</span>
+            {subida.error && <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void subirGrande(subida.archivo, subida.id).then((ok) => { if (ok) void seguirSubiendo() })}>Continuar subida</button>}
             {(subida.error || !ocupado) && <button type="button" style={boton("normal")} onClick={cancelarSubida}>Cancelar</button>}
           </div>
           <div style={{ height: 6, background: C.borde, borderRadius: 3, marginTop: 4, overflow: "hidden" }}>
@@ -773,10 +811,10 @@ function CortosVideo({ inicial }: { inicial: any }) {
       )}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
         <label style={{ display: "flex", gap: 4, alignItems: "center", fontWeight: 600 }} title={c.youtube ? "Sube el video tal cual a tu canal, como video normal (no Short)" : "Falta conectar la publicación por n8n en el servidor (N8N_REDES_URL)"}>
-          <input type="checkbox" checked={conLargo} disabled={!c.youtube} onChange={(e) => setPubLargo(e.target.checked)} /> Publicar el video completo en YouTube{c.youtube ? "" : " (no configurado)"}
+          <input type="checkbox" checked={conLargo} disabled={!c.youtube || varios} onChange={(e) => setPubLargo(e.target.checked)} /> Publicar el video completo en YouTube{c.youtube ? "" : " (no configurado)"}
         </label>
         <label style={{ display: "flex", gap: 4, alignItems: "center", fontWeight: 600 }}>
-          <input type="checkbox" checked={sacar} onChange={(e) => setSacar(e.target.checked)} /> Sacar cortos
+          <input type="checkbox" checked={conCortos} disabled={varios} onChange={(e) => setSacar(e.target.checked)} /> Sacar cortos
         </label>
       </div>
       {conLargo && (
@@ -801,7 +839,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
         <label style={{ display: "flex", gap: 4, alignItems: "center", color: c.transcripcion ? C.texto : C.tenue }} title={c.transcripcion ? "Transcribe el video en RunPod (tiene costo por minuto de GPU) y la IA elige los momentos por lo que se dice. Sin esto, se corta por pausas y tú escribes los títulos." : "Para subtítulos y elegir por contenido falta configurar la transcripción en el servidor (RUNPOD_API_KEY y RUNPOD_FABRICA_ENDPOINT_ID). Sin eso se corta por pausas y tú escribes los títulos."}>
           <input type="checkbox" checked={transcribir && !!c.transcripcion} disabled={!c.transcripcion} onChange={(e) => { if (!e.target.checked || confirm("La transcripción usa RunPod (GPU de paga, se cobra por minuto de video) y una llamada a la IA. ¿Usarla en este video?")) setTranscribir(e.target.checked) }} /> Transcribir (subtítulos y títulos automáticos{c.transcripcion ? ", con costo" : ": no configurado"})
         </label>
-        <button type="button" style={boton("primario")} disabled={ocupado || !!falta} title={falta} onClick={() => void empezar()}>{conLargo && sacar ? "📺 Publicar en YouTube y sacar cortos" : conLargo ? "📺 Publicar en YouTube" : "✂️ Hacer cortos"}</button>
+        <button type="button" style={boton("primario")} disabled={ocupado || !!falta} title={falta} onClick={() => void empezar()}>{varios ? `✂️ Hacer cortos de ${lote.length} videos` : conLargo && conCortos ? "📺 Publicar en YouTube y sacar cortos" : conLargo ? "📺 Publicar en YouTube" : "✂️ Hacer cortos"}</button>
         <button type="button" style={boton("normal")} onClick={() => { pedir().then((x) => setC(x.cortos)).catch((e) => setNota({ ok: false, t: (e as Error).message })) }}>Actualizar</button>
       </div>
       {nota && <div style={{ color: nota.ok ? C.verde : C.rojo, marginTop: 6 }}>{nota.t}</div>}
@@ -821,7 +859,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <a href={f.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>🎞️ {f.nombre}</a>
             <span style={{ color: C.tenue }}>{f.duracion ? `${mmss(f.duracion)} min · ` : ""}{f.fotos} fotos · {fecha(f.created_at)}</span>
-            <span style={{ color: f.sin_cortos ? C.tenue : (ESTADO_CORTO[f.estado] || ESTADO_CORTO.error)[1], fontWeight: 600 }}>{f.sin_cortos ? "Sin cortos" : f.estado === "procesando" ? `${f.paso || "Procesando"}…` : `Cortos: ${(ESTADO_CORTO[f.estado] || ["Error"])[0]}`}</span>
+            <span style={{ color: f.sin_cortos ? C.tenue : (ESTADO_CORTO[f.estado] || ESTADO_CORTO.error)[1], fontWeight: 600 }}>{f.sin_cortos ? "Sin cortos" : f.estado === "en_cola" ? `En cola · turno ${f.turno}` : f.estado === "procesando" ? `${f.paso || "Procesando"}…` : `Cortos: ${(ESTADO_CORTO[f.estado] || ["Error"])[0]}`}</span>
             {f.estado !== "procesando" && f.largo?.estado !== "subiendo" && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => { if (confirm("¿Quitar este video y sus cortos de la lista? Los cortos ya programados siguen en Pendientes. El archivo del video largo se borra del servidor (lo que ya está en YouTube no se toca).")) void hacer({ accion: "corto_quitar", fuente: f.id }) }}>Quitar</button>}
           </div>
           {f.estado === "procesando" && (
@@ -880,7 +918,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {cambiado(k) && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void guardar(f, k).then((ok) => ok && setNota({ ok: true, t: "✓ Texto guardado." }))}>Guardar</button>}
                       {k.estado === "listo" && <button type="button" style={boton("primario")} disabled={ocupado || !redes.length || !txt(k).titulo.trim()} title={!txt(k).titulo.trim() ? "Escribe el título primero" : !redes.length ? "Marca al menos una red" : "Lo deja en Pendientes para las redes marcadas, uno por día, con su liga medida"} onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_programar", fuente: f.id, corto: k.id, redes }, (x) => x.estado === "programada" ? `✓ Programado para ${fecha(x.fecha)}.` : `✓ Quedó como borrador en Pendientes para ${fecha(x.fecha)}: dale el visto bueno ahí.`) }}>Programar</button>}
-                      <button type="button" style={boton("normal")} disabled={ocupado || trabajando} title="Lo vuelve a armar con el título actual como gancho (tarda unos minutos)" onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_rehacer", fuente: f.id, corto: k.id }, () => "✓ Rehaciendo el corto con el título actual.") }}>Rehacer</button>
+                      <button type="button" style={boton("normal")} disabled={ocupado || k.por_rehacer} title="Lo vuelve a armar con el título actual como gancho (tarda unos minutos). Si hay un video armándose, espera a que termine y pasa antes que los demás." onClick={async () => { if (await guardar(f, k)) void hacer({ accion: "corto_rehacer", fuente: f.id, corto: k.id }, () => "✓ El corto se vuelve a armar con el título actual.") }}>{k.por_rehacer ? "Por rehacer…" : "Rehacer"}</button>
                       <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => { if (confirm("¿Descartar este corto?")) void hacer({ accion: "corto_descartar", fuente: f.id, corto: k.id }) }}>Descartar</button>
                     </div>
                   )}
