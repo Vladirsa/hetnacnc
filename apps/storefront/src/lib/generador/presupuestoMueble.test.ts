@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { costoMaterial, datosPresupuestoMueble, grupoHoja, precioInicialHoja, renglonesCosto } from "./presupuestoMueble"
+import { MATERIALES } from "@/lib/cotizador/estimador"
+import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
+
+import { costoMaterial, datosPresupuestoMueble, grupoHoja, precioHojaReferencia, precioInicialHoja, renglonesCosto } from "./presupuestoMueble"
 
 const m = {
   piezas: [
@@ -17,7 +20,23 @@ const m = {
 describe("presupuesto de Un mueble", () => {
   test("la melamina trae el precio inicial del dueño", () => {
     expect(Number(precioInicialHoja("melamina-blanca|16"))).toBeGreaterThan(0)
-    expect(precioInicialHoja("mdf|3")).toBeUndefined()
+  })
+
+  test("un solo precio de referencia para todas las pantallas: el del dueño y, para MDF, fibracel y triplay, el del cotizador", () => {
+    expect(precioHojaReferencia("melamina-nogal", 18)).toBe(HOJA_MELAMINA_16)
+    expect(precioHojaReferencia("triplay-pino", 15)).toBe(HOJA_TRIPLAY_15)
+    const ref = (clave: string, espesor: number) => MATERIALES.find((x) => x.clave === clave && x.espesor === espesor)!.precio
+    expect(precioInicialHoja("mdf|3")).toBe(String(ref("mdf", 3)))
+    expect(precioInicialHoja("hdf|3")).toBe(String(ref("mdf", 3)))
+    expect(precioInicialHoja("mdf|15")).toBe(String(ref("mdf", 15)))
+    expect(precioInicialHoja("triplay-pino|18")).toBe(String(ref("triplay", 18)))
+    // medido con vernier: vale el del grosor de catálogo si está a 1 mm o menos
+    expect(precioInicialHoja("mdf|14.6")).toBe(String(ref("mdf", 15)))
+    // sin referencia: un grosor que no se vende, la madera maciza, el MDF de alto brillo y los tableros propios
+    for (const k of ["mdf|4.5", "encino|28", "mdf-alto-brillo|18", "propio-nogal001|18.3"]) expect(precioInicialHoja(k)).toBeUndefined()
+    // y el costo lo usa: el fibracel ya no sale «sin precio»
+    const r = renglonesCosto(m, { [grupoHoja(m.piezas[2]).nombre]: 2 }, 0, {}).find((x) => x.k === "mdf|3")!
+    expect(r).toMatchObject({ precio: ref("mdf", 3), importe: 2 * ref("mdf", 3), origen: "inicio" })
   })
 
   test("suma hojas, canto y herrajes con los precios guardados", () => {
