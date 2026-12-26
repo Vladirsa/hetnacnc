@@ -88,7 +88,7 @@ con("arma un video real: 1920×1080, audio y video parejos, capítulos y miniatu
     expect([v.width, v.height]).toEqual([1920, 1080])
     expect(Math.abs(v.duration - r.segundos)).toBeLessThan(0.2)
     expect(Math.abs(a.duration - v.duration)).toBeLessThan(0.2)
-    const mini = await miniaturaHistoria(g, imgs[0], dir)
+    const mini = await miniaturaHistoria(g.miniatura_texto, imgs[0], dir)
     expect(fs.statSync(mini).size).toBeLessThan(2 * 1024 * 1024)
     if (completo) {
       expect(r.capitulos).toHaveLength(7) // el cierre de prueba dura menos de 10 s: no es capítulo

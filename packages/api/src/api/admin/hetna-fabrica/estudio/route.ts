@@ -11,6 +11,7 @@
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
 //                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
 //                                   | { accion: "corto_historia", id } (3 a 5 cortos verticales de una historia larga; cuesta centavos en imágenes)
+//                                   | { accion: "historia_opciones", id } (3 títulos y miniaturas de una historia ya hecha) | { accion: "historia_elegir", id, n: 0..2 }
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -35,6 +36,7 @@ import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 import { hacerHistoria } from "../../../../lib/fabrica/historia"
 import { cortosDeHistoria } from "../../../../lib/fabrica/historia-cortos"
+import { elegirOpcion, hacerOpciones } from "../../../../lib/fabrica/historia-opciones"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -113,6 +115,11 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "referencia") return res.json(await agregarReferencia(knex, String(b.url || ""), String(b.nota || "").slice(0, 200)))
     if (b.accion === "tendencias") return res.json(await revisarTendencias(knex, logger))
     if (b.accion === "retencion") return res.json(await revisarRetencion(knex, logger))
+    if (b.accion === "historia_opciones") {
+      await hacerOpciones(req.scope, knex, String(b.id || ""), logger)
+      return res.json({ ok: true })
+    }
+    if (b.accion === "historia_elegir") return res.json({ ok: true, ...(await elegirOpcion(knex, String(b.id || ""), Number(b.n))) })
     if (b.accion === "historia_larga") {
       if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
       if (VUELTA.activa) return res.status(400).json({ message: "Ya se está haciendo un video. Espera a que termine." })
