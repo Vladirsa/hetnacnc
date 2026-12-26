@@ -15,7 +15,7 @@ import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/genera
 import { Titulo } from "./PiezasUi"
 import { PrecioCliente } from "./PrecioCliente"
 import { abrirMisMateriales } from "./useMisMateriales"
-import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
+import { alCambiarPrecios, preciosCambiadosAqui, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
 type Precios = Record<string, unknown>
@@ -38,7 +38,8 @@ export function usePrecios(al: string) {
     } catch {
       // sin permiso de guardar: vale mientras la página siga abierta
     }
-    preciosCambiaron()
+    // las demás pantallas de esta pestaña (el otro modo, el editor del paso 2) los vuelven a leer: un solo precio en todas
+    preciosCambiadosAqui()
   }, [])
   return { precios, poner }
 }
