@@ -54,7 +54,10 @@ function renderRotTest(){
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
 /* Velocidad y aceleración de la máquina del usuario: se guardan en su navegador (son de su máquina, no del proyecto). */
 function syncDinUI(){const d=S.din||(S.din=dinLeer());for(const k of ['vxy','vz','va','axy','az','aa','tol'])$('#d_'+k).value=d[k];$('#d_k').value=+d.k.toFixed(3);$('#d_cv').value=d.cv?'1':'0';
-  const js=S.jobStats;$('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:''):'Calcula una trayectoria para ver el tiempo.';}
+  const js=S.jobStats;const mil=v=>Math.round(v).toLocaleString('es-MX');
+  $('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:'')
+    +(js.rotPide>0?` Giro: en ${mil(js.rotPide)} tramos el programa pide hasta ${mil(js.rotMax)} °/min y el eje giratorio que tienes capturado da ${mil(js.rotTope)} °/min; ahí tu control lo frena solo y el tiempo de arriba ya lo cuenta. Si tu eje da más, escríbelo arriba.`:'')
+    +(js.rot&&js.rotPedido>GIRO_PEDIDO?` El programa aprovecha tu eje giratorio: pide hasta ${mil(js.rotPedido)} °/min.`:''):'Calcula una trayectoria para ver el tiempo.';}
 function initDinUI(){
   const cambio=()=>{dinGuardar(S.din);refreshPostIfAny();syncDinUI();};
   for(const k of ['vxy','vz','va','axy','az','aa','tol','k'])$('#d_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)&&v>0)S.din[k]=v;dinGuardar(S.din);S.din=dinLeer();cambio();});
@@ -201,7 +204,7 @@ async function packJob(clase,descargar){
   const tls=[tool()],ix=new Map([[tool().id,0]]);
   for(const q of mv)if(q.tid!==undefined&&!ix.has(q.tid)&&tls.length<8){ix.set(q.tid,tls.length);tls.push(toolById(q.tid));}
   const soloFresa=clase==='gcode'&&parteG&&ix.has(parteG)?ix.get(parteG):undefined;
-  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:m,tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
+  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:{...m,rotVel:giroDelPrograma()},tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
   const P=new Float32Array(n*3),A=new Float64Array(n*rot),T=new Uint8Array(n);
   for(let i=0;i<n;i++){const q=mv[i];P[i*3]=q.p[0];P[i*3+1]=q.p[1];P[i*3+2]=q.p[2];for(let k=0;k<rot;k++)A[i*rot+k]=q.ang[k];T[i]=(q.t==='R'?0:q.t==='P'?1:2)|(q.kfail?4:0)|((ix.get(q.tid)||0)<<3);}
   const raw=new Blob([new Uint32Array([head.length]),head,P,A,T]);
@@ -329,6 +332,8 @@ function initChrome(){
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
+  // «Cancelar» en el letrero de cálculo: la estrategia se corta en su siguiente pausa (décimas de segundo)
+  $('#busyCancel').addEventListener('click',()=>{if(!S.cancelable)return;S.cancelar=true;$('#busyText').textContent='Cancelando…';});
   $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
     SIM.alFinal=true; // mientras llega al final la pantalla se redibuja unas cuantas veces por segundo: el tiempo se va en cortar, no en dibujar
     try{while(!advanceCut(pose.i,pose.f,240)&&guard++<20000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}}finally{SIM.alFinal=false;setBusy(null);}});

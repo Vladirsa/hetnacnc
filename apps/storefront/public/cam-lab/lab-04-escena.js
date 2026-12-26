@@ -663,7 +663,8 @@ function stockSolid(on){MAT.stock.opacity=on?1:0.22;MAT.stock.transparent=!on;MA
 /* =========================================================
    FLUJO: calcular, verificar, informe
    ========================================================= */
-function setBusy(txt,f){const b=$('#busy');if(txt===null){b.hidden=true;return;}b.hidden=false;$('#busyText').textContent=txt;$('#busyBar').style.width=Math.round(clamp(f,0,1)*100)+'%';}
+function setBusy(txt,f){const b=$('#busy');if(txt===null){b.hidden=true;return;}b.hidden=false;$('#busyText').textContent=S.cancelar&&S.cancelable?'Cancelando…':txt;$('#busyBar').style.width=Math.round(clamp(f,0,1)*100)+'%';
+  const c=$('#busyCancel');if(c)c.hidden=!S.cancelable;}
 function compatError(){
   const k=S.strat.kind,kin=S.machine.kin;
   if((k==='rot4'||k==='idx4')&&!['xyza','ab_mixed'].includes(kin))return'La estrategia de 4 ejes necesita un eje rotativo A sobre X. Elige "4 ejes · rotativo A" o "5 ejes · rotativo A + cabezal B" en Máquina.';
@@ -678,6 +679,7 @@ async function compute(){
   try{
     if(!S.M||S.frame!==frameOf(S.strat.kind)||S.partDirty){await preparePart();S.partDirty=false;}
     const tl=tool(),st=S.strat;let res;const t0=now();
+    S.cancelar=false;S.cancelable=true; // armar la trayectoria es lo que puede tardar: desde aquí se puede cancelar
     // desbaste con otra fresa: cada una calcula su trayectoria con su propia forma
     const rt=st.rough&&st.roughTool&&st.roughTool!==tl.id?S.tools.find(t=>t.id===st.roughTool):null;S.rtool=rt||null;
     // repaso de restos: en 3 ejes y en 4.º eje continuo, con una fresa más delgada que la del acabado
@@ -697,6 +699,7 @@ async function compute(){
     if(typeof syncExtrasUI==='function')try{syncExtrasUI();}catch(e){}
     // dos caras: los barrenos de registro van primero y sólo en la cara A
     {const dos=st.kind==='top3'?dosOf(st):null;S.registro=null;if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};S.registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}}
+    S.cancelable=false; // de aquí en adelante se guarda el resultado: ya no se corta a medias
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
@@ -711,8 +714,9 @@ async function compute(){
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();simPreparar();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();
-  }catch(e){console.error(e);renderIssues([{sev:'err',title:'Error al calcular',cause:String(e.message||e),fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);}
-  finally{setBusy(null);S.busy=false;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=false);updateStale();}
+  }catch(e){if(e&&e.message===CANCELADO)toast(S.moves?'Cálculo cancelado. Se queda la trayectoria que ya tenías.':'Cálculo cancelado.');
+    else{console.error(e);renderIssues([{sev:'err',title:'Error al calcular',cause:String(e.message||e),fix:'Revisa la malla y los parámetros. Si el archivo es muy grande, simplifícalo.'}]);}}
+  finally{S.cancelable=false;S.cancelar=false;setBusy(null);S.busy=false;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=false);updateStale();}
 }
 function refreshPost(){if(!S.moves)return;S.jobStats=annotateMoves(S.moves);S.jobStats.rapid=rapidCheck(S.moves,S.strat);S.gcode=null;S.outs={};refreshOutputs();renderReport();askPreview();}
 function renderReport(){
@@ -755,6 +759,11 @@ function renderReport(){
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.hits)I.push({sev:'err',title:`${js.rapid.stock.hits} movimientos rápidos entran en material sin cortar`,cause:`Un rápido (G0) baja hasta ${nf(js.rapid.stock.depth,1)} mm dentro del material en bruto que todavía no se ha quitado.`,fix:'Activa el desbaste, sube la altura segura o revisa las medidas y el cero del material. No cortes hasta que desaparezca este aviso.'});
   if(cmp&&cmp.checked&&cmp.gougeMax>0)I.push({sev:'err',title:`El programa corta ${nf(cmp.gougeMax,1)} mm más abajo que la pieza`,cause:`En ${nf(cmp.gougePct,1)} % de la superficie lo cortado queda por debajo de la pieza${cmp.gougeAt?` (el peor punto está cerca de X ${nf(cmp.gougeAt[0],0)}, ${cmp.cyl?`a ${nf(cmp.gougeAt[1],0)}° de giro`:`Y ${nf(cmp.gougeAt[1],0)}`})`:''}.`,fix:'Revisa la fresa elegida (forma y diámetro), el sobrematerial y el cero de pieza. No cortes hasta que desaparezca este aviso.'});
   if(cmp&&cmp.checked&&!cmp.gougeMax&&cmp.excessMax>Math.max(1,(st.allow||0)+1))I.push({sev:'info',title:`Queda material sobrante de hasta ${nf(cmp.excessMax,1)} mm`,cause:`El 95 % de la superficie queda a ${nf(cmp.excessP95,2)} mm o menos de la pieza; el resto son rincones y paredes donde esta fresa no cabe.`,fix:'Si necesitas esos detalles, programa un repaso con una fresa más delgada o cónica de bola.'});
+  // 4.º eje continuo con el eje giratorio de cuello de botella: se dice cuánto cuesta y qué se puede hacer
+  if(js.rot&&st.kind==='rot4'&&js.rotPide>feedPts*0.5&&js.total>js.totalPapel*1.3){const mil=v=>Math.round(v).toLocaleString('es-MX');
+    I.push({sev:'info',title:'El eje giratorio es el que marca el tiempo de este trabajo',
+      cause:`El programa pide girar hasta ${mil(js.rotMax)} °/min y el eje que tienes capturado da ${mil(js.rotTope)} °/min: por eso tarda ${fmtTime(js.total)} y no ${fmtTime(js.totalPapel)}.`,
+      fix:'Cronometra una vuelta completa de tu eje y captura su velocidad en Máquina → «Velocidad y aceleración de tu máquina»: si da más, el tiempo baja solo.'+(st.pattern!=='lines'?' Con un eje lento, en piezas largas suele tardar menos el patrón «Líneas en X» con «Meandro (ida y vuelta)» y el desbaste «Líneas a lo largo del eje»: la fresa corre a lo largo a todo su avance y el eje sólo gira entre pasada y pasada.':'')});}
   if(js.jumps)I.push({sev:'warn',title:`${js.jumps} saltos de eje rotativo mayores a 30°`,cause:'Paso cerca de una singularidad (herramienta paralela a un eje rotativo) o cambio de solución cinemática.',fix:'Activa el suavizado, agrega inclinación lateral o gira la pieza 90°.'});
   const lin=m.kin==='xyza'&&m.rotY?[[-js.lin[1][1],-js.lin[1][0]],js.lin[0],js.lin[2]]:js.lin; // rotativo paralelo a Y: el programa sale girado 90°
   const out=[];['x','y','z'].forEach((a,c)=>{const L=m.lim[a],r=lin[c];if(r[0]<L[0]-1e-6||r[1]>L[1]+1e-6)out.push(`${a.toUpperCase()} ${nf(r[0],1)}…${nf(r[1],1)} (límite ${L[0]}…${L[1]})`);});

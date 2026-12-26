@@ -255,11 +255,11 @@ test("DSP de mano: sin comentarios, sin G43 y sin cambio de herramienta", () => 
 })
 
 // Un trabajo que en un tramo casi no avanza pero gira mucho (reorientar la fresa en un punto)
-function trabajoConGiroEnSitio(ctrl: string, inv: boolean) {
+function trabajoConGiroEnSitio(ctrl: string, inv: boolean, rotVel?: number) {
   const correr = motor()
   return correr<{ texto: string; giro: number }>(
     `
-    const m = JSON.parse(JSON.stringify(MACHINES.r4)); m.tcp = false;
+    const m = JSON.parse(JSON.stringify(MACHINES.r4)); m.tcp = false; if (e.rotVel) m.rotVel = e.rotVel;
     S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = e.inv; S.post.dec = 4; S.partName = "giro";
     S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
     const tl = tool(), moves = []; let prev = null, antes = null;
@@ -271,8 +271,19 @@ function trabajoConGiroEnSitio(ctrl: string, inv: boolean) {
     }
     S.moves = moves;
     return { texto: postProcess().text, giro: 60 };`,
-    { ctrl, inv }
+    { ctrl, inv, rotVel: rotVel ?? null }
   )
+}
+/** Minutos que tardan los bloques en que el eje A gira, según lo que dice el programa. */
+function minutosDeGiro(texto: string) {
+  const bloques = leer(texto, ["A"])
+  let minutos = 0
+  for (let i = 1; i < bloques.length; i++) {
+    const a = bloques[i - 1], b = bloques[i], dA = Math.abs(b.ang[0] - a.ang[0])
+    if (b.g !== 1 || dA < 1e-6 || b.f === null) continue
+    minutos += b.g93 ? 1 / b.f : Math.hypot(dist(a.pos, b.pos), dA) / b.f
+  }
+  return minutos
 }
 
 test("un giro casi en el sitio no sale a toda velocidad: se respeta el giro máximo del eje (10 800 °/min)", () => {
@@ -290,6 +301,57 @@ test("un giro casi en el sitio no sale a toda velocidad: se respeta el giro máx
     }
     assert.ok(minutos >= (t.giro / GIRO_MAX) * 0.97, `${ctrl}: 60 grados en ${(minutos * 60).toFixed(3)} s (mínimo ${((t.giro / GIRO_MAX) * 60).toFixed(3)} s)`)
   }
+})
+
+test("eje giratorio más rápido capturado por el usuario: el programa lo aprovecha (y lo dice)", () => {
+  for (const [ctrl, inv] of [["mach3", false], ["linuxcnc", true]] as [string, boolean][]) {
+    const fabrica = minutosDeGiro(trabajoConGiroEnSitio(ctrl, inv).texto)
+    const t = trabajoConGiroEnSitio(ctrl, inv, 36000) // un eje que da 100 vueltas por minuto
+    const rapido = minutosDeGiro(t.texto)
+    assert.match(t.texto, /NO PASAR DE 36000 GRADOS\/MIN/, `${ctrl}: el programa dice con qué tope se armó`)
+    assert.ok(rapido >= (60 / 36000) * 0.97, `${ctrl}: no pasa del tope capturado (${(rapido * 60).toFixed(3)} s)`)
+    assert.ok(rapido < fabrica * 0.4, `${ctrl}: el giro tarda ${(rapido * 60).toFixed(3)} s contra ${(fabrica * 60).toFixed(3)} s de fábrica`)
+  }
+})
+
+test("tope de giro: un dato absurdo no desboca ni congela el programa, y sin dato vale el de fábrica", () => {
+  const r = motor()<{ sin: number; cero: number; negativo: number; texto: number; enorme: number; chico: number }>(
+    `return { sin: giroPedido({}), cero: giroPedido({ rotVel: 0 }), negativo: giroPedido({ rotVel: -5 }), texto: giroPedido({ rotVel: "abc" }), enorme: giroPedido({ rotVel: 1e12 }), chico: giroPedido({ rotVel: 1 }) };`
+  )
+  assert.equal(r.sin, GIRO_MAX)
+  assert.equal(r.cero, GIRO_MAX)
+  assert.equal(r.negativo, GIRO_MAX)
+  assert.equal(r.texto, GIRO_MAX)
+  assert.equal(r.enorme, 720000)
+  assert.equal(r.chico, 360)
+})
+
+test("tiempos del laboratorio: el giro se cuenta con el mismo tope que usa el programa", () => {
+  // Antes la cuenta de tiempos suponía 5 400 °/min y el posprocesador 10 800: el tiempo «de papel» no era el del programa,
+  // y a quien capturaba un eje rápido el «tiempo real» se le quedaba topado en 5 400.
+  const medir = (va: number | null) => enLab<{ papel: number; real: number; pide: number; tope: number; pedido: number }>(`
+    const m = JSON.parse(JSON.stringify(MACHINES.r4)); m.tcp = false; S.machine = m; S.frame = "rot"; S.fixtures = [];
+    S.stock = { type: "cyl", r: 30, x0: -50, x1: 50 }; S.zero = { top: "tc", rot: "c" };
+    S.din = { ...DIN_DEF(), ${va === null ? "" : `va: ${va}, aa: ${va},`} axy: 5000, az: 5000 };
+    const tl = tool(), moves = [];
+    // una vuelta completa casi en el sitio, en 36 pasos de 10 grados y a 2 mm del eje: manda el giro, no el avance
+    for (let k = 0; k <= 36; k++) { const g = k * 10 * DEG; moves.push({ p: [0, 2 * Math.sin(g), 2 * Math.cos(g)], a: [0, Math.sin(g), Math.cos(g)], t: k ? "F" : "R", st: 0, rough: false, tid: tl.id }); }
+    S.feeds.fz = 10; // avance altísimo: que mande el giro, no el corte
+    const js = annotateMoves(moves);
+    return { papel: js.totalPapel, real: js.total, pide: js.rotPide, tope: js.rotTope, pedido: js.rotPedido };`)
+  const fabrica = medir(null)
+  assert.equal(fabrica.pedido, GIRO_MAX, "sin capturar nada, el programa pide 10 800 °/min")
+  assert.ok(Math.abs(fabrica.papel - 360 / GIRO_MAX) < 360 / GIRO_MAX * 0.02, `una vuelta «de papel» = 360 / 10 800 min (salió ${fabrica.papel})`)
+  assert.ok(fabrica.real >= 360 / 4500, "el tiempo real respeta el eje de fábrica (4 500 °/min)")
+  assert.ok(fabrica.pide >= 30, "y se avisa que el programa pide más de lo que da ese eje")
+  const veloz = medir(36000)
+  assert.equal(veloz.pedido, 36000, "con un eje de 100 vueltas por minuto capturado, el programa lo aprovecha")
+  assert.ok(Math.abs(veloz.papel - 360 / 36000) < 360 / 36000 * 0.02, `la vuelta «de papel» baja a 360 / 36 000 min (salió ${veloz.papel})`)
+  assert.ok(veloz.real < fabrica.real * 0.5, `el tiempo real ya no se queda topado (${veloz.real} contra ${fabrica.real})`)
+  assert.equal(veloz.pide, 0, "y ya no hay tramos que pidan más de lo que da el eje")
+  const lento = medir(3000)
+  assert.equal(lento.pedido, GIRO_MAX, "con un eje lento el programa pide lo de siempre (el control lo frena solo)")
+  assert.ok(lento.real >= 360 / 3000, "pero el tiempo real se calcula con el eje lento")
 })
 
 // ---------- 4.º eje paralelo a Y ----------
@@ -863,6 +925,62 @@ test("fresa inclinada: si pasa por debajo sin tocar la superficie (socavado) el 
     let tocadas = 0; for (let i = 0; i < G.H.length; i++) if (G.H[i] < -0.01) tocadas++;
     return { tocadas };`)
   assert.equal(r.tocadas, 0)
+})
+
+test("perfil de fresa precalculado: los mismos números que toolH, en todos los tipos de fresa", () => {
+  const r = enLab<{ peor: number; casos: number; infinito: boolean; cambia: boolean }>(`
+    const fresas = [
+      { id: "a", type: "ball", D: 6, fluteLen: 30 }, { id: "b", type: "flat", D: 6.35, fluteLen: 22 },
+      { id: "c", type: "bull", D: 8, r: 1.5, fluteLen: 25 }, { id: "d", type: "vbit", D: 12.7, angle: 60, fluteLen: 11 },
+      { id: "e", type: "drill", D: 5, angle: 118, fluteLen: 40 }, { id: "f", type: "taperball", D: 6, tipD: 1.5, taper: 5.2, fluteLen: 30 },
+      { id: "g", type: "ball", D: 3.175, fluteLen: 1 }, // filo más corto que el radio: manda el tope del filo
+    ];
+    let peor = 0, casos = 0;
+    for (const tl of fresas) { const h = perfilFresa(tl), R = tl.D / 2;
+      for (let q = 0; q <= 400; q++) { const d = R * q / 400, a = toolH(tl, d), b = h(d); peor = Math.max(peor, Math.abs(a - b)); casos++; } }
+    const tl = fresas[0], h0 = perfilFresa(tl), antes = h0(2);
+    const infinito = h0(3.1) === Infinity && toolH(tl, 3.1) === Infinity;
+    tl.D = 10; // le cambian el diámetro: el perfil guardado ya no sirve
+    const cambia = perfilFresa(tl) !== h0 && perfilFresa(tl)(2) === toolH(tl, 2) && perfilFresa(tl)(2) !== antes;
+    return { peor, casos, infinito, cambia };`)
+  assert.equal(r.peor, 0, `difieren en ${r.peor}`)
+  assert.ok(r.casos > 2000)
+  assert.ok(r.infinito, "fuera del radio de la fresa no hay filo")
+  assert.ok(r.cambia, "si cambia una medida de la fresa se rehace el perfil")
+})
+
+test("cilindro: el ciclo rápido del material da lo mismo que la cuenta sencilla (cortar, meterse y piso)", () => {
+  // La cuenta sencilla es la de siempre: casilla por casilla con toolH. El ciclo rápido es el que corre en el laboratorio.
+  const r = enLab<{ dif: number; difProf: number; difPiso: number; cortadas: number; pruebas: number }>(`
+    const stock = { type: "cyl", r: 30, x0: -40, x1: 40 };
+    const T = stockTracker(stock), G = T.grid(), nx = G.nx, nt = G.nt, cell = G.cell, dT = G.dT;
+    const H = new Float32Array(nx * nt).fill(30);
+    const each = (p, tl, fn) => { const R = tl.D / 2, rt = Math.hypot(p[1], p[2]), th = Math.atan2(p[1], p[2]);
+      const ci = Math.floor((p[0] - stock.x0) / cell), cj = Math.round(th / dT), n = Math.ceil(R / cell) + 1;
+      const arc = dT * Math.max(rt, 0.5), mt = Math.min(nt >> 1, Math.ceil(R / arc) + 1);
+      for (let b = -mt; b <= mt; b++) for (let a = -n; a <= n; a++) { const i = ci + a; if (i < 0 || i >= nx) continue;
+        const d = Math.hypot(a * cell, b * arc); if (d > R + cell * 0.5) continue; const j = ((cj + b) % nt + nt) % nt; fn(j * nx + i, rt + toolH(tl, Math.min(d, R))); } };
+    const cut = (p, tl) => each(p, tl, (c, z) => { if (z < H[c]) H[c] = z; });
+    const cutSeg = (a, b, tl) => { const n = Math.max(1, Math.ceil(V.dist(a, b) / Math.max(cell * 0.7, 0.2))); for (let q = 1; q <= n; q++) cut(V.lerp(a, b, q / n), tl); };
+    const depth = (p, tl) => { let d = 0; each(p, tl, (c, z) => { const e = H[c] - z; if (e > d) d = e; }); return d; };
+    const floor = (p, tl) => { const rt = Math.hypot(p[1], p[2]); let z = -Infinity; each(p, tl, (c, zc) => { const e = H[c] - (zc - rt); if (e > z) z = e; }); return z; };
+    const fresas = [{ id: "a", type: "ball", D: 6, fluteLen: 30 }, { id: "b", type: "flat", D: 6, fluteLen: 22 }, { id: "c", type: "bull", D: 8, r: 1.5, fluteLen: 25 },
+      { id: "d", type: "vbit", D: 12.7, angle: 60, fluteLen: 11 }, { id: "f", type: "taperball", D: 6, tipD: 1.5, taper: 5.2, fluteLen: 30 }];
+    let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const punto = () => { const th = rnd() * 2 * Math.PI, r = 4 + rnd() * 27, x = -44 + rnd() * 88; return [x, r * Math.sin(th), r * Math.cos(th)]; };
+    let difProf = 0, difPiso = 0, pruebas = 0;
+    for (let k = 0; k < 260; k++) { const tl = fresas[k % fresas.length], a = punto(), b = [a[0] + (rnd() - 0.5) * 6, a[1] + (rnd() - 0.5) * 3, a[2] + (rnd() - 0.5) * 3];
+      cutSeg(a, b, tl); T.cutSeg(a, b, tl);
+      const q = punto(), otra = fresas[(k + 2) % fresas.length];
+      difProf = Math.max(difProf, Math.abs(depth(q, otra) - T.depth(q, otra)));
+      const f1 = floor(q, otra), f2 = T.floor(q, otra); if (Number.isFinite(f1) || Number.isFinite(f2)) difPiso = Math.max(difPiso, Math.abs(f1 - f2));
+      pruebas++; }
+    let dif = 0, cortadas = 0; for (let i = 0; i < H.length; i++) { dif = Math.max(dif, Math.abs(H[i] - G.H[i])); if (H[i] < 29.99) cortadas++; }
+    return { dif, difProf, difPiso, cortadas, pruebas };`)
+  assert.ok(r.cortadas > 3000, `la prueba sí cortó material (${r.cortadas} casillas)`)
+  assert.ok(r.dif < 1e-5, `el material quedó distinto en ${r.dif} mm`)
+  assert.ok(r.difProf < 1e-5, `la profundidad difiere en ${r.difProf} mm`)
+  assert.ok(r.difPiso < 1e-5, `el piso difiere en ${r.difPiso} mm`)
 })
 
 test("cilindro: una fresa junto al eje de giro no borra el material de los otros ángulos", () => {

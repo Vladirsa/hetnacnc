@@ -165,6 +165,7 @@ dl.kv dd{margin:0;font:500 12.5px/1.5 var(--f-mono);text-align:right;font-varian
 .busy .bar{height:6px;border-radius:9px;background:var(--panel-2);overflow:hidden}
 .busy .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
 .busy span{font-size:13px;color:var(--ink-2)}
+.busy #busyCancel{align-self:flex-end;padding:6px 14px;font-size:13px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:9px;font-weight:600;z-index:20;box-shadow:var(--shadow)}
 /* report */
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -1014,7 +1015,7 @@ body.soltando .soltar{display:flex}
       <label class="goline" title="Escribe el número de línea donde se detuvo el programa y la simulación salta a ese punto">Línea<input id="simLine" inputmode="numeric" autocomplete="off" aria-label="Ir a la línea del programa"></label>
       <span class="time" id="simTime">0:00 / 0:00</span>
     </div>
-    <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div></div></div>
+    <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div><button type="button" class="btn" id="busyCancel" hidden>Cancelar</button></div></div>
   </main>
 
   <section class="report">
@@ -1030,10 +1031,10 @@ body.soltando .soltar{display:flex}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r11"></script>
-<script src="lab-02-estrategias.js?v=r27"></script>
-<script src="lab-04-escena.js?v=r29"></script>
-<script src="lab-05-interfaz.js?v=r30"></script>
+<script src="lab-01-motor.js?v=r12"></script>
+<script src="lab-02-estrategias.js?v=r28"></script>
+<script src="lab-04-escena.js?v=r30"></script>
+<script src="lab-05-interfaz.js?v=r31"></script>
 <script src="lab-08-montar.js?v=r1"></script>
 <script src="lab-06-bibliotecas.js?v=r18"></script>
 <script src="lab-07-proyectos.js?v=r6"></script>

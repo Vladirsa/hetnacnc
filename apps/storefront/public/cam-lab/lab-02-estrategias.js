@@ -145,7 +145,9 @@ function checker(tl,st){
     return 0;
   };
 }
-async function progressYield(state,frac,label){if(now()-state.t>40){state.t=now();setBusy(label,frac);await tick();}}
+/* Cancelar un cálculo largo: el botón «Cancelar» levanta S.cancelar y la estrategia se corta en su siguiente pausa. */
+const CANCELADO='__calculo_cancelado__';
+async function progressYield(state,frac,label){if(now()-state.t>40){state.t=now();setBusy(label,frac);await tick();if(S.cancelar&&S.cancelable)throw new Error(CANCELADO);}}
 
 // ---- patrones en planta (XY) recortados a un rectángulo [x0,x1,y0,y1]
 function clipSeg(c,d,rc){let t0=-1e9,t1=1e9;
@@ -681,16 +683,30 @@ function stockTrackerCyl(stock){
   const nx=Math.max(1,Math.ceil(w/cell)),nt=Math.max(8,Math.ceil(per/cell)),dT=2*Math.PI/nt;
   const H=new Float32Array(nx*nt);
   for(let j=0;j<nt;j++){const th=j*dT;const r=stock.sq?stock.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):stock.r;for(let i=0;i<nx;i++)H[j*nx+i]=r;}
-  const each=(p,tl,fn)=>{const R=tl.D/2,rt=Math.hypot(p[1],p[2]);const th=Math.atan2(p[1],p[2]);
-    const ci=Math.floor((p[0]-stock.x0)/cell),cj=Math.round(th/dT);const n=Math.ceil(R/cell)+1;
-    const arc=dT*Math.max(rt,0.5);const mt=Math.min(nt>>1,Math.ceil(R/arc)+1); // casillas de ángulo que tapa la fresa a ese radio
-    for(let b=-mt;b<=mt;b++)for(let a=-n;a<=n;a++){const i=ci+a;if(i<0||i>=nx)continue;
-      const d=Math.hypot(a*cell,b*arc);if(d>R+cell*0.5)continue;const j=((cj+b)%nt+nt)%nt;fn(j*nx+i,rt+toolH(tl,Math.min(d,R)));}};
+  /* Las casillas bajo la fresa con la punta en (px, py, pz). modo 0: corta (baja la superficie); 1: cuánto se mete la fresa
+     en material; 2: el radio más chico al que puede estar la punta. Es el ciclo que más se repite en un trabajo de 4 ejes
+     (cientos de millones de casillas entre las tres revisiones), así que va sin funciones intermedias y con el perfil de
+     la fresa ya calculado: da lo mismo que antes y el cálculo completo tarda varias veces menos. */
+  const x0=stock.x0;
+  const pasa=(px,py,pz,tl,modo)=>{const hf=perfilFresa(tl),R=tl.D/2,rt=Math.hypot(py,pz),th=Math.atan2(py,pz);
+    const ci=Math.floor((px-x0)/cell),cj=Math.round(th/dT),n=Math.ceil(R/cell)+1;
+    const arc=dT*Math.max(rt,0.5),mt=Math.min(nt>>1,Math.ceil(R/arc)+1); // casillas de ángulo que tapa la fresa a ese radio
+    const dMax=R+cell*0.5,dMax2=dMax*dMax,a0=Math.max(-n,-ci),a1=Math.min(n,nx-1-ci);
+    let res=modo===2?-Infinity:0;
+    for(let b=-mt;b<=mt;b++){const y=b*arc,y2=y*y;if(y2>dMax2)continue;
+      let j=(cj+b)%nt;if(j<0)j+=nt;const fila=j*nx+ci;
+      for(let a=a0;a<=a1;a++){const x=a*cell,d2=x*x+y2;if(d2>dMax2)continue;
+        const d=Math.sqrt(d2),h=hf(d<R?d:R),c=fila+a;
+        if(modo===0){const z=rt+h;if(z<H[c])H[c]=z;}
+        else if(modo===1){const e=H[c]-(rt+h);if(e>res)res=e;}
+        else{const e=H[c]-h;if(e>res)res=e;}}}
+    return res;};
   const T={cell,
-    cut(p,tl){each(p,tl,(c,z)=>{if(z<H[c])H[c]=z;});},
-    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2)));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
-    depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
-    floor(p,tl){const rt=Math.hypot(p[1],p[2]);let z=-Infinity;each(p,tl,(c,zc)=>{const e=H[c]-(zc-rt);if(e>z)z=e;});return z;},
+    cut(p,tl){pasa(p[0],p[1],p[2],tl,0);},
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2))),ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      for(let q=1;q<=n;q++){const t=q/n;pasa(a[0]+ux*t,a[1]+uy*t,a[2]+uz*t,tl,0);}},
+    depth(p,tl){return pasa(p[0],p[1],p[2],tl,1);},
+    floor(p,tl){return pasa(p[0],p[1],p[2],tl,2);},
     // ¿la fresa apunta al eje de giro en ese punto? (si no, este modelo no sirve)
     aligned(p,a){const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;},
     // el mismo punto, llevado al radio dado
@@ -704,7 +720,7 @@ function stockTrackerCyl(stock){
    por debajo sin tocar la superficie (un socavado) el mapa no lo puede guardar y se deja como está: en el peor caso se
    reporta sobrante de más, nunca un «cortó de más» falso. */
 function cutTilted(T,p,a,tl){
-  const G=T.grid(),H=G.H,nx=G.nx,cell=G.cell,cyl=G.nt!==undefined,R=tl.D/2,R2=R*R+1e-9;
+  const G=T.grid(),H=G.H,nx=G.nx,cell=G.cell,cyl=G.nt!==undefined,R=tl.D/2,R2=R*R+1e-9,hf=perfilFresa(tl);
   const step=cell*0.5;let px=p[0],py=p[1],pz=p[2];const ax=a[0],ay=a[1],az=a[2];
   // dónde buscar: la huella de la fresa sobre la superficie. Inclinada, la huella se alarga (R/cos) y se corre hacia donde
   // apunta el zanco según lo hondo que va la punta; se centra a media profundidad y se abre lo necesario.
@@ -716,7 +732,7 @@ function cutTilted(T,p,a,tl){
   const mx=px+ax*dep/(2*cT),my=py+ay*dep/(2*cT),mz=pz+az*dep/(2*cT); // centro de la búsqueda
   let ox,oy,oz,ux,uy,uz;
   const ins=r=>{const vx=ox+r*ux-px,vy=oy+r*uy-py,vz=oz+r*uz-pz;const h=vx*ax+vy*ay+vz*az;if(h<0)return false;
-    const d2=vx*vx+vy*vy+vz*vz-h*h;if(d2>R2)return false;return h>=toolH(tl,Math.min(R,Math.sqrt(Math.max(0,d2))))-1e-9;};
+    const d2=vx*vx+vy*vy+vz*vz-h*h;if(d2>R2)return false;return h>=hf(Math.min(R,Math.sqrt(Math.max(0,d2))))-1e-9;};
   const lower=(c,rmin)=>{let r=H[c];if(!ins(r))return;let q=0;while(r-step>rmin&&ins(r-step)&&q++<600)r-=step;
     let lo=Math.max(rmin,r-step),hi=r;if(ins(lo)){H[c]=lo;return;}
     for(q=0;q<5;q++){const m=(lo+hi)/2;if(ins(m))hi=m;else lo=m;}H[c]=hi;};
@@ -880,6 +896,9 @@ function holderStockCheck(moves){
   const K=4,bx=Math.ceil(nx/K),bv=Math.ceil(nv/K),C=new Float32Array(bx*bv),bs=K*cell;
   const block=(bi,bj)=>{let m=-1e9;const i1=Math.min(nx,(bi+1)*K),j1=Math.min(nv,(bj+1)*K);for(let j=bj*K;j<j1;j++)for(let i=bi*K;i<i1;i++){const h=H[j*nx+i];if(h>m)m=h;}C[bj*bx+bi]=m;};
   for(let bj=0;bj<bv;bj++)for(let bi=0;bi<bx;bi++)block(bi,bj);
+  // lo más alto que hay en todo el material (sólo puede bajar al cortar): si la cara de abajo del zanco, del porta o del
+  // husillo va por encima de eso, no hay nada que revisar ahí y se ahorra recorrer el disco (casi siempre es así)
+  let CMAX=-1e9;for(let q=0;q<C.length;q++)if(C[q]>CMAX)CMAX=C[q];
   const wrap=j=>cyl?((j%bv)+bv)%bv:j;
   // coordenadas de la punta en la rejilla: u a lo largo de X; v es Y (bloque) o el ángulo (cilindro). base = altura de la punta
   const at=p=>cyl?{u:(p[0]-G.x0)/cell,v:Math.atan2(p[1],p[2])/G.dT,base:Math.hypot(p[1],p[2])}:{u:(p[0]-G.x0)/cell,v:(p[1]-G.y0)/cell,base:p[2]};
@@ -903,7 +922,7 @@ function holderStockCheck(moves){
     const parts=[];if(shR>R+0.05&&so>fl+0.01)parts.push(['shank',shR,fl]);parts.push(['holder',hR,so]);if(spR>hR&&spL>0)parts.push(['spindle',spR,so+hL]);
     const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/1));let a=pv.p,worst=0,who='';
     for(let q=1;q<=n;q++){const b=q===n?mv.p:V.lerp(pv.p,mv.p,q/n);B.cutSeg(a,b,tl);const g=at(b);refresh(g,R+cell);a=b;
-      for(const [name,r,h0] of parts){const pen=probe(g,r,h0);if(pen>worst){worst=pen;who=name;}}}
+      for(const [name,r,h0] of parts){if(CMAX-(g.base+h0)<=worst)continue;const pen=probe(g,r,h0);if(pen>worst){worst=pen;who=name;}}}
     if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;out.why[who]=(out.why[who]||0)+1;mv.shold=worst;}
   }
   return out;
@@ -984,6 +1003,10 @@ const DIN_LLAVE='hetna_lab_dinamica_v1';
 function dinLeer(){const d=DIN_DEF();try{const g=JSON.parse(localStorage.getItem(DIN_LLAVE)||'null');if(g&&typeof g==='object')for(const k of Object.keys(d)){if(k==='cv'){if(typeof g.cv==='boolean')d.cv=g.cv;}else{const v=Number(g[k]);if(Number.isFinite(v)&&v>0)d[k]=v;}}}catch(e){}
   d.vxy=clamp(d.vxy,100,200000);d.vz=clamp(d.vz,50,200000);d.va=clamp(d.va,50,2000000);d.axy=clamp(d.axy,5,50000);d.az=clamp(d.az,5,50000);d.aa=clamp(d.aa,5,500000);d.tol=clamp(d.tol,0.001,5);d.k=clamp(d.k,0.2,5);return d;}
 function dinGuardar(d){try{localStorage.setItem(DIN_LLAVE,JSON.stringify(d));}catch(e){}}
+/* Lo más que el programa le pide girar a los ejes rotativos: 30 vueltas por minuto, o lo que dé el eje del usuario si
+   capturó uno más rápido. Con un eje más lento el programa pide lo mismo de siempre y el control lo frena solo; el
+   «tiempo real» ya cuenta con el tope capturado. */
+function giroDelPrograma(){const d=S.din||(S.din=dinLeer());return Math.max(GIRO_PEDIDO,d.va);}
 /* Tiempo (min) de un tramo de largo s: entra a ve, sale a vx, tope v, aceleración a. Perfil trapecio (o triángulo si no alcanza el tope). */
 function tiempoTramo(s,ve,vx,v,a){if(!(s>0))return 0;const vp=Math.max(ve,vx,Math.min(v,Math.sqrt(Math.max(0,(2*a*s+ve*ve+vx*vx)/2))));
   const sAcc=(vp*vp-ve*ve)/(2*a),sDec=(vp*vp-vx*vx)/(2*a),sCru=Math.max(0,s-sAcc-sDec);return(vp-ve)/a+(vp-vx)/a+sCru/Math.max(vp,1e-9);}
@@ -1015,6 +1038,8 @@ function annotateMoves(moves){
   const m=S.machine;let prev=null,jumps=0,cum=0,lenCut=0,limFail=0,changes=0;const tcp=useTCP();
   const fds={};const fdOf=id=>fds[id]||(fds[id]=feedsCalc(toolById(id)));const TOOL_CHANGE_MIN=0.5;
   const dur0=new Float64Array(moves.length),paro=new Uint8Array(moves.length);
+  // el mismo tope de giro que usa el posprocesador (antes aquí iba 5 400 y allá 10 800: el tiempo no era el del programa)
+  const din=S.din||(S.din=dinLeer()),wGiro=giroDelPrograma();let rotPide=0,rotMax=0;
   const rot=KIN_AXES[m.kin].length;const rng=[[Infinity,-Infinity],[Infinity,-Infinity]];const lin=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];
   for(let i=0;i<moves.length;i++){
     const mv=moves[i];let k=kinSolve(m,mv.a,prev);
@@ -1028,12 +1053,14 @@ function annotateMoves(moves){
     let dur=0;if(i>0){const pv=moves[i-1];const d=V.dist(pv.p,mv.p);mv.len=d;
       const dAng=rot?Math.max(...mv.ang.map((v,q)=>Math.abs(v-pv.ang[q]))):0;
       if(pv.tid!==mv.tid){changes++;dur=TOOL_CHANGE_MIN;paro[i]=1;} // el cambio de fresa también es tiempo de máquina
-      else if(mv.t==='R')dur=Math.max(V.dist(pv.pm,mv.pm)/m.rapid,dAng/5400);
-      else{const f=mv.t==='P'?fd.plunge:fd.feed;dur=Math.max(d/f,dAng/5400);if(mv.t==='F')lenCut+=d;}}
+      else if(mv.t==='R')dur=Math.max(V.dist(pv.pm,mv.pm)/m.rapid,dAng/wGiro);
+      else{const f=mv.t==='P'?fd.plunge:fd.feed;dur=Math.max(d/f,dAng/wGiro);if(mv.t==='F')lenCut+=d;
+        if(rot&&dAng>1e-6&&dur>0&&dAng/dur>din.va*1.02){rotPide++;if(dAng/dur>rotMax)rotMax=dAng/dur;}}}
     else mv.len=0;
     dur0[i]=dur;cum+=dur;mv.cum=cum;
   }
   // tiempo real: con aceleración, topes por eje y esquinas; el factor k lo ajusta el usuario con un trabajo cronometrado
-  const din=S.din||(S.din=dinLeer()),real=planearTiempos(moves,dur0,din,paro);let cr=0;for(let i=0;i<moves.length;i++){cr+=real[i]*din.k;moves[i].cum=cr;}
-  return {jumps,total:cr,totalPapel:cum,totalSinAjuste:din.k?cr/din.k:cr,lenCut,limFail,rng,lin,rot,changes};
+  const real=planearTiempos(moves,dur0,din,paro);let cr=0;for(let i=0;i<moves.length;i++){cr+=real[i]*din.k;moves[i].cum=cr;}
+  // rotPide: tramos de corte donde el programa pide girar más rápido que el tope capturado del eje (ahí el control lo frena)
+  return {jumps,total:cr,totalPapel:cum,totalSinAjuste:din.k?cr/din.k:cr,lenCut,limFail,rng,lin,rot,changes,rotPide,rotMax,rotTope:din.va,rotPedido:wGiro};
 }
