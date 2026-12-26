@@ -17,6 +17,7 @@ const MOTORES: Record<Familia, () => Promise<Record<string, Diseno2D>>> = {
   auto: () => import("./auto").then((m) => m.AUTO),
   jardin: () => import("./jardin").then((m) => m.JARDIN),
   papel: () => import("./papel").then((m) => m.PAPEL),
+  luz: () => import("./sombras").then((m) => m.LUZ),
 }
 export async function cargarFicha(meta: MetaDiseno): Promise<Ficha> {
   return fichaDe(meta, (await MOTORES[meta.familia]())[meta.id])

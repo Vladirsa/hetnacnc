@@ -51,7 +51,7 @@ export const SECCIONES: SeccionDiseno[] = [
     id: "disenos-2d",
     titulo: "Diseños a tu medida",
     subtitulo: "Letreros, herrería, juegos, mascotas, bodas, hogar y más · pon tu texto y tus medidas",
-    ver: { texto: "Ver los 101", href: "/disenar/disenos-2d" },
+    ver: { texto: "Ver los 108", href: "/disenar/disenos-2d" },
     tarjetas: [
       { nombre: "Letrero de mesa con QR", texto: "WhatsApp, pago o wifi, con tu nombre.", href: "/disenar/disenos-2d/letrero-qr", icono: "letrero", color: MORADO, acceso: "gratis", para: ["laser", "router"], claves: "menu restaurante negocio codigo" },
       { nombre: "Lotería, dominó y memorama", texto: "Con los nombres y dibujos de tu familia.", href: "/disenar/disenos-2d/loteria", icono: "anidado", color: NARANJA, acceso: "gratis", para: ["laser"], claves: "juegos mesa domino tablero" },

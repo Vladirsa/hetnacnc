@@ -12,7 +12,7 @@ import { area, caja, desplazarC, exteriores, restarC, unirC } from "../poligonos
 import { CALIBRES_ACERO, type ProcesoCorte, REGLAS_PROCESO } from "../procesoCorte"
 import { cargarFicha } from "./cargar"
 import { DISENOS_2D, FAMILIAS } from "./catalogo"
-import { cruz } from "./solido"
+import { type V3, cruz } from "./solido"
 
 /** Diseños cuyas piezas no se tocan entre sí en la vista (juegos, letreros sueltos, sellos). */
 const SUELTOS = new Set(["sello", "abierto-cerrado", "letrero-colgante", "domino", "memorama", "ajedrez-damas", "plano-mesas", "caja-recuerdo", "sobre-etiqueta", "porta-llaves", "biombo", "cuadro-capas"])
@@ -165,4 +165,40 @@ test("lámina: ni gajos sin garganta ni cejas que no se doblan", async () => {
 test("lotería: con 17 cartas avisa que hay tablas repetidas", async () => {
   const r = await corre("loteria", { cartas: Array.from({ length: 17 }, (_, i) => `Carta ${i}`).join("\n"), tablas: "20", mazo: false })
   assert.ok(r.avisos.some((a) => a.includes("repetidas")))
+})
+
+test("luz y sombra: al trazar los rayos de la vela, las piezas cortadas tapan justo la figura", async () => {
+  for (const [id, v, H] of [["cruz-sombra", {}, 75], ["cruz-sombra", { sombra: "angel" }, 75], ["sombra-mascota", {}, 80], ["sombra-figura", { sombra: "mariposa" }, 80], ["estrella-sombra", {}, 85], ["corazon-sombra", {}, 90], ["sombra-figura", { luz: "110", foco: "45" }, 110], ["cruz-sombra", { luz: "95" }, 95], ["nombre-sombra", {}, 110], ["nombre-sombra", { nombre: "Año", leer: "vela" }, 110]] as [string, Valores, number][]) {
+    const x = await suelta(id), e = 3, r = x.hacer({ ...x.inicio, ...v }, { calado: false, espesor: e, holgura: 0.1, minimo: 2, fresa: 0 }, f, f)
+    assert.deepEqual(r.errores, [], id)
+    const dentro = (p: P[][], a: number, b: number) => { let n = 0; for (const q of p) for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > b !== q[j][1] > b && a < ((q[j][0] - q[i][0]) * (b - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) n++; return n % 2 === 1 }
+    const tapan = r.solido!.filter((p) => !p.ajena && p.nombre !== "Piso").flatMap((p) => p.lugares.map((l) => ({ ...p, lugares: [l] }))), sombra = r.solido!.find((p) => p.ajena)!.corte, piso = desplazarC(r.solido![0].corte.slice(0, 1), 1)
+    // de la luz (0, 0, H - e) a un punto de la mesa: por dónde cruza el grueso de cada pieza
+    const tapa = (px: number, py: number) => tapan.some((p) => { const { o, u, v: w } = p.lugares[0], z = cruz(u, w), local = (q: V3, k: V3) => q[0] * k[0] + q[1] * k[1] + q[2] * k[2]
+      const A: V3 = [-o[0], -o[1], H - e - o[2]], B: V3 = [px - o[0], py - o[1], -e - o[2]], n0 = local(A, z), n1 = local(B, z)
+      return [0.02, 0.25, 0.5, 0.75, 0.98].some((g) => { const t = (g * e - n0) / (n1 - n0); if (!(t > 0 && t < 1)) return false; const q = A.map((a, i) => a + (B[i] - a) * t) as V3; return dentro(p.corte, local(q, u), local(q, w)) }) })
+    const menos = desplazarC(sombra, -4), mas = desplazarC(sombra, 4), k = caja(sombra), paso = Math.max(k.x1 - k.x0, k.y1 - k.y0) / 60
+    let malos = 0, vistos = 0
+    for (let a = k.x0 - 15; a < k.x1 + 15; a += paso) for (let b = k.y0 - 15; b < (id === "nombre-sombra" ? -80 : k.y1 + 15); b += paso) {
+      if (dentro(piso, a, b)) continue
+      // en la orilla (4 mm) no se juzga: ahí manda el grueso de la pieza
+      const si = dentro(menos, a, b), no = !dentro(mas, a, b)
+      if (si || no) { vistos++; if (tapa(a, b) !== si) malos++ }
+    }
+    assert.ok(vistos > 800 && malos <= vistos * 0.004, `${id} ${JSON.stringify(v)}: ${malos} de ${vistos}`)
+  }
+})
+
+test("luz y sombra: el plato de la vela no tapa la figura sin avisar, y la imagen al revés da lo mismo", async () => {
+  for (const [id, v] of [["sombra-figura", { foco: "20" }], ["cruz-sombra", { luz: "180" }], ["nombre-sombra", { luz: "180" }]] as [string, Valores][]) {
+    const r = await corre(id, v, { espesor: 3, fresa: 0 })
+    assert.match([...r.errores, ...r.avisos].join(), /plato de la vela/, id)
+  }
+  assert.match((await corre("nombre-sombra", { nombre: "/" })).errores.join(), /Escribe un nombre/)
+  const x = await suelta("sombra-figura"), ele: P[] = [[0, 0], [60, 0], [60, 25], [25, 25], [25, 100], [0, 100]], m = { calado: false, espesor: 3, holgura: 0.1, minimo: 3, fresa: 0 }
+  const [a, b] = [ele, [...ele].reverse()].map((p) => x.hacer(x.inicio, m, f, f, { silueta: [p], lineas: [], ancho: 60, alto: 100 } as never).datos!.find((d) => d[0] === "Sombra"))
+  assert.deepEqual(a, b)
+  // vela ancha: los números del piso no se pierden
+  const n = x.hacer({ ...x.inicio, vela: "85", foco: "60", luz: "95" }, m, f, f)
+  assert.deepEqual(n.errores, []); assert.ok(n.solido![0].grabado.length >= 5)
 })
