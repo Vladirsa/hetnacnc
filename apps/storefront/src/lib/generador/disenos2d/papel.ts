@@ -178,9 +178,9 @@ const piel: Diseno2D = {
       return { piezas: [{ ...c.marca("Llavero", restarC(sil, [circulo(0, h - w * 0.28, d / 2, 32)]), [giro]), copias: n, en: [deFrente(0, 0, 0)] }], avisos: [AVISO_PIEL], datos: [["Llavero", `${r1(w)} × ${r1(h)} mm`]] }
     }
     if (mod === "correa") {
-      const W = c.n("cw"), L = c.n("largo"), k = Math.round(c.n("hoyos")), d = c.d(Math.min(5, W * 0.16)), hebilla = 60, punta = 110, T = hebilla + L + punta, p = 25, dr = c.d(4), sil: P[] = [[0, 0], [T - W * 0.8, 0], ...bez([T - W * 0.8, 0], [T - W * 0.3, 0], [T, W * 0.25], [T, W / 2], 12), ...bez([T, W / 2], [T, W * 0.75], [T - W * 0.3, W], [T - W * 0.8, W], 12), [0, W]]
+      const W = c.n("cw"), L = c.n("largo"), k = Math.round(c.n("hoyos")), p = 25, d = c.d(Math.min(5, W * 0.16)), hebilla = 60, punta = Math.max(110, ((k - 1) / 2) * p + W * 0.6 + d), T = hebilla + L + punta, dr = c.d(4), sil: P[] = [[0, 0], [T - W * 0.8, 0], ...bez([T - W * 0.8, 0], [T - W * 0.3, 0], [T, W * 0.25], [T, W / 2], 12), ...bez([T, W / 2], [T, W * 0.75], [T - W * 0.3, W], [T - W * 0.8, W], 12), [0, W]]
       if ((k - 1) * p > L * 0.8) noSale("No caben tantos agujeros en ese largo.")
-      const cx = hebilla + L, ajuste = Array.from({ length: k }, (_, i) => circulo(cx - ((k - 1) / 2 - i) * p, W / 2, d / 2, 32)).filter((q) => caja([q]).x1 < T - W * 0.6), gw = Math.min(6, W * 0.3), rx = [12, 48].flatMap((x) => [0.25, 0.75].map((q) => circulo(x, W * q, dr / 2, 24)))
+      const cx = hebilla + L, ajuste = Array.from({ length: k }, (_, i) => circulo(cx - ((k - 1) / 2 - i) * p, W / 2, d / 2, 32)), gw = Math.min(6, W * 0.3), rx = [12, 48].flatMap((x) => [0.25, 0.75].map((q) => circulo(x, W * q, dr / 2, 24)))
       if (W / 2 - dr / 2 < min * 1.5) noSale("La correa es muy angosta para tu máquina.")
       const a = hebilla + 40, z = cx - ((k - 1) / 2) * p - 25
       const tx = z - a > 40 ? c.t(t, { x0: a, x1: z, y0: W * 0.2, y1: W * 0.8 }) : []

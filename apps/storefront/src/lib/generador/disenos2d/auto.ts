@@ -1,7 +1,7 @@
 // Diseños 2D › Auto, moto y audio. Puros (sin DOM), en mm.
 import { textoEnArco } from "../letreros2d"
 import type { P } from "../geo2d"
-import { area, bez, caja, circulo, desplazarC, exteriores, moverC, rect, restarC, unirFiguras } from "../poligonos"
+import { area, bez, caja, circulo, desplazarC, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { filete, firme, fotoEn } from "./comunes"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, img, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
@@ -28,15 +28,17 @@ const bocina: Diseno2D = {
     if (Y < 90) noSale("La caja queda muy delgada: baja el ancho o el alto.")
     if (Y > 1200) noSale("La caja queda muy honda: sube el ancho o el alto.")
     const paso = (W - m0 + g) / n, xs = lado ? [e + g + D / 2] : Array.from({ length: n }, (_, i) => e + g / 2 + (i + 0.5) * paso)
-    const yB = arriba ? e + g + D / 2 : H / 2, puerto = con ? [circulo(lado ? W - e - g - Dt / 2 : W / 2, arriba ? H - e - g / 2 - Dt / 2 : H / 2, Dt / 2 + c.h, 90)] : [], frente = [rect(0, 0, W, H)], dT = c.n("terminal")
+    const yB = arriba ? e + g + D / 2 : H / 2, xP = lado ? W - e - g - Dt / 2 : W / 2, zP = arriba ? H - e - g / 2 - Dt / 2 : H / 2, puerto = con ? [circulo(xP, zP, Dt / 2 + c.h, 90)] : [], frente = [rect(0, 0, W, H)], dT = c.n("terminal")
     const t = Math.max(60, Math.min(120, Y * 0.3)), refuerzo = Y > 420 || W > 700
+    // si el tubo llega hasta el refuerzo, éste le deja su paso
+    const paso2 = con && L * 10 > Y * 0.62 - e - 10 ? [circulo(xP - e, zP - e, Dt / 2 + 6, 90)] : []
     return {
       piezas: [
         { nombre: "Frente", corte: restarC(frente, [...xs.map((x) => circulo(x, yB, D / 2, 160)), ...puerto]), en: [deFrente(0, 0, 0)], tono: "frente" },
         { nombre: "Atrás", corte: restarC(frente, dT ? [circulo(W / 2, H * 0.3, dT / 2, 80)] : []), en: [deFrente(0, Y + e, 0)] },
         { nombre: "Tapa y piso", corte: [rect(0, 0, W, Y)], en: [acostada(0, 0, 0), acostada(0, 0, H - e)], tono: "fondo" },
         { nombre: "Lado", corte: [rect(0, 0, Y, Z)], en: [deLado(0, 0, e), deLado(W - e, 0, e)] },
-        ...(refuerzo ? [{ nombre: "Refuerzo", corte: restarC([rect(0, 0, X, Z)], redondear([rect(t * 0.6, t * 0.6, X - t * 0.6, Z - t * 0.6)], 20)), en: [deFrente(e, Y * 0.62, e)], tono: "fondo" as const }] : []),
+        ...(refuerzo ? [{ nombre: "Refuerzo", corte: restarC([rect(0, 0, X, Z)], unirC([...redondear([rect(t * 0.6, t * 0.6, X - t * 0.6, Z - t * 0.6)], 20), ...paso2])), en: [deFrente(e, Y * 0.62, e)], tono: "fondo" as const }] : []),
       ],
       avisos: ["Pega y atornilla cada 100 mm, y sella todas las uniones por dentro. La caja no debe tener fugas de aire.", "Es un cálculo general: compáralo con la caja que recomienda el fabricante de tu bocina.", ...(refuerzo ? ["El refuerzo quita un poco de volumen."] : [])],
       datos: [["Por fuera", `${r1(W)} × ${r1(H)} × ${r1(Y + 2 * e)} mm`], ["Volumen", `${r1(V)} L`], ...(con ? [["Largo del tubo", `${Math.round(L * 10)} mm`] as [string, string]] : [])],
@@ -83,7 +85,7 @@ const emblema: Diseno2D = {
     const p = fotoEn(c, c.s("figura") as Figura, q.x, 0, q.w, q.h), fig = moverC(c.figura && !c.m.calado ? restarC(p.sil, p.lineas) : p.sil, 0, q.y - p.h / 2), xb = W * (f === "escudo" ? 0.42 : 0.455), hoyos = d ? [-1, 1].map((s) => circulo(s * xb, f === "escudo" ? H * 0.6 : H / 2, d / 2, 32)) : []
     if (d && dos) c.avisa("Los barrenos van en las dos capas.")
     const arriba = restarC(frente, hoyos), piezas: Pieza2D[] = [{ ...c.marca("Emblema", arriba, [...tx, firme(c, fig)], filete(c, frente, W * 0.018, hoyos, 0.5)), en: [deFrente(0, 0, 0)], tono: dos ? "papel" : "metal" }]
-    if (dos) piezas.push({ nombre: "Fondo", corte: restarC(sil, hoyos), en: [deFrente(0, c.e, 0)], tono: "acento" })
+    if (dos) piezas.push({ nombre: "Respaldo", corte: restarC(sil, hoyos), en: [deFrente(0, c.e, 0)], tono: "acento" })
     return { piezas, avisos: ["En el auto o la moto pégalo con cinta automotriz de doble cara, sobre superficie limpia. No tapes placas ni luces."], datos: [["Emblema", `${r1(W)} × ${r1(H)} mm`]] }
   },
 }

@@ -227,7 +227,7 @@ export function cajon(c: Ctx, X: number, Y: number, Z: number, o: { frente?: num
   const y0 = -e - a
   return {
     z0, a,
-    fondo: { nombre: "Fondo", corte: tabla(c, X, prof, { izq: tY, der: tY }), en: [acostada(0, -e, a)], tono: "fondo" } as Pieza2D,
+    fondo: { nombre: "Piso", corte: tabla(c, X, prof, { izq: tY, der: tY }), en: [acostada(0, -e, a)], tono: "fondo" } as Pieza2D,
     frente: { nombre: "Frente", corte: tabla(c, X, F, { izq: tF, der: tF }), en: [deFrente(0, 0, z0)], tono: "frente" } as Pieza2D,
     espalda: { nombre: "Espalda", corte: tabla(c, X, Z, { izq: tZ, der: tZ }), en: [deFrente(0, Y + e, z0)], tono: "frente" } as Pieza2D,
     costados: { nombre: "Costado", corte: costado, en: [deLado(-e, y0, 0), deLado(X, y0, 0)] } as Pieza2D,
@@ -261,6 +261,26 @@ function acomodo(piezas: Pieza2D[], sep: number): { listas: Marca[]; trazos: Tra
   return { listas, trazos, ancho, alto: y - sep }
 }
 
+/** Con una fresa gruesa: avisa de las piezas con ranuras donde no entra y de las que se partirían. */
+function revisarFresa(piezas: Pieza2D[], m: Maquina, avisos: string[]) {
+  const r = m.fresa / 2
+  if (!r) return
+  const angostas: string[] = [], partidas: string[] = [], vistas = new Set<P[][]>()
+  for (const p of piezas) {
+    if (exteriores(p.corte).length > 1) partidas.push(p.nombre)
+    if (vistas.has(p.corte)) continue
+    vistas.add(p.corte)
+    // un hueco donde no cabe
+    let no = p.corte.some((q) => area(q) < 0 && !desplazarC([[...q].reverse()], -r * 0.97).length)
+    // y las ranuras de la unión, que miden lo del material: son lo que se cierra al agrandar y encoger
+    if (!no && m.fresa > m.espesor + 2 * m.holgura) no = desplazarC(restarC(desplazarC(desplazarC(p.corte, r * 0.98), -r * 0.98), p.corte), -(m.espesor / 2) * 0.8).length > 0
+    if (no) angostas.push(p.nombre)
+  }
+  const cuales = (x: string[]) => { const u = [...new Set(x)]; return u.slice(0, 3).join(", ") + (u.length > 3 ? "…" : "") }
+  if (partidas.length) avisos.unshift(`Salen partidas: ${cuales(partidas)}. Haz la pieza más grande o usa una fresa más delgada.`)
+  if (angostas.length) avisos.unshift(`La fresa de ${r1(m.fresa)} mm no entra en algunas ranuras o huecos de: ${cuales(angostas)}. Usa una fresa más delgada.`)
+}
+
 /** La ficha que dibuja la pantalla, a partir del catálogo y de su motor. */
 export function fichaDe(meta: MetaDiseno, d: Diseno2D): Ficha {
   const campos = d.secciones.flatMap((s) => s.campos.map((c) => ({ c, s })))
@@ -282,6 +302,7 @@ export function fichaDe(meta: MetaDiseno, d: Diseno2D): Ficha {
         const r = d.hacer(contexto(v, m, f, f2, figura, avisos, perdidos)), piezas = r.piezas.filter((p) => p.corte.length)
         if (!piezas.length) return fallo("Ajusta los valores del panel.")
         const { listas, trazos, ancho, alto } = acomodo(piezas, Math.max(6, 2 * m.fresa))
+        revisarFresa(piezas, m, avisos)
         if (perdidos.size) avisos.unshift(avisoTextoDelgado(m))
         const solido: Solido = [
           ...piezas.filter((p) => p.en?.length).map((p) => ({ nombre: p.nombre, corte: p.corte, grabado: p.grabado || [], grueso: m.espesor, lugares: p.en!, tono: p.tono ?? "madera" as Tono })),

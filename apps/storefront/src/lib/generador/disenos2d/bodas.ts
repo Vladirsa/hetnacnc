@@ -120,7 +120,7 @@ const cajaRecuerdo: Diseno2D = {
     const corre = (p: Pieza2D, solo?: number): Pieza2D => ({ ...p, copias: solo === undefined ? ns.length * (p.en?.length ?? 1) : 1, en: p.en!.flatMap((l) => (solo === undefined ? Array.from({ length: ver }, (_, i) => i) : solo < ver ? [solo] : []).map((i) => ({ ...l, o: [l.o[0] + i * paso, l.o[1], l.o[2]] as [number, number, number] }))) })
     const [fondo, fr, esp, cos, tapa, guia] = una.piezas
     return {
-      piezas: [...[fondo, fr, esp, cos, guia].map((p) => corre(p)), ...ns.map((n, i) => corre({ ...tapa, ...c.marca(`Tapa ${n}`, tapa.corte, [tx[i], ad]) }, i))],
+      piezas: [...[fondo, fr, esp, cos, guia].map((p) => corre(p)), ...ns.map((n, i) => corre({ ...tapa, ...c.marca(`Tapa: ${n}`, tapa.corte, [tx[i], ad]) }, i))],
       datos: [["Cajas", String(ns.length)], ["Por dentro", `${r1(X)} × ${r1(Y)} × ${r1(Z)} mm`]],
     }
   },
@@ -142,7 +142,7 @@ const medallas: Diseno2D = {
     const alto = R * 0.17, base = R * 0.74, arco = (t: string, up: boolean): P[][] => { if (!t) return []; for (const k of [1, 0.85, 0.7, 0.55, 0.45]) { const p = textoEnArco(c.f, t, alto * k, up ? base : base + alto, up, alto * 0.08); const q = caja(p); if (q.x1 - q.x0 < R * 1.7 && (up ? q.y0 > -R * 0.1 : q.y1 < R * 0.05)) return p } return noSale("El texto no cabe en la orilla: usa menos letras.") }
     const anillo = (r: number): P[][] => (c.m.calado ? [] : restarC([circulo(0, 0, r, 160)], [circulo(0, 0, r - Math.max(0.5, R * 0.014), 160)])), fig = c.s("figura"), conF = fig !== "ninguna", arcos = [...arco(c.s("arriba"), true), ...arco(c.s("abajo"), false)]
     const tx = c.parejos(lista, lista.map(() => ({ x0: -R * 0.52, x1: R * 0.52, y0: conF ? -R * 0.46 : -R * 0.42, y1: conF ? R * 0.02 : R * 0.42 })))
-    return { piezas: lista.map((t, i) => ({ ...c.marca(`Medalla ${t}`, sil, [tx[i], c.opcional("El texto de la orilla", arcos), conF ? firme(c, figura(fig as Figura, 0, R * 0.32, R * 0.6, R * 0.5)) : []], [...anillo(R * 0.965), ...anillo(R * 0.66)]), copias: Math.round(c.n("copias")) })), datos: [["Medalla", `${r1(D)} mm`], ["Total", String(lista.length * Math.round(c.n("copias")))]] }
+    return { piezas: lista.map((t, i) => ({ ...c.marca(`Medalla: ${t}`, sil, [tx[i], c.opcional("El texto de la orilla", arcos), conF ? firme(c, figura(fig as Figura, 0, R * 0.32, R * 0.6, R * 0.5)) : []], [...anillo(R * 0.965), ...anillo(R * 0.66)]), copias: Math.round(c.n("copias")) })), datos: [["Medalla", `${r1(D)} mm`], ["Total", String(lista.length * Math.round(c.n("copias")))]] }
   },
 }
 
@@ -195,7 +195,7 @@ const arbolFirmas: Diseno2D = {
     for (let y = H * 0.4; y < H * 0.93; y += h) { const v = (y / H - 0.66) / 0.3, a = W * 0.42 * Math.sqrt(Math.max(0, 1 - v * v)); for (let x = -Math.floor(a / w); x * w <= a; x++) if (Math.abs(x * w) + t / 2 < W / 2 - m * 2) sitios.push([x * w, y]) }
     sitios.sort((a, b) => Math.hypot(a[0], (a[1] - H * 0.66) * 0.9) - Math.hypot(b[0], (b[1] - H * 0.66) * 0.9))
     if (n > sitios.length) c.avisa(`En el árbol caben ${sitios.length} hojas sin encimarse: hazlo más grande o las hojas más chicas.`)
-    return { piezas: [tabla, { nombre: "Hoja", corte: hoja, copias: n, en: sitios.slice(0, n).map(([x, y]) => deFrente(x, -c.e, y)), tono: "acento" }], avisos: ["Los invitados firman las hojas con plumón delgado y se pegan en el árbol."], datos: [["Tablero", `${r1(W)} × ${r1(H)} mm`], ["Hojas", String(n)]] }
+    return { piezas: [tabla, { nombre: "Hoja para firmar", corte: hoja, copias: n, en: sitios.slice(0, n).map(([x, y]) => deFrente(x, -c.e, y)), tono: "acento" }], avisos: ["Los invitados firman las hojas con plumón delgado y se pegan en el árbol."], datos: [["Tablero", `${r1(W)} × ${r1(H)} mm`], ["Hojas", String(n)]] }
   },
 }
 

@@ -275,7 +275,7 @@ const abierto: Diseno2D = {
       piezas: [
         { ...frente, en: [deFrente(0, 0, 0)], tono: "frente" },
         ...partes.map((q, i): Pieza2D => ({ nombre: i ? "Guía de arriba" : "Guía de abajo", corte: conHoyos(q), en: [deFrente(0, e, 0)], tono: "fondo" })),
-        { nombre: "Fondo", corte: placa, en: [deFrente(0, 2 * e, 0)] },
+        { nombre: "Respaldo", corte: placa, en: [deFrente(0, 2 * e, 0)] },
         { ...r, en: [deFrente(0, e, yR + jue)], tono: "papel" },
       ],
       avisos: ["Pega fondo, guías y frente. La regla va suelta: lija sus caras para que corra, porque es del mismo grueso que las guías."],

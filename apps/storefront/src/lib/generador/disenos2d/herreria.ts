@@ -48,27 +48,35 @@ const proteccion: Diseno2D = {
     sec("Dibujo", [op("dibujo", [["recta", "Barrotes"], ["onda", "Barrotes en onda"], ["aros", "Con aros"], ["rombos", "Rombos"], ["sol", "Sol al centro"]], { columnas: 2 }), num("claro", "Hueco más grande", 110, [70, 150]), num("barra", "Ancho de la barra", 22, [12, 60])], "Para que no pase una cabeza, el hueco no debe ser de más de 110 a 120 mm."),
   ],
   hacer: (c) => {
-    const fuera = c.s("va") === "fuera", W = c.n("ancho") + (fuera ? 60 : -10), H = c.n("alto") + (fuera ? 60 : -10), b = Math.max(c.n("barra"), 2 * c.m.minimo), paso = c.n("claro") + b, dib = c.s("dibujo"), R = b * 1.4
-    const lineas: P[][] = [], extra: P[][] = [], n = Math.max(1, Math.ceil((W - 2 * b - c.n("claro")) / paso)), x = (i: number) => b / 2 + ((i + 1) * (W - b)) / (n + 1), real = (W - b) / (n + 1)
-    const vertical = (f: (y: number) => number, i: number) => Array.from({ length: 49 }, (_, k): P => { const y = (k / 48) * (H - b) + b / 2; return [x(i) + f(y), y] })
-    if (dib === "rombos") {
-      const a = paso * 1.35, cols = Math.max(1, Math.round((W - b) / a)), A = (W - b) / cols, fil = Math.max(1, Math.round((H - b) / (A * 1.3))), B = (H - b) / fil
-      for (let i = 0; i < cols; i++) for (let j = 0; j < fil; j++) { const X = b / 2 + i * A, Y = b / 2 + j * B; lineas.push([[X, Y], [X + A, Y + B]], [[X, Y + B], [X + A, Y]]) }
-      if ((A * B * 1.0) / Math.hypot(A, B) - b > c.n("claro") + 8) noSale("Con esas medidas el rombo queda muy abierto: baja el hueco más grande.")
-    } else if (dib === "sol") {
-      const r = Math.min(W, H) * 0.16, k = Math.max(8, Math.ceil((Math.PI * (Math.hypot(W, H) * 0.72)) / paso / 2) * 2), tope = Math.hypot(W, H)
-      extra.push(...aro(W / 2, H / 2, r + b / 2, b), ...aro(W / 2, H / 2, r * 0.45 + b / 2, b))
-      for (let i = 0; i < k; i++) { const t = ((i + 0.5) * 2 * Math.PI) / k; lineas.push([[W / 2 + r * Math.cos(t), H / 2 + r * Math.sin(t)], [W / 2 + tope * Math.cos(t), H / 2 + tope * Math.sin(t)]]) }
-      for (let i = 0; i < 8; i++) { const t = (i * Math.PI) / 4; lineas.push([[W / 2 + r * 0.45 * Math.cos(t), H / 2 + r * 0.45 * Math.sin(t)], [W / 2 + r * Math.cos(t), H / 2 + r * Math.sin(t)]]) }
-    } else {
-      for (let i = 0; i < n; i++) lineas.push(vertical(dib === "onda" ? (y) => Math.sin((y / (H - b)) * 4 * Math.PI) * Math.min(real * 0.28, 40) : () => 0, i))
-      const t = dib === "recta" ? [0.5] : [1 / 3, 2 / 3]
-      if (H > 700 || dib === "aros") t.forEach((q) => lineas.push([[0, H * q], [W, H * q]]))
-      if (dib === "aros") for (let i = 0; i <= n; i++) { const cx = b / 2 + (i + 0.5) * real, r = Math.min(real / 2, H / 7); extra.push(...aro(cx, H / 2, r + b * 0.1, b * 0.9)) }
+    const fuera = c.s("va") === "fuera", W = c.n("ancho") + (fuera ? 60 : -10), H = c.n("alto") + (fuera ? 60 : -10), b = Math.max(c.n("barra"), 2 * c.m.minimo), pedido = c.n("claro"), dib = c.s("dibujo"), R = b * 1.4
+    const marco = restarC([rect(0, 0, W, H)], [rect(b, b, W - b, H - b)]), libre = Math.max(4, c.m.fresa * 1.5)
+    /** La reja con barrotes separados a lo más `claro`, y lo que quedó entre ellos. */
+    const arma = (claro: number): { limpia: P[][]; entre: number } => {
+      const paso = claro + b, lineas: P[][] = [], extra: P[][] = [], n = Math.max(1, Math.ceil((W - 2 * b - claro) / paso)), x = (i: number) => b / 2 + ((i + 1) * (W - b)) / (n + 1), real = (W - b) / (n + 1)
+      const vertical = (f: (y: number) => number, i: number) => Array.from({ length: 49 }, (_, k): P => { const y = (k / 48) * (H - b) + b / 2; return [x(i) + f(y), y] })
+      if (dib === "rombos") {
+        const a = paso * 1.35, cols = Math.max(1, Math.round((W - b) / a)), A = (W - b) / cols, fil = Math.max(1, Math.round((H - b) / (A * 1.3))), B = (H - b) / fil
+        for (let i = 0; i < cols; i++) for (let j = 0; j < fil; j++) { const X = b / 2 + i * A, Y = b / 2 + j * B; lineas.push([[X, Y], [X + A, Y + B]], [[X, Y + B], [X + A, Y]]) }
+      } else if (dib === "sol") {
+        const r = Math.min(Math.min(W, H) * 0.16, claro * 1.1), k = Math.max(8, Math.ceil((Math.PI * (Math.hypot(W, H) * 0.72)) / paso / 2) * 2), tope = Math.hypot(W, H)
+        extra.push(...aro(W / 2, H / 2, r + b / 2, b), ...aro(W / 2, H / 2, r * 0.45 + b / 2, b))
+        for (let i = 0; i < k; i++) { const t = ((i + 0.5) * 2 * Math.PI) / k; lineas.push([[W / 2 + r * Math.cos(t), H / 2 + r * Math.sin(t)], [W / 2 + tope * Math.cos(t), H / 2 + tope * Math.sin(t)]]) }
+        for (let i = 0; i < 8; i++) { const t = (i * Math.PI) / 4; lineas.push([[W / 2 + r * 0.45 * Math.cos(t), H / 2 + r * 0.45 * Math.sin(t)], [W / 2 + r * Math.cos(t), H / 2 + r * Math.sin(t)]]) }
+      } else {
+        for (let i = 0; i < n; i++) lineas.push(vertical(dib === "onda" ? (y) => Math.sin((y / (H - b)) * 4 * Math.PI) * Math.min(real * 0.28, 40) : () => 0, i))
+        const t = dib === "recta" ? [0.5] : [1 / 3, 2 / 3]
+        if (H > 700 || dib === "aros") t.forEach((q) => lineas.push([[0, H * q], [W, H * q]]))
+        if (dib === "aros") for (let i = 0; i <= n; i++) { const cx = b / 2 + (i + 0.5) * real, r = Math.min(real / 2, H / 7); extra.push(...aro(cx, H / 2, r + b * 0.1, b * 0.9)) }
+      }
+      const reja = unirC([...marco, ...restarC(unirC([...engrosar(lineas, b), ...extra]), restarC([rect(-9999, -9999, 9999, 9999)], [rect(0, 0, W, H)]))])
+      return { limpia: sinRendijas(reja, libre / 2), entre: real - b }
     }
-    const marco = restarC([rect(0, 0, W, H)], [rect(b, b, W - b, H - b)]), dentro = [rect(0, 0, W, H)]
-    const reja = unirC([...marco, ...restarC(unirC([...engrosar(lineas, b), ...extra]), restarC([rect(-9999, -9999, 9999, 9999)], dentro))])
-    const libre = Math.max(4, c.m.fresa * 1.5), limpia = reja.filter((p) => area(p) > 0 || desplazarC([[...p].reverse()], -libre / 2).length)
+    // el dibujo mueve los barrotes: se mide la bola más grande que pasa y, si no cumple, se cierran más
+    const pasa = (q: P[][], D: number) => q.some((p) => area(p) < 0 && desplazarC([[...p].reverse()], -D / 2).length > 0)
+    let claro = pedido, hecha = arma(claro)
+    while (pasa(hecha.limpia, pedido + 1)) { claro *= 0.94; if (claro < pedido * 0.4) noSale("Con esas medidas quedan huecos muy grandes: usa otro dibujo."); hecha = arma(claro) }
+    const { limpia, entre } = hecha
+    if (pedido > 120) c.avisa(`Pediste huecos de ${r1(pedido)} mm: con más de 120 mm puede pasar la cabeza de un niño.`)
     const oreja = (px: number, py: number, s: number): P[][] => unirFiguras([circulo(px + s * R, py, R), rect(Math.min(px - s * 3, px + s * R), py - R, Math.max(px - s * 3, px + s * R), py + R)])
     const m = Math.max(1, Math.ceil(H / 900)), ys = Array.from({ length: m + 1 }, (_, i) => R + 30 + (i * (H - 2 * R - 60)) / m), d = Math.min(10.5, 2 * R - 3 * c.m.minimo)
     const corte = fuera ? restarC(unirC([...limpia, ...ys.flatMap((y) => [...oreja(0, y, -1), ...oreja(W, y, 1)])]), ys.flatMap((y) => [circulo(-R, y, d / 2, 40), circulo(W + R, y, d / 2, 40)])) : limpia
@@ -76,7 +84,7 @@ const proteccion: Diseno2D = {
     return {
       piezas: [{ nombre: "Protección", corte }],
       avisos: ["Una recámara necesita por dónde salir en un incendio: deja al menos una ventana con protección que se abra desde adentro.", ...(fuera ? ["Fíjala con taquete expansivo de 3/8 y suelda la tuerca para que no la quiten."] : [])],
-      datos: [["Por fuera", `${r1(caja(corte).x1 - caja(corte).x0)} × ${r1(H)} mm`], ...(dib === "sol" || dib === "rombos" ? [] : [["Entre barrotes", `${Math.round(real - b)} mm`] as [string, string]])],
+      datos: [["Por fuera", `${r1(caja(corte).x1 - caja(corte).x0)} × ${r1(H)} mm`], ...(dib === "sol" || dib === "rombos" ? [] : [["Entre barrotes", `${Math.round(entre)} mm`] as [string, string]])],
     }
   },
 }
@@ -97,19 +105,19 @@ const barandal: Diseno2D = {
     if (tope > 100) c.avisa("Hay huecos de más de 100 mm: donde haya niños, hazlos más chicos.")
     const ys = [M / 2, A / 2, A - M / 2], fija = [M / 2, W - M / 2].flatMap((x) => ys.map((y) => circulo(x, y, d / 2, 32)))
     const base = Math.max(120, b + 90), q = base / 2 - 20, D = c.d(13), placaBase = restarC(redondear([rect(0, 0, base, base)], 10), [-1, 1].flatMap((s) => [-1, 1].map((t) => circulo(base / 2 + s * q, base / 2 + t * q, D / 2, 40))))
-    const A2 = M + 6, oreja = restarC(redondear([rect(0, 0, A2, 40)], 6), [circulo(A2 / 2, 20, d / 2, 32)]), y0 = (b - 2 * e) / 2
+    const A2 = M + 6, oreja = restarC(redondear([rect(0, 0, A2, 40)], 6), [circulo(A2 / 2, 20, d / 2, 32)]), y0 = (b - 2 * e) / 2, ver = Math.min(n, 5) // en 3D bastan unos tramos: todos trababan el celular
     return {
       piezas: [
-        { nombre: "Panel", corte: restarC(redondear([rect(0, 0, W, A)], 8), [...huecos, ...fija]), en: Array.from({ length: n }, (_, i) => deFrente(b + 3 + i * paso, y0 + e, bajo)), tono: "frente" },
-        { nombre: "Placa del poste", corte: placaBase, en: Array.from({ length: n + 1 }, (_, i) => acostada(i * paso + b / 2 - base / 2, b / 2 - base / 2, -e)), tono: "metal" },
-        { nombre: "Oreja para soldar al poste", corte: oreja, copias: n * 6, en: Array.from({ length: n * 6 }, (_, k) => deFrente(b + Math.floor(k / 6) * paso + (k % 2 ? paso - b - A2 : 0), y0 + 2 * e, bajo + ys[(k >> 1) % 3] - 20)), tono: "metal" },
+        { nombre: "Panel", corte: restarC(redondear([rect(0, 0, W, A)], 8), [...huecos, ...fija]), en: Array.from({ length: ver }, (_, i) => deFrente(b + 3 + i * paso, y0 + e, bajo)), tono: "frente" },
+        { nombre: "Placa del poste", corte: placaBase, en: Array.from({ length: ver + 1 }, (_, i) => acostada(i * paso + b / 2 - base / 2, b / 2 - base / 2, -e)), tono: "metal" },
+        { nombre: "Oreja para soldar al poste", corte: oreja, copias: n * 6, en: Array.from({ length: ver * 6 }, (_, k) => deFrente(b + Math.floor(k / 6) * paso + (k % 2 ? paso - b - A2 : 0), y0 + 2 * e, bajo + ys[(k >> 1) % 3] - 20)), tono: "metal" },
       ],
       ajenas: [
-        { corte: [rect(0, 0, b, b)], grueso: H - 40, en: Array.from({ length: n + 1 }, (_, i) => acostada(i * paso, 0, 0)), tono: "oscuro" },
-        { corte: [rect(-10, 0, L + 10, 40)], grueso: b, en: [deFrente(0, b, H - 40)], tono: "oscuro" },
+        { corte: [rect(0, 0, b, b)], grueso: H - 40, en: Array.from({ length: ver + 1 }, (_, i) => acostada(i * paso, 0, 0)), tono: "oscuro" },
+        { corte: [rect(-10, 0, ver * paso + b + 10, 40)], grueso: b, en: [deFrente(0, b, H - 40)], tono: "oscuro" },
       ],
       avisos: ["Un barandal sostiene a la gente: postes, anclas y soldaduras los debe calcular y revisar un ingeniero o herrero con experiencia. Aquí salen el dibujo y los cortes, no el cálculo.", "El reglamento de tu municipio manda en el alto y los huecos; lo común es de 1.00 a 1.10 m y huecos de no más de 100 mm."],
-      datos: [["Tramos", `${n} de ${Math.round(paso)} mm`], ["Panel", `${Math.round(W)} × ${Math.round(A)} mm`], ["Postes", `${n + 1} de ${Math.round(H - 40)} mm`]],
+      datos: [...(ver < n ? [["En la vista 3D", `${ver} de los ${n} tramos`] as [string, string]] : []), ["Tramos", `${n} de ${Math.round(paso)} mm`], ["Panel", `${Math.round(W)} × ${Math.round(A)} mm`], ["Postes", `${n + 1} de ${Math.round(H - 40)} mm`]],
     }
   },
 }

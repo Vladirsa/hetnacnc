@@ -102,7 +102,7 @@ const capas: Diseno2D = {
     const espinas = encima.length ? c.m.calado ? [] : restarC(engrosar([bez([-R * 0.42, cy + R * 0.02], [-R * 0.14, cy - R * 0.14], [R * 0.14, cy - R * 0.14], [R * 0.42, cy + R * 0.02], 24), bez([-R * 0.42, cy - R * 0.07], [-R * 0.14, cy - R * 0.02], [R * 0.14, cy - R * 0.02], [R * 0.42, cy - R * 0.07], 24)], Math.max(0.8, R * 0.025)), restarC([rect(-W, 0, W, H)], desplazarC(centro, -1))) : []
     return {
       piezas: [
-        { ...c.marca("Fondo", sil, [hT ? c.t(c.s("texto"), { x0: -W * 0.42, x1: W * 0.42, y0: hT * 0.35, y1: hT * 0.92 }) : []], filete(c, sil, W * 0.025)), en: [deFrente(0, 0, 0)] },
+        { ...c.marca("Respaldo", sil, [hT ? c.t(c.s("texto"), { x0: -W * 0.42, x1: W * 0.42, y0: hT * 0.35, y1: hT * 0.92 }) : []], filete(c, sil, W * 0.025)), en: [deFrente(0, 0, 0)] },
         { nombre: "Resplandor", corte: picos, en: [deFrente(0, -e, 0)], tono: "acento" }, { nombre: "Nube", corte: ondas, en: [deFrente(0, -2 * e, 0)], tono: "papel" },
         { nombre: "Figura", corte: centro, grabado: espinas, en: [deFrente(0, -3 * e, 0)], tono: "frente" }, ...(encima.length ? [{ nombre: "Llamas", corte: encima, en: [deFrente(0, -4 * e, 0)], tono: "acento" as const }] : []),
       ],

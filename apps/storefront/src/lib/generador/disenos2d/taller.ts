@@ -171,13 +171,13 @@ const mesaS: Diseno2D = {
     if (C && C <= d) noSale("La caja debe ser más ancha que el barreno.")
     if (paso < Math.max(d, C) + 2 * c.m.minimo) noSale("Los barrenos se enciman: sepáralos más.")
     if (o < Math.max(d, C) / 2 + c.m.minimo) noSale("El primer barreno queda muy pegado a la orilla.")
-    const eje = (T: number) => { const n = Math.floor((T - 2 * o) / paso) + 1; if (n < 1) noSale("No cabe ningún barreno: acércalos a la orilla."); const s = (T - (n - 1) * paso) / 2; return Array.from({ length: n }, (_, i) => s + i * paso) }
-    const xs = eje(W), ys = eje(L), n = xs.length * ys.length
+    // con la cama en dos, un barreno en medio caería en la unión: se pone uno menos y quedan a los lados
+    const eje = (T: number, unida: boolean) => { const cabe = Math.floor((T - 2 * o) / paso) + 1, n = unida && cabe % 2 ? cabe - 1 : cabe; if (n < 1) noSale("No cabe ningún barreno: acércalos a la orilla."); if (unida && paso / 2 < Math.max(d, C) / 2 + c.m.minimo) noSale("Un barreno cae en la unión de las piezas: cambia la separación."); const s = (T - (n - 1) * paso) / 2; return Array.from({ length: n }, (_, i) => s + i * paso) }
+    const xs = eje(W, cols > 1), ys = eje(L, filas > 1), n = xs.length * ys.length
     if (n > 2500) noSale("Son más de 2500 barrenos: sepáralos más.")
     const w = W / cols, l = L / filas, letra = (i: number) => (i < 26 ? "" : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26)), alto = Math.min(18, o * 0.4, paso * 0.4), piezas: Pieza2D[] = []
     for (let i = 0; i < cols; i++) for (let j = 0; j < filas; j++) {
       const X = i * w, Y = j * l, aqui = xs.flatMap((x) => ys.map((y) => [x, y])).filter(([x, y]) => x > X && x < X + w && y > Y && y < Y + l)
-      if (aqui.some(([x, y]) => x - X < d / 2 + c.m.minimo || X + w - x < d / 2 + c.m.minimo || y - Y < d / 2 + c.m.minimo || Y + l - y < d / 2 + c.m.minimo)) noSale("Un barreno cae en la unión de las piezas: cambia la separación.")
       const zona = (x: number, y: number) => ({ x0: x - paso * 0.3, x1: x + paso * 0.3, y0: y - alto / 2, y1: y + alto / 2 }), marcas = c.b("regla") && alto > 6
       const tx = marcas ? [...(j === 0 ? xs.map((x, q) => [letra(q), x, ys[0] - o * 0.65] as const) : []), ...(i === 0 ? ys.map((y, q) => [String(q + 1), xs[0] - o * 0.65, y] as const) : [])].filter(([, x, y]) => x > X && x < X + w && y > Y && y < Y + l) : []
       piezas.push(c.marca(`Cama ${piezas.length + 1}`, restarC([rect(X, Y, X + w, Y + l)], aqui.map(([x, y]) => circulo(x, y, d / 2, 32))), c.parejos(tx.map((t) => t[0]), tx.map((t) => zona(t[1], t[2]))), C ? aqui.flatMap(([x, y]) => restarC([circulo(x, y, C / 2, 40)], [circulo(x, y, d / 2, 32)])) : []))
@@ -196,7 +196,7 @@ const prensas: Diseno2D = {
   ],
   hacer: (c) => {
     const d = c.d(c.n("d")), w = Math.max(38, 3.2 * d), piezas: Pieza2D[] = [], pon = (nombre: string, corte: P[][], n: number) => { if (n >= 1) piezas.push({ nombre, corte: aliviar(c, corte), copias: Math.round(n) }) }
-    // leva: círculo con el barreno corrido 4 mm; al girar el mango empuja 8 mm
+    // leva: círculo con el barreno corrido `ex`; al girar el mango media vuelta empuja el doble
     const R = w * 0.75, ex = Math.max(3.5, R * 0.14)
     pon("Leva", restarC(redondear(unirFiguras([circulo(0, 0, R, 160), [[-R * 0.35, 0], [R * 0.35, 0], [R * 0.28, R * 3], [-R * 0.28, R * 3]], circulo(0, R * 3, R * 0.28, 48)]), 2), [circulo(ex, 0, d / 2, 48)]), c.n("levas"))
     // cuñas: 1 de 8, se aprietan una contra otra
@@ -207,7 +207,7 @@ const prensas: Diseno2D = {
     const ran = unirFiguras([circulo(45, w / 2, d / 2, 40), circulo(105, w / 2, d / 2, 40), rect(45, w / 2 - d / 2, 105, w / 2 + d / 2)])
     pon("Prensa de puente", restarC(redondear([[[0, 0], [130, 0], [165, w * 0.3], [165, w * 0.7], [130, w], [0, w]]], 3), ran), c.n("escalon")); pon("Calza", redondear([rect(0, 0, 40, w)], 3), 2 * c.n("escalon"))
     if (!piezas.length) noSale("Pide al menos una pieza.")
-    return { piezas, avisos: ["Que ninguna quede en el camino de la fresa: dibuja sus lugares antes de cortar.", "La leva aprieta 8 mm en media vuelta: fija su tornillo sin apretarla contra la mesa para que gire."] }
+    return { piezas, avisos: ["Que ninguna quede en el camino de la fresa: dibuja sus lugares antes de cortar.", `La leva aprieta ${r1(2 * ex)} mm en media vuelta: fija su tornillo sin apretarla contra la mesa para que gire.`] }
   },
 }
 

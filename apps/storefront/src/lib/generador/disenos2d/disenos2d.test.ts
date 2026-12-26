@@ -134,3 +134,35 @@ for (const d of lista) test(d.id, async () => {
   assert.ok(topes < corridas * 0.32, `${d.id}: ${topes} de ${corridas} no salen`)
   assert.deepEqual(malos, [], `${malos.length} de ${corridas}`)
 })
+
+const suelta = async (id: string) => cargarFicha(DISENOS_2D.find((d) => d.id === id)!)
+const corre = async (id: string, v: Valores, m: Partial<Maquina> = {}) => { const x = await suelta(id); return x.hacer({ ...x.inicio, ...v }, { ...maquina(DISENOS_2D.find((d) => d.id === id)!.maquinas.includes("router") ? "router" : "plasma", x), ...m }, f, f) }
+
+test("protección: por ningún hueco pasa una bola más grande que lo pedido", async () => {
+  for (const dibujo of ["recta", "onda", "aros", "rombos", "sol"]) for (const [ancho, alto] of [["1000", "1000"], ["2400", "2400"], ["300", "2400"]]) {
+    const r = await corre("proteccion-ventana", { dibujo, ancho, alto, claro: "110" })
+    assert.deepEqual(r.errores, [])
+    assert.ok(!r.piezas[0].corte.some((p) => area(p) < 0 && desplazarC([[...p].reverse()], -111.5 / 2).length), `${dibujo} ${ancho} × ${alto}`)
+  }
+})
+
+test("mesa: ningún barreno se pierde en la unión", async () => {
+  for (const [ancho, largo, tramos] of [["1200", "1200", "2"], ["1200", "1200", "4"], ["1200", "1000", "2"], ["1220", "1220", "4"]]) {
+    const r = await corre("mesa-sacrificio", { ancho, largo, tramos, regla: false })
+    assert.equal(r.piezas.reduce((s, p) => s + p.corte.length - 1, 0), Number(r.datos!.find((x) => x[0] === "Barrenos")![1]))
+  }
+})
+
+test("fresa gruesa: avisa de las ranuras donde no entra; con la normal, no", async () => {
+  for (const [fresa, avisa] of [[3.175, false], [6.35, true]] as const) assert.equal((await corre("porta-tarjetas", {}, { fresa })).avisos.some((a) => a.startsWith("La fresa de")), avisa)
+})
+
+test("lámina: ni gajos sin garganta ni cejas que no se doblan", async () => {
+  assert.match((await corre("codo-gajos", { d: "300", radio: "160", gajos: "8" })).errores.join(), /garganta/)
+  assert.match((await corre("gabinete", { ceja: "10", tapa: false }, { espesor: 3.42 })).errores.join(), /doblarla/)
+})
+
+test("lotería: con 17 cartas avisa que hay tablas repetidas", async () => {
+  const r = await corre("loteria", { cartas: Array.from({ length: 17 }, (_, i) => `Carta ${i}`).join("\n"), tablas: "20", mazo: false })
+  assert.ok(r.avisos.some((a) => a.includes("repetidas")))
+})

@@ -94,6 +94,8 @@ const gabinete: Diseno2D = {
   hacer: (c) => {
     const A = c.n("ancho"), B = c.n("alto"), H = c.n("fondo"), L = c.n("ceja"), T = c.e, min = c.m.minimo
     if (Math.min(A, B) < 2 * L + 20) noSale("La ceja casi cierra la caja: hazla más angosta.")
+    const corta = 4 * T, justa = (x: number, que: string) => { if (x < corta) noSale(`${que}: con ese grueso debe medir al menos ${r1(corta)} mm para poder doblarla.`) }
+    justa(L, "Ceja"); if (c.b("tapa")) justa(c.n("vuelta"), "Vuelta de la tapa")
     const q = charola(c, A, B, H, L), huecos: P[][] = [], k = Number(c.s("entrada")), D = c.n("tubo")
     if (k) { const paso = q.a / k; if (paso < D + 4 * min + 6 || q.h < D + 4 * min) noSale("No caben las entradas de tubo: pon menos o haz la caja más ancha y más honda."); for (let i = 0; i < k; i++) huecos.push(circulo(-q.a / 2 + paso * (i + 0.5), -q.b / 2 - q.h / 2, D / 2, 64)) }
     if (c.b("aire")) {
@@ -168,14 +170,15 @@ const codo: Diseno2D = {
     const T = c.e, D = c.n("d") - T, r = D / 2, R = c.n("radio"), n = Math.round(c.n("gajos")), ang = (Number(c.s("angulo")) * Math.PI) / 180, th = ang / (2 * (n - 1)), rec = c.n("recto"), W = Math.PI * D, tr = c.n("traslape")
     if (R < r + 5) noSale("El radio del codo debe ser mayor que medio tubo: así, la garganta se cierra.")
     if (rec + (R - r) * Math.tan(th) < 3) noSale("Las puntas quedan muy angostas: agrega tramo recto.")
+    if (n > 2 && 2 * (R - r) * Math.tan(th) < 10) noSale("La garganta de cada gajo queda de menos de 10 mm: usa menos piezas o más radio.")
     // la costura va en la garganta, donde el gajo es más corto
     const N = 96, alto = (i: number) => (R - r * Math.cos((2 * Math.PI * i) / N)) * Math.tan(th), curva = Array.from({ length: N + 1 }, (_, i) => [(W * i) / N, alto(i)] as P)
     const pieza = (nombre: string, abajo: P[], copias: number): Pieza2D => {
-      const h0 = curva[0][1], b0 = abajo[0][1], cuerpo: P[] = [...abajo, ...[...curva].reverse()], pest: P[][] = tr ? [[[W - 0.5, b0], [W + tr, b0 + Math.min(3, tr / 3)], [W + tr, h0 - Math.min(3, tr / 3)], [W - 0.5, h0]]] : []
+      const h0 = curva[0][1], b0 = abajo[0][1], baja = Math.min(3, tr / 3, (h0 - b0) / 4), cuerpo: P[] = [...abajo, ...[...curva].reverse()], pest: P[][] = tr ? [[[W - 0.5, b0], [W + tr, b0 + baja], [W + tr, h0 - baja], [W - 0.5, h0]]] : []
       const marcas = [0.25, 0.5, 0.75].map((q) => { const x = W * q, y = alto(q * N), k = Math.min(15, y * 0.25); return [[x, y - k], [x, y - k * 0.2]] as P[] })
       return { nombre, corte: unirFiguras([cuerpo, ...pest]), lineas: c.m.calado ? [] : marcas, doblez: tr ? [[[W, b0], [W, h0]]] : [], copias }
     }
-    const medio = pieza("Punta", [[0, -rec], [W, -rec]], 2), gajo = pieza("Gajo", curva.map(([x, y]) => [x, -y] as P), n - 2)
+    const medio = pieza("Medio gajo", [[0, -rec], [W, -rec]], 2), gajo = pieza("Gajo", curva.map(([x, y]) => [x, -y] as P), n - 2)
     cabeEnHoja(c, W + tr, 2 * alto(N / 2))
     // en la vista el codo va en rebanadas delgadas
     const k = 36, paso = (2 * (R + r) * Math.tan(ang / k / 2)) * 1.02, aro = restarC([circulo(0, 0, r + T / 2, 40)], [circulo(0, 0, Math.max(1, r - T / 2), 40)])
@@ -185,7 +188,7 @@ const codo: Diseno2D = {
     if (rec) tubo.push({ corte: aro, grueso: rec, en: [acostada(0, 0, -rec), { o: [R - R * Math.cos(ang), 0, R * Math.sin(ang)], u: [Math.cos(ang), 0, -Math.sin(ang)], v: [0, 1, 0] }], tono: "metal" })
     return {
       piezas: [medio, ...(n > 2 ? [gajo] : [])], ajenas: tubo,
-      avisos: ["Rola cada pieza, cierra su costura y arma con las marcas alineadas: la costura va en la garganta; gírala media vuelta en un gajo sí y otro no.", ...(R < 0.99 * c.n("d") ? ["Con un radio menor al diámetro el aire pierde mucha presión."] : [])],
+      avisos: ["Rola cada pieza, cierra su costura y arma con las marcas alineadas. Todas las costuras quedan juntas, en la garganta.", ...(R < 0.99 * c.n("d") ? ["Con un radio menor al diámetro el aire pierde mucha presión."] : [])],
       datos: [["Desarrollo", `${r1(W)} mm`], ["Lomo y garganta del gajo", `${r1(2 * alto(N / 2))} y ${r1(2 * alto(0))} mm`]],
     }
   },
@@ -311,7 +314,7 @@ const junta: Diseno2D = {
       if (H < D + 2 * pared || restarC(desplazarC(hoyos, pared * 0.8), restarC([rect(-W / 2, -H / 2, W / 2, H / 2)], cil)).some((p) => area(p) > 0.5)) noSale("Los tornillos chocan con los cilindros: haz la junta más ancha o los cilindros más chicos.")
       corte = restarC(redondear([rect(-W / 2, -H / 2, W / 2, H / 2)], Math.min(8, d)), [...cil, ...hoyos])
     }
-    return { piezas: [{ nombre: "Junta", corte, copias: n }], avisos: ["Usa material para junta que se pueda cortar con láser (cartón, corcho, nitrilo). No cortes PVC, teflón ni asbesto: sueltan gases tóxicos.", "Copia las medidas de la pieza, no de la junta vieja: se estira al quitarla."], datos: [["Juntas", String(n)]] }
+    return { piezas: [{ nombre: "Junta", corte, copias: n }], avisos: ["Usa material para junta que se pueda cortar con láser (cartón, corcho, nitrilo). No cortes PVC, neopreno, teflón ni asbesto: sueltan gases tóxicos.", "Copia las medidas de la pieza, no de la junta vieja: se estira al quitarla."], datos: [["Juntas", String(n)]] }
   },
 }
 /** Contorno que envuelve varios círculos puestos en fila [x, y, r]. */
@@ -357,6 +360,7 @@ const guarda: Diseno2D = {
     if (!hayT && c.s("texto")) c.avisa("Entre las poleas no hay lugar para el texto: ponlo con un letrero aparte.")
     const frente = c.marca("Frente", restarC(sil, ran), [hayT ? c.opcional("El texto", c.t(c.s("texto"), { x0: xT0, x1: xT1, y0: -zT, y1: zT })) : []])
     const largo = sil[0].reduce((s, p, i, q) => { const w = q[(i + 1) % q.length]; return s + Math.hypot(w[0] - p[0], w[1] - p[1]) }, 0), partes = Math.ceil((largo + 20) / 2440), tira = largo / partes + (partes > 1 ? 0 : 20)
+    if (!unido) c.avisa("El respaldo no se puede abrir por abajo sin partirse: para meterlo hay que quitar las poleas.")
     cabeEnHoja(c, k.x1 - k.x0 + 4 * oreja, k.y1 - k.y0 + 4 * oreja)
     return {
       piezas: [{ ...frente, en: [deFrente(0, -F + T, 0)], tono: "metal" }, { nombre: "Respaldo", corte: unido ? resp : restarC(unirFiguras([...sil, ...orejas]), [...hoyos, boca(0, f1, r0)[0], boca(C, f2, r9)[0]]), en: [deFrente(0, 0, 0)], tono: "metal" }, { nombre: "Costado", corte: [rect(0, 0, tira, F - 2 * T)], copias: partes }],

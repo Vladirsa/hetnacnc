@@ -56,14 +56,15 @@ const loteria: Diseno2D = {
     const rejilla = [...Array.from({ length: 5 }, (_, i) => rect(4 + i * w - 0.4, 4, 4 + i * w + 0.4, 4 + 4 * h)), ...Array.from({ length: 5 }, (_, i) => rect(4, 4 + i * h - 0.4, 4 + 4 * w, 4 + i * h + 0.4))], titulo = tit ? c.t(c.s("titulo"), { x0: W * 0.1, x1: W * 0.9, y0: H - tit, y1: H - 3 }) : []
     const vistas = new Set<string>(), piezas: Pieza2D[] = []
     for (let k = 0; k < n; k++) {
-      let mano: number[] = []
+      let mano: number[] = [], nueva = false
       for (let otra = 0; otra < 60; otra++) {
         const b = lista.map((_, i) => i)
         for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(al() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] }
         mano = b.slice(0, 16)
         const id = lista.length > 16 ? [...mano].sort((a, z) => a - z).join() : mano.join()
-        if (!vistas.has(id)) { vistas.add(id); break }
+        if (!vistas.has(id)) { vistas.add(id); nueva = true; break }
       }
+      if (!nueva) c.avisa("Con tan pocas cartas ya no salen tablas distintas y hay repetidas: agrega cartas o pide menos tablas.")
       piezas.push({ nombre: `Tabla ${k + 1}`, corte: redondear([rect(0, 0, W, H)], 4), grabado: [...unirFiguras(rejilla), ...titulo, ...mano.flatMap((q, i) => moverC(cara[q], 4 + ((i % 4) + 0.5) * w, 4 + (3 - Math.floor(i / 4)) * h))] })
     }
     if (c.b("mazo")) { const cw = w + 6, ch = h + 8, sil = redondear([rect(-cw / 2, 0, cw / 2, ch)], 3); lista.forEach((t, i) => piezas.push({ nombre: t, corte: sil, grabado: [...marcoLinea(sil, 2), ...moverC(cara[i], 0, 4)] })) }
@@ -176,7 +177,7 @@ const mesaJuegos: Diseno2D = {
     if (que === "gato") {
       const u = S / 3, X = (i: number) => m + (i + 0.5) * u, w = Math.max(u * 0.17, 1.2 * c.m.minimo), equis = engrosar([[[-u * 0.27, -u * 0.27], [u * 0.27, u * 0.27]], [[-u * 0.27, u * 0.27], [u * 0.27, -u * 0.27]]], w), o = restarC([circulo(0, 0, u * 0.37, 80)], [circulo(0, 0, u * 0.37 - w, 80)])
       const rayas = [1, 2].flatMap((i) => [rect(m + i * u - g * 1.5, m, m + i * u + g * 1.5, m + S), rect(m, m + i * u - g * 1.5, m + S, m + i * u + g * 1.5)]), en = (q: number[][]) => q.map(([i, j]) => acostada(X(i), X(j), e))
-      return { piezas: [{ nombre: "Tablero", corte: sil, grabado: [...unirFiguras(rayas), ...tit], en: [acostada(0, 0, 0)] }, { nombre: "Equis", corte: equis, copias: 5, en: en([[0, 2], [1, 1], [2, 0], [0, 0]]), tono: "acento" }, { nombre: "Bola", corte: o, copias: 5, en: en([[1, 0], [2, 1], [1, 2]]), tono: "oscuro" }], datos: [["Tablero", `${r1(L)} × ${r1(H)} mm`]] }
+      return { piezas: [{ nombre: "Tablero", corte: sil, grabado: [...unirFiguras(rayas), ...tit], en: [acostada(0, 0, 0)] }, { nombre: "Equis", corte: equis, copias: 5, en: en([[0, 2], [1, 1], [2, 0], [0, 0]]), tono: "acento" }, { nombre: "Ficha redonda", corte: o, copias: 5, en: en([[1, 0], [2, 1], [1, 2]]), tono: "oscuro" }], datos: [["Tablero", `${r1(L)} × ${r1(H)} mm`]] }
     }
     if (que === "serpientes") {
       const u = S / 10, celda = (n: number): P => { const j = Math.floor((n - 1) / 10), i = (n - 1) % 10; return [m + ((j % 2 ? 9 - i : i) + 0.5) * u, m + (j + 0.5) * u] }
@@ -197,7 +198,7 @@ const mesaJuegos: Diseno2D = {
       const nums = c.parejos(Array.from({ length: 100 }, (_, i) => (i === 99 ? "100" : String(i + 1))), Array.from({ length: 100 }, (_, i): Zona => { const [x, y] = celda(i + 1); return { x0: x - u * 0.46, x1: x - u * 0.1, y0: y + u * 0.22, y1: y + u * 0.44 } }), 2).flat()
       // los números quedan encima; los dibujos les hacen lugar
       const casa = desplazarC(nums, u * 0.04)
-      return { piezas: [{ nombre: "Tablero", corte: sil, grabado: [...restarC(rayas, [...libra, ...casa]), ...restarC(dibujos, casa), ...nums, ...tit], en: [acostada(0, 0, 0)] }, ...(["estrella", "corazon", "flor", "luna"] as Figura[]).map((f, i): Pieza2D => ({ nombre: `Ficha ${NOMBRE_FIGURA[f].toLowerCase()}`, corte: [circulo(0, 0, u * 0.3, 48)], grabado: firme(c, figura(f, 0, 0, u * 0.36, u * 0.36)), en: [acostada(m + (0.32 + (i % 2) * 0.62) * u, m + (0.32 + Math.floor(i / 2) * 0.62) * u, e)], tono: (["acento", "oscuro", "metal", "papel"] as const)[i] }))], avisos: ["Falta el dado: usa uno normal."], datos: [["Escaleras", String(ESC.length)], ["Serpientes", String(SER.length)]] }
+      return { piezas: [{ nombre: "Tablero", corte: sil, grabado: [...restarC(rayas, [...libra, ...casa]), ...restarC(dibujos, casa), ...nums, ...tit], en: [acostada(0, 0, 0)] }, ...(["estrella", "corazon", "flor", "luna"] as Figura[]).map((f, i): Pieza2D => ({ nombre: `Ficha: ${NOMBRE_FIGURA[f].toLowerCase()}`, corte: [circulo(0, 0, u * 0.3, 48)], grabado: firme(c, figura(f, 0, 0, u * 0.36, u * 0.36)), en: [acostada(m + (0.32 + (i % 2) * 0.62) * u, m + (0.32 + Math.floor(i / 2) * 0.62) * u, e)], tono: (["acento", "oscuro", "metal", "papel"] as const)[i] }))], avisos: ["Falta el dado: usa uno normal."], datos: [["Escaleras", String(ESC.length)], ["Serpientes", String(SER.length)]] }
     }
     const u = S / 15, R = (i: number, j: number, w = 1, h = 1): P[] => rect(m + i * u, m + j * u, m + (i + w) * u, m + (j + h) * u), linea = (p: P[]): P[][] => restarC(desplazarC([p], g / 2), desplazarC([p], -g / 2))
     const pista = Array.from({ length: 225 }, (_, k): [number, number] => [k % 15, Math.floor(k / 15)]).filter(([i, j]) => (i > 5 && i < 9) !== (j > 5 && j < 9)), jug = c.l("jugadores", 4), FIG: Figura[] = ["caballo", "gallo", "perro", "gato"], esq: [number, number][] = [[0, 9], [9, 9], [9, 0], [0, 0]]
@@ -214,7 +215,7 @@ const mesaJuegos: Diseno2D = {
       const centros: P[] = [[1.7, 1.9], [4.3, 1.9], [1.7, 4.1], [4.3, 4.1]].map(([x, y]) => [m + (i + x) * u, m + (j + y) * u])
       for (const p of centros) grab.push(...restarC([circulo(p[0], p[1], u * 0.72, 60)], [circulo(p[0], p[1], u * 0.72 - g, 60)]))
       grab.push(...firme(c, figura(FIG[k], m + (i + 3) * u, m + (j + 3) * u, u * 1.5, u * 1.5)), ...(jug[k] ? c.t(jug[k], { x0: m + (i + 0.6) * u, x1: m + (i + 5.4) * u, y0: m + (j + 5) * u, y1: m + (j + 5.65) * u }, 2) : []))
-      fichas.push({ nombre: `Ficha ${NOMBRE_FIGURA[FIG[k]].toLowerCase()}`, corte: [circulo(0, 0, u * 0.44, 48)], grabado: firme(c, figura(FIG[k], 0, 0, u * 0.58, u * 0.58)), en: centros.map(([x, y]) => acostada(x, y, e)), tono: (["acento", "oscuro", "metal", "papel"] as const)[k] })
+      fichas.push({ nombre: `Ficha: ${NOMBRE_FIGURA[FIG[k]].toLowerCase()}`, corte: [circulo(0, 0, u * 0.44, 48)], grabado: firme(c, figura(FIG[k], 0, 0, u * 0.58, u * 0.58)), en: centros.map(([x, y]) => acostada(x, y, e)), tono: (["acento", "oscuro", "metal", "papel"] as const)[k] })
     })
     return { piezas: [{ nombre: "Tablero", corte: sil, grabado: [...grab, ...tit], en: [acostada(0, 0, 0)] }, ...fichas], avisos: ["Pinta cada esquina y sus fichas de un color. Falta el dado: usa uno normal."], datos: [["Fichas", "16"]] }
   },
@@ -242,7 +243,7 @@ const nombreEncaje: Diseno2D = {
     if (exteriores(arriba).length !== 1) noSale("Las letras quedaron muy juntas: usa otra letra o hazlas más grandes.")
     const TONOS = ["acento", "papel", "oscuro", "metal"] as const
     return {
-      piezas: [{ nombre: "Base", corte: sil, en: [acostada(0, 0, 0)], tono: "fondo" }, { nombre: "Tablero", corte: arriba, en: [acostada(0, 0, e)] }, ...puestas.map((f, i): Pieza2D => ({ nombre: `Pieza ${f.n}`, corte: f.q, en: [acostada(0, 0, e)], tono: TONOS[i % 4] }))],
+      piezas: [{ nombre: "Base", corte: sil, en: [acostada(0, 0, 0)], tono: "fondo" }, { nombre: "Tablero", corte: arriba, en: [acostada(0, 0, e)] }, ...puestas.map((f, i): Pieza2D => ({ nombre: `Pieza: ${f.n}`, corte: f.q, en: [acostada(0, 0, e)], tono: TONOS[i % 4] }))],
       avisos: ["Para menores de 3 años: letras de más de 50 mm, orillas lijadas y pintura no tóxica. Ponles una perilla con tornillo por atrás."], datos: [["Tablero", `${r1(W)} × ${r1(Y)} mm`], ],
     }
   },
