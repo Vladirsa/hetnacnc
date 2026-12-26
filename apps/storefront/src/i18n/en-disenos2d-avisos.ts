@@ -464,4 +464,13 @@ export const EN_DISENOS2D_AVISOS: Record<string, string> = {
   "Fíjala al tablero con cinta automotriz, donde no tape la vista ni una bolsa de aire.": "Fix it to the dashboard with automotive tape, where it does not block the view or an airbag.",
   "Va pegada y atornillada. Ánclala al chasis o a la caja con tornillo pasado: suelta, en un choque sale volando.": "It is glued and screwed. Anchor it to the frame or bed with through bolts: loose, it becomes a projectile in a crash.",
   "Ponle a cada cajón un pestillo para que no se abra en las curvas.": "Add a latch to each drawer so it does not open in curves.",
+  "Los brazos quedan muy cortos: haz la cruz más alta o los brazos más angostos.": "The arms come out too short: make the cross taller or the arms narrower.",
+  "Apoyo de la vela A": "Candle stand A",
+  "Apoyo de la vela B": "Candle stand B",
+  "Plato de la vela": "Candle plate",
+  "Aro de la vela": "Candle ring",
+  "Altura de las paredes": "Wall height",
+  "Usa sólo vela LED: una vela de flama puede quemar la madera.": "Use only an LED candle: a flame candle can burn the wood.",
+  "Cada pared entra en las ranuras que tienen su número. El número queda hacia la vela.": "Each wall goes into the slots with its number. The number faces the candle.",
+  "La sombra sale más nítida con una vela de un solo foco chico y el cuarto oscuro.": "The shadow is sharper with a candle that has one small bulb, in a dark room.",
 }

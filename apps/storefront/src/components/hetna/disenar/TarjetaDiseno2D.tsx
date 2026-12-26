@@ -1,7 +1,7 @@
 "use client"
 
 // La tarjeta de un diseño 2D. Va aparte del catálogo para que la página de un diseño no baje los
-// textos de los 101. Sin precarga: son tantas ligas que cada visita pediría las 101 páginas.
+// textos de todos. Sin precarga: son tantas ligas que cada visita pediría más de cien páginas.
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { T } from "@/components/hetna/i18n/Idioma"
 import type { MetaDiseno } from "@/lib/generador/disenos2d/catalogo"

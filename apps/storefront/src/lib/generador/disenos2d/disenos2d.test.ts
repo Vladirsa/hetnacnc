@@ -166,3 +166,21 @@ test("lotería: con 17 cartas avisa que hay tablas repetidas", async () => {
   const r = await corre("loteria", { cartas: Array.from({ length: 17 }, (_, i) => `Carta ${i}`).join("\n"), tablas: "20", mazo: false })
   assert.ok(r.avisos.some((a) => a.includes("repetidas")))
 })
+
+test("cruz con sombra: al trazar los rayos de la vela, las paredes tapan la figura completa", async () => {
+  for (const sombra of ["jesus", "angel"]) {
+    const x = await suelta("cruz-sombra"), e = 3, H = 75, r = x.hacer({ ...x.inicio, sombra }, { calado: false, espesor: e, holgura: 0.1, minimo: 2, fresa: 0 }, f, f)
+    const dentro = (p: P[][], a: number, b: number) => p.flatMap((q) => q.map((v, i) => [v, q[(i + 1) % q.length]])).filter(([u, v]) => u[1] > b !== v[1] > b && a < ((v[0] - u[0]) * (b - u[1])) / (v[1] - u[1]) + u[0]).length % 2 === 1
+    const paredes = r.solido!.filter((p) => p.nombre.startsWith("Pared")), figura = r.solido!.find((p) => p.ajena)!.corte, piso = r.solido![0].corte.slice(0, 1)
+    const tapa = (cx: number, cy: number, R: number) => paredes.some((p) => { const { o, u } = p.lugares[0]; for (let d = 20; d < Math.min(R, 200); d += 0.5) { const a = cx * d - o[0], b = cy * d - o[1], n = a * u[1] - b * u[0]; if (n >= 0 && n <= e && dentro(p.corte, a * u[0] + b * u[1], H * (1 - d / R) - e)) return true } return false })
+    let malos = 0, vistos = 0
+    for (let g = 0; g < 360; g += 5) for (let R = 45; R < 280; R += 9) {
+      const cx = Math.cos((g * Math.PI) / 180), cy = Math.sin((g * Math.PI) / 180)
+      if (dentro(piso, cx * R, cy * R)) continue
+      vistos++
+      // en la orilla (5 mm) no se juzga: ahí manda el grueso de la pared
+      if (dentro(desplazarC(figura, -5), cx * R, cy * R) ? !tapa(cx, cy, R) : !dentro(desplazarC(figura, 6), cx * R, cy * R) && tapa(cx, cy, R)) malos++
+    }
+    assert.ok(vistos > 1000 && malos === 0, `${sombra}: ${malos} de ${vistos}`)
+  }
+})

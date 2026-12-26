@@ -139,6 +139,7 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "nicho-capilla", nombre: "Nicho o capilla", texto: "A la medida de tu imagen, de encastre, con arco, texto al pie y techo.", claves: "nicho capilla santo virgen altar imagen religion", maquinas: TABLERO },
     { id: "recuerdo-bautizo", nombre: "Recuerdo de bautizo o comunión", texto: "Con cruz, paloma o cáliz, nombre y fecha; de pie o para colgar, en lote.", claves: "recuerdo bautizo comunion confirmacion cruz paloma caliz", maquinas: TABLERO },
     { id: "cuadro-capas", nombre: "Cuadro por capas y vía crucis", texto: "Corazón, cruz o tu imagen con resplandor en capas, o las 14 estaciones.", claves: "capas via crucis sagrado corazon santo resplandor cuadro iglesia", maquinas: TABLERO },
+    { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },
   ]),
   ...de("auto", [
     { id: "caja-bocina", nombre: "Caja para bocina o subwoofer", texto: "Pones los litros y el hueco, y sale la caja con el largo de su puerto calculado.", claves: "caja bocina subwoofer bajo audio carro puerto litros", maquinas: ["router", "co2"] },

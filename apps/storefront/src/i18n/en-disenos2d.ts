@@ -1,5 +1,20 @@
 /** Diseños 2D: familias, fichas y opciones del catálogo */
 export const EN_DISENOS2D: Record<string, string> = {
+  "Cruz con sombra de Jesús": "Cross with Jesus shadow",
+  "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.": "With an LED candle in the center, its walls cast the figure of Jesus, an angel, or your own.",
+  "Sombra": "Shadow",
+  "Jesús": "Jesus",
+  "Tu propia silueta": "Your own silhouette",
+  "Tamaño de la sombra": "Shadow size",
+  "Con tu imagen sale mejor una figura de cuerpo entero, de frente y con los brazos abiertos.": "With your own image, a full-body figure facing front with open arms works best.",
+  "Ancho de los brazos": "Arm width",
+  "Luz": "Light",
+  "Diámetro de la vela LED": "LED candle diameter",
+  "De la base de la vela a su luz": "From the candle base to its light",
+  "Altura de la luz sobre la mesa": "Light height above the table",
+  "Mide tu vela LED: la altura de la luz es lo que da la forma a la sombra.": "Measure your LED candle: the light height is what shapes the shadow.",
+  "Letra de los números": "Number font",
+  "Ángel": "Angel",
   "Ceja": "Lip",
   "Vuelta de la tapa": "Lid return",
   "Medio gajo": "End gore",
@@ -9,7 +24,7 @@ export const EN_DISENOS2D: Record<string, string> = {
   "No se pudo abrir el diseño. Revisa tu conexión y vuelve a cargar la página.": "The design could not be opened. Check your connection and reload the page.",
   "Diseños a tu medida": "Made-to-measure designs",
   "Letreros, herrería, juegos, mascotas, bodas, hogar y más · pon tu texto y tus medidas": "Signs, metalwork, games, pets, weddings, home, and more · add your text and measurements",
-  "Ver los 101": "See all 101",
+  "Ver los 102": "See all 102",
   "WhatsApp, pago o wifi, con tu nombre.": "WhatsApp, payment, or Wi-Fi, with your name.",
   "Lotería, dominó y memorama": "Lotería, dominoes, and memory game",
   "Con los nombres y dibujos de tu familia.": "With your family's names and drawings.",
@@ -925,6 +940,11 @@ const N = "([\\d.,]+)"
 const r = (es: string, en: string): [RegExp, string] => [new RegExp(`^${es.replace(/#/g, N)}$`), en]
 /** Frases con números: # es cualquier número. */
 export const REGLAS_DISENOS2D: [RegExp, string][] = [
+  r("Pared #", "Wall $1"),
+  r("La cruz tapa parte de la figura: sube la sombra a # %, o pon la luz más alta.", "The cross covers part of the figure: raise the shadow to $1%, or place the light higher."),
+  r("La vela no cabe: los brazos deben medir al menos # mm de ancho.", "The candle does not fit: the arms must be at least $1 mm wide."),
+  r("Sube la luz a # mm o más, para que quepa la base de la vela.", "Raise the light to $1 mm or more so the candle stand fits."),
+  r("Sube la luz a # mm o más: con tan poca altura la sombra sale muy grande.", "Raise the light to $1 mm or more: at that height the shadow comes out too large."),
   r("Bolsa # derecha", "Pocket $1 right"),
   r("Bolsa #", "Pocket $1"),
   r("# bolsas", "$1 pockets"),
