@@ -1,40 +1,10 @@
 // Fichas de las herramientas de una pieza armada: qué se le pregunta a la persona y qué motor lo
-// hace. Las dibuja GeneradorArmado.tsx. Motores: lib/generador/casa.ts, temporada.ts y sanValentin.ts.
+// hace. Las dibuja PantallaFicha.tsx. Motores: lib/generador/casa.ts, temporada.ts y sanValentin.ts.
 import { numero } from "@/components/hetna/estudio3d/Controles"
-import type { Maquina, ResultadoArmado } from "@/lib/generador/armada"
+import type { Ficha, Valores } from "@/lib/generador/fichas"
 import { MACETA_INICIO, PLACA_CASA_INICIO, TABLA_INICIO, hacerMaceta, hacerPlacaCasa, hacerTablaQuesos } from "@/lib/generador/casa"
-import type { Fuente } from "@/lib/generador/letreros"
 import { CAJA_REGALO_INICIO, CORAZON_INICIO, PORTARRETRATO_INICIO, hacerCajaRegalo, hacerCorazon, hacerPortarretrato } from "@/lib/generador/sanValentin"
-import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
 import { ADVIENTO_INICIO, ALTAR_INICIO, CALAVERA_INICIO, NACIMIENTO_INICIO, hacerAdviento, hacerAltar, hacerCalavera, hacerNacimiento } from "@/lib/generador/temporada"
-
-export type Valores = Record<string, string | boolean>
-type Base = { clave: string; si?: (v: Valores) => boolean }
-export type Campo = Base &
-  (
-    | { tipo: "opciones"; opciones: { id: string; nombre: string }[]; columnas?: number; /** al elegirla, cambia estos otros valores */ pone?: Record<string, Valores> }
-    | { tipo: "texto"; etiqueta: string; largo: number }
-    | { tipo: "numero"; etiqueta: string; sufijo?: string }
-    | { tipo: "interruptor"; etiqueta: string }
-  )
-export type Ficha = {
-  titulo: string
-  subtitulo: string
-  /** trazo del icono, en 24 × 24 */
-  icono: string
-  /** clave de PROCESOS_DE */
-  maquina: (v: Valores) => string
-  inicioMaquina?: { proceso?: ProcesoCorte; grueso?: string; calibre?: string; gruesos?: string[] }
-  inicio: Valores
-  secciones: { titulo: string; nota?: string | ((v: Valores) => string); campos: Campo[]; si?: (v: Valores) => boolean }[]
-  /** se puede escoger entre grabar y calar */
-  caladoOpcional?: (v: Valores) => boolean
-  letras: { etiqueta: string; inicio: string; primero: "Molde" | "Cursiva" }[]
-  hacer: (v: Valores, m: Maquina, f: Fuente, f2: Fuente) => ResultadoArmado
-  etiquetaVista: string
-  archivo: (v: Valores) => string
-  pieza: string
-}
 
 const n = (v: Valores, k: string) => numero(String(v[k]))
 const s = (v: Valores, k: string) => String(v[k])

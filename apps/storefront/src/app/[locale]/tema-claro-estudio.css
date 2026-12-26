@@ -92,6 +92,7 @@
 .zona-estudio[data-tema="claro"] .border-\[\#2B3A55\] { border-color: #E7E4DC; }
 .zona-estudio[data-tema="claro"] .border-\[\#3A2A1C\] { border-color: #DECBBA; }
 .zona-estudio[data-tema="claro"] .border-\[\#3A4A63\] { border-color: #E7E4DC; }
+.zona-estudio[data-tema="claro"] .border-\[\#46536A\] { border-color: #E7E4DC; }
 .zona-estudio[data-tema="claro"] .border-\[\#5A4A2A\] { border-color: #DFD2B9; }
 .zona-estudio[data-tema="claro"] .border-\[\#6B5A2A\] { border-color: #E2D7B6; }
 .zona-estudio[data-tema="claro"] .border-white { border-color: rgb(20 18 10 / 0.20); }
@@ -230,6 +231,7 @@
 .zona-estudio[data-tema="claro"] .disabled\:text-white\/45:disabled { color: rgb(27 27 24 / 0.45); }
 .zona-estudio[data-tema="claro"] .disabled\:text-white\/50:disabled { color: rgb(27 27 24 / 0.50); }
 .zona-estudio[data-tema="claro"] .focus-visible\:bg-\[\#FF6A1A\]\/60:focus-visible { background-color: rgb(255 106 26 / 0.6); }
+.zona-estudio[data-tema="claro"] .focus-visible\:border-\[\#F28A3C\]:focus-visible { border-color: #F28A3C; }
 .zona-estudio[data-tema="claro"] .focus-visible\:outline-white:focus-visible { outline-color: rgb(20 18 10 / 0.20); }
 .zona-estudio[data-tema="claro"] .focus-within\:bg-\[\#1C2635\]:focus-within { background-color: #F2F2F2; }
 .zona-estudio[data-tema="claro"] .focus-within\:border-\[\#C2560A\]:focus-within { border-color: #C2560A; }
@@ -239,6 +241,7 @@
 .zona-estudio[data-tema="claro"] .focus\:border-\[\#C2560A\]:focus { border-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus\:border-\[\#E85D04\]:focus { border-color: #E85D04; }
 .zona-estudio[data-tema="claro"] .focus\:border-\[\#F07A1A\]:focus { border-color: #F07A1A; }
+.zona-estudio[data-tema="claro"] .focus\:border-\[\#F28A3C\]:focus { border-color: #F28A3C; }
 .zona-estudio[data-tema="claro"] .focus\:border-\[\#FF6A1A\]:focus { border-color: #FF6A1A; }
 .zona-estudio[data-tema="claro"] .focus\:ring-\[\#C2560A\]:focus { --tw-ring-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .group:hover .group-hover\:text-\[\#B34D07\] { color: #B34D07; }

@@ -10,6 +10,7 @@
 //
 // Pruebas: en apps/storefront, `npx tsx --tsconfig tsconfig.json --test src/lib/hetna/busqueda.test.ts`
 import footerLinks from "@/data/footerLinks"
+import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { GRUPOS_HERRAMIENTAS } from "./herramientas"
 import { ACCESOS_RAPIDOS, AYUDA, FABRICACION, FABRICACION_EXTRA } from "./navegacion"
 
@@ -195,6 +196,7 @@ export function indicePaginas(): PaginaBuscada[] {
   const out: PaginaBuscada[] = [...PAGINAS_FIJAS]
   for (const g of GRUPOS_HERRAMIENTAS)
     for (const h of g.herramientas) out.push({ titulo: h.nombre, detalle: h.texto, href: h.href, tipo: "herramienta", extra: g.titulo })
+  for (const d of DISENOS_2D) out.push({ titulo: d.nombre, detalle: d.texto, href: `/disenar/disenos-2d/${d.id}`, tipo: "herramienta", extra: `${d.claves} dxf diseño` })
   for (const g of FABRICACION) for (const e of g.enlaces) out.push({ titulo: e.texto, detalle: g.titulo, href: e.href, tipo: "servicio" })
   for (const e of [...FABRICACION_EXTRA, ...ACCESOS_RAPIDOS]) out.push({ titulo: e.texto, detalle: e.detalle, href: e.href, tipo: e.href.startsWith("/calculadora") ? "herramienta" : "servicio" })
   for (const e of AYUDA) out.push({ titulo: e.texto, href: e.href, tipo: "ayuda" })

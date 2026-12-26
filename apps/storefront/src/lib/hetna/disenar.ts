@@ -222,6 +222,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
       "Sube tu STL, OBJ o STEP y descarga gratis el molde listo para imprimir: de dos partes con llaves de registro, bebedero y respiraderos, molde abierto para jabones y velas, o la caja para colar silicona. Calcula los mililitros que vas a vaciar. Sin subir tu archivo.",
   },
   {
+    slug: "disenos-2d",
+    nombre: "Diseños 2D a tu medida",
+    texto: "Letreros, exhibidores, señales, herrería, juegos, recuerdos y más: pon tu texto y tus medidas y descarga el DXF.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Diseños para láser, router y plasma a tu medida (DXF gratis)",
+    descripcion:
+      "Un catálogo de diseños que se arman solos con tus datos: elige uno, escribe tu texto, pon tus medidas y el grueso de tu material, y sale con sus uniones a la medida. Descarga gratis el DXF, SVG o PDF para láser, router o plasma.",
+    meta: "Diseños para láser, router y plasma que se ajustan a tu texto, medidas y material: letreros, exhibidores, herrería, juegos y recuerdos. DXF gratis.",
+  },
+  {
     slug: "modelos-3d",
     nombre: "Modelos 3D a tu medida",
     texto: "43 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.",
@@ -924,6 +935,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
   "2d": {
     nombre: "2D Studio",
     herramientas: [
+      { slug: "disenos-2d", corto: "Diseños" }, // catálogo: una página por diseño (lib/generador/disenos2d)
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
       { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + servilleteros + número de centro de mesa + número de casa + maceta de lámina + tabla de quesos
@@ -1019,6 +1031,7 @@ export const estudioDe = (slug: string): Estudio =>
 export type Modulo = { id: string; nombre: string; pestanas: string[] }
 
 export const MODULOS_2D: Modulo[] = [
+  { id: "disenos", nombre: "Diseños", pestanas: ["disenos-2d"] },
   { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "relojes"] },
   { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
   { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "posavasos-nombre", "rompecabezas"] },
