@@ -37,6 +37,7 @@ const SUAVE = "#8A97AB"
 const NARANJA = "#FF6A1A"
 const IMAN_PX = 12 // a menos de estos píxeles en pantalla se pega
 const UMBRAL_PX = 6 // un toque que se mueve menos que esto no es arrastre
+const UMBRAL_DEDO_PX = 12 // el dedo se corre más al tocar que el ratón
 const cm = (mm: number) => `${Math.round(mm / 10)}`
 
 type Props = {
@@ -83,8 +84,16 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
     const l = it && escena.lugar[it.id]
     if (!it || !l) return
     const [x, y] = aMm(e)
-    const dx = x - arr.x0, dy = y - arr.y0
-    if (!arr.movio && Math.hypot(dx, dy) < UMBRAL_PX * arr.mmPx) return
+    let dx = x - arr.x0, dy = y - arr.y0
+    const dedo = e.pointerType !== "mouse"
+    const holgura = (dedo ? UMBRAL_DEDO_PX : UMBRAL_PX) * arr.mmPx, d = Math.hypot(dx, dy)
+    if (!arr.movio && d < holgura) return
+    // con el dedo el arrastre cuenta desde la orilla de la holgura: el mueble no brinca al empezar
+    if (dedo) {
+      const k = d > holgura ? (d - holgura) / d : 0
+      dx *= k
+      dy *= k
+    }
     // a lo largo de la pared, hacia la derecha viéndola de frente
     let largo: number
     if (modo === "planta") {
