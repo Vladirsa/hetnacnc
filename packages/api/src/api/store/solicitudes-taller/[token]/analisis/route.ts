@@ -6,6 +6,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { cobraSiempreHetna } from "../../../../../lib/fase4"
 import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, ocultarContacto } from "../../../../../lib/licitacion"
 import { iaDisponible, resumirPropuestas } from "../../../../../lib/licitacion-ia"
 import { esMiembroEmpresarial } from "../../../../../lib/confianza"
@@ -38,7 +39,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     moneda: p.moneda || "MXN",
     dias: p.dias,
     incluye_envio: p.incluye_envio === "si",
-    anticipo_pct: p.anticipo_pct ? Number(p.anticipo_pct) : 100,
+    anticipo_pct: (s.cobro === "taller" || !cobraSiempreHetna()) && p.anticipo_pct ? Number(p.anticipo_pct) : 100,
     materiales: p.materiales,
     operaciones: p.operaciones,
     fecha_entrega: p.fecha_entrega ? new Date(p.fecha_entrega).toISOString().slice(0, 10) : null,

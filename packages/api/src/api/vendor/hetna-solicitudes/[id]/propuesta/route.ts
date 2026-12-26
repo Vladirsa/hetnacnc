@@ -11,6 +11,7 @@ import {
 import { asegurarPropuestaFormal, faltantesObligatorios, leerDesglose, leerPropuestaFormal } from "../../../../../lib/licitacion-propuesta"
 import { faltaNda, relacionTaller, tallerPuedeVer } from "../../../../../lib/licitacion-privacidad"
 import { cambiarEtapa, etapaDe } from "../../../../../lib/seguimiento"
+import { cobraSiempreHetna } from "../../../../../lib/fase4"
 import { asegurarCobro } from "../../../../../lib/licitacion-cobro"
 import { asegurarVersiones, cambio, diferencias, guardarVersion, marcarRespondidas } from "../../../../../lib/licitacion-versiones"
 
@@ -53,7 +54,8 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   const condiciones = ocultarContacto(String(b.condiciones ?? "").trim().slice(0, 1500))
   const incluye = b.incluye_envio === true || b.incluye_envio === "true" || b.incluye_envio === "si" ? "si" : "no"
   const anticipoRaw = Math.round(Number(b.anticipo_pct ?? 100) / 5) * 5
-  const anticipo = anticipoRaw >= 10 && anticipoRaw <= 100 ? anticipoRaw : 100
+  // Si HETNA cobra siempre, el cliente paga el 100 % al elegir: no se guarda anticipo
+  const anticipo = !cobraSiempreHetna() && anticipoRaw >= 10 && anticipoRaw <= 100 ? anticipoRaw : 100
   const desglose = leerDesglose(b.desglose, precio)
   if (desglose.error) return res.status(400).json({ message: desglose.error })
 

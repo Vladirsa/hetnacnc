@@ -10,6 +10,7 @@
 // panel). Mismas reglas que el panel: abierta, privada/NDA, verificados, cupo.
 import { servicioTalleres } from "./alta-taller"
 import { T_AVISO } from "./difusion"
+import { PAGO_POR_HETNA, cobraSiempreHetna } from "./fase4"
 import { T_PROPUESTA, T_SOLICITUD, VENDOR_URL, folioTexto, nuevoId, recibePropuestas } from "./licitacion"
 import { cupoLicitacion, mensajeSinCupo } from "./licitacion-plan"
 import { faltaNda, relacionTaller, tallerPuedeVer } from "./licitacion-privacidad"
@@ -102,21 +103,24 @@ export function datosPropuesta(
   c: { precio: number; dias: number },
   base: { garantia: string; condiciones_pago: string; vigencia_dias?: number | null; incluye_envio?: string | null; anticipo_pct?: number | null; moneda?: string | null; materiales?: string | null },
   trabajo: { material?: string; servicio?: string },
-  hoy = new Date()
+  hoy = new Date(),
+  siempreHetna = cobraSiempreHetna()
 ) {
+  // Su última propuesta pedía anticipo y ahora cobra HETNA: ya no aplica
+  const pedia = Number(base.anticipo_pct) > 0 && Number(base.anticipo_pct) < 100
   return {
     precio: c.precio,
     dias: c.dias,
     vigencia_dias: Number(base.vigencia_dias) || 15,
     incluye_envio: base.incluye_envio || "no",
     condiciones: "",
-    // Si cobra HETNA el anticipo es 100 %; se respeta lo de su última propuesta
-    anticipo_pct: Number(base.anticipo_pct) || 100,
+    // Si cobra HETNA el anticipo es 100 %; si no, se respeta lo de su última propuesta
+    anticipo_pct: siempreHetna ? 100 : Number(base.anticipo_pct) || 100,
     moneda: base.moneda || "MXN",
     materiales: trabajo.material ? `${String(trabajo.material).slice(0, 200)} (el que pidió el cliente)` : String(base.materiales || "Según la solicitud").slice(0, 600),
     operaciones: trabajo.servicio ? String(trabajo.servicio).slice(0, 200) : null,
     fecha_entrega: fechaHabil(c.dias, hoy),
-    condiciones_pago: base.condiciones_pago,
+    condiciones_pago: siempreHetna && pedia ? PAGO_POR_HETNA : base.condiciones_pago,
     garantia: base.garantia,
     observaciones: null,
   }

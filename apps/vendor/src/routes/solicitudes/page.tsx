@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
 import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
-import { GARANTIAS, PAGO_POR_HETNA, condicionesConAnticipo, opcionesPago } from "../../lib/opciones-propuesta"
+import { GARANTIAS, PAGO_POR_HETNA, condicionesConAnticipo, condicionesSiCobraHetna, opcionesPago } from "../../lib/opciones-propuesta"
 import { leerRequisitos } from "../../lib/requisitos"
 import { borrarBorrador, guardarBorrador, guardarTrabajo, leerBorrador, marcarLlevado, olvidarTrabajo } from "../../lib/trabajo-pendiente"
 import { useEffect, useId, useState } from "react"
@@ -1308,21 +1308,28 @@ function Opciones({ opciones, valor, alElegir, nombre }) {
 
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
-  const directo = Boolean(cobroTaller?.mercadopago)
+  // Fase 4 encendida: cobra HETNA aunque el taller tenga Mercado Pago conectado
+  const hetnaSiempre = Boolean(cobroTaller?.siempre_hetna)
+  const directo = Boolean(cobroTaller?.mercadopago) && !hetnaSiempre
+  const pagoDe = (texto) => (hetnaSiempre && texto ? condicionesSiCobraHetna(texto) : texto)
   const base = p ? null : leerBase()
   const materialPedido = sol.trabajo?.material ? `${sol.trabajo.material} (el que pidió el cliente)` : ""
-  const [f, setF] = useState({
+  const [f, setF] = useState(() => {
+   const inicial = {
     precio: p?.precio ?? "", dias: p?.dias ?? "", vigencia_dias: p?.vigencia_dias ?? base?.vigencia_dias ?? 15,
     incluye_envio: p?.incluye_envio ?? base?.incluye_envio ?? false, condiciones: p?.condiciones ?? "",
     anticipo_pct: p?.anticipo_pct ?? base?.anticipo_pct ?? 50,
     // Licitaciones 3.0 (Fase 2): propuesta formal
     moneda: p?.moneda ?? base?.moneda ?? "MXN", materiales: p?.materiales ?? materialPedido, operaciones: p?.operaciones ?? "",
-    fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: p?.condiciones_pago ?? base?.condiciones_pago ?? (cobroTaller && !directo ? PAGO_POR_HETNA : ""), garantia: p?.garantia ?? base?.garantia ?? "",
+    fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: pagoDe(p?.condiciones_pago ?? base?.condiciones_pago) ?? (cobroTaller && !directo ? PAGO_POR_HETNA : ""), garantia: p?.garantia ?? base?.garantia ?? "",
     observaciones: p?.observaciones ?? "",
     motivo_cambio: "",
     desglose: p?.desglose ?? {},
     // Lo que ya había escrito antes de ir a activar su cuenta (lib/trabajo-pendiente.ts)
     ...(p ? {} : leerBorrador(sol.id) || {}),
+   }
+   // Un borrador guardado antes también puede traer una opción con anticipo
+   return { ...inicial, condiciones_pago: pagoDe(inicial.condiciones_pago) }
   })
   // Lo opcional empieza cerrado, salvo que ya haya escrito algo ahí
   const [conDetalles] = useState(Boolean(f.operaciones || f.observaciones || f.condiciones))
@@ -1433,7 +1440,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         </div>
         <div>
           <label style={S.label}><T>Anticipo para empezar</T></label>
-          <select style={S.input} value={f.anticipo_pct} onChange={(e) => { const pct = Number(e.target.value); setTocado(true); setF((x) => ({ ...x, anticipo_pct: pct, condiciones_pago: condicionesConAnticipo(x.condiciones_pago, pct) })) }} disabled={!directo}>
+          <select style={S.input} value={directo ? f.anticipo_pct : 100} onChange={(e) => { const pct = Number(e.target.value); setTocado(true); setF((x) => ({ ...x, anticipo_pct: pct, condiciones_pago: condicionesConAnticipo(x.condiciones_pago, pct) })) }} disabled={!directo}>
             <option value={100}>Pago completo al elegir</option>
             <option value={70}>70% y el resto antes de entregar</option>
             <option value={50}>50% y el resto antes de entregar</option>
@@ -1450,6 +1457,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       <p style={{ color: "#6B675C", fontSize: 12, margin: "6px 0 0" }}>
         <T>{directo
           ? `Si ganas, el cliente te paga directo a tu Mercado Pago.`
+          : hetnaSiempre
+          ? `Si ganas, el cliente paga el 100% a HETNA al elegirte y te lo transferimos al confirmar la entrega.`
           : `Sin Mercado Pago conectado, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalo en la app para pedir anticipo y cobrar directo.`}</T>{" "}
         <AvisoComision cobro={cobroTaller} />
       </p>
@@ -1713,8 +1722,13 @@ export default function SolicitudesPage() {
       <FiltroClientes filtro={filtroCli} alCambiar={cargar} />
 
       {cobroTaller && (
-        <div style={{ ...S.card, padding: "10px 14px", fontSize: 13, background: cobroTaller.mercadopago ? "#F0F7F1" : "#FFFAEB" }}>
-          {cobroTaller.mercadopago ? (
+        <div style={{ ...S.card, padding: "10px 14px", fontSize: 13, background: cobroTaller.siempre_hetna || cobroTaller.mercadopago ? "#F0F7F1" : "#FFFAEB" }}>
+          {cobroTaller.siempre_hetna ? (
+            <>
+              <T>El cliente paga el 100% a HETNA al elegirte y te transferimos el pago cuando confirme la entrega.</T>
+              {" "}<strong><AvisoComision cobro={cobroTaller} /></strong>
+            </>
+          ) : cobroTaller.mercadopago ? (
             <>
               <T>✓ Cobras directo a tu</T> <T>Mercado Pago</T><T>. Puedes pedir anticipo.</T>
               {" "}<strong><AvisoComision cobro={cobroTaller} /></strong>

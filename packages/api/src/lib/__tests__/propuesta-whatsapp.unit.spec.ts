@@ -53,6 +53,24 @@ describe("primera propuesta por WhatsApp", () => {
     })
   })
 
+  it("copia el anticipo de su última propuesta mientras el taller cobre directo", () => {
+    const ultima = { garantia: "90 días", condiciones_pago: "50% para empezar y 50% antes de entregar", anticipo_pct: 50 }
+    const d = datosPropuesta({ precio: 900, dias: 2 }, ultima, {}, new Date("2026-11-20T12:00:00"), false)
+    expect(d).toMatchObject({ anticipo_pct: 50, condiciones_pago: "50% para empezar y 50% antes de entregar" })
+  })
+
+  it("si HETNA cobra siempre, la propuesta va sin anticipo aunque la última lo pidiera", () => {
+    const { PAGO_POR_HETNA } = require("../fase4")
+    const ultima = { garantia: "90 días", condiciones_pago: "50% para empezar y 50% antes de entregar", anticipo_pct: 50 }
+    const d = datosPropuesta({ precio: 900, dias: 2 }, ultima, {}, new Date("2026-11-20T12:00:00"), true)
+    expect(d).toMatchObject({ anticipo_pct: 100, condiciones_pago: PAGO_POR_HETNA, garantia: "90 días" })
+    // Lo que ya era pago completo, o lo que acaba de contestar, se respeta
+    const completo = datosPropuesta({ precio: 900, dias: 2 }, { garantia: "90 días", condiciones_pago: "Pago en HETNA; factura CFDI", anticipo_pct: 100 }, {}, new Date(), true)
+    expect(completo).toMatchObject({ anticipo_pct: 100, condiciones_pago: "Pago en HETNA; factura CFDI" })
+    const nueva = datosPropuesta({ precio: 900, dias: 2 }, { garantia: "90 días", condiciones_pago: "Pago en HETNA" }, {}, new Date(), true)
+    expect(nueva).toMatchObject({ anticipo_pct: 100, condiciones_pago: "Pago en HETNA" })
+  })
+
   it("el resumen muestra garantía y pago y pide SÍ", () => {
     const d = datosPropuesta({ precio: 900, dias: 2 }, { garantia: "30 días", condiciones_pago: "Pago en HETNA" }, {})
     const r = resumenConfirmar({ folio: 42 }, d)

@@ -40,6 +40,7 @@ import { paypal, paypalSeOfrece } from "./paypal-api"
 import { supa } from "./cotizador-suscripciones"
 import { stripe, stripeListo } from "./stripe-api"
 import { mpCon, mpDelNegocio, paypalDelNegocio, tokenDelTaller } from "./cotizacion-liga"
+import { cobraSiempreHetna } from "./fase4"
 import { leerPlanApp } from "./licitacion-plan"
 import {
   STORE_URL,
@@ -284,7 +285,7 @@ export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   const cuenta = await cuentaTaller(p.taller_email, true)
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y
   // cobra siempre (retiene y le paga al taller cuando el cliente confirma).
-  const fase4 = process.env.FASE4_ACTIVA === "1" && Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN)
+  const fase4 = cobraSiempreHetna()
   const modo = !fase4 && (cuenta.mp || (cuenta.paypal && paypalSeOfrece())) ? "taller" : "hetna"
   await knex(T_SOLICITUD).where({ id: s.id }).update({ cobro: modo, updated_at: knex.fn.now() })
   return { modo, pct, cuenta }
