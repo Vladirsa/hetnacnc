@@ -141,11 +141,12 @@ export function zonasDelgadas(d: Dibujo, minimo: number, maxZonas = TOPE_ZONAS):
   const m = material(d, minimo / 20)
   if (!m.length) return []
   const abierto = desplazar(desplazar(m, -minimo / 2), minimo / 2)
-  const resto = operar(ClipperLib.ClipType.ctDifference, m, abierto)
+  // sin las astillas que deja el redondeo: alrededor de un barreno chico queda un anillo de casi cero de ancho
+  const k = minimo / 100, resto = desplazar(desplazar(operar(ClipperLib.ClipType.ctDifference, m, abierto), -k), k)
   const zonas: Zona[] = []
   for (const c of resto) {
     const pts = deC(c)
-    const a = Math.abs(areaPts(pts))
+    const a = areaPts(pts) // los huecos de una zona salen negativos: no son otra zona
     const b = caja(pts)
     const largo = Math.max(b.x1 - b.x0, b.y1 - b.y0)
     // descarta astillas de las esquinas (las agudas se recortan al abrir con inglete)

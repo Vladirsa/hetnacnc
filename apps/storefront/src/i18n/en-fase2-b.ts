@@ -35,7 +35,7 @@ export const EN_FASE2_B: Record<string, string> = {
   "Generador de moldes 3D": "3D mold generator",
   "Tu pieza en un molde para resina, yeso, concreto, jabón o silicona, listo para imprimir.": "Your part in a mold for resin, plaster, concrete, soap, or silicone, ready to print.",
   "Modelos 3D a tu medida": "Custom 3D models",
-  "43 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.": "43 models: NEMA and spindle mounts, CNC table clamps, Arduino enclosures, PTR plugs, hinges, pulleys, and more. Adjust and download the STL.",
+  "Más de 100 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.": "Over 100 models: NEMA and spindle mounts, CNC table clamps, Arduino enclosures, PTR plugs, hinges, pulleys, and more. Adjust and download the STL.",
   "Cocina y muebles de melamina a la medida": "Custom melamine kitchens and furniture",
   "Gabinetes de cocina, libreros, roperos, cómodas y burós: elige el modelo, cambia sus medidas y sale el despiece.": "Kitchen cabinets, bookcases, wardrobes, dressers, and nightstands: pick the model, change its dimensions, and get the cut list.",
   "DXF a SVG y al revés, STEP a STL y STL a STEP, STL a OBJ, cambio de tamaño y de espesor.": "DXF to SVG and back, STEP to STL and STL to STEP, STL to OBJ, resizing, and thickness changes.",

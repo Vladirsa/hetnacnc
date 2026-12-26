@@ -67,6 +67,13 @@ const GeneradorMascotas3D = dynamic(() =>
     return Mascotas3D
   }),
 )
+// Medalleros, cajas y trofeos
+const GeneradorTrofeos3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Trofeos3D = () => <m.GeneradorModelos3D inicial="trofeo-copa" titulo="Trofeos y medalleros para imprimir en 3D" descripcion="Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Trofeos3D
+  }),
+)
 const GeneradorFundas = dynamic(() => import("@/components/hetna/generador/GeneradorFundas").then((m) => m.GeneradorFundas))
 // rompecabezas y engranes: Juegos y mecanismos
 const GeneradorJuegos = dynamic(() => import("@/components/hetna/generador/GeneradorJuegos").then((m) => m.GeneradorJuegos))
@@ -82,6 +89,7 @@ const GeneradorLlaverosPlacas = dynamic(() => import("@/components/hetna/generad
 const MODO_LLAVERO: Record<string, ModoLlaveroPlaca> = { llaveros: "llavero", "etiquetas-braille": "braille", "etiquetas-cajas": "etiqueta" }
 const GeneradorModelos3D = dynamic(() => import("@/components/hetna/generador/GeneradorModelos3D").then((m) => m.GeneradorModelos3D))
 const GeneradorPartir3D = dynamic(() => import("@/components/hetna/generador/GeneradorPartir3D").then((m) => m.GeneradorPartir3D))
+const GeneradorBloques3D = dynamic(() => import("@/components/hetna/generador/GeneradorBloques3D").then((m) => m.GeneradorBloques3D))
 const GeneradorMoldes = dynamic(() => import("@/components/hetna/generador/GeneradorMoldes").then((m) => m.GeneradorMoldes))
 // Patrones de corte (desde imagen, celosía, Voronoi, radial, bisagra): una sola herramienta con modos
 const GeneradorPatronesCorte = dynamic(() => import("@/components/hetna/generador/GeneradorPatronesCorte").then((m) => m.GeneradorPatronesCorte))
@@ -99,6 +107,7 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "plantillas-empaque": GeneradorEmpaques,
   "organizador-cajon": GeneradorOrganizador,
   "partir-3d": GeneradorPartir3D,
+  "stl-a-bloques": GeneradorBloques3D,
   "moldes-3d": GeneradorMoldes,
   "modelos-3d": GeneradorModelos3D,
   "navidad-3d": GeneradorNavidad3D,
@@ -107,6 +116,7 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "armazones-lentes": GeneradorLentes3D,
   "utensilios-cocina": GeneradorCocina3D,
   "mascotas-3d": GeneradorMascotas3D,
+  "trofeos-3d": GeneradorTrofeos3D,
 }
 
 export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_MESA), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])

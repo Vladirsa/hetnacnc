@@ -162,6 +162,7 @@ export async function cortosDeHistoria(scope: any, knex: any, id: string, logger
   if (!explicativoListo()) throw new Error("Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor.")
   const h = await knex("hetna_estudio").where({ id }).first()
   if (!h?.guion?.historia || h.estado !== "listo" || !h.video_url) throw new Error("Esa historia no está terminada.")
+  if (h.guion.ninos) throw new Error("Los videos para niños no llevan cortos en las redes de HETNA.")
   if (!V.rutaLocal(h.video_url)) throw new Error("El video de esa historia ya no está en el servidor: no se pueden sacar sus cortos.")
   if ((await V.leerFuentes(knex)).some((f: any) => f.historia === id && f.estado !== "error")) throw new Error("Esa historia ya está en «Cortos desde un video». Quítala de ahí si quieres sacarlos otra vez.")
   await V.nuevaFuente(scope, { url: h.video_url, nombre: `Historia · ${h.guion.tema}`, permiso: true, historia: id }, logger)

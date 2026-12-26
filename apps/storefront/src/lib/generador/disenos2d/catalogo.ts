@@ -3,7 +3,7 @@
 // y se baja cuando se abre uno de sus diseños (cargar.ts).
 import type { ProcesoCorte } from "../procesoCorte"
 
-export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz"
+export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios"
 export type MetaDiseno = {
   id: string
   familia: Familia
@@ -26,6 +26,7 @@ export const FAMILIAS: { id: Familia; nombre: string; texto: string }[] = [
   { id: "recuerdo", nombre: "Recuerdo y religión", texto: "Placas conmemorativas, capillas, recuerdos de bautizo y cuadros por capas." },
   { id: "auto", nombre: "Auto, moto y audio", texto: "Cajas de bocina calculadas, aros, emblemas, marcos y cajoneras." },
   { id: "jardin", nombre: "Jardín y campo", texto: "Casitas para pájaros, estacas, jardineras y figuras de jardín." },
+  { id: "premios", nombre: "Deportes y premios", texto: "Medalleros, cajas y cuadros para tus medallas, trofeos y medallas que se unen." },
   { id: "luz", nombre: "Luz y sombra", texto: "Con una vela LED, su sombra dibuja una figura, tu mascota, tu logo o un nombre." },
   { id: "papel", nombre: "Papel, vinil, piel y tela", texto: "Calcomanías, tarjetas, carteras, bolsas y dijes en lote." },
 ]
@@ -164,6 +165,19 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "llavero-correa-funda", nombre: "Llavero, correa y funda de piel", texto: "Llaveros en lote, correas con hebilla y fundas a la medida de tu herramienta.", claves: "llavero correa collar cinturon funda piel cuero herramienta", maquinas: ["co2"] },
     { id: "patron-tela", nombre: "Patrón de bolsa, cojín y mandil", texto: "Las piezas de tela a tu medida, con lo de la costura ya sumado y marcado.", claves: "patron tela bolsa cojin mandil costura molde ropa", maquinas: ["co2"] },
     { id: "aretes-dijes", nombre: "Aretes y dijes en lote", texto: "Figura, gota calada, aro o nombre, con su agujero y el par ya volteado.", claves: "aretes dijes joyeria bisuteria collar nombre pares", maquinas: ["co2", "fibra"] },
+  ]),
+  ...de("premios", [
+    { id: "medallero-nombre", nombre: "Medallero de pared con nombre", texto: "Con su nombre, su deporte y las barras que necesites para colgar las medallas.", claves: "medallero porta medallas colgar medallas pared corredor futbol natacion gimnasia nombre deporte", maquinas: TODAS },
+    { id: "medallero-corredor", nombre: "Medallero con número y tiempos", texto: "Barras para medallas, un canal para tus números de corredor y tus mejores tiempos.", claves: "medallero corredor numero dorsal bib tiempos marcas maraton carrera 10k 21k 42k", maquinas: TABLERO },
+    { id: "panal-medallas", nombre: "Panal de medallas para la pared", texto: "Un hexágono por medalla, con la carrera y el tiempo; crece con cada una que ganes.", claves: "panal hexagono medalla pared coleccion carreras maraton exhibidor", maquinas: TABLERO },
+    { id: "base-medallas", nombre: "Base de mesa para medallas", texto: "Las medallas se paran en su ranura, cada una con su nombre grabado enfrente.", claves: "base exhibidor medallas mesa escritorio vitrina coleccion", maquinas: TABLERO },
+    { id: "caja-medallas", nombre: "Caja para guardar medallas", texto: "Con charolas a la medida de tus medallas; la tapa, grabada o con ventana.", claves: "caja medallas guardar estuche charola coleccion monedas tapa ventana acrilico", maquinas: TABLERO },
+    { id: "estuche-medalla", nombre: "Estuche para una medalla", texto: "Para entregarla de regalo: la tapa gira, cierra con imán y lleva el nombre.", claves: "estuche medalla caja regalo premiacion iman entrega nombre", maquinas: TABLERO },
+    { id: "cuadro-carrera", nombre: "Cuadro para medalla, número y foto", texto: "Un marco con fondo para guardar juntos los recuerdos de esa carrera especial.", claves: "cuadro marco profundo medalla numero dorsal foto maraton recuerdo shadow box", maquinas: TABLERO },
+    { id: "trofeo-capas", nombre: "Trofeo de tres capas", texto: "Tres siluetas encimadas que se asoman: combina madera con acrílico de color.", claves: "trofeo capas acrilico madera reconocimiento premio estrella escudo torneo", maquinas: TABLERO },
+    { id: "trofeo-cruzado", nombre: "Trofeo armado en cruz", texto: "Copa, estrella o llama con dos siluetas cruzadas: se ve con volumen por todos lados.", claves: "trofeo copa 3d cruzado armado estrella llama premio torneo", maquinas: TABLERO },
+    { id: "trofeo-hueco", nombre: "Trofeo con la figura en hueco", texto: "Moderno y sencillo: una forma lisa con el deporte calado y el nombre en la base.", claves: "trofeo minimalista moderno hueco calado silueta deporte premio reconocimiento", maquinas: GRABA },
+    { id: "medallas-unidas", nombre: "Medallas que se unen", texto: "Una por carrera del serial: embonan entre sí y juntas completan el dibujo.", claves: "medallas rompecabezas serial serie coleccionables embonan unir carrera torneo", maquinas: TABLERO },
   ]),
   ...de("luz", [
     { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },

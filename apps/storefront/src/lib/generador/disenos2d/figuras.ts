@@ -9,10 +9,12 @@ export type Figura =
   | "hombre" | "mujer" | "silla" | "bebe" | "cigarro" | "camara" | "corre" | "extintor" | "basura" | "celular" | "casco" | "taza" | "wifi" | "flecha"
   | "perro" | "gato" | "caballo" | "gallo" | "toro" | "venado" | "pez" | "mariposa" | "pajaro" | "conejo" | "colibri" | "vaca" | "borrego" | "chivo"
   | "arbol" | "pino" | "hoja" | "cactus" | "agave" | "sol" | "luna" | "casa" | "flor" | "corazon" | "estrella" | "huella" | "hueso" | "cruz" | "tuerca" | "calavera"
+  | "corredor" | "ciclista" | "nadador" | "futbolista" | "karate" | "gimnasta" | "pesas" | "balon" | "basquet" | "montana"
 export const NOMBRE_FIGURA: Record<Figura, string> = {
   hombre: "Hombre", mujer: "Mujer", silla: "Silla de ruedas", bebe: "Bebé", cigarro: "Cigarro", camara: "Cámara", corre: "Persona que sale", extintor: "Extintor", basura: "Bote de basura", celular: "Celular", casco: "Casco", taza: "Taza", wifi: "Wifi", flecha: "Flecha",
   perro: "Perro", gato: "Gato", caballo: "Caballo", gallo: "Gallo", toro: "Toro", venado: "Venado", pez: "Pez", mariposa: "Mariposa", pajaro: "Pájaro", conejo: "Conejo", colibri: "Colibrí", vaca: "Vaca", borrego: "Borrego", chivo: "Chivo",
   arbol: "Árbol", pino: "Pino", hoja: "Hoja", cactus: "Cactus", agave: "Agave", sol: "Sol", luna: "Luna", casa: "Casa", flor: "Flor", corazon: "Corazón", estrella: "Estrella", huella: "Huella", hueso: "Hueso", cruz: "Cruz", tuerca: "Tuerca", calavera: "Calavera",
+  corredor: "Corredor", ciclista: "Ciclista", nadador: "Nadador", futbolista: "Futbolista", karate: "Artes marciales", gimnasta: "Gimnasta", pesas: "Pesas", balon: "Balón de futbol", basquet: "Balón de basquetbol", montana: "Montaña",
 }
 export const opcionesFigura = (ids: Figura[]): [string, string][] => ids.map((i) => [i, NOMBRE_FIGURA[i]])
 
@@ -28,6 +30,7 @@ function capsula(x0: number, y0: number, r0: number, x1: number, y1: number, r1:
 const tira = (...q: [number, number, number][]): P[][] => q.slice(1).map((b, i) => capsula(q[i][0], q[i][1], q[i][2], b[0], b[1], b[2]))
 /** Funde las partes: rellena los rincones y quita las puntas. */
 const fundir = (p: P[][], r = 2.5): P[][] => exteriores(desplazarC(desplazarC(unirFiguras(p), r), -r))
+const redondo = (x0: number, y0: number, x1: number, y1: number, r = 3): P[] => unirFiguras([rect(x0 + r, y0, x1 - r, y1), rect(x0, y0 + r, x1, y1 - r), c(x0 + r, y0 + r, r), c(x1 - r, y0 + r, r), c(x0 + r, y1 - r, r), c(x1 - r, y1 - r, r)])[0]
 const espejo = (p: P[][], x = 50): P[][] => p.map((q) => q.map(([a, b]) => [2 * x - a, b] as P).reverse())
 
 const DIBUJOS: Record<Figura, () => P[][]> = {
@@ -77,6 +80,17 @@ const DIBUJOS: Record<Figura, () => P[][]> = {
   cruz: () => unirC([rect(41, 4, 59, 96), rect(18, 58, 82, 76)]),
   tuerca: () => [engranito(50, 50, 94), c(50, 50, 17).reverse()],
   calavera: () => calaverita(50, 50, 80),
+
+  corredor: () => fundir([c(66, 89, 8.5), ...tira([64, 80, 4.6], [58, 72, 8], [47, 50, 7]), ...tira([48, 49, 7], [70, 40, 6], [62, 18, 4.4], [71, 14, 3.4]), ...tira([46, 48, 7], [36, 30, 5.6], [12, 30, 4.2], [8, 38, 3.2]), ...tira([60, 74, 4.6], [76, 58, 4], [92, 66, 3.6]), ...tira([57, 74, 4.6], [36, 70, 4], [27, 54, 3.4])], 2),
+  ciclista: () => unirC([...restarC([c(20, 21, 19), c(80, 21, 19)], [c(20, 21, 14.6), c(80, 21, 14.6)]), ...fundir([c(20, 21, 4), c(80, 21, 4), rect(18.4, 3, 21.6, 39), rect(78.4, 3, 81.6, 39), ...tira([20, 21, 2.4], [40, 47, 2.4], [68, 47, 2.4], [48, 20, 2.6], [20, 21, 2.4]), ...tira([48, 20, 2.6], [38, 53, 2.6]), ...tira([80, 21, 2.4], [70, 56, 2.6]), ...tira([70, 56, 2.6], [78, 58, 2.6]), ...tira([38, 58, 6.5], [56, 77, 6.5]), ...tira([56, 77, 4.4], [66, 64, 3.8], [76, 59, 3.4]), ...tira([38, 57, 6], [57, 45, 5], [50, 20, 3.6], [57, 17, 3]), ...tira([56, 78, 4], [65, 86, 4.4]), elipse(67, 88, 9.5, 7.6, -0.2)], 0.7)]),
+  nadador: () => [...moverC(fundir([c(72, 50, 9), ...tira([60, 48, 7], [36, 44, 7], [10, 40, 4.6]), ...tira([56, 50, 5.5], [44, 72, 5], [66, 82, 4], [80, 74, 3.6])], 3), 0, 9), ...[28, 12].flatMap((y) => engrosar([bez([4, y], [22, y + 13], [30, y - 13], [50, y]).concat(bez([50, y], [70, y + 13], [78, y - 13], [96, y]).slice(1))], 6.5))],
+  futbolista: () => [...fundir([c(44, 90, 8), ...tira([44, 82, 4.4], [43, 72, 8], [44, 52, 7]), ...tira([45, 50, 7], [62, 40, 6], [80, 28, 4.4], [87, 34, 3.6]), ...tira([43, 50, 7], [36, 28, 5.4], [28, 6, 4], [36, 4, 3.4]), ...tira([48, 76, 4.6], [64, 70, 4], [74, 80, 3.4]), ...tira([38, 76, 4.6], [22, 68, 4], [14, 54, 3.4])], 2), c(92, 14, 7.8)],
+  karate: () => fundir([c(26, 82, 8), ...tira([29, 74, 4.6], [34, 65, 8], [44, 48, 7.4]), ...tira([44, 48, 7.4], [64, 62, 6], [90, 80, 4.4], [96, 76, 3.4]), ...tira([44, 48, 7], [46, 26, 5.6], [42, 5, 4.4], [50, 4, 3.4]), ...tira([36, 68, 4.6], [52, 74, 4], [48, 86, 3.6]), ...tira([32, 66, 4.6], [18, 56, 4], [26, 46, 3.6])], 2),
+  gimnasta: () => fundir([c(50, 78, 7.6), ...tira([50, 70, 4], [50, 62, 6.6], [50, 42, 6]), ...tira([50, 40, 6], [72, 36, 5], [97, 34, 3]), ...tira([50, 40, 6], [28, 36, 5], [3, 34, 3]), ...tira([54, 65, 4], [68, 80, 3.4], [76, 97, 2.8]), ...tira([46, 65, 4], [32, 80, 3.4], [24, 97, 2.8])], 2),
+  pesas: () => unirFiguras([rect(10, 45, 90, 55), ...[14, 86].map((x) => redondo(x - 5, 33, x + 5, 67)), ...[26, 74].map((x) => redondo(x - 6, 22, x + 6, 78))]),
+  balon: () => { const lados = Array.from({ length: 5 }, (_, i) => Math.PI / 2 + (i * 2 * Math.PI) / 5), p = (r: number, a: number): P => [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; return restarC([c(50, 50, 47)], restarC([c(50, 50, 41)], unirFiguras([lados.map((a) => p(15.5, a)), ...lados.flatMap((a) => [capsula(...p(14, a), 2.6, ...p(29, a), 2.6), capsula(...p(29, a), 2.6, ...p(33, a + 0.63), 2.6), capsula(...p(29, a), 2.6, ...p(33, a - 0.63), 2.6), [p(47, a + 0.3), p(47, a + 0.96), p(33, a + 0.63)]])]))) },
+  basquet: () => restarC([c(50, 50, 47)], restarC(unirC([rect(0, 47.4, 100, 52.6), rect(47.4, 0, 52.6, 100), ...[-1, 1].flatMap((s) => restarC([c(50 + s * 56, 50, 38.6)], [c(50 + s * 56, 50, 33.4)]))]), restarC([c(50, 50, 60)], [c(50, 50, 42)]))),
+  montana: () => restarC(unirFiguras([[[2, 12], [38, 82], [58, 44], [70, 62], [98, 12]]]), [[[38, 74], [48, 55], [43, 58], [38, 52], [33, 58], [29, 56]]]),
 }
 
 const hechas = new Map<Figura, P[][]>()
