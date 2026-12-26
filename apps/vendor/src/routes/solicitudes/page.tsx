@@ -1308,7 +1308,7 @@ function Opciones({ opciones, valor, alElegir, nombre }) {
 
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
-  const directo = Boolean(cobroTaller && (cobroTaller.mercadopago || cobroTaller.paypal))
+  const directo = Boolean(cobroTaller?.mercadopago)
   const base = p ? null : leerBase()
   const materialPedido = sol.trabajo?.material ? `${sol.trabajo.material} (el que pidió el cliente)` : ""
   const [f, setF] = useState({
@@ -1449,8 +1449,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       </div>
       <p style={{ color: "#6B675C", fontSize: 12, margin: "6px 0 0" }}>
         <T>{directo
-          ? `Si ganas, el cliente te paga directo a tu ${cobroTaller.mercadopago ? "Mercado Pago" : "PayPal"}.`
-          : `Sin Mercado Pago ni PayPal conectados, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalos en la app para pedir anticipo y cobrar directo.`}</T>{" "}
+          ? `Si ganas, el cliente te paga directo a tu Mercado Pago.`
+          : `Sin Mercado Pago conectado, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalo en la app para pedir anticipo y cobrar directo.`}</T>{" "}
         <AvisoComision cobro={cobroTaller} />
       </p>
       <DesglosePropuesta f={f} set={set} pidio={pidioPartes} />
@@ -1713,15 +1713,15 @@ export default function SolicitudesPage() {
       <FiltroClientes filtro={filtroCli} alCambiar={cargar} />
 
       {cobroTaller && (
-        <div style={{ ...S.card, padding: "10px 14px", fontSize: 13, background: cobroTaller.mercadopago || cobroTaller.paypal ? "#F0F7F1" : "#FFFAEB" }}>
-          {cobroTaller.mercadopago || cobroTaller.paypal ? (
+        <div style={{ ...S.card, padding: "10px 14px", fontSize: 13, background: cobroTaller.mercadopago ? "#F0F7F1" : "#FFFAEB" }}>
+          {cobroTaller.mercadopago ? (
             <>
-              <T>✓ Cobras directo a tu</T> <T>{[cobroTaller.mercadopago && "Mercado Pago", cobroTaller.paypal && "PayPal"].filter(Boolean).join(" y ")}</T><T>. Puedes pedir anticipo.</T>
+              <T>✓ Cobras directo a tu</T> <T>Mercado Pago</T><T>. Puedes pedir anticipo.</T>
               {" "}<strong><AvisoComision cobro={cobroTaller} /></strong>
             </>
           ) : (
             <>
-              <T>Conecta tu</T> <strong><T>Mercado Pago o PayPal</T></strong> <T>en la app HETNA CNC para talleres (Configuración → Cobros en línea) y cobra directo,
+              <T>Conecta tu</T> <strong><T>Mercado Pago</T></strong> <T>en la app HETNA CNC para talleres (Configuración → Cobros en línea) y cobra directo,
               con anticipo. Mientras, el cliente paga a HETNA y te transferimos el pago al entregar.</T> <strong><AvisoComision cobro={cobroTaller} /></strong>
             </>
           )}

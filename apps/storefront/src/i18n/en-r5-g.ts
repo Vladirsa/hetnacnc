@@ -152,8 +152,8 @@ export const EN_R5_G: Record<string, string> = {
   "Precio real de cada taller, calculado con sus tarifas para tu archivo. IVA incluido, sin envío. El taller confirma en":
     "Each shop's real price, calculated with its rates for your file. VAT included, shipping not included. The shop confirms within",
   "Tus datos para el pedido": "Your order details",
-  "Pagas dentro de HETNA (Mercado Pago, PayPal o tarjeta). Tu archivo sólo lo ve el taller que elegiste.":
-    "You pay inside HETNA (Mercado Pago, PayPal or card). Only the shop you chose sees your file.",
+  "Pagas dentro de HETNA (Mercado Pago o tarjeta). Tu archivo sólo lo ve el taller que elegiste.":
+    "You pay inside HETNA (Mercado Pago or card). Only the shop you chose sees your file.",
   "WhatsApp (10 dígitos)": "WhatsApp (10 digits)",
 
   // ── Solicitud de fabricación ──

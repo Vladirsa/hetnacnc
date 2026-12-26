@@ -39,7 +39,7 @@ const SINONIMOS: string[][] = [
   ["impresion 3d", "impresora 3d"],
   ["envio", "envios", "paqueteria", "entrega", "shipping", "ship", "delivery"],
   ["devolucion", "devoluciones", "devolver", "devuelvo", "regresar", "reembolso", "garantia", "refund", "return", "warranty"],
-  ["pago", "pagos", "formas de pago", "tarjeta", "mercado pago", "paypal", "payment"],
+  ["pago", "pagos", "formas de pago", "tarjeta", "mercado pago", "payment"],
   ["pedido", "pedidos", "rastrear", "rastreo", "orden", "track", "tracking", "order"],
   ["ayuda", "preguntas", "faq", "soporte", "help", "support"],
   ["contacto", "contactar", "telefono", "whatsapp", "llamar", "hablar", "persona", "asesor", "humano", "contact", "phone"],

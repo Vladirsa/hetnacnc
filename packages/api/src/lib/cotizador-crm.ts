@@ -287,7 +287,7 @@ export function correoCotizador(
           `Te ${n === 1 ? "queda 1 día" : `quedan ${n} días`} con todo abierto`,
           p(`${hola(d.nombre)} tu prueba del Cotizador termina pronto. Después tu taller pasa al plan Gratis y deja de tener:`) +
             lista(LO_DEL_TALLER()) +
-            p(`El plan <b>Taller</b> cuesta <b>${precio} al mes</b>: menos de lo que ganas en una sola pieza bien cotizada. Lo contratas en la app con tarjeta, OXXO o PayPal y lo cancelas cuando quieras.`) +
+            p(`El plan <b>Taller</b> cuesta <b>${precio} al mes</b>: menos de lo que ganas en una sola pieza bien cotizada. Lo contratas en la app con tarjeta u OXXO y lo cancelas cuando quieras.`) +
             boton("Elegir mi plan", utm(tipo, "planes=1"))
         ),
       }

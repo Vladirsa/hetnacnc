@@ -10,7 +10,7 @@ import { proveedoresImportacion } from "@/lib/hetna/directorio"
 // Proveedores de importación (24 nov 2026): fabricantes de China, Taiwán y otros
 // países que encontró el buscador y que todavía no venden en HETNA. Sale la lista
 // por país (perfiles no reclamados, datos públicos de su sitio) y se les invita a
-// vender en México con envío DDP y pago por PayPal (/sell-in-mexico). Se lee en
+// vender en México con envío DDP (/sell-in-mexico). Se lee en
 // vivo de la hoja de prospectos: lo que el buscador encuentra cada noche aparece solo.
 export const revalidate = 3600
 
@@ -66,7 +66,7 @@ export default async function ImportacionPage() {
           </div>
           <div className="rounded-2xl border border-[#E7E4DC] bg-white p-4 text-sm text-[#40403A]">
             <p className="font-bold text-[#142033]"><TS>¿Es tu empresa? Vende a talleres de México</TS></p>
-            <p className="mt-1"><TS>Envía DDP puerta a puerta y cobra por PayPal. Publicar es gratis; 6 % por venta.</TS></p>
+            <p className="mt-1"><TS>Envía DDP puerta a puerta. Publicar es gratis; 6 % por venta.</TS></p>
             <LocalizedClientLink href="/sell-in-mexico" className="mt-2 inline-block font-semibold text-[#C2560A] underline"><TS>Vender en México (en inglés) →</TS></LocalizedClientLink>
           </div>
         </div>

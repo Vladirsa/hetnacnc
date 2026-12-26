@@ -26,6 +26,7 @@ export function supaFalsa(tablas: Record<string, Fila[]>, unicas: Record<string,
     if (op === "in") return val.slice(1, -1).split(",").includes(String(v))
     if (v == null) return false
     if (op === "eq") return String(v) === val
+    if (op === "ilike") return String(v).toLowerCase() === val.toLowerCase()
     if (op === "neq") return String(v) !== val
     if (op === "lt") return String(v) < val
     if (op === "gt") return String(v) > val

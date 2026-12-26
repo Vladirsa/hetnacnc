@@ -29,7 +29,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     return res.status(400).json({ message: "Falta el taller o la referencia del pago (clave de rastreo del SPEI)." })
   }
   const orderIds = Array.isArray(b.order_ids) ? (b.order_ids as unknown[]).filter((x): x is string => typeof x === "string") : undefined
-  const metodo = ["spei", "mercadopago", "paypal"].includes(String(b.metodo)) ? String(b.metodo) : "spei"
+  const metodo = ["spei", "mercadopago", "transferencia"].includes(String(b.metodo)) ? String(b.metodo) : "spei"
   // La tarjeta verificada ya no se pide para publicar sino antes de cobrar
   // (17 nov 2026). La pantalla de pagos lo muestra ANTES de transferir; aquí
   // el SPEI ya se hizo, así que sólo se avisa (bloquear dejaría el saldo como

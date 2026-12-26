@@ -5,7 +5,14 @@
 const base = () =>
   process.env.PAYPAL_SANDBOX === "true" ? "https://api-m.sandbox.paypal.com" : "https://api-m.paypal.com"
 
+/** Hay llaves: sirve para leer, cancelar y cerrar lo que ya existía. Para cobros nuevos, paypalSeOfrece. */
 export const paypalListo = () => Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET)
+
+// PayPal bloqueó las cuentas de HETNA (26 dic 2026): no se inicia ningún cobro
+// nuevo, haya llaves o no. Se cobra con Stripe y Mercado Pago. Lo que ya existía
+// (suscripciones, pagos en camino, reembolsos, disputas) se sigue revisando.
+const PAYPAL_ACTIVO: boolean = false
+export const paypalSeOfrece = () => PAYPAL_ACTIVO && paypalListo()
 
 let token: { valor: string; vence: number } | null = null
 

@@ -9,7 +9,7 @@ export const GARANTIAS: [string, string][] = [
   ["1 año", "1 año contra defectos de fabricación: se repara o se repone sin costo"],
 ]
 
-/** Sin Mercado Pago ni PayPal conectados sólo se puede cobrar así: es como paga el cliente en HETNA. */
+/** Sin Mercado Pago conectado sólo se puede cobrar así: es como paga el cliente en HETNA. */
 export const PAGO_POR_HETNA = "Pago completo al elegir la propuesta; HETNA lo entrega al taller cuando se confirma la entrega"
 
 // El porcentaje es el mismo de «Anticipo para empezar»: no pueden decir cosas distintas

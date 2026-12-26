@@ -15,7 +15,7 @@ jest.mock("../avisos-taller", () => ({ avisarTaller: async (a: any) => void avis
 jest.mock("../resend", () => ({ sendEmail: async (c: any) => (correos.push(c), { sent: true }) }))
 jest.mock("../cifrado-llaves", () => ({ cifrar: (x: any) => x, descifrar: (x: any) => x }))
 
-import { capturarPaypal, cubrePago, pagarAnticipo, pagarConPaypal, registrarPago, reversoPaypal, terminarOrdenesPaypal } from "../cotizacion-liga"
+import { capturarPaypal, cubrePago, pagarAnticipo, registrarPago, reversoPaypal, terminarOrdenesPaypal } from "../cotizacion-liga"
 import { T_ORDEN_PP } from "../paypal-ordenes"
 
 const COT = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -98,7 +98,6 @@ describe("regreso de PayPal", () => {
       expect(await volver()).toBe("pendiente")
       expect(avisos).toHaveLength(0)
       base.estado.falla = undefined
-      await expect(pagarConPaypal(TOKEN)).rejects.toThrow("en proceso")
       await expect(pagarAnticipo(TOKEN)).rejects.toThrow("en proceso")
       expect(await terminarOrdenesPaypal()).toBe(0) // recién cobrada: se espera
       envejecer(5)

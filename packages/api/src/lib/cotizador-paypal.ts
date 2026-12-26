@@ -35,12 +35,12 @@ import {
   type Negocio,
   type PlanPago,
 } from "./cotizador-suscripciones"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalListo, paypalSeOfrece } from "./paypal-api"
 
 const NOMBRE_PRODUCTO = "Cotizador HETNA"
 const MONEDA = "USD"
 
-export const paypalSuscripcionesListas = () => Boolean(supabaseListo() && paypalListo())
+export const paypalSuscripcionesListas = () => Boolean(supabaseListo() && paypalSeOfrece())
 
 const nombrePlan = (plan: PlanPago, precio: number) =>
   `${NOMBRE_PRODUCTO} — Plan ${PLANES_COTIZADOR[plan].nombre} · ${MONEDA} ${precio.toFixed(2)} al mes`
@@ -155,7 +155,7 @@ type SuscripcionPaypal = {
 
 /** Crea la suscripción en PayPal y devuelve el enlace para aprobarla. */
 export async function crearSuscripcionPaypal(p: { token?: string; plan: string }) {
-  if (!paypalSuscripcionesListas()) throw new ErrorSuscripcion("El pago con PayPal todavía no está activo.", 503)
+  if (!paypalSuscripcionesListas()) throw new ErrorSuscripcion("Ya no se puede pagar con PayPal. Usa tarjeta o Mercado Pago.", 503)
   if (!(p.plan in PLANES_COTIZADOR)) throw new ErrorSuscripcion("Ese plan no existe.")
   const plan = p.plan as PlanPago
   const { negocio, correo } = await adminDesdeToken(p.token)

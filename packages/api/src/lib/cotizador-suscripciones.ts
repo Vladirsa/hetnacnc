@@ -33,7 +33,7 @@ import { cancelarSuscripcionPaypal, sincronizarSuscripcionPaypal } from "./cotiz
 import { cancelarStripeAnterior, cancelarSuscripcionStripe, stripeSuscripcionesListas, suscripcionVigente, verificarStripe } from "./cotizador-stripe"
 import { reemplazarSuscripcion, yaReemplazada } from "./cotizador-reemplazadas"
 import { unaVezALaVez } from "./aviso-unico"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypalListo, paypalSeOfrece } from "./paypal-api"
 import { correosDeLaCasa, PLAN_APP_DE_LA_CASA } from "./cuentas-casa"
 import { container } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -96,7 +96,7 @@ export function preciosCotizador() {
     // El plan anual se paga con Mercado Pago (cobro cada 12 meses)
     anual: suscripcionesListas(),
     mercadopago: suscripcionesListas(),
-    paypal: Boolean(supaKey() && paypalListo()),
+    paypal: Boolean(supaKey() && paypalSeOfrece()),
     stripe: stripeSuscripcionesListas(),
   }
 }

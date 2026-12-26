@@ -290,7 +290,7 @@ export default function PerfilTallerPage() {
           ofrece: Array.isArray(p.ofrece) ? p.ofrece : [],
           entrega: p.entrega || "",
           factura: ["si", "no"].includes(p.factura) ? p.factura : "",
-          // Vende desde otro país (envío puerta a puerta con impuestos pagados; se le paga por PayPal)
+          // Vende desde otro país (envío puerta a puerta con impuestos pagados)
           imp_activo: !!(p.importacion && p.importacion.pais),
           imp_pais: (p.importacion && p.importacion.pais) || "",
           imp_min: (p.importacion && p.importacion.entrega_min) || "",
@@ -588,9 +588,9 @@ export default function PerfilTallerPage() {
           <>
             <p style={{ fontSize: 13, color: "#40403A", margin: "8px 0" }}>
               <T>Envías</T> <b><T>puerta a puerta con impuestos de importación pagados (DDP)</T></b> <T>por DHL, FedEx, UPS o similar: el cliente no paga nada al recibir.
-              Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA te paga por</T> <b><T>PayPal</T></b>.
+              Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA acuerda contigo cómo pagarte antes de tu primera venta.</T>
               <br />
-              <i><T>Ship door to door with import duties paid (DDP). Your products show an «Imported» label with the country and delivery time. HETNA pays you via PayPal.</T></i>
+              <i><T>Ship door to door with import duties paid (DDP). Your products show an «Imported» label with the country and delivery time. HETNA agrees the payout method with you before your first sale.</T></i>
             </p>
             <div style={S.grid}>
               <div>
@@ -606,9 +606,6 @@ export default function PerfilTallerPage() {
                 </div>
               </div>
             </div>
-            <label style={{ ...S.label, marginTop: 12 }}><T>Correo de tu cuenta PayPal (para pagarte) / PayPal email (for payouts)</T></label>
-            <input style={S.input} type="email" value={f.paypal || ""} onChange={(e) => set("paypal", e.target.value)} placeholder={traducir("sales@yourcompany.com")} maxLength={120} />
-            <p style={{ fontSize: 12, color: "#6B675C", margin: "4px 0 0" }}><T>Privado: sólo lo ve HETNA para pagarte. / Private: only HETNA sees it.</T></p>
           </>
         )}
       </section>

@@ -2,7 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
 import { permanentRedirect } from "next/navigation"
 
-import { CotizadorLandingEn, FAQ_EN, PRECIOS_USD_DEFAULT, type PreciosUsd } from "@/components/hetna/taller/CotizadorLandingEn"
+import { CotizadorLandingEn, FAQ_EN, PRECIOS_DEFAULT, type PreciosPlan } from "@/components/hetna/taller/CotizadorLandingEn"
 
 // /us/cotizador: the HETNA CNC shop app in English, for US shops (prices in USD).
 // Other countries see the Spanish page (/mx/servicios/cotizador-cnc).
@@ -34,27 +34,27 @@ const metadataEs: Metadata = {
   },
 }
 
-/** USD prices from the backend; if it doesn't answer, the backend defaults. */
-async function preciosUsd(): Promise<PreciosUsd> {
+/** Prices (MXN) from the backend; if it doesn't answer, the backend defaults. */
+async function preciosPlan(): Promise<PreciosPlan> {
   const base = (process.env.MEDUSA_BACKEND_URL || "http://localhost:9000").replace(/\/$/, "")
   try {
     const r = await fetch(`${base}/api/cotizador-suscripcion`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(4000) })
-    if (!r.ok) return PRECIOS_USD_DEFAULT
-    const d = (await r.json()) as { planes?: Record<string, { usd?: number }>; paypal?: boolean }
-    const usd = (k: keyof typeof PRECIOS_USD_DEFAULT) => {
-      const v = Number(d.planes?.[k]?.usd)
-      return Number.isFinite(v) && v > 0 ? v : (PRECIOS_USD_DEFAULT[k] as number)
+    if (!r.ok) return PRECIOS_DEFAULT
+    const d = (await r.json()) as { planes?: Record<string, { mxn?: number }> }
+    const mxn = (k: keyof typeof PRECIOS_DEFAULT) => {
+      const v = Number(d.planes?.[k]?.mxn)
+      return Number.isFinite(v) && v > 0 ? v : PRECIOS_DEFAULT[k]
     }
-    return { taller: usd("taller"), pro: usd("pro"), industrial: usd("industrial"), paypal: d.paypal !== false }
+    return { taller: mxn("taller"), pro: mxn("pro"), industrial: mxn("industrial") }
   } catch {
-    return PRECIOS_USD_DEFAULT
+    return PRECIOS_DEFAULT
   }
 }
 
 export default async function CotizadorEnPage({ params }: Props) {
   const { locale } = await params
   if (locale !== "us") permanentRedirect(`/${locale}/servicios/cotizador-cnc`)
-  const precios = await preciosUsd()
+  const precios = await preciosPlan()
 
   const jsonLd = [
     {
@@ -67,10 +67,10 @@ export default async function CotizadorEnPage({ params }: Props) {
       inLanguage: "en-US",
       description: "Quoting and shop management app for CNC router, laser, plasma and 3D printing shops.",
       offers: [
-        { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
-        { "@type": "Offer", name: "Shop", price: String(precios.taller), priceCurrency: "USD" },
-        { "@type": "Offer", name: "Pro", price: String(precios.pro), priceCurrency: "USD" },
-        { "@type": "Offer", name: "Industrial", price: String(precios.industrial), priceCurrency: "USD" },
+        { "@type": "Offer", name: "Free", price: "0", priceCurrency: "MXN" },
+        { "@type": "Offer", name: "Shop", price: String(precios.taller), priceCurrency: "MXN" },
+        { "@type": "Offer", name: "Pro", price: String(precios.pro), priceCurrency: "MXN" },
+        { "@type": "Offer", name: "Industrial", price: String(precios.industrial), priceCurrency: "MXN" },
       ],
     },
     {

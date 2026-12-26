@@ -47,7 +47,7 @@ const PUNTOS_DIGITAL = [
   },
 ]
 
-export const ConfianzaCompra = ({ conPaypal = false, soloDigital = false }: { conPaypal?: boolean; soloDigital?: boolean }) => (
+export const ConfianzaCompra = ({ soloDigital = false }: { soloDigital?: boolean }) => (
   <div className="rounded-[14px] border border-[#E7E4DC] bg-white p-4">
     <div className="flex items-center gap-2">
       <svg
@@ -85,7 +85,7 @@ export const ConfianzaCompra = ({ conPaypal = false, soloDigital = false }: { co
       <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#6B6A63]">
         <T>Puedes pagar con</T>
       </p>
-      <LogosPago conPaypal={conPaypal} />
+      <LogosPago />
     </div>
   </div>
 )

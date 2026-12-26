@@ -36,7 +36,7 @@ import { avisarTaller } from "./avisos-taller"
 import { vistaAjustable } from "./cotizacion-ajustable"
 import { cifrar, descifrar } from "./cifrado-llaves"
 import { esc } from "./licitacion"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalSeOfrece } from "./paypal-api"
 import { anotarOrden, hayPagoEnCamino, leerOrden, marcarOrden, T_ORDEN_PP, tablaOrdenes, type OrdenPaypal } from "./paypal-ordenes"
 import { adminDesdeToken, ErrorSuscripcion, supa, supaBase } from "./cotizador-suscripciones"
 
@@ -464,7 +464,7 @@ export async function paginaPublica(token: string) {
       // (COP, PEN y CLP se cobran en dólares al tipo de cambio del día)
       const metodos = {
         mercadopago: pendiente && Boolean(mp) && moneda === "MXN",
-        paypal: pendiente && Boolean(pp) && paypalListo(),
+        paypal: pendiente && Boolean(pp) && paypalSeOfrece(),
       }
       return {
         monto: anticipo,
@@ -961,7 +961,7 @@ const EN_CAMINO = "Ya hay un pago con PayPal en proceso para esta cotización. E
 
 export async function pagarConPaypal(token: string) {
   const c = await cotizacionPorToken(token)
-  if (!paypalListo()) throw new ErrorSuscripcion("PayPal no está disponible por ahora.", 503)
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("Ya no se puede pagar con PayPal. Usa otra forma de pago.", 503)
   if (c.estado === "Rechazada") throw new ErrorSuscripcion("Esta cotización fue rechazada.")
   if (vencida(c) && !c.aceptada_en) throw new ErrorSuscripcion("Esta cotización ya venció. Pide al taller que la renueve.")
   const anticipo = anticipoDe(c)
@@ -1209,7 +1209,7 @@ const PP_API = () => (process.env.PAYPAL_SANDBOX === "true" ? "https://api-m.san
 export const REDIRECT_PP = `${API}/cotizador-paypal/callback`
 
 export async function ligaParaPaypal(sesion: string | undefined) {
-  if (!paypalListo()) throw new ErrorSuscripcion("Vincular PayPal todavía no está activo. Avísanos por WhatsApp.", 503)
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("PayPal ya no está disponible. Vincula tu Mercado Pago.", 503)
   const { negocio } = await adminDesdeToken(sesion)
   const datos = `pp-${negocio.id}.${Date.now()}`
   const state = `${datos}.${firmar(datos)}`
@@ -1221,6 +1221,7 @@ export async function ligaParaPaypal(sesion: string | undefined) {
 }
 
 export async function terminarPaypal(code: string, state: string) {
+  if (!paypalSeOfrece()) throw new ErrorSuscripcion("PayPal ya no está disponible. Vincula tu Mercado Pago.", 503)
   const [a, ts, firma] = String(state || "").split(".")
   let valida = false
   try {
@@ -1276,7 +1277,7 @@ export async function estadoPaypal(sesion: string | undefined) {
     // aún sin columnas
   }
   return {
-    disponible: paypalListo(),
+    disponible: paypalSeOfrece(),
     conectado: Boolean(fila),
     email: fila?.email || null,
     conectado_en: fila?.conectado_en || null,

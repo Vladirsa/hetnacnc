@@ -3,7 +3,7 @@
 // 17 nov 2026 para que publicar sea más fácil):
 //   1. Aceptar el contrato vigente (Términos para vendedores): para publicar.
 //      Aquí también se descargan los contratos ya aceptados.
-//   2. Verificar una tarjeta de débito o crédito con Mercado Pago o PayPal
+//   2. Verificar una tarjeta de débito o crédito con Stripe o Mercado Pago
 //      (cargo de $10 que se devuelve al momento; HETNA no ve ni guarda el
 //      número): para cotizar licitaciones y para cobrar tus ventas.
 // Backend: /vendor/hetna-requisitos (packages/api/src/lib/requisitos-vendedor.ts)
@@ -223,12 +223,7 @@ export default function RequisitosPage() {
                 <T>Verificar con Mercado Pago (México)</T>
               </Button>
             )}
-            {!e.metodos.stripe && e.metodos.paypal && (
-              <Button variant="secondary" onClick={() => verificar("paypal")} isLoading={ocupado === "paypal"} disabled={Boolean(ocupado)}>
-                <T>Verificar con PayPal (otros países)</T>
-              </Button>
-            )}
-            {!e.metodos.stripe && !e.metodos.mercadopago && !e.metodos.paypal && (
+            {!e.metodos.stripe && !e.metodos.mercadopago && (
               <Text className="text-ui-fg-error"><T>Los pagos no están disponibles ahora. Intenta más tarde.</T></Text>
             )}
           </div>

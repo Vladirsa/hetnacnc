@@ -117,7 +117,7 @@ export const EN_R5_C: Record<string, string> = {
   "Manda tu propuesta": "Send your quote",
   "Recibe trabajos como este": "Get jobs like this one",
   "✓ Pones tu precio y tu tiempo de entrega": "✓ You set your price and delivery time",
-  "✓ Si te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas)": "✓ If chosen, the client pays you directly to your Mercado Pago or PayPal (or through HETNA if you don't connect them)",
+  "✓ Si te elige, te paga directo a tu Mercado Pago (o por HETNA si no lo conectas)": "✓ If chosen, the client pays you directly to your Mercado Pago (or through HETNA if you don't connect it)",
   "✓ Registro gratis": "✓ Free sign-up",
   "Lo necesita para": "Needed by",
   "Envío por paquetería": "Parcel shipping",

@@ -7,7 +7,8 @@
 // anota con comision_cobrada = false y el día 1 de cada mes:
 //   1. se suma lo pendiente del mes anterior por taller y moneda,
 //   2. se crea un cobro en `comisiones_cobros` con su liga de pago
-//      (Mercado Pago para pesos, PayPal para dólares, ambos a la cuenta HETNA),
+//      (Mercado Pago, a la cuenta HETNA). Los de dólares iban por PayPal, que ya
+//      no se usa: quedan pendientes y se avisa a HETNA por correo,
 //   3. se avisa al taller (alerta en la app + correo).
 //
 // Si algo falla a la mitad (auditoría del 25 dic 2026, falla 26): los pagos se
@@ -22,7 +23,8 @@
 import { T_PAGO as T_PAGO_LIC, comisionesPaypalPendientes } from "./licitacion-cobro"
 import { avisarTaller } from "./avisos-taller"
 import { supa } from "./cotizador-suscripciones"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal } from "./paypal-api"
+import { sendEmail } from "./resend"
 
 const SITIO = (process.env.STOREFRONT_URL || "https://hetnacnc.com").replace(/\/$/, "")
 const API = (process.env.COTIZADOR_API_URL || `${SITIO}/api`).replace(/\/$/, "")
@@ -71,38 +73,6 @@ async function ligaMercadoPago(cobro) {
   const j = (await r.json().catch(() => ({}))) as any
   if (!r.ok) throw new Error(`Mercado Pago ${r.status}: ${j.message || ""}`)
   return j.init_point || null
-}
-
-async function ligaPaypal(cobro) {
-  if (!paypalListo()) return null
-  const orden = await paypal<any>("/v2/checkout/orders", {
-    method: "POST",
-    // Con el monto: PayPal contesta lo mismo a la misma clave, y al retomar un cobro el monto pudo cambiar
-    headers: { "PayPal-Request-Id": `comision-${cobro.id}-${Math.round(Number(cobro.monto) * 100)}` },
-    body: JSON.stringify({
-      intent: "CAPTURE",
-      purchase_units: [
-        {
-          reference_id: cobro.id,
-          custom_id: `comision:${cobro.id}`,
-          description: `Cargos HETNA ${cobro.periodo} (comisión PayPal y facturas extra)`,
-          amount: { currency_code: "USD", value: Number(cobro.monto).toFixed(2) },
-        },
-      ],
-      payment_source: {
-        paypal: {
-          experience_context: {
-            brand_name: "HETNA CNC",
-            shipping_preference: "NO_SHIPPING",
-            user_action: "PAY_NOW",
-            return_url: `${API}/cotizador-comision/paypal`,
-            cancel_url: `${SITIO}/mercado-pago-conectado?resultado=cancelado`,
-          },
-        },
-      },
-    }),
-  })
-  return (orden.links || []).find((l) => l.rel === "payer-action" || l.rel === "approve")?.href || null
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -184,7 +154,12 @@ async function completarCobro(cobro: Cobro, logger?: any, knex?: any) {
   }
   if (Math.abs(monto - Number(cobro.monto)) > 0.001) await cambiar({ monto })
 
-  const liga = moneda === "USD" ? await ligaPaypal({ ...cobro, monto }) : await ligaMercadoPago({ ...cobro, monto })
+  // Los cobros en dólares iban por PayPal, que ya no se usa: quedan pendientes para verlos a mano
+  if (moneda === "USD") {
+    logger?.info?.(`[comisiones] cobro ${cobro.id} (${cobro.periodo}): ${dinero(monto, moneda)} sin forma de cobro en dólares`)
+    return false
+  }
+  const liga = await ligaMercadoPago({ ...cobro, monto })
   if (!liga) {
     logger?.warn?.(`[comisiones] cobro ${cobro.id}: sin liga de pago todavía; se reintenta mañana`)
     return false
@@ -228,6 +203,7 @@ export async function corteComisiones(logger?: any, knex?: any) {
   for (const f of facturas) sumar(f.negocio_id, "MXN", f.costo_extra)
 
   let creados = 0
+  const enDolares: Cobro[] = []
   for (const g of grupos.values()) {
     const monto = r2(g.total)
     if (monto <= 0) continue
@@ -240,10 +216,21 @@ export async function corteComisiones(logger?: any, knex?: any) {
       // Si ya existía: con liga, está terminado; sin liga, lo termina completarCobrosSinLiga
       const cobro = filas?.[0]
       if (cobro && (await completarCobro(cobro, logger, knex))) creados++
+      if (cobro?.moneda === "USD") enDolares.push(cobro)
     } catch (e) {
       logger?.error?.(`[comisiones] taller ${g.negocio} ${g.moneda}: ${(e as Error).message}; se reintenta mañana`)
     }
   }
+  // Un solo correo: el cobro sólo se crea una vez por taller y mes
+  if (enDolares.length && process.env.HETNA_LEADS_EMAIL)
+    await sendEmail({
+      to: process.env.HETNA_LEADS_EMAIL,
+      subject: `Comisiones en dólares por cobrar a mano: ${enDolares.length} (${periodo})`,
+      html:
+        `<p>Estas comisiones quedaron pendientes porque ya no hay forma de cobrar en dólares en línea. Ponte de acuerdo con cada taller:</p><ul>` +
+        enDolares.map((c) => `<li>Taller ${c.negocio_id}: ${dinero(Number(c.monto), "USD")}</li>`).join("") +
+        `</ul>`,
+    }).catch((e) => logger?.error?.(`[comisiones] no se avisó de los cobros en dólares: ${(e as Error).message}`))
   return creados
 }
 

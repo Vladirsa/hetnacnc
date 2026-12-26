@@ -183,7 +183,6 @@ export const PANEL_EN_C: Record<string, string> = {
   "China, Taiwán, Estados Unidos…": "China, Taiwan, United States…",
   "Entrega en días hábiles / Delivery (business days)": "Delivery (business days)",
   "a / to": "to",
-  "Correo de tu cuenta PayPal (para pagarte) / PayPal email (for payouts)": "PayPal email (for payouts)",
   "Privado: sólo lo ve HETNA para pagarte. / Private: only HETNA sees it.": "Private: only HETNA sees it.",
   "Tipo de cuenta": "Account type",
   "Taller: fabricas piezas y recibes licitaciones. Proveedor: vendes productos e insumos (materiales, herramientas, máquinas) y recibirás licitaciones de suministro. Ambos: las dos cosas.": "Shop: you make parts and receive bids. Supplier: you sell products and supplies (materials, tools, machines) and will receive supply bids. Both: both.",

@@ -30,7 +30,7 @@ export function armarArchivoPagos(talleres: SaldoTaller[], fecha = new Date()): 
     if (t.moneda !== "mxn") {
       omitidos.push({ nombre: t.nombre, monto, motivo: `Moneda ${t.moneda.toUpperCase()}: se paga aparte` })
     } else if (t.paypal && (!t.cuenta || t.pais_envio)) {
-      omitidos.push({ nombre: t.nombre, monto, motivo: "Se le paga por PayPal" })
+      omitidos.push({ nombre: t.nombre, monto, motivo: "Vende desde otro país: págale aparte, por transferencia" })
     } else if (!t.cuenta) {
       omitidos.push({ nombre: t.nombre, monto, motivo: "No ha guardado su cuenta" })
     } else if (!clabeValida(t.cuenta)) {

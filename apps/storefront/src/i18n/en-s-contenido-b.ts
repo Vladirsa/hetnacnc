@@ -111,7 +111,7 @@ export const EN_S_CONTENIDO_B: Record<string, string> = {
   "Acepta envío por paquetería": "Accepts shipping by courier",
   "Los datos del cliente y sus archivos sólo los ven los talleres registrados, desde su panel.": "The customer's details and files are visible only to registered shops, from their panel.",
   "¿Eres taller?": "Are you a shop?",
-  "Manda tu precio y tiempo de entrega. Si el cliente te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas).": "Send your price and delivery time. If the customer picks you, they pay directly to your Mercado Pago or PayPal (or through HETNA if you don't connect them).",
+  "Manda tu precio y tiempo de entrega. Si el cliente te elige, te paga directo a tu Mercado Pago (o por HETNA si no lo conectas).": "Send your price and delivery time. If the customer picks you, they pay directly to your Mercado Pago (or through HETNA if you don't connect it).",
   "Regístrate gratis y cotiza": "Sign up free and quote",
   "¿Ya tienes cuenta? Cotizar este trabajo": "Already have an account? Quote this job",
   "¿Necesitas algo parecido?": "Need something similar?",

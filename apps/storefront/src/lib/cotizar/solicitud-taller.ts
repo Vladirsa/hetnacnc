@@ -198,7 +198,7 @@ export type Propuesta = {
 
 export type CobroSolicitud = {
   modo: "taller" | "hetna"
-  metodos: ("mercadopago" | "paypal" | "stripe")[]
+  metodos: ("mercadopago" | "stripe")[]
   total: number
   pagado: number
   saldo: number
@@ -390,10 +390,10 @@ export async function reportarProblema(token: string, tipo: TipoProblema, detall
   return postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/problema`, { tipo, detalle }, "No se pudo enviar. Intenta de nuevo o escríbenos.")
 }
 
-/** Liga del siguiente pago (anticipo, resto o total) con Mercado Pago o PayPal. */
+/** Liga del siguiente pago (anticipo, resto o total) con Mercado Pago o Stripe. */
 export async function pagarSolicitud(
   token: string,
-  proveedor: "mercadopago" | "paypal" | "stripe"
+  proveedor: "mercadopago" | "stripe"
 ): Promise<{ ok: true; url: string } | { ok: false; mensaje: string }> {
   const r = await postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/pagar`, { proveedor }, "No se pudo crear la liga de pago. Intenta de nuevo.")
   return r.ok ? { ok: true, url: r.body.url } : r

@@ -141,7 +141,7 @@ export default async function CursoDetalle({ params }: Props) {
               <li><TS>✓ Acceso sin fecha de vencimiento</TS></li>
               <li><TS>✓ En el celular o la computadora</TS></li>
               {(curso.vistas_previas ?? 0) > 0 && !gratis && <li>✓ <TS>{curso.vistas_previas}</TS> <TS>lecciones de muestra gratis</TS></li>}
-              {!gratis && <li><TS>✓ Pago seguro con Mercado Pago, tarjeta o PayPal</TS></li>}
+              {!gratis && <li><TS>✓ Pago seguro con Mercado Pago o tarjeta</TS></li>}
             </ul>
             {curso.taller?.handle && (
               <LocalizedClientLink href={`/sellers/${curso.taller.handle}`} className="text-[13.5px] font-semibold text-[#B34D07] hover:underline">
