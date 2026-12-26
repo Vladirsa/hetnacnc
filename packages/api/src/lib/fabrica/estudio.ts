@@ -537,7 +537,7 @@ export async function cuandoPublicar(knex: any) {
   const zona = zonaDe("mx")
   let d = new Date(Date.now() + 60 * 60_000)
   for (let i = 0; i < 30 && horaEn(d, zona) !== hora; i++) d = new Date(d.getTime() + 60 * 60_000)
-  return { estado: cfg.automatico.promociones ? "programada" : "borrador", fecha: dentroDeHorario(d, cfg.horario, zona), hora }
+  return { estado: cfg.automatico.promociones ? "programada" : "borrador", fecha: dentroDeHorario(d, cfg.horario, zona), hora, horario: cfg.horario, cortos_dia: cfg.cortos_dia }
 }
 
 // ---------------------------------------------------------------------
