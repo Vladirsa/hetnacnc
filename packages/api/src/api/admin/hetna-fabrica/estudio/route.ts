@@ -123,7 +123,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "historia_larga") {
       if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
       if (VUELTA.activa) return res.status(400).json({ message: "Ya se está haciendo un video. Espera a que termine." })
-      hacerHistoria(req.scope, logger, { tema: String(b.tema || "").slice(0, 200) || undefined }).catch((e) => logger.warn(`[historia] ${(e as Error).message}`))
+      hacerHistoria(req.scope, logger, { tema: String(b.tema || "").slice(0, 200) || undefined, ninos: b.ninos === true }).catch((e) => logger.warn(`[historia] ${(e as Error).message}`))
       return res.json({ ok: true })
     }
     if (b.accion === "explicativo" || b.accion === "explicativo_largo") {
