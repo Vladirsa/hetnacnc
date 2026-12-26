@@ -173,6 +173,14 @@ export const EN_ASISTENTE: Record<string, string> = {
   "El router corta madera gruesa y piezas grandes.": "The router cuts thick wood and large parts.",
   // Avisos y errores
   "Escribe tu nombre, tu estado y tu ciudad para que te coticen talleres cercanos.": "Enter your name, state and city so nearby shops can quote you.",
+  // Tarjetas de trabajos abiertos (TarjetaTrabajo)
+  "Cierra hoy": "Closes today",
+  "Cierra mañana": "Closes tomorrow",
+  "Suministro": "Supply",
+  "El cliente ya eligió taller": "The customer already chose a shop",
+  "Ya no recibe propuestas": "No longer accepting quotes",
+  "Sin propuestas aún": "No quotes yet",
+  "1 propuesta": "1 quote",
   "Escribe tu nombre, tu estado y tu ciudad para que el taller cotice tu envío.": "Enter your name, state and city so the shop can quote your shipping.",
   "Los talleres están en México; el envío a Estados Unidos se confirma en la propuesta.": "The shops are in Mexico; shipping to the US is confirmed in the quote.",
   "Escribe un correo válido: ahí te llega la liga para ver las propuestas.": "Enter a valid email: that's where we send the link to see your quotes.",
@@ -256,6 +264,9 @@ export const REGLAS_ASISTENTE: [RegExp, string][] = [
   [/^(MDF|Madera natural o triplay|Acrílico|Aluminio|PVC espumado) ([\d.]+ mm)$/, "⟪$1⟫ $2"],
   [/^([\d.,]+ × [\d.,]+ cm) \(de su archivo\)$/, "$1 (from your file)"],
   [/^([\d.,]+ × [\d.,]+ cm) aprox\. \(confirmar con un dibujo con medidas antes de fabricar\)$/, "$1 approx. (to be confirmed with a dimensioned drawing before fabrication)"],
+  // Tarjetas de trabajos abiertos
+  [/^(\d+) días para cotizar$/, "$1 days left to quote"],
+  [/^(\d+) propuestas$/, "$1 quotes"],
   [/^(\d+) pieza$/, "$1 piece"],
   [/^(\d+) piezas$/, "$1 pieces"],
   [/^(\d+) mueble$/, "$1 piece of furniture"],

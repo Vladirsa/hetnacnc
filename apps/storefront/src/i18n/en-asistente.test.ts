@@ -8,6 +8,7 @@ import * as A from "@/lib/cotizador/asistente"
 import { parametrosTaller } from "@/lib/cotizador/parametros-taller"
 import { PARTES } from "@/lib/cotizador/partes-proyecto"
 
+import { EN as EN_SERVIDOR, REGLAS as REGLAS_SERVIDOR } from "./diccionario-servidor"
 import { EN, REGLAS } from "./diccionario" // el del navegador: el asistente es de cliente
 import { crearT } from "./traducir"
 
@@ -88,4 +89,11 @@ test("al taller le sigue llegando en español", () => {
   const d = A.descripcionSolicitud({ ...base, que: "letrero", forma: "recorte", lugar: "afuera", material: "acero", grosor: "c14", tamano: "chico" })
   expect(d).toContain("Letrero, nombre o logo")
   expect(d).toContain("Acero al carbón Calibre 14 (1.9 mm)")
+})
+
+test("las tarjetas de trabajos abiertos salen en inglés", () => {
+  const xs = ["Cierra hoy", "Cierra mañana", "4 días para cotizar", "Suministro", "El cliente ya eligió taller", "Ya no recibe propuestas", "Sin propuestas aún", "1 propuesta", "3 propuestas"]
+  expect(xs.filter((x) => t(x) === x)).toEqual([])
+  const servidor = crearT(EN_SERVIDOR, REGLAS_SERVIDOR)
+  for (const n of ["1 trabajo", "3 trabajos"]) expect(servidor(`Hay ${n} esperando precio. Regístrate gratis y manda tu propuesta.`)).toContain("waiting for a price")
 })
