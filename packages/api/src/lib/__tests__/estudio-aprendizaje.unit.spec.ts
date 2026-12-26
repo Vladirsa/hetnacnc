@@ -53,6 +53,18 @@ describe("estudio: medición por video", () => {
   })
 })
 
+describe("estudio: vistas de YouTube", () => {
+  it("se suman a las de Instagram y sirven aunque el video sólo haya salido en YouTube", () => {
+    const m = medirVideos([{ id: "e1", guion: {}, post_id: "a" }, { id: "e2", guion: {}, post_id: "b" }] as any, {
+      posts: [
+        { id: "a", publicada_en: "2026-12-20", estadisticas: { instagram: { vistas: 100 }, youtube: { vistas: 250 } } },
+        { id: "b", publicada_en: "2026-12-20", estadisticas: { youtube: { vistas: 40 } } },
+      ],
+    } as any)
+    expect(m.map((x) => x.vistas)).toEqual([350, 40])
+  })
+})
+
 describe("estudio: puntaje y elección del tema", () => {
   it("las conversiones pesan más que las visitas, y éstas más que retención y vistas", () => {
     const conv = puntosVideo({ cotizaciones: 1, registros: 0, visitas: 0, retencion: null, vistas: null })

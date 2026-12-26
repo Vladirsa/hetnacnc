@@ -131,4 +131,4 @@ export const aLocal = (s: string | null) => {
 }
 export const copiar = (t: string) => navigator.clipboard?.writeText(t).catch(() => {})
 
-export const nombreRed = (r: string) => ({ facebook: "Facebook", instagram: "Instagram" } as Record<string, string>)[r] || r
+export const nombreRed = (r: string) => ({ facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" } as Record<string, string>)[r] || r
