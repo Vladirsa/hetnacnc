@@ -45,7 +45,8 @@ export function cargarManifold(listo?: Wasm): Promise<Wasm> {
   if (!cargando) {
     cargando = (async () => {
       const { default: Module } = await import("manifold-3d")
-      const w = await Module({ locateFile: () => MANIFOLD_WASM })
+      // en un trabajador hecho de un blob, una ruta sin dominio no se resuelve
+      const w = await Module({ locateFile: () => (typeof location === "undefined" ? MANIFOLD_WASM : `${location.origin}${MANIFOLD_WASM}`) })
       w.setup()
       return w
     })()

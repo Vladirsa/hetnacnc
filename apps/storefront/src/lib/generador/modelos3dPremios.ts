@@ -27,7 +27,7 @@ export const MODELOS_PREMIOS: Modelo3D[] = [
   {
     id: "medallero-ganchos",
     nombre: "Medallero de pared con nombre",
-    texto: "Placa con el nombre en relieve y ganchos con tope para que no se resbale el listón. Se atornilla a la pared.",
+    texto: "Placa con el nombre en relieve y ganchos con tope para que no se resbale el listón. Se atornilla a la pared. Cabe un gancho por cada 24 mm de ancho.",
     categoria: "eventos",
     conNombre: true,
     claves: "medallero medallas colgar pared ganchos nombre corredor futbol natacion gimnasia medal hanger",

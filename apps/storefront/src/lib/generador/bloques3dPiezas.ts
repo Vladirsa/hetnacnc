@@ -5,7 +5,7 @@
 //   · imanes   — cajas para imanes redondos en las dos caras
 //   · liso     — para pegar
 // Todos se imprimen como salen, sin soportes. Medidas en mm.
-import { type AltoBloque, type Armado, type Union, ALTOS, amarres, listaDePiezas } from "./bloques3d"
+import { type AltoBloque, type Armado, type Union, ALTOS, amarres, amarresPlaca, listaDePiezas } from "./bloques3d"
 import { aMalla, cargarManifold } from "./partir3d"
 import type { Malla } from "./vectores"
 
@@ -65,11 +65,12 @@ export async function taller(m: MedidasUnion) {
 
   /** lo que lleva arriba para recibir al de encima */
   const deArriba = (a: number, b: number, z: number): { mas: any[]; menos: any[] } => {
-    const c = centros(a, b)
-    if (m.union === "botones") return { mas: c.flatMap(([x, y]) => [cil(x, y, z - 0.2, z + q.botonAlto - 0.3, q.boton / 2), cil(x, y, z + q.botonAlto - 0.31, z + q.botonAlto, q.boton / 2, q.boton / 2 - 0.3)]), menos: [] }
-    if (m.union === "espiga") return { mas: c.flatMap(([x, y]) => [g(piramide(x, y, z - 0.2, z + q.espigaAlto * 0.6, q.espiga, q.espiga)), g(piramide(x, y, z + q.espigaAlto * 0.6 - 0.01, z + q.espigaAlto, q.espiga, q.espiga * 0.8))]), menos: [] }
-    if (m.union === "pernos") return { mas: [], menos: c.map(([x, y]) => cil(x, y, z - q.hondoPerno, z + 1, q.perno / 2 + m.holgura)) }
-    if (m.union === "imanes") return { mas: [], menos: c.map(([x, y]) => cil(x, y, z - m.imanH - 0.3, z + 1, m.imanD / 2 + m.holgura)) }
+    // uno solo y sus copias: no se tocan entre sí, y en una placa grande unirlos de uno en uno tarda muchísimo
+    const copias = (l: any[]) => { const uno = suma(l); return [g(Manifold.compose(centros(a, b).map(([x, y]) => g(uno.translate([x, y, 0])))))] }
+    if (m.union === "botones") return { mas: copias([cil(0, 0, z - 0.2, z + q.botonAlto - 0.3, q.boton / 2), cil(0, 0, z + q.botonAlto - 0.31, z + q.botonAlto, q.boton / 2, q.boton / 2 - 0.3)]), menos: [] }
+    if (m.union === "espiga") return { mas: copias([g(piramide(0, 0, z - 0.2, z + q.espigaAlto * 0.6, q.espiga, q.espiga)), g(piramide(0, 0, z + q.espigaAlto * 0.6 - 0.01, z + q.espigaAlto, q.espiga, q.espiga * 0.8))]), menos: [] }
+    if (m.union === "pernos") return { mas: [], menos: copias([cil(0, 0, z - q.hondoPerno, z + 1, q.perno / 2 + m.holgura)]) }
+    if (m.union === "imanes") return { mas: [], menos: copias([cil(0, 0, z - m.imanH - 0.3, z + 1, m.imanD / 2 + m.holgura)]) }
     return { mas: [], menos: [] }
   }
   const deAbajo = (a: number, b: number): any[] => {
@@ -125,7 +126,7 @@ export async function piezasDelJuego(a: Armado, tapas: boolean, m: MedidasUnion,
     for (const p of lista) solidos[p.id] ??= hacer(t.bloque(p.b, p.a, p.tapa))
     if (placa) solidos.base = hacer(t.placa(placa.a, placa.b))
     // con placa, la primera capa también se amarra a ella
-    const uniones = m.union === "pernos" || m.union === "imanes" ? amarres(a).length + (placa ? a.bloques.filter((b) => b.z === 0).reduce((s, b) => s + Math.min(2, b.a * b.b), 0) : 0) : 0
+    const uniones = m.union === "pernos" || m.union === "imanes" ? amarres(a).length + (placa ? amarresPlaca(a).length : 0) : 0
     const perno = m.union === "pernos" && uniones ? { ...hacer(t.perno()), cuantos: uniones, largo: t.q.pernoLargo, d: r2(t.q.perno) } : null
     const cm3 = lista.reduce((s, p) => s + solidos[p.id].volumen * p.cuantos, 0) + (solidos.base?.volumen ?? 0) + (perno ? perno.volumen * perno.cuantos : 0)
     return { solidos, perno, imanes: m.union === "imanes" ? uniones * 2 : 0, gramos: cm3 * 1.24 }
