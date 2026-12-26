@@ -4,6 +4,8 @@ import { resolve } from "node:path"
 import { test } from "node:test"
 
 import { construirMalla, limpiarValores, valoresIniciales } from "./modelos3d"
+import { contornosNombre } from "./contornosTexto"
+import { DIBUJOS_NOMBRE } from "./dibujosNombre"
 import { MODELOS_MASCOTAS } from "./modelos3dMascotas"
 import { type P, separarCuerpos, volumenMalla } from "./vectores"
 
@@ -155,4 +157,12 @@ test("inserto lento: siempre quedan 10 mm libres entre obstáculos", async () =>
 test("el alto del nombre se mide, para avisar si sale muy chico", async () => {
   const corto = await revisar("porta-bolsas-correa", {}, letrero(2)), largo = await revisar("porta-bolsas-correa", {}, letrero(12))
   assert.ok(corto.altoNombre > 10 && largo.altoNombre < 6 && (await revisar("porta-bolsas-correa")).altoNombre === 0, `${corto.altoNombre} ${largo.altoNombre}`)
+})
+
+test("cada dibujo, sin nombre, queda pegado en las seis piezas", async () => {
+  for (const d of DIBUJOS_NOMBRE)
+    for (const m of MODELOS_MASCOTAS.filter((x) => x.conNombre)) {
+      const r = await revisar(m.id, {}, contornosNombre(null, "", d.id))
+      assert.ok(r.deNombre > 20 && r.altoNombre >= 6, `${m.id} con ${d.id}: ${r.deNombre} triángulos, ${r.altoNombre} mm`)
+    }
 })

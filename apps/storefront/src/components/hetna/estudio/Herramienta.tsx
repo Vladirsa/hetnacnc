@@ -63,7 +63,7 @@ const GeneradorCocina3D = dynamic(() =>
 )
 const GeneradorMascotas3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Mascotas3D = () => <m.GeneradorModelos3D inicial="base-plato-mascota" titulo="Cosas para tu mascota para imprimir en 3D" descripcion="Base para su plato, pala de croquetas, porta bolsas, perchero, casita y más. Ponle su nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Mascotas3D = () => <m.GeneradorModelos3D inicial="base-plato-mascota" titulo="Cosas para tu mascota para imprimir en 3D" descripcion="Base para su plato, pala de croquetas, porta bolsas, perchero, casita y más. Ponle su nombre y un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Mascotas3D
   }),
 )

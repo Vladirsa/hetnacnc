@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
+import { DIBUJOS_NOMBRE, type DibujoNombre } from "@/lib/generador/dibujosNombre"
 import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
 import { type P, conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
@@ -55,30 +56,33 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   // El nombre se queda al cambiar de pieza: el mismo para el plato, la pala y el perchero
   const [nombre, setNombre] = useState("")
   const [fuenteId, setFuenteId] = useState(LETRAS[0].id)
+  const [figura, setFigura] = useState<DibujoNombre | "">("")
   const texto = modelo.conNombre ? nombre.trim() : ""
-  // La tipografía y su motor se bajan hasta que alguien escribe un nombre: los demás modelos no los usan
-  const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string) => P[][] } | null>(null)
+  const dibujo = modelo.conNombre ? figura : ""
+  // La tipografía y su motor se bajan hasta que alguien escribe un nombre o elige un dibujo: los demás modelos no los usan
+  const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string, dibujo: DibujoNombre | "") => P[][] } | null>(null)
   const [sinFuente, setSinFuente] = useState("") // la letra que no se pudo bajar
   const [intento, setIntento] = useState(0)
-  const hayTexto = !!texto
+  const relieve = !!texto || !!dibujo
+  const letra = texto ? fuenteId : "" // el puro dibujo no necesita tipografía
   useEffect(() => {
-    if (!hayTexto || tipografia?.id === fuenteId) return
+    if (!relieve || tipografia?.id === letra) return
     let vivo = true
     setSinFuente("")
-    Promise.all([import("@/lib/generador/contornosTexto"), cargarFuente(FUENTES.find((f) => f.id === fuenteId)!)])
-      .then(([m, fuente]) => vivo && setTipografia({ id: fuenteId, contornos: (n) => m.contornosNombre(fuente, n) }))
-      .catch(() => vivo && setSinFuente(fuenteId))
+    Promise.all([import("@/lib/generador/contornosTexto"), letra ? cargarFuente(FUENTES.find((f) => f.id === letra)!) : null])
+      .then(([m, fuente]) => vivo && setTipografia({ id: letra, contornos: (n, d) => m.contornosNombre(fuente, n, d) }))
+      .catch(() => vivo && setSinFuente(letra || "dibujo"))
     return () => {
       vivo = false
     }
-  }, [hayTexto, fuenteId, tipografia, intento])
+  }, [relieve, letra, tipografia, intento])
   // undefined = sin nombre o todavía cargando; vacío = trae símbolos que no se pueden imprimir
-  const letras = useMemo(() => (texto && tipografia?.id === fuenteId ? tipografia.contornos(texto) : undefined), [texto, tipografia, fuenteId])
+  const letras = useMemo(() => (relieve && tipografia?.id === letra ? tipografia.contornos(texto, dibujo) : undefined), [relieve, texto, dibujo, tipografia, letra])
   useEffect(() => { if (modelo.conNombre) instalarFuentesVista() }, [modelo])
   // Lo que se ve y con qué se armó: mientras no sea lo que está escrito, no se descarga ni se manda
   const [hecho, setHecho] = useState<{ malla: MallaModelo; valores: Record<string, number>; letras?: P[][] } | null>(null)
   const malla = hecho?.malla ?? null
-  const alDia = hecho?.valores === valores && hecho.letras === letras && (!texto || !!letras?.length)
+  const alDia = hecho?.valores === valores && hecho.letras === letras && (!relieve || !!letras?.length)
   const [cat, setCat] = useState<string>(() => modelo.categoria)
   const [busca, setBusca] = useState("")
   const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
@@ -96,6 +100,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     const m = modeloPorId(q.get("modelo") || "") || (inicial ? modeloPorId(inicial) : undefined)
     if (!m) return
     if (q.get("nombre")) setNombre(q.get("nombre")!.slice(0, LARGO_NOMBRE))
+    setFigura(DIBUJOS_NOMBRE.find((d) => d.id === q.get("dibujo"))?.id || "")
     const v = valoresIniciales(m)
     let cambia = !!q.get("modelo")
     for (const p of m.params) {
@@ -168,9 +173,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
 
   const nombreArchivo = useMemo(() => {
     const medidas = malla ? `-${malla.medidas.map((x) => Math.round(x)).join("x")}mm` : ""
-    const de = sinAcentos(texto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+    const de = sinAcentos(texto || dibujo).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
     return `${modelo.id}${de && `-${de}`}${medidas}.stl`
-  }, [modelo, malla, texto])
+  }, [modelo, malla, texto, dibujo])
 
   const stl = () => (malla && alDia ? mallaSTL({ tris: malla.tris } as never) : null)
 
@@ -219,7 +224,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       proceso: "Impresión 3D",
       material: materialImpresion(modelo) === "PLA" ? undefined : materialImpresion(modelo),
       cantidad: String(cantidad),
-      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(limpios[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(limpios[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${dibujo ? ` Con el dibujo «${DIBUJOS_NOMBRE.find((d) => d.id === dibujo)!.nombre.toLowerCase()}» en relieve.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
     })
   }
 
@@ -304,8 +309,16 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                     </select>
                   </label>
                 </div>
-                <span className="text-[12px] text-[#6B675C]"><T>{texto && !mc.vista ? "Se ve blanco para que lo leas; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa."}</T></span>
-                {texto && !letras && sinFuente === fuenteId && (
+                <div className="grid max-w-[330px] grid-cols-7 gap-1.5" role="group" aria-label={t("Dibujo")}>
+                  <span className="col-span-7 text-[13px] text-[#1B1B18]"><T>Dibujo</T></span>
+                  {DIBUJOS_NOMBRE.map((d) => (
+                    <button key={d.id} type="button" aria-pressed={figura === d.id} aria-label={t(d.nombre)} title={t(d.nombre)} onClick={() => setFigura(figura === d.id ? "" : d.id)} className={`h-10 rounded-[8px] border text-[18px] ${figura === d.id ? "border-[#0EA5E9] bg-[#E0F2FE]" : "border-[#E7E4DC] bg-white hover:border-[#0EA5E9]"}`}>
+                      {d.simbolo}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
+                {relieve && !letras && sinFuente === (letra || "dibujo") && (
                   <span role="alert" className="text-[13px] text-[#8A1C1C]">
                     <T>No se pudo cargar la tipografía. Revisa tu conexión.</T> <button type="button" onClick={() => setIntento(intento + 1)} className="font-semibold underline"><T>Reintentar</T></button>
                   </span>

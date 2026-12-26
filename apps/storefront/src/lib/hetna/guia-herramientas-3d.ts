@@ -90,7 +90,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "mascotas-3d": {
-    que: "Diez piezas para tu perro, gato o hámster, a tu medida. A la base del plato, la pala, el porta bolsas, el perchero, el marco de la huella y la casita les pones su nombre en relieve.",
+    que: "Diez piezas para tu perro, gato o hámster, a tu medida. A la base del plato, la pala, el porta bolsas, el perchero, el marco de la huella y la casita les pones su nombre y un dibujo en relieve.",
     pasos: ["Elige la pieza y escribe su nombre", "Mide su plato, su correa o su puerta y ajusta", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Base con su nombre", texto: "Para un plato de acero de 13 cm.", href: `${MASCOTAS}?modelo=base-plato-mascota&nombre=Luna` },
