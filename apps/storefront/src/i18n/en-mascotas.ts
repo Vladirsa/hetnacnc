@@ -1,0 +1,78 @@
+// Piezas para mascotas del 3D Studio (26 dic 2026)
+export const EN_MASCOTAS: Record<string, string> = {
+  "Mascotas": "Pets",
+  "Cocina y mascotas": "Kitchen & pets",
+  "Se ve blanco para que lo leas; se imprime del mismo color que la pieza.": "It shows in white so you can read it; it prints in the same color as the part.",
+  "Cosas para tu mascota para imprimir en 3D": "3D printable things for your pet",
+  "Base para su plato, pala de croquetas, porta bolsas, perchero, casita y más. Ponle su nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.": "Bowl stand, kibble scoop, bag holder, leash rack, hideout, and more. Add your pet's name, adjust the sizes, and download the STL, or ask a shop to print it for you.",
+  "Nombre de tu mascota": "Your pet's name",
+  "Escribe su nombre": "Type the name",
+  "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa.": "It comes out raised on the part. Leave it empty for a plain part.",
+  "Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.": "That name has symbols that can't be printed. Use letters and numbers.",
+  "Imprímelo en PETG, con 4 perímetros, y lija las orillas. No es para morder: si le arranca pedazos, retíralo. Lo que toca comida lávalo a diario con agua tibia, porque las rayitas entre capas guardan bacterias.": "Print it in PETG with 4 perimeters and sand the edges. It isn't a chew toy: if your pet bites pieces off, take it away. Wash anything that touches food daily with lukewarm water, because the grooves between layers hold bacteria.",
+  "Imprímelo en TPU 95A (flexible), con 4 perímetros. Ningún juguete impreso aguanta todas las mordidas: úsalo mientras lo cuidas, revísalo cada vez y tíralo si se rompe. Lávalo después de usarlo.": "Print it in flexible TPU 95A with 4 perimeters. No printed toy survives every bite: use it under supervision, check it each time, and throw it away if it breaks. Wash it after use.",
+  // Base
+  "Base para plato de mascota con nombre": "Pet bowl stand with name",
+  "Base donde se asienta un plato de acero: no se voltea y se saca para lavarlo. Mide el plato justo debajo del borde. Para gatos y perros chicos; a un perro grande o de pecho hondo sírvele en el piso, salvo que tu veterinario diga otra cosa.": "Stand that holds a steel bowl: it won't tip over, and the bowl lifts out for washing. Measure the bowl just under the rim. For cats and small dogs; feed large or deep-chested dogs on the floor unless your vet says otherwise.",
+  "Diámetro del plato debajo del borde": "Bowl diameter under the rim",
+  "Alto de la base": "Stand height",
+  "Cuánto se ensancha abajo": "How much it widens at the bottom",
+  // Inserto
+  "Inserto para que coma despacio": "Slow feeder insert",
+  "Disco con obstáculos que se pone dentro del plato para que no se trague las croquetas de golpe. Mide el fondo plano de tu plato. Trae una perilla al centro para sacarlo.": "Disc with ridges that sits inside the bowl so your pet doesn't gulp the kibble. Measure the flat bottom of your bowl. It has a center knob to lift it out.",
+  "Diámetro del fondo del plato": "Bowl bottom diameter",
+  "Alto de los obstáculos": "Ridge height",
+  "Obstáculos": "Ridges",
+  "Grueso de cada obstáculo": "Ridge thickness",
+  // Pala de croquetas
+  "Pala medidora de croquetas con nombre": "Kibble measuring scoop with name",
+  "Pon los mililitros de la ración y sale con ese volumen exacto al ras; una taza son 240 ml. Trae punta para meterla al costal y el nombre en el mango. Los gramos cambian con cada marca: pésalos la primera vez.": "Enter the portion in milliliters and the scoop holds exactly that when level; one cup is 240 ml. It has a pointed tip for digging into the bag and the name on the handle. Grams vary by brand: weigh the first scoop.",
+  // Porta bolsas
+  "Porta bolsas para la correa": "Leash bag holder",
+  "Tubo para un rollo de bolsitas, con ranura para jalarlas, tapa a presión y broche para meterlo en la correa sin quitarle el gancho. Un rollo común mide unos 33 mm de diámetro por 64 de largo: mide el tuyo.": "Tube for a roll of waste bags, with a slot to pull them out, a snap-on cap, and a clip that slides onto the leash without removing its hook. A common roll is about 33 mm in diameter and 64 mm long: measure yours.",
+  "Diámetro del rollo": "Roll diameter",
+  "Largo del rollo": "Roll length",
+  "Ancho de la correa": "Leash width",
+  "Grueso de la correa": "Leash thickness",
+  // Juguete
+  "Juguete para esconder premios": "Treat-hiding toy",
+  "Barril flexible que se rellena de croquetas y las va soltando al rodar. Trae un respiradero abajo para que no le haga vacío en la lengua. Elígelo más ancho que su hocico, úsalo mientras lo cuidas y tíralo si le arranca pedazos.": "Flexible barrel you fill with kibble; it drops pieces as it rolls. A vent hole at the bottom keeps it from creating suction on the tongue. Choose one wider than your pet's mouth, use it under supervision, and throw it away if pieces come off.",
+  "Diámetro de la salida": "Opening diameter",
+  // Perchero
+  "Perchero para correas con nombre": "Leash rack with name",
+  "Placa con orejitas, el nombre y ganchos para la correa, la pechera y las llaves. Va atornillada a la pared con dos pijas.": "Plate with little ears, the name, and hooks for the leash, harness, and keys. Mounts to the wall with two screws.",
+  "Ganchos": "Hooks",
+  "Orejas (0 = sin, 1 = gato, 2 = perro)": "Ears (0 = none, 1 = cat, 2 = dog)",
+  // Arenero
+  "Pala para el arenero": "Litter scoop",
+  "Pala con rejilla para cernir la arena del gato. Ajusta la ranura al grano: angosta para arena fina, ancha para pellets.": "Slotted scoop for sifting cat litter. Match the slot to the grain: narrow for fine litter, wide for pellets.",
+  "Largo de la charola": "Tray length",
+  "Ancho de la ranura": "Slot width",
+  "Alto atrás": "Back height",
+  // Huella
+  "Marco para la huella con nombre": "Paw print frame with name",
+  "Marco para guardar la huella de tu mascota: rellénalo de masa para modelar que seque al aire, marca la patita y cuélgalo. Límpiale la pata al terminar.": "Frame to keep your pet's paw print: fill it with air-dry modeling clay, press the paw in, and hang it up. Wipe the paw clean afterward.",
+  "Diámetro de la huella": "Print diameter",
+  "Fondo para la masa": "Clay depth",
+  "Alto de la franja del nombre": "Name strip height",
+  // Casita
+  "Casita para hámster con nombre": "Hamster hideout with name",
+  "Casita sin piso, para levantarla y limpiar, con techo a dos aguas y respiraderos. Puerta de 7 cm para hámster sirio y de 5 cm para enano. Es escondite dentro de su jaula, no una jaula; sácala si la roe.": "Little house with no floor, so you can lift it and clean, with a gable roof and vents. Use a 7 cm door for a Syrian hamster and 5 cm for a dwarf. It's a hideout inside the cage, not a cage; remove it if your pet gnaws it.",
+  "Alto mínimo de las paredes": "Minimum wall height",
+  "Puerta": "Door",
+  // Cable
+  "Protector de cable contra mordidas": "Bite-proof cable guard",
+  "Canal donde el cable entra a presión, para que tu gato, conejo o cachorro no lo alcance. Imprime los tramos que necesites. Es una ayuda: desconecta lo que no uses y cambia el cable si ya está mordido.": "Channel the cable snaps into, so your cat, rabbit, or puppy can't get to it. Print as many sections as you need. It only helps: unplug what you're not using and replace any cable that's already been bitten.",
+  "Largo del tramo": "Section length",
+  // Guía
+  "Diez piezas para tu perro, gato o hámster, a tu medida. A la base del plato, la pala, el porta bolsas, el perchero, el marco de la huella y la casita les pones su nombre en relieve.": "Ten made-to-measure parts for your dog, cat, or hamster. The bowl stand, scoop, bag holder, leash rack, paw print frame, and hideout can carry your pet's name in raised letters.",
+  "Elige la pieza y escribe su nombre": "Pick a part and type the name",
+  "Mide su plato, su correa o su puerta y ajusta": "Measure the bowl, leash, or door and adjust",
+  "Base con su nombre": "Stand with name",
+  "Para un plato de acero de 13 cm.": "For a 13 cm steel bowl.",
+  "Perchero con orejas de perro": "Rack with dog ears",
+  "Tres ganchos para correa, pechera y llaves.": "Three hooks for leash, harness, and keys.",
+  "Placa con nombre y teléfono": "Tag with name and phone number",
+  "Para el collar, en láser o impresión 3D.": "For the collar, laser cut or 3D printed.",
+  "Base para plato de mascota con el nombre Luna en relieve": "Pet bowl stand with the name Luna in raised letters",
+}

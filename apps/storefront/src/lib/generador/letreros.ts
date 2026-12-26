@@ -9,7 +9,7 @@ import { type Curva, type Pt, type Vector, caja, contornos, curvasDeMascara } fr
 
 // Lo mínimo que se usa de opentype.js (se carga desde la CDN en la página)
 export type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }
-export type Glifo = { advanceWidth?: number; getPath(x: number, y: number, size: number): { commands: Cmd[] } }
+export type Glifo = { /** 0 = la letra no viene en la tipografía */ index?: number; advanceWidth?: number; getPath(x: number, y: number, size: number): { commands: Cmd[] } }
 export type Fuente = {
   unitsPerEm: number
   charToGlyph(c: string): Glifo

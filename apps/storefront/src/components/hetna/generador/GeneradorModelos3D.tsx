@@ -12,18 +12,25 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
+import { contornosTexto, faltanLetras } from "@/lib/generador/contornosTexto"
+import { FUENTES, instalarFuentesVista } from "@/lib/generador/fuentes"
 import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generador/medidasPieza"
 
 import { PrecioTrabajo } from "./PrecioTrabajo"
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
+import { useFuente } from "./useFuente"
 
 const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false, loading: () => <div className="h-full w-full bg-white" /> })
 
 // como los conoce el precio en vivo, y como se le dice al cliente
 const MATERIAL_PRECIO = { PLA: "PLA", PETG: "PETG", TPU: "TPU (flexible)" }
 const DETALLE_MATERIAL = { PLA: "impreso en PLA", PETG: "impreso en PETG", TPU: "impreso en TPU (flexible)" }
+
+// Letras gruesas: las delgadas (Great Vibes, Sacramento) no salen impresas al tamaño de estas piezas
+const LETRAS = ["lobster", "pacifico", "kaushan-script", "montserrat", "righteous", "anton", "bungee"].flatMap((id) => FUENTES.filter((f) => f.id === id))
+const LARGO_NOMBRE = 14
 
 const r1 = (x: number) => Math.round(x * 10) / 10
 
@@ -47,6 +54,16 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const [valores, setValores] = useState<Record<string, number>>(() => valoresIniciales(modelo))
   const [malla, setMalla] = useState<MallaModelo | null>(null)
   const [error, setError] = useState("")
+  // El nombre se queda al cambiar de pieza: el mismo para el plato, la pala y el perchero
+  const [nombre, setNombre] = useState("")
+  const [fuenteId, setFuenteId] = useState(LETRAS[0].id)
+  const texto = modelo.conNombre ? nombre.trim() : ""
+  const { fuente, error: errorFuente } = useFuente(fuenteId, !!texto)
+  const letras = useMemo(() => (texto && fuente ? (faltanLetras(fuente, texto) ? [] : contornosTexto(fuente, texto)) : undefined), [texto, fuente])
+  useEffect(() => { if (modelo.conNombre) instalarFuentesVista() }, [modelo])
+  // Con qué se armó lo que se ve: mientras no sea lo que está escrito, no se descarga ni se manda
+  const [hecho, setHecho] = useState<{ modelo: Modelo3D; valores: Record<string, number>; letras?: typeof letras } | null>(null)
+  const alDia = hecho?.modelo === modelo && hecho.valores === valores && hecho.letras === letras && (!texto || !!letras?.length)
   const [cat, setCat] = useState<string>(() => modelo.categoria)
   const [busca, setBusca] = useState("")
   const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
@@ -63,6 +80,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     const q = new URLSearchParams(window.location.search)
     const m = modeloPorId(q.get("modelo") || "") || (inicial ? modeloPorId(inicial) : undefined)
     if (!m) return
+    if (q.get("nombre")) setNombre(q.get("nombre")!.slice(0, LARGO_NOMBRE))
     const v = valoresIniciales(m)
     let cambia = !!q.get("modelo")
     for (const p of m.params) {
@@ -89,9 +107,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   // Se arma de nuevo cada vez que cambia una medida (con un respiro para no trabar los deslizadores)
   useEffect(() => {
     const id = ++ultimo.current
-    const listo = (m: MallaModelo) => id === ultimo.current && (setMalla(m), setError(""))
+    const listo = (m: MallaModelo) => id === ultimo.current && (setMalla(m), setHecho({ modelo, valores, letras }), setError(""))
     const fallo = () => id === ultimo.current && setError("No se pudo armar el modelo con esas medidas. Prueba con otras.")
-    const aqui = () => construirMalla(modelo, valores).then(listo).catch(fallo)
+    const aqui = () => construirMalla(modelo, valores, undefined, letras).then(listo).catch(fallo)
     const t = setTimeout(() => {
       if (!trabajador.current && !sinTrabajador.current && typeof Worker !== "undefined") {
         try {
@@ -118,10 +136,10 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
         sinTrabajador.current = true
         if (id === ultimo.current) void aqui()
       }
-      w.postMessage({ id, modelo: modelo.id, valores })
+      w.postMessage({ id, modelo: modelo.id, valores, nombre: letras })
     }, 120)
     return () => clearTimeout(t)
-  }, [modelo, valores])
+  }, [modelo, valores, letras])
 
   const elegir = (m: Modelo3D) => {
     setModelo(m)
@@ -135,10 +153,11 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
 
   const nombreArchivo = useMemo(() => {
     const medidas = malla ? `-${malla.medidas.map((x) => Math.round(x)).join("x")}mm` : ""
-    return `${modelo.id}${medidas}.stl`
-  }, [modelo, malla])
+    const de = sinAcentos(texto).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+    return `${modelo.id}${de && `-${de}`}${medidas}.stl`
+  }, [modelo, malla, texto])
 
-  const stl = () => (malla ? mallaSTL({ tris: malla.tris } as never) : null)
+  const stl = () => (malla && alDia ? mallaSTL({ tris: malla.tris } as never) : null)
 
   // Varios colores: cada cuerpo suelto (la maceta y su plato, la caja y su
   // tapa) es una parte; con más de 8 no tiene caso (p. ej. un juego de separadores)
@@ -148,6 +167,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     return piezas.length >= 2 && piezas.length <= 8 ? conPartes(...piezas.map((t, i) => [`Pieza ${i + 1}`, t] as [string, number[]])) : null
   }, [malla])
   const mc = useMulticolor(enPiezas)
+
+  // El nombre se ve más claro para poder leerlo; en el archivo es parte de la pieza
+  const conNombre = useMemo(() => (malla?.deNombre ? [{ triangulos: malla.tris.length / 9 - malla.deNombre, hex: "#0ea5e9" }, { triangulos: malla.deNombre, hex: "#ffffff" }] : undefined), [malla])
 
   // La pieza principal, sin la tapa (o las varillas, o el par) acomodada al lado (ronda 13): 126 × 70 × 61 mm por una esfera de 70 confundía
   const pieza = useMemo(() => {
@@ -181,7 +203,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       proceso: "Impresión 3D",
       material: materialImpresion(modelo) === "PLA" ? undefined : materialImpresion(modelo),
       cantidad: String(cantidad),
-      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
     })
   }
 
@@ -233,10 +255,10 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-3">
           <div className="overflow-hidden rounded-[14px] border border-[#E7E4DC]">
-            <Visor3D>{malla ? <Malla3D tris={mc.vista && enPiezas ? enPiezas.tris : malla.tris} color={0x0ea5e9} colores={mc.vista} /> : <div className="grid h-full place-items-center text-[#6B675C]"><T>{error || "Armando el modelo…"}</T></div>}</Visor3D>
+            <Visor3D>{malla ? <Malla3D tris={mc.vista && enPiezas ? enPiezas.tris : malla.tris} color={0x0ea5e9} colores={mc.vista ?? conNombre} /> : <div className="grid h-full place-items-center text-[#6B675C]"><T>{error || "Armando el modelo…"}</T></div>}</Visor3D>
           </div>
           {/* Cuánto cuesta que te lo impriman, pegado al modelo: el botón estaba hasta abajo y sin precio (dic 2026) */}
-          {entrada && <PrecioTrabajo claro entradas={[entrada]} detalle={DETALLE_MATERIAL[materialImpresion(modelo)]} fabricar={fabricar} />}
+          {entrada && <PrecioTrabajo claro ocupado={!alDia} entradas={[entrada]} detalle={DETALLE_MATERIAL[materialImpresion(modelo)]} fabricar={fabricar} />}
           </div>
 
           <div className="flex flex-col gap-4 rounded-[14px] border border-[#E7E4DC] bg-white p-4">
@@ -244,6 +266,33 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
               <h2 className="m-0 text-[18px] font-bold text-[#142033]"><T>{modelo.nombre}</T></h2>
               <p className="m-0 mt-1 text-[13.5px] text-[#4A4943]"><T>{modelo.texto}</T></p>
             </div>
+
+            {modelo.conNombre && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex gap-2">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#1B1B18]">
+                    <T>Nombre de tu mascota</T>
+                    <input
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      maxLength={LARGO_NOMBRE}
+                      placeholder={t("Escribe su nombre")}
+                      autoComplete="off"
+                      className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-3 text-[15px] text-[#E6EBF2]"
+                    />
+                  </label>
+                  <label className="flex w-[130px] flex-col gap-1 text-[13px] text-[#1B1B18]">
+                    <T>Letra</T>
+                    <select value={fuenteId} onChange={(e) => setFuenteId(e.target.value)} aria-label={t("Letra")} className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-2 text-[15px] text-[#E6EBF2]" style={{ fontFamily: `"hl-${fuenteId}", sans-serif` }}>
+                      {LETRAS.map((f) => <option key={f.id} value={f.id} style={{ fontFamily: `"hl-${f.id}", sans-serif` }}>{f.nombre}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <span className="text-[12px] text-[#6B675C]"><T>{texto ? "Se ve blanco para que lo leas; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si lo dejas vacío, sale lisa."}</T></span>
+                {texto && errorFuente && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>No se pudo cargar la tipografía. Revisa tu conexión.</T></span>}
+                {texto && letras && !letras.length && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.</T></span>}
+              </div>
+            )}
 
             {modelo.params.map((p) => {
               const v = valores[p.k]
@@ -282,7 +331,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
 
             <button
               type="button"
-              disabled={!malla}
+              disabled={!malla || !alDia}
               onClick={() => {
                 const d = stl()
                 if (d) {
@@ -299,7 +348,8 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                 ✓ <T>{`Listo: ${descargado} descargado`}</T>
               </p>
             )}
-            <button type="button" disabled={!malla} onClick={() => !fabricar(1, "") && setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")} className="rounded-[10px] bg-[#FF6A1A] py-3 text-[15px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-50">
+            {error && malla && <p role="alert" className="m-0 text-[13px] text-[#8A1C1C]"><T>{error}</T></p>}
+            <button type="button" disabled={!malla || !alDia} onClick={() => !fabricar(1, "") && setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")} className="rounded-[10px] bg-[#FF6A1A] py-3 text-[15px] font-extrabold text-white hover:bg-[#E65C12] disabled:opacity-50">
               <T>Fabrícamelo: que un taller lo imprima</T>
             </button>
             {mc.disponible && (

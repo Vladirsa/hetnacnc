@@ -14,6 +14,7 @@ const FUNDAS = "/disenar/fundas-celular"
 const DRON = "/disenar/piezas-dron"
 const LENTES = "/disenar/armazones-lentes"
 const COCINA = "/disenar/utensilios-cocina"
+const MASCOTAS = "/disenar/mascotas-3d"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -88,6 +89,15 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
       { titulo: "Escalera para especias", texto: "Tres escalones para ver todos los frascos.", href: `${COCINA}?modelo=escalera-especias` },
     ],
   },
+  "mascotas-3d": {
+    que: "Diez piezas para tu perro, gato o hámster, a tu medida. A la base del plato, la pala, el porta bolsas, el perchero, el marco de la huella y la casita les pones su nombre en relieve.",
+    pasos: ["Elige la pieza y escribe su nombre", "Mide su plato, su correa o su puerta y ajusta", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Base con su nombre", texto: "Para un plato de acero de 13 cm.", href: `${MASCOTAS}?modelo=base-plato-mascota&nombre=Luna` },
+      { titulo: "Perchero con orejas de perro", texto: "Tres ganchos para correa, pechera y llaves.", href: `${MASCOTAS}?modelo=perchero-correas&orejas=2&nombre=Max` },
+      { titulo: "Placa con nombre y teléfono", texto: "Para el collar, en láser o impresión 3D.", href: "/disenar/llaveros?texto=Luna&forma=circulo&fuente=montserrat&alto=13" },
+    ],
+  },
   "navidad-3d": {
     que: "Adornos navideños para imprimir en 3D a tu medida: esferas, árboles, estrella para la punta y casitas para vela LED. Ajusta el tamaño y descarga el STL, sin soportes.",
     pasos: ["Elige el adorno", "Ajusta medidas y detalles", "Descarga el STL para imprimir"],
@@ -144,6 +154,7 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   "piezas-dron": { imagen: "/img/estudio/3d/piezas-dron.svg", alt: "Chasis de dron en X con barrenos para los motores" },
   "armazones-lentes": { imagen: "/img/estudio/3d/armazones-lentes.svg", alt: "Armazón de lentes armado, con las varillas abiertas" },
   "utensilios-cocina": { imagen: "/img/estudio/3d/utensilios-cocina.svg", alt: "Cuchara medidora con mango" },
+  "mascotas-3d": { imagen: "/img/estudio/3d/mascotas-3d.svg", alt: "Base para plato de mascota con el nombre Luna en relieve" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },
