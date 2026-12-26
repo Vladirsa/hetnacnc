@@ -13,7 +13,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { NOMBRE_TIPO } from "@/lib/hetna/directorio"
 import { migas } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
-import { MIN_EMPRESAS, SERVICIOS_ESTADO, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo, tituloQueCabe } from "@/lib/seo/estados"
+import { MIN_EMPRESAS, SERVICIOS_ESTADO, TITULOS_ESTADO, contarTalleres, talleresPorMunicipio, slugEstado, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo, tituloQueCabe } from "@/lib/seo/estados"
 
 export const revalidate = 3600
 
@@ -25,7 +25,9 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 
 // «Guadalajara, Zapopan y Tlaquepaque»: los 3 municipios con más empresas, o el lugar
 function zonas(c: Parameters<typeof lugarSeo>[0], municipios: [string, number][]) {
-  const top = municipios.slice(0, 3).map(([m]) => m).filter(Boolean)
+  // La ciudad principal va primero aunque otro municipio tenga más empresas: es la que se busca
+  const nombres = municipios.map(([m]) => m).filter((m) => m && m !== c.estado)
+  const top = [...nombres.filter((m) => m === c.nombre), ...nombres.filter((m) => m !== c.nombre)].slice(0, 3)
   if (top.length < 2) return lugarSeo(c)
   const lista = `${top.slice(0, -1).join(", ")} y ${top[top.length - 1]}`
   return lista.includes(c.estado) ? lista : `${lista} (${c.estado})`
@@ -38,15 +40,18 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const d = await datosEstado(c)
   if (!d.total) return {}
   const url = `${SITIO}/mx${rutaEstado(c)}`
+  const n = contarTalleres(d) || d.total
+  const propio = TITULOS_ESTADO[slugEstado(c.estado)]?.replace("{n}", String(n))
   return {
     title: tituloQueCabe([
-      `${plural(d.total, "taller CNC", "talleres CNC")} en ${lugarSeo(c)}: cotiza gratis`,
-      `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}: cotiza gratis`,
-      `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}`,
+      ...(propio ? [propio] : []),
+      `${plural(n, "taller CNC", "talleres CNC")} en ${lugarSeo(c)}: cotiza gratis`,
+      `${plural(n, "taller CNC", "talleres CNC")} en ${c.nombre}: cotiza gratis`,
+      `${plural(n, "taller CNC", "talleres CNC")} en ${c.nombre}`,
     ]),
     // 17 dic 2026: con los municipios donde están (Guadalajara, Zapopan…): quien
     // busca «cnc guadalajara» ve su ciudad en el resultado
-    description: `Compara ${plural(d.total, "taller CNC", "talleres CNC")} de corte láser, router, plasma y maquinado en ${zonas(c, d.municipios)}. Una sola solicitud, propuestas con precio y tiempo de entrega. Gratis.`,
+    description: `Compara ${plural(n, "taller CNC", "talleres CNC")} de corte láser, router, plasma y maquinado en ${zonas(c, d.municipios)}. Una sola solicitud, propuestas con precio y tiempo de entrega. Gratis.`,
     alternates: { canonical: url },
     robots: d.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }
@@ -64,7 +69,8 @@ export default async function TalleresEnEstado({ params }: Props) {
   const servicios = SERVICIOS_ESTADO.filter((s) => d.porServicio[s.clave] > 0)
   // Página "<servicio> en <estado>" sólo donde hay talleres de servicio (no sólo proveedores)
   const conPagina = new Set(servicios.filter((s) => filtrarServicio(d, s.clave).total > 0).map((s) => s.clave))
-  const nTalleres = d.empresas.filter((e) => e.tipo === "taller").length + d.talleres.length
+  const nTalleres = contarTalleres(d)
+  const porMunicipio = talleresPorMunicipio(d)
   const nProveedores = d.empresas.filter((e) => e.tipo === "proveedor").length
   const nCursos = d.empresas.filter((e) => e.tipo === "instructor").length
   const top = d.municipios.slice(0, 5).map(([m]) => m)
@@ -138,7 +144,7 @@ export default async function TalleresEnEstado({ params }: Props) {
       <section className="mt-4 rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl"><TS>Talleres CNC en</TS> <TS>{lugarSeo(c)}</TS></h1>
         <p className="mt-3 max-w-2xl text-[#F2C9A5]">
-          {plural(d.total, "empresa", "empresas")} <TS>de corte láser, router, plasma y maquinado CNC</TS>
+          <TS>{nTalleres ? plural(nTalleres, "taller", "talleres") : plural(d.total, "empresa", "empresas")}</TS> <TS>de corte láser, router, plasma y maquinado CNC</TS>
           <TS>{top.length ? ` en ${top.slice(0, 3).join(", ")}${d.municipios.length > 3 ? " y más municipios" : ""}` : ` en ${c.estado}`}</TS>.
         </p>
         <p className="mt-3 max-w-2xl text-white/80">
@@ -176,6 +182,27 @@ export default async function TalleresEnEstado({ params }: Props) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {porMunicipio.length > 1 && (
+        <section className="mt-8">
+          <h2 className="text-xl font-extrabold text-[#142033]"><TS>Talleres CNC por municipio</TS></h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {porMunicipio.map((mun) => (
+              <div key={mun.nombre} className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
+                <h3 className="m-0 text-[16px] font-bold text-[#142033]"><TS>{`Talleres CNC en ${mun.nombre}`}</TS> <span className="font-semibold text-[#6B675C]">({mun.total})</span></h3>
+                {mun.servicios.length > 0 && <p className="m-0 mt-1 text-[13px] text-[#6B675C]">{mun.servicios.map((x, i) => <span key={x}>{i > 0 ? " · " : ""}<TS>{x}</TS></span>)}</p>}
+                <ul className="m-0 mt-2 grid list-none gap-0.5 p-0">
+                  {mun.empresas.map((e) => (
+                    <li key={e.ruta}>
+                      <LocalizedClientLink href={e.ruta} className="block min-h-[32px] truncate py-1 text-[14px] text-[#142033] hover:text-[#B34D07]">{e.nombre}</LocalizedClientLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
