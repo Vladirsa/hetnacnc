@@ -977,7 +977,6 @@ const r = (es: string, en: string): [RegExp, string] => [new RegExp(`^${es.repla
 /** Frases con números: # es cualquier número. */
 export const REGLAS_DISENOS2D: [RegExp, string][] = [
   r("Pared #", "Wall $1"),
-  r("# veces", "$1 times"),
   r("La cruz tapa parte de la figura: sube la sombra a # %, o pon la luz más alta.", "The cross covers part of the figure: raise the shadow to $1%, or place the light higher."),
   r("La vela no cabe: los brazos deben medir al menos # mm de ancho.", "The candle does not fit: the arms must be at least $1 mm wide."),
   r("Sube la luz a # mm o más, para que quepa la base de la vela.", "Raise the light to $1 mm or more so the candle stand fits."),

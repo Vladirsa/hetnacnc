@@ -84,7 +84,7 @@ function cajaDeSombra(c: Ctx, V: P[], cruda: P[][], nombre: string): Salida {
     piezas: [{ nombre: "Piso", corte: restarC(piso, [...ranuras, ...base.ranuras]), grabado: numeros, en: [acostada(0, 0, -e)], tono: "fondo" }, ...piezas, ...base.piezas],
     ajenas: [{ corte: [orilla], grueso: 0.4, en: [acostada(0, 0, -e - 0.4)], tono: "oscuro" }, ...velaDe(c, dia, pie)],
     avisos: [AVISOS[0], NUMEROS, "Las paredes se juntan a tope: pégalas al piso y entre sí.", AVISOS[1]],
-    datos: [["Base", `${r1(K.x1 - K.x0)} × ${r1(K.y1 - K.y0)} mm`], ["Sombra", `${r1(S.x1 - S.x0)} × ${r1(S.y1 - S.y0)} mm`], ["Altura de las paredes", `${r1(Math.min(...altos))} a ${r1(Math.max(...altos))} mm`]],
+    datos: [["Base", `${r1(K.x1 - K.x0)} × ${r1(K.y1 - K.y0)} mm`], ["Sombra", `${r1(S.x1 - S.x0)} × ${r1(S.y1 - S.y0)} mm`], ["Altura de las paredes", `${r1(Math.min(...altos))} – ${r1(Math.max(...altos))} mm`]],
   }
 }
 
@@ -222,7 +222,7 @@ const escenaSombra: Diseno2D = {
     if (alto + e > 3 * H) c.avisa("La escena queda muy alta para esta luz: haz el panel más angosto o sube la luz.")
     return {
       ...s, ajenas: [{ corte: pared, grueso: 0.4, en: [{ o: [0, D, -e], u: [1, 0, 0], v: [0, 0, 1] }], tono: "oscuro" }, ...s.ajenas], avisos: AVISOS,
-      datos: [["Base", `${r1(s.ancho)} × ${r1(s.fondo)} mm`], ["Sombra en la pared", `${r1(W * M)} × ${r1(z(alto))} mm`], ["Aumento", `${r1(M)} veces`]],
+      datos: [["Base", `${r1(s.ancho)} × ${r1(s.fondo)} mm`], ["Sombra en la pared", `${r1(W * M)} × ${r1(z(alto))} mm`], ["Aumento", `${r1(M)} ×`]],
     }
   },
 }

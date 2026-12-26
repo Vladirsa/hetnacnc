@@ -142,7 +142,7 @@ export const cruzSombra: Diseno2D = {
     return {
       piezas: [piso, ...paredes, ...base.piezas], ajenas,
       avisos: ["Usa sólo vela LED: una vela de flama puede quemar la madera.", "Cada pared entra en las ranuras que tienen su número. El número queda hacia la vela.", "La sombra sale más nítida con una vela de un solo foco chico y el cuarto oscuro."],
-      datos: [["Cruz", `${r1(2 * g + 2 * o)} × ${r1(A + 2 * o)} mm`], ["Sombra", `${r1(S.x1 - S.x0)} × ${r1(S.y1 - S.y0)} mm`], ["Altura de las paredes", `${r1(Math.min(...paredes.map((p) => caja(p.corte).y1)))} a ${r1(Math.max(...paredes.map((p) => caja(p.corte).y1)))} mm`]],
+      datos: [["Cruz", `${r1(2 * g + 2 * o)} × ${r1(A + 2 * o)} mm`], ["Sombra", `${r1(S.x1 - S.x0)} × ${r1(S.y1 - S.y0)} mm`], ["Altura de las paredes", `${r1(Math.min(...paredes.map((p) => caja(p.corte).y1)))} – ${r1(Math.max(...paredes.map((p) => caja(p.corte).y1)))} mm`]],
     }
   },
 }
