@@ -14,7 +14,7 @@
 // cortan por silencios y cambios de escena, y el título lo escribe el dueño.
 //
 // No se publica nada solo: cada corto queda «listo» en el panel y el dueño lo
-// programa (uno por día). Todo se guarda en la config del Social Hub
+// programa (1 a 3 por día). Todo se guarda en la config del Social Hub
 // (clave estudio_cortos), sin tablas nuevas.
 import fs from "fs"
 import os from "os"
@@ -435,6 +435,27 @@ export function diaLibre(desde: Date, ocupados: (string | Date)[]) {
   return d
 }
 
+/** Horas del día en que salen los cortos: la mejor hora y, si son 2 o 3, las demás repartidas dentro del horario. */
+export function horasCortos(mejor: number, horario: { desde: number; hasta: number }, porDia: number): number[] {
+  const ancho = Math.max(1, horario.hasta - horario.desde)
+  const base = Math.max(0, Math.min(ancho - 1, mejor - horario.desde))
+  const paso = Math.max(1, Math.floor(ancho / porDia))
+  return [...new Set(Array.from({ length: porDia }, (_, i) => horario.desde + ((base + i * paso) % ancho)))]
+}
+const horaMx = (d: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hour: "numeric", hourCycle: "h23" }).format(d))
+/** El siguiente lugar libre: a una de esas horas, sin pasar de `porDia` cortos ese día ni repetir hora. */
+export function huecoCorto(desde: Date, ocupados: (string | Date | null | undefined)[], horas: number[], porDia: number): Date {
+  const dias = new Map<string, number[]>()
+  for (const x of ocupados) if (x) { const d = new Date(x), k = diaDe(d); dias.set(k, [...(dias.get(k) || []), horaMx(d)]) }
+  for (let i = 0; i < 24 * 400; i++) {
+    const d = new Date(desde.getTime() + i * 3600_000), h = horaMx(d)
+    if (!horas.includes(h)) continue
+    const ya = dias.get(diaDe(d)) || []
+    if (ya.length < porDia && !ya.includes(h)) return d
+  }
+  throw new Error("No encontré un día libre para ese corto.")
+}
+
 /** Título y descripción de YouTube a partir del texto que escribió la IA para esa red (1.ª línea = título). */
 export function tituloYDescripcion(textoYoutube: string, gancho = "") {
   const lineas = String(textoYoutube || "").split("\n").map((l) => l.trim())
@@ -619,7 +640,7 @@ export function conVideoCompleto(texto: string, url?: string | null) {
 // ---------------------------------------------------------------------
 
 export type Corto = { id: string; ini: number; fin: number; estado: EstadoCorto; titulo: string; descripcion: string; gancho: string; falta_texto: boolean; subs?: any[]; video_url?: string; segundos?: number; error?: string | null; post_id?: string | null; programada_para?: string | null; apoyos?: number; tiktok_video?: string | null; tiktok_de?: string | null; tiktok_id?: string | null; rehacer?: string | null }
-export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "en_cola" | "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean; reintentos?: number }
+export type Fuente = { id: string; url: string; nombre?: string; fotos: string[]; transcribir: boolean; estado: "en_cola" | "procesando" | "listo" | "error"; avance: number; paso?: string; error?: string | null; nota?: string | null; duracion?: number; escenas?: number[]; cuadros?: { t: number; peso: number }[]; cortos: Corto[]; created_at: string; updated_at: string; largo?: Largo | null; sin_cortos?: boolean; reintentos?: number; medidas?: Medidas; redes_posts?: string[]; redes_fecha?: string | null }
 
 const CLAVE = "estudio_cortos"
 const MAX_FUENTES = 20
@@ -1060,16 +1081,22 @@ export async function descartarCorto(knex: any, fuente: string, corto: string) {
   if (!f) throw new Error("No encontré ese video.")
 }
 
-/** Redes donde «Programar» deja un corto. TikTok no va aquí: tiene su botón, con la versión sin tarjeta final. */
-export const REDES_CORTO = ["youtube", "instagram", "facebook"] as const
+/**
+ * Redes donde «Programar» deja un corto. En TikTok llega como borrador a la bandeja del
+ * dueño (versión sin tarjeta final) y sólo si él marca esa casilla: nunca por omisión.
+ */
+export const REDES_CORTO = ["youtube", "instagram", "facebook", "threads", "telegram", "tiktok"] as const
+const REDES_BASE = ["youtube", "instagram", "facebook"] as const
 export type RedCorto = (typeof REDES_CORTO)[number]
-/** Las redes que marcó el dueño (sin decir nada: todas). */
+/** Las redes que marcó el dueño (sin decir nada: YouTube, Instagram y Facebook). */
 export function redesCorto(x: unknown): RedCorto[] {
-  if (x == null) return [...REDES_CORTO]
+  if (x == null) return [...REDES_BASE]
   const r = REDES_CORTO.filter((k) => Array.isArray(x) && x.includes(k))
   if (!r.length) throw new Error("Marca al menos una red.")
   return r
 }
+
+const recorta = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, Math.max(0, max - 1)).replace(/\s+\S*$/, "")}…`)
 
 /** El texto del corto para cada red: el mismo título y descripción, con lo propio de cada una. */
 export function textosCorto(c: { titulo: string; descripcion?: string }, largo?: string | null): Record<RedCorto, string> {
@@ -1084,22 +1111,26 @@ export function textosCorto(c: { titulo: string; descripcion?: string }, largo?:
     facebook: `${titulo}\n\n${conLiga(sinShorts)}`,
     // Instagram: las ligas no se pueden tocar en el texto
     instagram: `${titulo}\n\n${conLiga(sinShorts).replace(/\{\{liga\}\}/g, "🔗 Liga en el perfil")}`,
+    // Threads (500) y Telegram (pie de video, 1000) cortan lo que sobra: se recorta la descripción, no la liga
+    threads: `${titulo}\n\n${conLiga(recorta(sinShorts, 420 - titulo.length))}`,
+    telegram: `${titulo}\n\n${conLiga(recorta(sinShorts, 900 - titulo.length))}`,
+    tiktok: `${titulo}\n\n${sinShorts.replace(/\{\{liga\}\}/g, "").trim()}`.trim(),
   }
 }
 
-/** Deja el corto en el Social Hub para las redes elegidas (borrador o programado, según la configuración), uno por día. */
-export async function programarCorto(knex: any, fuente: string, corto: string, logger?: any, o: { redes?: unknown } = {}) {
+/** Deja el corto en el Social Hub para las redes elegidas (borrador o programado, según la configuración), en el siguiente lugar libre. */
+export async function programarCorto(knex: any, fuente: string, corto: string, logger?: any, o: { redes?: unknown; cuando?: any } = {}) {
   const redes = redesCorto(o.redes)
   const todas = await leerFuentes(knex)
   const c = todas.find((f) => f.id === fuente)?.cortos.find((x) => x.id === corto)
   if (!c) throw new Error("No encontré ese corto.")
   const falta = faltaParaProgramar(c)
   if (falta) throw new Error(falta)
-  const E = require("./estudio")
   const A = require("./estudio-aprendizaje")
-  const cuando = await E.cuandoPublicar(knex)
+  const cuando = o.cuando || (await require("./estudio").cuandoPublicar(knex))
   const ocupados = todas.flatMap((f) => f.cortos).filter((x) => x.estado === "programado").map((x) => x.programada_para)
-  const fecha = diaLibre(new Date(cuando.fecha), ocupados as string[])
+  const porDia = cuando.cortos_dia || 1
+  const fecha = huecoCorto(new Date(Date.now() + 3600_000), ocupados, horasCortos(cuando.hora, cuando.horario || { desde: 9, hasta: 20 }, porDia), porDia)
   // Si el video completo ya está en YouTube, la descripción lo enlaza (si todavía no, se agrega al publicar)
   const largo = todas.find((f) => f.id === fuente)?.largo
   const textos = textosCorto(c, largo?.estado === "publicado" ? largo.url : null)
@@ -1113,15 +1144,45 @@ export async function programarCorto(knex: any, fuente: string, corto: string, l
   return { post, fecha: fecha.toISOString(), estado: cuando.estado }
 }
 
-/** Suma Instagram y Facebook a un corto que ya estaba programado y todavía no sale. */
-export async function sumarRedesCorto(knex: any, fuente: string, corto: string) {
+const TODOS = { activo: false }
+/** Los cortos listos y con título, intercalando los videos para que no salgan seguidos los del mismo. */
+export function ordenCortos(fuentes: Fuente[]): { fuente: string; corto: string }[] {
+  const filas = [...fuentes].reverse().map((f) => f.cortos.filter((c) => !c.rehacer && !faltaParaProgramar(c)).map((c) => ({ fuente: f.id, corto: c.id })))
+  const orden: { fuente: string; corto: string }[] = []
+  for (let i = 0; filas.some((l) => i < l.length); i++) for (const l of filas) if (l[i]) orden.push(l[i])
+  return orden
+}
+/** «Programar todos»: deja en el Social Hub cada corto listo que ya tiene título. */
+export async function programarTodos(knex: any, logger?: any, o: { redes?: unknown } = {}) {
+  const redes = redesCorto(o.redes)
+  if (TODOS.activo) throw new Error("Ya se están programando los cortos: espera un momento.")
+  TODOS.activo = true
+  try {
+    const fuentes = await leerFuentes(knex)
+    const sin_titulo = fuentes.flatMap((f) => f.cortos).filter((c) => c.estado === "listo" && (c.falta_texto || !String(c.titulo || "").trim())).length
+    const lista = ordenCortos(fuentes)
+    if (!lista.length) throw new Error(sin_titulo ? "A los cortos listos les falta el título: escríbelo primero." : "No hay cortos listos para programar.")
+    const cuando = await require("./estudio").cuandoPublicar(knex)
+    const fechas: string[] = []
+    const errores: string[] = []
+    for (const x of lista) {
+      try { fechas.push((await programarCorto(knex, x.fuente, x.corto, logger, { redes, cuando })).fecha) } catch (e) { errores.push((e as Error).message) }
+    }
+    if (!fechas.length) throw new Error(errores[0])
+    fechas.sort()
+    return { programados: fechas.length, sin_titulo, errores: errores.length, primera: fechas[0], ultima: fechas[fechas.length - 1], estado: cuando.estado }
+  } finally { TODOS.activo = false }
+}
+
+/** Suma redes a un corto que ya estaba programado y todavía no sale (sin decir cuáles: Instagram y Facebook). */
+export async function sumarRedesCorto(knex: any, fuente: string, corto: string, redes?: unknown) {
   const { T_POST } = require("../social-hub")
   const f = (await leerFuentes(knex)).find((x) => x.id === fuente)
   const c = f?.cortos.find((x) => x.id === corto)
   if (!c?.post_id) throw new Error("No encontré ese corto en Pendientes.")
   const p = await knex(T_POST).where({ id: c.post_id }).first()
   if (!p || !["borrador", "programada"].includes(p.estado)) throw new Error("Ese corto ya salió o se quitó de Pendientes: ya no se le pueden sumar redes.")
-  const faltan = REDES_CORTO.filter((r) => !(p.redes || []).includes(r))
+  const faltan = redesCorto(redes).filter((r) => !(p.redes || []).includes(r))
   if (!faltan.length) return
   const textos = textosCorto(c)
   // Lo que el dueño ya editó en Pendientes no se toca; sólo se agregan las redes que faltan
@@ -1164,8 +1225,8 @@ export function faltaParaTikTok(c: { estado: string; video_url?: string }, previ
 }
 
 const A_TIKTOK = new Set<string>()
-/** Manda un corto a la bandeja de TikTok de HETNA, como borrador. Sólo lo llama el botón del panel: nada sale solo. */
-export async function tiktokCorto(scope: any, fuente: string, corto: string, o: { confirmado?: boolean; repetir?: boolean } = {}) {
+/** Manda un corto a la bandeja de TikTok de HETNA, como borrador. Lo piden el botón del panel o la casilla de TikTok al programar; publicarlo siempre lo hace el dueño en la app. */
+export async function tiktokCorto(scope: any, fuente: string, corto: string, o: { confirmado?: boolean; repetir?: boolean; esperar?: boolean } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   if (o.confirmado !== true) throw new Error("Confirma el envío a TikTok.")
   // Doble clic: el segundo no prepara ni manda otra copia
@@ -1195,7 +1256,14 @@ export async function tiktokCorto(scope: any, fuente: string, corto: string, o: 
     const p = await D.prepararDelHub(knex, url, c.titulo || c.gancho || "Corto", HETNA)
     // Se guarda antes de enviar: si algo se corta a la mitad, el panel sabe a qué envío preguntar
     await cambiar(knex, fuente, (f) => { const x = f.cortos.find((y) => y.id === corto); if (x) Object.assign(x, { tiktok_video: url, tiktok_de: c.video_url, tiktok_id: p.id }) }, { tocar: false })
-    await D.mandarBorrador(knex, HETNA, p.id)
+    let tarea: Promise<void> | undefined
+    await D.mandarBorrador(knex, HETNA, p.id, (t: Promise<void>) => { tarea = t })
+    // Desde el programador se espera a saber si TikTok lo aceptó
+    if (o.esperar) {
+      await tarea
+      const fin = (await D.publicaciones(knex, HETNA)).find((x: any) => x.id === p.id)
+      if (["error", "dudoso"].includes(fin?.estado)) throw new Error(fin.motivo?.es || "TikTok no aceptó el borrador.")
+    }
   } finally {
     A_TIKTOK.delete(corto)
     fs.rmSync(dir, { recursive: true, force: true })
@@ -1217,6 +1285,11 @@ export async function rehacerCorto(scope: any, fuente: string, corto: string, lo
 
 export async function quitarFuente(knex: any, id: string) {
   if (TRABAJO.fuente === id) throw new Error("Ese video se está procesando: espera a que termine.")
+  const suya = (await leerFuentes(knex)).find((x) => x.id === id)
+  if (suya?.redes_posts?.length) {
+    const vivo = await knex(require("../social-hub").T_POST).whereIn("id", suya.redes_posts).whereIn("estado", ["borrador", "programada", "publicando", "parcial"]).first("id")
+    if (vivo) throw new Error("El video completo está programado en tus otras redes y todavía necesita su archivo: espera a que salga o descártalo en Pendientes.")
+  }
   const quitada = await enFila(async () => {
     const todas = await leerFuentes(knex)
     const f = todas.find((x) => x.id === id)
@@ -1227,6 +1300,110 @@ export async function quitarFuente(knex: any, id: string) {
   // El archivo grande que se subió por partes se borra del disco (los cortos tienen su propio archivo)
   const archivo = quitada ? rutaLocal(quitada.url) : null
   if (archivo && require("./subida-grande").esSubidaGrande(archivo)) fs.rmSync(archivo, { force: true })
+}
+
+/** El corto programado con TikTok marcado: llega como borrador a la bandeja cuando le toca salir. */
+export async function tiktokProgramado(knex: any, postId: string) {
+  const f = (await leerFuentes(knex)).find((x) => x.cortos.some((c) => c.post_id === postId))
+  const c = f?.cortos.find((x) => x.post_id === postId)
+  if (!f || !c) return { ok: false, error: "El video de este corto ya no está en la lista del Estudio: súbelo a TikTok a mano." }
+  try {
+    const scope = require("@medusajs/framework").container
+    await tiktokCorto(scope, f.id, c.id, { confirmado: true, esperar: true })
+    return { ok: true, borrador: true, aviso: "Llegó como borrador a la app de TikTok: ábrela y publícalo." }
+  } catch (e) {
+    const error = (e as Error).message
+    // Ya lo había mandado con el botón: no se manda otra copia
+    return /ya se (mandó|está enviando)/.test(error) ? { ok: true, aviso: "Ya se había mandado a TikTok." } : { ok: false, error }
+  }
+}
+
+// ---------------------------------------------------------------------
+// El video completo en las otras redes
+// ---------------------------------------------------------------------
+
+/** Peso del archivo si está en el servidor; 0 si no se sabe. */
+export const pesoLocal = (url: string) => { const f = rutaLocal(url); return f ? fs.statSync(f).size : 0 }
+
+export const REDES_LARGO = ["facebook", "instagram", "threads", "telegram", "linkedin", "tiktok"] as const
+export type RedLargo = (typeof REDES_LARGO)[number]
+export type Medidas = { seg: number; bytes: number; ancho: number }
+const MB = 1024 * 1024
+/**
+ * Cómo cabe el video completo en cada red: el archivo, sólo la liga de YouTube, o nada.
+ * Límites de cada API (dic 2026): Instagram 15 min, 300 MB y 1920 px de ancho; Threads
+ * 5 min, 1 GB y 1920 px; TikTok 10 min; Telegram 20 MB por liga. LinkedIn sale con la liga.
+ */
+export function modoLargo(red: RedLargo, m: Medidas | null | undefined, youtube: boolean): { modo: "video" | "liga" | null; motivo?: string } {
+  const liga = youtube ? { modo: "liga" as const } : { modo: null, motivo: "sale con la liga de YouTube: primero sube ahí el video (que no sea privado)" }
+  if (red === "linkedin") return liga
+  if (!m?.seg || !m.bytes) return ["threads", "telegram"].includes(red) ? liga : { modo: null, motivo: "no encontré el archivo del video en el servidor" }
+  if (red === "threads") return m.seg <= 300 && m.bytes <= 1024 * MB && m.ancho <= 1920 ? { modo: "video" } : liga
+  if (red === "telegram") return m.bytes <= 20 * MB ? { modo: "video" } : liga
+  if (red === "instagram") return m.seg > 900 ? { modo: null, motivo: "Instagram acepta hasta 15 minutos" } : m.bytes > 300 * MB ? { modo: null, motivo: "Instagram acepta hasta 300 MB" } : m.ancho > 1920 ? { modo: null, motivo: "Instagram acepta hasta 1920 px de ancho" } : { modo: "video" }
+  if (red === "tiktok") return m.seg > 600 ? { modo: null, motivo: "TikTok acepta hasta 10 minutos" } : m.bytes > 300 * MB ? { modo: null, motivo: "pesa más de 300 MB: súbelo desde la app" } : { modo: "video" }
+  return { modo: "video" }
+}
+const ligaYoutube = (f: Fuente) => (f.largo?.estado === "publicado" && f.largo.visibilidad !== "private" && f.largo.url) || null
+
+/** Mide el video una sola vez y lo guarda. */
+async function medir(knex: any, f: Fuente): Promise<Medidas | null> {
+  const archivo = rutaLocal(f.url)
+  if (!archivo) return null
+  if (f.medidas) return f.medidas
+  const d = await datosVideo(archivo).catch(() => null)
+  if (!d?.duracion) return null
+  const medidas = { seg: d.duracion, bytes: fs.statSync(archivo).size, ancho: d.ancho }
+  await cambiar(knex, f.id, (x) => { x.medidas = medidas }, { tocar: false })
+  return medidas
+}
+
+const A_REDES = new Set<string>()
+/** Programa el video completo en las redes elegidas: una publicación con el archivo y, donde no cabe, otra con la liga de YouTube. */
+export async function programarLargoRedes(knex: any, id: string, d: { redes?: unknown; titulo?: string; descripcion?: string }, logger?: any) {
+  if (A_REDES.has(id)) throw new Error("Ese video ya se está programando.")
+  A_REDES.add(id)
+  try {
+    const { T_POST, crearPublicacion, PREFIJO_LARGO } = require("../social-hub")
+    const todas = await leerFuentes(knex)
+    const f = todas.find((x) => x.id === id)
+    if (!f) throw new Error("No encontré ese video.")
+    const redes = REDES_LARGO.filter((r) => Array.isArray(d.redes) && d.redes.includes(r))
+    if (!redes.length) throw new Error("Marca al menos una red.")
+    const titulo = String(d.titulo || "").replace(/\s+/g, " ").trim().slice(0, 100)
+    if (!titulo) throw new Error("Escribe el título del video.")
+    const previos = f.redes_posts?.length ? await knex(T_POST).whereIn("id", f.redes_posts).select("id", "estado", "redes") : []
+    const usadas = previos.filter((p: any) => p.estado !== "descartada").flatMap((p: any) => p.redes || [])
+    const repetida = redes.find((r) => usadas.includes(r))
+    if (repetida) throw new Error(`Ese video ya está programado o publicado en ${repetida}.`)
+    const m = await medir(knex, f)
+    const yt = ligaYoutube(f)
+    const modos = redes.map((r) => ({ r, ...modoLargo(r, m, !!yt) }))
+    const mal = modos.find((x) => !x.modo)
+    if (mal) throw new Error(`No puede salir en ${mal.r}: ${mal.motivo}.`)
+    const cuando = await require("./estudio").cuandoPublicar(knex)
+    // Un video completo por día
+    const fecha = diaLibre(new Date(cuando.fecha), todas.filter((x) => x.id !== id).map((x) => x.redes_fecha).filter(Boolean) as string[])
+    const base = textosCorto({ titulo, descripcion: String(d.descripcion || "").trim().slice(0, 1500) })
+    const posts: string[] = []
+    for (const modo of ["video", "liga"] as const) {
+      const suyas = modos.filter((x) => x.modo === modo).map((x) => x.r)
+      if (!suyas.length) continue
+      const textos = Object.fromEntries(suyas.map((r) => {
+        const t = base[r === "linkedin" ? "facebook" : r]
+        return [r, modo === "liga" ? t.replace("{{liga}}", "▶️ Míralo completo: {{liga}}") : t]
+      }))
+      const post = await crearPublicacion(knex, {
+        origen: "manual", fuente: "estudio", titulo: `${PREFIJO_LARGO} · ${titulo}`, texto_base: base.facebook, textos,
+        url: modo === "liga" ? yt : require("./estudio-aprendizaje").ligaVideo(f.id), redes: suyas,
+        medios: modo === "video" ? [{ url: f.url, tipo: "video" }] : [], estado: cuando.estado, programada_para: fecha, mercado: "mx",
+      } as any, logger)
+      posts.push(post)
+      // Se anota enseguida: si la segunda falla, la primera no se vuelve a crear
+      await cambiar(knex, id, (x) => { x.redes_posts = [...(x.redes_posts || []), post]; x.redes_fecha = fecha.toISOString() }, { tocar: false })
+    }
+    return { posts, fecha: fecha.toISOString(), estado: cuando.estado }
+  } finally { A_REDES.delete(id) }
 }
 
 /** Lo que ve el panel. Lo que se quedó a medias vuelve a la cola o se marca con error. */
@@ -1248,14 +1425,36 @@ export async function resumenCortos(knex: any) {
   const posts: any[] = programados.length ? await knex(require("../social-hub").T_POST).whereIn("id", programados.map((x) => x.post_id)).select("id", "estado", "redes").catch(() => []) : []
   const salida = (id?: string | null) => {
     const p = id ? posts.find((x) => x.id === id) : null
-    return p ? { estado: p.estado, redes: p.redes || [], puede_sumar: ["borrador", "programada"].includes(p.estado) && REDES_CORTO.some((r) => !(p.redes || []).includes(r)) } : null
+    return p ? { estado: p.estado, redes: p.redes || [], puede_sumar: ["borrador", "programada"].includes(p.estado) } : null
   }
   // En qué va cada corto en TikTok (se le pregunta a TikTok sólo por los que siguen abiertos)
   const { HETNA } = require("../tiktok")
   const D = require("../tiktok-directo")
   const envios = fuentes.flatMap((f) => f.cortos).map((c) => c.tiktok_id).filter(Boolean) as string[]
   const enTikTok: any[] = envios.length ? await D.publicaciones(knex, HETNA).then(() => D.estadosDe(knex, HETNA, envios)).catch(() => []) : []
+  const SH = require("../social-hub")
+  const cfg = await SH.leerConfig(knex).catch(() => null)
+  const conectadas = { threads: require("../threads").threadsListo(), tiktok: await require("../tiktok").tiktokConectado(knex).catch(() => false) }
+  // El video completo en las otras redes: qué cabe en cada una y qué ya se programó
+  const idsLargos = fuentes.flatMap((f) => f.redes_posts || [])
+  const postsLargos: any[] = idsLargos.length ? await knex(SH.T_POST).whereIn("id", idsLargos).select("id", "estado", "redes", "resultado", "programada_para").catch(() => []) : []
+  const otras = new Map<string, any>()
+  for (const f of fuentes) {
+    const m = await medir(knex, f).catch(() => null)
+    const suyos = postsLargos.filter((p) => (f.redes_posts || []).includes(p.id) && p.estado !== "descartada")
+    otras.set(f.id, {
+      titulo: f.largo?.titulo || "", descripcion: f.largo?.descripcion || "",
+      opciones: REDES_LARGO.map((r) => {
+        const p = suyos.find((x) => (x.redes || []).includes(r))
+        if (p) return { red: r, estado: p.estado, fecha: p.programada_para, url: p.resultado?.[r]?.url || null, error: p.resultado?.[r]?.error || null }
+        if (r in conectadas && !(conectadas as any)[r]) return { red: r, modo: null, motivo: "falta conectarla" }
+        return { red: r, ...modoLargo(r, m, !!ligaYoutube(f)) }
+      }),
+    })
+  }
   return {
+    cortos_dia: cfg?.cortos_dia || 1,
+    conectadas,
     listo: ffmpegDisponible(),
     tiktok_en_curso: enTikTok.some((p) => ["enviando", "procesando"].includes(p.estado)),
     transcripcion: require("./runpod").runpodListo(),
@@ -1268,6 +1467,7 @@ export async function resumenCortos(knex: any) {
     youtube: !!(process.env.N8N_SOCIAL_URL || process.env.N8N_REDES_URL),
     fuentes: fuentes.map((f) => ({
       id: f.id, nombre: f.nombre || "video", url: f.url, estado: f.estado, avance: f.avance, paso: f.paso || null, error: f.error || null, nota: f.nota || null, duracion: f.duracion || null, fotos: (f.fotos || []).length, created_at: f.created_at, sin_cortos: !!f.sin_cortos,
+      otras: otras.get(f.id),
       turno: f.estado === "en_cola" ? espera.indexOf(f) + 1 : null,
       largo: f.largo ? { estado: f.largo.estado, titulo: f.largo.titulo, visibilidad: f.largo.visibilidad, url: f.largo.url || null, error: f.largo.error || null, dudoso: !!f.largo.dudoso } : null,
       cortos: f.cortos.filter((c) => c.estado !== "descartado").map((c) => ({

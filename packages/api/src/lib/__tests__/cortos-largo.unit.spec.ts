@@ -4,6 +4,7 @@ import os from "os"
 import path from "path"
 
 import {
+  REDES_LARGO, horasCortos, huecoCorto, modoLargo, ordenCortos,
   COLA, LARGOS, MAX_COLA, TRABAJO, atenderCola, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, hacerLugar, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, recuperarColgadas, redesCorto, rehacerCorto, resultadoLargo, resumenCortos, siguienteEnCola, siguienteLargo, sumarRedesCorto, textoConLargo, textosCorto, urlYoutube,
 } from "../fabrica/cortos-video"
 
@@ -273,11 +274,11 @@ describe("cortos: línea «Video completo»", () => {
 
 describe("cortos a todas las redes", () => {
   const c = { titulo: "Corta acero limpio", descripcion: "Baja la velocidad.\n\n#cnc #Shorts #láser" }
-  it("sin elegir salen en las tres; sólo se aceptan esas y al menos una", () => {
+  it("sin elegir salen en las tres de siempre (nunca TikTok); hay que marcar al menos una", () => {
     expect(redesCorto(undefined)).toEqual(["youtube", "instagram", "facebook"])
-    expect(redesCorto(["facebook", "tiktok"])).toEqual(["facebook"])
+    expect(redesCorto(["facebook", "tiktok"])).toEqual(["facebook", "tiktok"])
     expect(() => redesCorto([])).toThrow(/al menos una red/)
-    expect(() => redesCorto(["tiktok"])).toThrow(/al menos una red/)
+    expect(() => redesCorto(["reddit"])).toThrow(/al menos una red/)
   })
   it("cada red lleva su texto: liga medida en YouTube y Facebook, sin liga ni #shorts en Instagram", () => {
     const t = textosCorto(c, urlYoutube(YT))
@@ -317,6 +318,90 @@ describe("cortos a todas las redes", () => {
     post = { id: "spost_1", estado: "publicada", redes: ["youtube"], textos: {} }
     await expect(sumarRedesCorto(k, "fuente_1", "c1")).rejects.toThrow(/ya salió/)
     expect(post.redes).toEqual(["youtube"])
+  })
+})
+
+describe("programar todos y cortos al día", () => {
+  const H = { desde: 9, hasta: 20 }
+  // 1 mar 2027, 10:00 en México
+  const lunes = new Date("2027-03-01T16:00:00Z")
+  it("reparte las horas dentro del horario, con la mejor hora primero", () => {
+    expect(horasCortos(19, H, 1)).toEqual([19])
+    expect(horasCortos(19, H, 2)).toEqual([19, 13])
+    expect(horasCortos(19, H, 3)).toEqual([19, 11, 14])
+    expect(horasCortos(23, H, 1)).toEqual([19])
+  })
+  it("nunca pasa del tope del día ni repite hora", () => {
+    const puestos: Date[] = []
+    for (let i = 0; i < 7; i++) puestos.push(huecoCorto(lunes, puestos, horasCortos(19, H, 3), 3))
+    expect(puestos.map((d) => d.toISOString().slice(0, 13))).toEqual(["2027-03-01T17", "2027-03-01T20", "2027-03-02T01", "2027-03-02T17", "2027-03-02T20", "2027-03-03T01", "2027-03-03T17"])
+    // Con uno al día se respeta lo que ya estaba, aunque sea a otra hora
+    expect(huecoCorto(lunes, ["2027-03-01T17:00:00Z"], [19], 1).toISOString()).toBe("2027-03-03T01:00:00.000Z")
+  })
+  it("intercala videos y salta los que no tienen título", async () => {
+    const k = (id: string, titulo = id) => ({ id, ini: 0, fin: 30, estado: "listo", titulo, descripcion: "", gancho: "", falta_texto: !titulo, video_url: `https://hetnacnc.com/static/${id}.mp4` })
+    const filas = [fuente({ id: "nuevo", cortos: [k("n1"), k("n2", "")] }), fuente({ id: "viejo", cortos: [k("v1"), k("v2")] })]
+    expect(ordenCortos(filas as any).map((x) => x.corto)).toEqual(["v1", "n1", "v2"])
+    const { knex } = knexFalso(filas)
+    let n = 0
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", crearPublicacion: async () => `spost_${++n}` }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19, horario: H, cortos_dia: 2 }) }))
+    try {
+      const { programarTodos } = require("../fabrica/cortos-video")
+      expect(await programarTodos(knex, undefined, { redes: ["youtube", "telegram"] })).toMatchObject({ programados: 3, sin_titulo: 1, errores: 0 })
+      const todos = (await leer(knex)).flatMap((f: any) => f.cortos)
+      expect(todos.map((c: any) => c.estado)).toEqual(["programado", "listo", "programado", "programado"])
+      expect(new Set(todos.map((c: any) => c.programada_para).filter(Boolean)).size).toBe(3)
+      await expect(programarTodos(knex)).rejects.toThrow(/falta el título/)
+    } finally { jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules() }
+  })
+  it("Threads y Telegram no pierden la liga por un texto largo; TikTok va sin liga", () => {
+    const t = textosCorto({ titulo: "T".repeat(100), descripcion: "palabra ".repeat(180) })
+    expect(t.threads.length).toBeLessThan(450)
+    expect(t.telegram.length).toBeLessThan(930)
+    for (const r of ["threads", "telegram"] as const) expect(t[r].endsWith("{{liga}}")).toBe(true)
+    expect(t.tiktok).not.toContain("{{liga}}")
+  })
+})
+
+describe("video completo a las otras redes", () => {
+  const MB = 1024 * 1024
+  it("cada red recibe el video si cabe; si no, la liga de YouTube o el motivo", () => {
+    const corto = { seg: 200, bytes: 15 * MB, ancho: 1920 }, clase = { seg: 1200, bytes: 700 * MB, ancho: 1920 }
+    const m = (x: any, yt: boolean) => Object.fromEntries(REDES_LARGO.map((r) => [r, modoLargo(r, x, yt).modo]))
+    expect(m(corto, false)).toEqual({ facebook: "video", instagram: "video", threads: "video", telegram: "video", linkedin: null, tiktok: "video" })
+    expect(m(clase, true)).toEqual({ facebook: "video", instagram: null, threads: "liga", telegram: "liga", linkedin: "liga", tiktok: null })
+    expect(m(null, true)).toEqual({ facebook: null, instagram: null, threads: "liga", telegram: "liga", linkedin: "liga", tiktok: null })
+    expect(modoLargo("instagram", { ...corto, ancho: 3840 }, true).motivo).toMatch(/1920/)
+  })
+  it("crea una publicación con el archivo y otra con la liga, y no repite redes", async () => {
+    const { knex: cfg } = knexFalso([fuente({ medidas: { seg: 1200, bytes: 700 * MB, ancho: 1920 }, largo: { estado: "publicado", titulo: "Clase", descripcion: "", etiquetas: "", visibilidad: "public", url: urlYoutube(YT) }, cortos: [] })])
+    const hechos: any[] = []
+    const k: any = Object.assign((t: string) => (t !== "posts" ? cfg(t) : { whereIn: (_: string, ids: string[]) => ({ select: async () => hechos.filter((p) => ids.includes(p.id)) }) }), { raw: cfg.raw })
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", T_POST: "posts", PREFIJO_LARGO: "🎥 Video completo", crearPublicacion: async (_: any, d: any) => { const id = `p${hechos.length + 1}`; hechos.push({ id, ...d }); return id } }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19 }) }))
+    const fs = require("fs"), os = require("os"), path = require("path")
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "largo-"))
+    const antes = { d: process.env.FILE_UPLOAD_DIR, b: process.env.FILE_BACKEND_URL }
+    process.env.FILE_UPLOAD_DIR = dir
+    process.env.FILE_BACKEND_URL = "https://hetnacnc.com/static"
+    fs.writeFileSync(path.join(dir, path.basename(fuente({}).url)), "x")
+    try {
+      const { programarLargoRedes } = require("../fabrica/cortos-video")
+      await expect(programarLargoRedes(k, "fuente_1", { redes: ["instagram"], titulo: "Clase" })).rejects.toThrow(/15 minutos/)
+      expect(hechos).toHaveLength(0)
+      await programarLargoRedes(k, "fuente_1", { redes: ["facebook", "telegram", "linkedin"], titulo: "Clase" })
+      expect(hechos.map((p) => [p.redes, p.medios.length])).toEqual([[["facebook"], 1], [["telegram", "linkedin"], 0]])
+      expect(hechos[1].url).toBe(urlYoutube(YT))
+      expect(hechos[1].textos.telegram).toContain("Míralo completo: {{liga}}")
+      await expect(programarLargoRedes(k, "fuente_1", { redes: ["facebook"], titulo: "Clase" })).rejects.toThrow(/ya está programado/)
+    } finally {
+      jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules()
+      for (const [n, v] of [["FILE_UPLOAD_DIR", antes.d], ["FILE_BACKEND_URL", antes.b]] as const) v === undefined ? delete process.env[n] : (process.env[n] = v)
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
