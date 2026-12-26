@@ -27,7 +27,7 @@ export const EN_DISENOS2D: Record<string, string> = {
   "Con su nombre grabado; sube su foto y la sombra sale con su silueta.": "With their name engraved; upload a photo and the shadow takes their silhouette.",
   "Su foto (PNG sin fondo o fondo liso)": "Their photo (PNG with no background, or a plain one)",
   "Estrella de Navidad con sombra": "Christmas star with shadow",
-  "Centro de mesa en forma de estrella: la luz dibuja un ángel, un pino o una paloma.": "Star-shaped centerpiece: the light draws an angel, a pine tree, or a dove.",
+  "Centro de mesa en forma de estrella: la luz dibuja un ángel, un pino o un pájaro.": "Star-shaped centerpiece: the light draws an angel, a pine tree, or a bird.",
   "Corazón con sombra y nombres": "Heart with shadow and names",
   "Para San Valentín, bodas o aniversario, con los nombres grabados al frente.": "For Valentine's Day, weddings, or anniversaries, with the names engraved on the front.",
   "Nombre escrito con sombra": "Name written in shadow",
@@ -41,7 +41,6 @@ export const EN_DISENOS2D: Record<string, string> = {
   "Escena de sombra para la pared": "Shadow scene for the wall",
   "Un nacimiento, un bosque, un rancho o tu imagen, en grande sobre la pared.": "A nativity, a forest, a ranch, or your image, cast large on the wall.",
   "Escena": "Scene",
-  "Nacimiento": "Nativity",
   "Bosque": "Forest",
   "Rancho": "Ranch",
   "Jardín": "Garden",
@@ -977,7 +976,7 @@ const r = (es: string, en: string): [RegExp, string] => [new RegExp(`^${es.repla
 /** Frases con números: # es cualquier número. */
 export const REGLAS_DISENOS2D: [RegExp, string][] = [
   r("Pared #", "Wall $1"),
-  r("La cruz tapa parte de la figura: sube la sombra a # %, o pon la luz más alta.", "The cross covers part of the figure: raise the shadow to $1%, or place the light higher."),
+  r("La cruz tapa parte de la figura: sube la sombra a # %.", "The cross covers part of the figure: raise the shadow to $1%."),
   r("La vela no cabe: los brazos deben medir al menos # mm de ancho.", "The candle does not fit: the arms must be at least $1 mm wide."),
   r("Sube la luz a # mm o más, para que quepa la base de la vela.", "Raise the light to $1 mm or more so the candle stand fits."),
   r("Sube la luz a # mm o más: con tan poca altura la sombra sale muy grande.", "Raise the light to $1 mm or more: at that height the shadow comes out too large."),

@@ -15,7 +15,7 @@
 
 import ClipperLib from "clipper-lib"
 
-import { caja } from "./geo2d"
+import { caja, simplificar } from "./geo2d"
 import { operacionDe, profundidades } from "./simulacion"
 import type { Dibujo, Trazo } from "./vectores"
 
@@ -123,44 +123,7 @@ export function compensarKerf(d: Dibujo, kerf: number): Dibujo {
 
 export type Zona = { x: number; y: number; ancho: number; alto: number; contorno: P[] }
 
-/** Douglas-Peucker en un contorno cerrado: quita puntos a menos de `tol` mm de la recta. */
-export function simplificar(pts: P[], tol: number): P[] {
-  if (pts.length < 8 || !(tol > 0)) return pts
-  const n = pts.length
-  const marca = new Uint8Array(n)
-  // parte en el punto más lejano del primero, para que el cierre no se pierda
-  let lejos = 0
-  let dmax = -1
-  for (let i = 1; i < n; i++) {
-    const dd = (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2
-    if (dd > dmax) (dmax = dd), (lejos = i)
-  }
-  marca[0] = marca[lejos] = 1
-  const pila: [number, number][] = [[0, lejos], [lejos, n]]
-  const t2 = tol * tol
-  while (pila.length) {
-    const [a, b] = pila.pop()!
-    const A = pts[a]
-    const B = pts[b % n]
-    const dx = B[0] - A[0]
-    const dy = B[1] - A[1]
-    const L2 = dx * dx + dy * dy || 1e-12
-    let mi = -1
-    let md = t2
-    for (let i = a + 1; i < b; i++) {
-      const q = pts[i]
-      const cruz = (q[0] - A[0]) * dy - (q[1] - A[1]) * dx
-      const d2 = (cruz * cruz) / L2
-      if (d2 > md) (md = d2), (mi = i)
-    }
-    if (mi > 0) {
-      marca[mi] = 1
-      pila.push([a, mi], [mi, b])
-    }
-  }
-  const out = pts.filter((_, i) => marca[i])
-  return out.length >= 3 ? out : pts
-}
+export { simplificar }
 
 /** Material que queda (par-impar de los contornos cerrados de corte); `tol` simplifica antes (mm) */
 function material(d: Dibujo, tol = 0): C[] {
