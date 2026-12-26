@@ -114,6 +114,13 @@ describe("cambio de plan", () => {
     expect(cola()[0].intentos).toBe(6)
   })
 
+  it("si la anterior ya no existe en el proveedor, no se queda reintentando", async () => {
+    delete subs[VIEJA]
+    await sincronizarSuscripcion(NUEVA)
+    expect(taller().plan).toBe("pro")
+    expect(cola()[0].cancelada_en).toBeTruthy()
+  })
+
   it("dos avisos a la vez, el de la vieja y el de la nueva: gana la nueva", async () => {
     await Promise.all([sincronizarSuscripcion(VIEJA), sincronizarSuscripcion(NUEVA), sincronizarSuscripcion(VIEJA)])
     expect(taller()).toMatchObject({ plan: "pro", mp_suscripcion_id: NUEVA })

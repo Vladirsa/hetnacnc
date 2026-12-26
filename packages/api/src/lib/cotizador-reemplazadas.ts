@@ -65,7 +65,13 @@ const YA_TERMINO: Record<Proveedor, string[]> = {
 /** Cancela en el proveedor. Si ya estaba cancelada, no hace nada. Lanza si no se logró. */
 async function cancelarEnProveedor(proveedor: Proveedor, id: string) {
   const ruta = { mercadopago: `/preapproval/${id}`, paypal: `/v1/billing/subscriptions/${id}`, stripe: `/subscriptions/${id}` }[proveedor]
-  const actual = proveedor === "mercadopago" ? await mp(ruta) : proveedor === "paypal" ? await paypal(ruta) : await stripe<any>(ruta)
+  let actual: any
+  try {
+    actual = proveedor === "mercadopago" ? await mp(ruta) : proveedor === "paypal" ? await paypal(ruta) : await stripe<any>(ruta)
+  } catch (e) {
+    if ((e as { statusProveedor?: number }).statusProveedor === 404) return // ya no existe: no puede cobrar
+    throw e
+  }
   if (YA_TERMINO[proveedor].includes(String(actual?.status))) return
   if (proveedor === "mercadopago") await mp(ruta, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) })
   else if (proveedor === "paypal")
