@@ -110,6 +110,8 @@ export type PiezaTirable = {
   medir: (delta: number, fino: boolean) => { ds: number; texto: string }
   soltar: (ds: number) => void
 }
+/** Lugar de unas piezas en la pantalla, en px dentro del visor, y el tamaño del visor. */
+export type RectPantalla = { x0: number; y0: number; x1: number; y1: number; ancho: number; alto: number }
 export type ArrastreMueble = {
   dir: [number, number] // hacia dónde crece "s" del mueble, en la planta del cuarto
   empezar: (punto: Pt) => ModoArrastre | null // qué hace el arrastre según dónde se tomó (punto en el cuarto)
@@ -321,6 +323,7 @@ export default function Mueble3D({
   cajaDe,
   resaltar,
   capturar,
+  ubicar,
 }: {
   piezas: PiezaVista[]
   sueltos?: CajaVista[] // tableros que no tocan al mueble (se muestran en rojo)
@@ -348,6 +351,7 @@ export default function Mueble3D({
   alJalar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number, iman: number) => { delta: number; siguen: number; pegada?: string }
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
+  ubicar?: { current: ((indices: number[]) => RectPantalla | null) | null } // aquí se deja una función que dice dónde se ven esas piezas (px dentro del visor)
   capturar?: { current: ((opc?: OpcionCaptura) => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF) o, con opciones, como PNG grande y limpio (render)
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -745,6 +749,22 @@ export default function Mueble3D({
     renderer.domElement.addEventListener("pointerup", arriba)
     renderer.domElement.addEventListener("pointercancel", cancela)
     // dibujar y copiar en el mismo paso: así no hace falta guardar cada cuadro (preserveDrawingBuffer)
+    if (ubicar)
+      ubicar.current = (indices) => {
+        const s = st.current
+        const caja = new THREE.Box3()
+        for (const m of s?.mallas || []) if (indices.includes(m.userData.indice as number)) caja.expandByObject(m)
+        if (caja.isEmpty()) return null
+        camera.updateMatrixWorld()
+        const xs: number[] = [], ys: number[] = []
+        for (const x of [caja.min.x, caja.max.x]) for (const y of [caja.min.y, caja.max.y]) for (const z of [caja.min.z, caja.max.z]) {
+          const p = aPantalla(new THREE.Vector3(x, y, z))
+          xs.push(p.x)
+          ys.push(p.y)
+        }
+        const r = renderer.domElement.getBoundingClientRect()
+        return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), ancho: r.width, alto: r.height }
+      }
     if (capturar)
       capturar.current = (opc) => {
         if (!renderer.domElement.width) return null
@@ -787,6 +807,7 @@ export default function Mueble3D({
 
     return () => {
       activo = false
+      if (ubicar) ubicar.current = null
       if (capturar) capturar.current = null
       quitarTema()
       ro.disconnect()
@@ -800,7 +821,7 @@ export default function Mueble3D({
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement)
       st.current = null
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- capturar es una ref: sólo se lee al montar
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- capturar y ubicar son refs: sólo se leen al montar
 
   // cualquier cambio que pase por React vuelve a dibujar unos cuadros
   useEffect(() => {

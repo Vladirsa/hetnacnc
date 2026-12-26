@@ -341,12 +341,11 @@ function initChrome(){
   $('#simSpeed').addEventListener('change',e=>SIM.mult=+e.target.value);
   // archivos
   const fi=$('#fileIn'),drop=$('#drop');fi.addEventListener('change',()=>{if(fi.files[0])loadFile(fi.files[0]);fi.value='';});
-  const view=$('.view');
-  [drop,view].forEach(el=>{el.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});el.addEventListener('dragleave',()=>drop.classList.remove('over'));el.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)loadFile(f);});});
+  drop.addEventListener('dragover',()=>drop.classList.add('over'));['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over'))); // el archivo lo recibe initMontar, en toda la pantalla
   $('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-sample]');if(b)loadSample(b.dataset.sample);});
-  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.rot==='reset')S.rotSeq=[];else S.rotSeq.push(b.dataset.rot);S.partDirty=true;reprep();}));
-  $('#p_units').addEventListener('change',e=>{S.units=+e.target.value;S.partDirty=true;reprep();});
-  $('#p_scale').addEventListener('change',e=>{S.scale=Math.max(0.01,+e.target.value||1);S.partDirty=true;reprep();});
+  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>montarCambio(()=>{if(b.dataset.rot==='reset'){S.rotSeq=[];S.scale=1;S.scl=[1,1,1];}else ponGiro(b.dataset.rot);})));
+  $('#p_units').addEventListener('change',e=>{const v=+e.target.value;montarCambio(()=>{S.units=v;});});
+  $('#p_scale').addEventListener('change',e=>{const v=Math.max(0.001,+e.target.value||1);montarCambio(()=>{S.scale=v;});});
 }
 async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML=''; // las coordenadas de la trayectoria anterior ya no valen
 renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
@@ -381,6 +380,7 @@ async function loadFile(file,pre){
         if(!HETNA_ON)throw new Error('No se pudo convertir el archivo en este navegador ('+e.message+'). Exporta la pieza como STL.');
         setBusy('Convirtiendo en el servidor…',0.1);pos=await convertOnServer(file);}
     }
+    else if(['dxf','svg','dwg','ai','pdf'].includes(ext))throw new Error('Ese archivo es un dibujo plano, no una pieza 3D. Ábrelo en «Diseñar» y de ahí mándalo a maquinar.');
     else throw new Error('Formato no soportado. Usa STL, OBJ o STEP.');
     if(!pos||pos.length<9)throw new Error('El archivo no contiene triángulos.');
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
@@ -389,7 +389,11 @@ async function loadFile(file,pre){
     const sz=[0,1,2].map(c=>{let a=Infinity,b=-Infinity;for(let i=c;i<pos.length;i+=3){if(pos[i]<a)a=pos[i];if(pos[i]>b)b=pos[i];}return b-a;});
     if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
-    setBusy(null);await compute();
+    setBusy(null);montarNueva();
+    // si la orientación ya se eligió en «Nuevo trabajo» se calcula de una vez; si no, primero se revisa cómo quedó montada
+    if(pre){await compute();return;}
+    markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';renderIssues([{sev:'info',title:'Pieza lista para montar',cause:'Revisa cómo quedó apoyada y su medida en la barra de abajo. Después pulsa Calcular trayectoria.',fix:''}]);
+    montarAbrio();
   }catch(e){console.error(e);setBusy(null);S.busy=false;renderIssues([{sev:'err',title:'No se pudo abrir el archivo',cause:e.message,fix:''}]);toast('No se pudo abrir el archivo');}
 }
 async function loadSample(k){
@@ -397,7 +401,7 @@ async function loadSample(k){
   $('#stk_margin').value=sm.margin??3;
   applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));
-  S.M=null;await compute();
+  S.M=null;montarNueva();montarModo(false);await compute();montarPinta();
 }
 
 /* ---------------- Pedido a la tienda ---------------- */
@@ -589,7 +593,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  initPlantillas();initMisPlantillas();initPartes();
+  initPlantillas();initMisPlantillas();initPartes();initMontar();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}

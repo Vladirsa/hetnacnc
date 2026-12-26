@@ -32,7 +32,7 @@ function init3D(){
   new MutationObserver(applyThemeColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   renderer.setAnimationLoop(frame);
 }
-function resize(){const host=$('#viewport');const w=host.clientWidth||1,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function resize(){const host=$('#viewport');const w=host.clientWidth||1,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;if(typeof montarEncuadre==='function')montarEncuadre(w,h);camera.updateProjectionMatrix();}
 function applyThemeColors(){
   scene.background=new THREE.Color(cssVar('--vp'));
   MAT.part.color.set(cssVar('--part'));MAT.stock.color.set(cssVar('--stock'));
@@ -54,7 +54,10 @@ function buildPartScene(){
   for(const f of S.fixtures){let geo;
     if(f.type==='chuck'){geo=new THREE.CylinderGeometry(f.r,f.r,f.x1-f.x0,48);}else{geo=new THREE.CylinderGeometry(f.r+1,1,f.x1-f.x0,32);}
     const mesh=new THREE.Mesh(geo,MAT.fixture);mesh.rotation.z=f.type==='chuck'?-Math.PI/2:Math.PI/2;mesh.position.x=(f.x0+f.x1)/2;fixtureGroup.add(mesh);}
-  buildStock();buildGrid();applyVisibility();fitView('iso');
+  buildStock();buildGrid();applyVisibility();
+  // al girar o cambiar la medida se conserva el ángulo desde el que se está viendo; sólo una pieza nueva acomoda la cámara
+  if(S.camDe===S.rawPos&&S.camFrame===S.frame)fitKeep();else fitView('iso');
+  S.camDe=S.rawPos;S.camFrame=S.frame;S.camDiag=M.diag;
 }
 
 /* ---- bruto con remoción de material ---- */
@@ -210,11 +213,15 @@ function applyVisibility(){
   {const leyCmp=VIS.compare&&!!cmpMesh&&!dosOn;document.querySelectorAll('#legend span').forEach(e=>{e.hidden=e.hasAttribute('data-cmp')?!leyCmp:leyCmp;});}pathGroup.visible=VIS.path;if(needleObj)needleObj.visible=VIS.needles;
   (toolGroup.userData.holder||[]).forEach(o=>o.visible=VIS.holder);
 }
+function fitKeep(){
+  const M=S.M,c=S.frame==='top'?[0,0,M.bmin[2]/2]:[0,0,0],k=S.camDiag>0?M.diag/S.camDiag:1;
+  const v=camera.position.clone().sub(controls.target).multiplyScalar(k);controls.target.set(...c);camera.position.copy(controls.target).add(v);controls.update();
+}
 function fitView(kind){
   if(!S.M)return;const M=S.M;const c=S.frame==='top'?[0,0,(M.bmin[2])/2]:[0,0,0];const d=M.diag*1.35+40;
   const dirs={iso:[0.62,-0.78,0.55],top:[0,-0.0001,1],front:[0,-1,0.12],side:[1,0,0.12]};if(typeof rotYOn==='function'&&rotYOn())dirs.iso=[0.9,-0.4,0.5]; // pieza a lo largo de Y: se mira de costado para que el mandril no la tape
-  const v=V.norm(dirs[kind]||dirs.iso);
-  camera.position.set(c[0]+v[0]*d,c[1]+v[1]*d,c[2]+v[2]*d);controls.target.set(...c);controls.update();
+  const v=V.norm(dirs[kind]||dirs.iso),lejos=d*(typeof MONTAR!=='undefined'?MONTAR.lejos:1); // con la barra de montar abierta la pieza se aleja un poco para caber arriba de ella
+  camera.position.set(c[0]+v[0]*lejos,c[1]+v[1]*lejos,c[2]+v[2]*lejos);controls.target.set(...c);controls.update();
 }
 
 /* =========================================================
@@ -316,6 +323,7 @@ function compatError(){
 async function compute(){
   if(S.busy||!S.rawPos)return;const err=compatError();if(err){renderIssues([{sev:'err',title:'No se puede calcular',cause:err,fix:''}]);toast('Revisa la compatibilidad máquina / estrategia');return;}
   S.busy=true;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=true);setPlaying(false);
+  if(typeof montarModo==='function'&&MONTAR.on)montarModo(false); // al calcular vuelve la barra de simulación
   try{
     if(!S.M||S.frame!==frameOf(S.strat.kind)||S.partDirty){await preparePart();S.partDirty=false;}
     const tl=tool(),st=S.strat;let res;const t0=now();
@@ -413,5 +421,5 @@ function renderReport(){
   const ok=!I.some(x=>x.sev==='err');$('#jobState').className='pill '+(ok?(I.some(x=>x.sev==='warn')?'warn':'ok'):'bad');$('#jobState').textContent=ok?'Trayectoria lista':'Revisar antes de cortar';
 }
 function renderIssues(I){$('#issues').innerHTML=I.map(x=>`<li class="${x.sev}"><b>${x.title}</b>${x.cause?`<p><em>Causa</em>${x.cause}</p>`:''}${x.fix?`<p><em>Corrección</em>${x.fix}</p>`:''}</li>`).join('');}
-function updateStale(){const b=[$('#btnCompute'),$('#btnCompute2')];b.forEach(x=>x.classList.toggle('stale',S.stale));if(S.stale&&S.moves){$('#jobState').className='pill warn';$('#jobState').textContent='Parámetros cambiados · recalcula';}}
+function updateStale(){const b=[$('#btnCompute'),$('#btnCompute2')];b.forEach(x=>x.classList.toggle('stale',S.stale));if(S.stale&&S.moves){$('#jobState').className='pill warn';$('#jobState').textContent='Parámetros cambiados · recalcula';}else if(S.stale&&S.rawPos&&!S.moves){$('#jobState').className='pill';$('#jobState').textContent='Sin calcular';}}
 function markStale(){S.stale=true;updateStale();}

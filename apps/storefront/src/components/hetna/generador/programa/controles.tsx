@@ -42,7 +42,7 @@ const leerNum = (txt: string, antes: number) => {
 }
 
 // campo de medida en mm: se escribe libre y se aplica al salir o con Enter
-export function Medida({ etiqueta, valor, min, max, cambiar }: { etiqueta: string; valor: number; min: number; max: number; cambiar: (n: number) => void }) {
+export function Medida({ etiqueta, valor, min, max, cambiar, corta = false }: { /** para tres en un renglón (la tarjeta del mueble) */ corta?: boolean; etiqueta: string; valor: number; min: number; max: number; cambiar: (n: number) => void }) {
   const [txt, setTxt] = useState(String(valor))
   useEffect(() => setTxt(String(valor)), [valor])
   const aplicar = (n: number) => {
@@ -53,18 +53,18 @@ export function Medida({ etiqueta, valor, min, max, cambiar }: { etiqueta: strin
   return (
     <label className="block">
       <span className={SUBTITULO}>{etiqueta}</span>
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={() => aplicar(valor - 50)} className="h-8 w-8 shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]" aria-label={`${etiqueta}: 5 cm menos`}>−</button>
+      <div className={`flex items-center ${corta ? "gap-0.5" : "gap-1"}`}>
+        <button type="button" onClick={() => aplicar(valor - 50)} className={`${corta ? "h-9 w-7 max-lg:h-11" : "h-8 w-8"} shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]`} aria-label={`${etiqueta}: 5 cm menos`}>−</button>
         <input
           value={txt}
           inputMode="numeric"
           onChange={(e) => setTxt(e.target.value)}
           onBlur={() => aplicar(leerNum(txt, valor))}
           onKeyDown={(e) => e.key === "Enter" && aplicar(leerNum(txt, valor))}
-          className={`${CAMPO} text-center`}
+          className={`${CAMPO} text-center ${corta ? "min-w-0 !px-0 max-lg:h-11 max-lg:!text-[16px]" : ""}`}
           aria-label={`${etiqueta} en milímetros`}
         />
-        <button type="button" onClick={() => aplicar(valor + 50)} className="h-8 w-8 shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]" aria-label={`${etiqueta}: 5 cm más`}>+</button>
+        <button type="button" onClick={() => aplicar(valor + 50)} className={`${corta ? "h-9 w-7 max-lg:h-11" : "h-8 w-8"} shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]`} aria-label={`${etiqueta}: 5 cm más`}>+</button>
       </div>
     </label>
   )
