@@ -30,6 +30,7 @@ test("diseños 2D: catálogo, opciones y páginas en inglés", async () => {
   for (const a of ["src/components/hetna/disenar/CatalogoDisenos2D.tsx", "src/components/hetna/generador/GeneradorDiseno2D.tsx", "src/app/[locale]/(estudio)/disenar/disenos-2d/page.tsx", "src/app/[locale]/(estudio)/disenar/disenos-2d/[diseno]/page.tsx"])
     for (const m of readFileSync(`${AQUI}/../../${a}`, "utf8").matchAll(/<TS?>([^<{]+)<|\bt\("([^"]+)"/g)) srv.push(m[1] ?? m[2])
   const h = HERRAMIENTAS_DISENO.find((y) => y.slug === "disenos-2d")!
+  x.push("Abriendo el diseño…", "No se pudo abrir el diseño. Revisa tu conexión y vuelve a cargar la página.")
   srv.push(h.nombre, h.texto, h.titulo, h.descripcion, h.meta!)
   x.push(...ESTUDIOS["2d"].herramientas.map((y) => y.corto), ...MODULOS_2D.map((m) => m.nombre))
   const sec = SECCIONES.find((y) => y.id === "disenos-2d")!

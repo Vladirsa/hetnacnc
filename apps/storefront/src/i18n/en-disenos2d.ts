@@ -1,5 +1,7 @@
 /** Diseños 2D: familias, fichas y opciones del catálogo */
 export const EN_DISENOS2D: Record<string, string> = {
+  "Abriendo el diseño…": "Opening the design…",
+  "No se pudo abrir el diseño. Revisa tu conexión y vuelve a cargar la página.": "The design could not be opened. Check your connection and reload the page.",
   "Diseños a tu medida": "Made-to-measure designs",
   "Letreros, herrería, juegos, mascotas, bodas, hogar y más · pon tu texto y tus medidas": "Signs, metalwork, games, pets, weddings, home, and more · add your text and measurements",
   "Ver los 101": "See all 101",
