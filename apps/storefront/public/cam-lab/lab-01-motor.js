@@ -34,7 +34,45 @@ function slerpDir(a,b,t){const w=angBetween(a,b);if(w<1e-6)return a.slice();if(w
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888';}
 function fmtTime(min){if(!Number.isFinite(min))return '—';const s=Math.round(min*60);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${m}:${String(ss).padStart(2,'0')}`;}
 const nf=(v,d=1)=>Number.isFinite(v)?v.toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
-function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2200);}
+/* Avisos breves. Antes duraban 2.2 s aunque el texto tuviera 150 letras (nadie alcanzaba a leerlo) y dos seguidos se
+   encimaban en el mismo lugar. Ahora duran según lo largo del texto, se apilan, se cierran al tocarlos y los lee un
+   lector de pantalla. `ms` fija la duración a mano. */
+function toastDura(msg){return Math.min(9000,Math.max(2600,1200+String(msg).length*55));}
+function toast(msg,ms){
+  msg=String(msg);let c=document.getElementById('toasts');
+  if(!c){c=document.createElement('div');c.id='toasts';c.setAttribute('role','status');c.setAttribute('aria-live','polite');document.body.appendChild(c);}
+  for(const o of [...c.children])if(o.textContent===msg)o.remove(); // el mismo aviso no se repite mientras sigue en pantalla
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;t.title='Toca para cerrar';t.addEventListener('click',()=>t.remove());
+  c.appendChild(t);while(c.children.length>3)c.firstChild.remove();
+  setTimeout(()=>t.remove(),ms||toastDura(msg));
+}
+/* Un número fuera del rango de su campo se lleva al límite más cercano. Devuelve el valor ya corregido y qué límite se
+   pasó ('min', 'max' o null). Sin esto el programa aceptaba 0 filos (y daba 25 billones de minutos de maquinado), una
+   fresa de 0 mm o un avance máximo negativo, aunque el campo tuviera escrito su mínimo. `min` o `max` nulos = sin límite. */
+function ajustaRango(v,min,max){
+  if(!Number.isFinite(v))return {v,limite:null};
+  if(min!=null&&Number.isFinite(min)&&v<min)return {v:min,limite:'min'};
+  if(max!=null&&Number.isFinite(max)&&v>max)return {v:max,limite:'max'};
+  return {v,limite:null};
+}
+/* ¿La malla que se acaba de leer es una pieza que se puede maquinar? Devuelve el motivo en palabras de taller, o null si
+   está bien. Sin esto el programa aceptaba como «pieza lista» un solo punto, una figura sin espesor o un archivo con
+   coordenadas dañadas, y el problema salía después, al calcular. `factor` son los milímetros por unidad del archivo
+   (si no se da, se usa la misma regla que al abrir: una pieza de menos de 12 unidades viene en pulgadas). */
+function revisaMalla(pos,factor){
+  if(!pos||pos.length<9)return 'El archivo no contiene triángulos.';
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<pos.length;i++){const v=pos[i];if(!Number.isFinite(v))return 'El archivo trae coordenadas dañadas (no son números). Expórtalo de nuevo desde tu programa de diseño.';const c=i%3;if(v<lo[c])lo[c]=v;if(v>hi[c])hi[c]=v;}
+  const sz=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]],mx=Math.max(sz[0],sz[1],sz[2]);
+  if(!(mx>0))return 'La pieza no tiene tamaño: todos sus puntos están en el mismo lugar. Expórtala de nuevo desde tu programa de diseño.';
+  const conMedida=sz.filter(v=>v>mx*1e-7).length;
+  if(conMedida<2)return 'El archivo es una línea, no una pieza: no tiene ancho ni espesor. Expórtalo de nuevo desde tu programa de diseño.';
+  if(conMedida<3)return 'La pieza es plana, no tiene espesor: es un dibujo y no un modelo 3D. Dale espesor (extrúyela) en tu programa de diseño y expórtala otra vez.';
+  const mm=mx*(factor>0?factor:(mx<12?25.4:1));
+  if(mm>50000)return `La pieza mide ${nf(mm/1000,0)} m de largo. Parece un error de unidades al exportar: revisa la escala en tu programa de diseño.`;
+  if(mm<0.05)return `La pieza mide ${nf(mm,3)} mm. Parece un error de unidades al exportar: revisa la escala en tu programa de diseño.`;
+  return null;
+}
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 
 /* ---------------- Datos de referencia ---------------- */
