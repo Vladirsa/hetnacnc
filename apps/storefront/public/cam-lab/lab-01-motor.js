@@ -217,7 +217,7 @@ function buildMesh(pos){
   for(let t=0;t<nT;t++){for(let k=0;k<3;k++){const id=vid[t*3+k];let sx=acc[id*3],sy=acc[id*3+1],sz=acc[id*3+2];const l=Math.hypot(sx,sy,sz)||1;sx/=l;sy/=l;sz/=l;
     const fx=fn[t*3],fy=fn[t*3+1],fz=fn[t*3+2];
     if(sx*fx+sy*fy+sz*fz>cosLim){cn[t*9+k*3]=sx;cn[t*9+k*3+1]=sy;cn[t*9+k*3+2]=sz;}else{cn[t*9+k*3]=fx;cn[t*9+k*3+1]=fy;cn[t*9+k*3+2]=fz;}}}
-  const M={pos,nT,fn,cn,area,bmin,bmax,diag,closed:open===0&&nonman===0,open,nonman,vol:Math.abs(vol),totalArea,nv};
+  const M={pos,nT,fn,cn,area,bmin,bmax,diag,closed:open===0&&nonman===0,open,nonman,vol:Math.abs(vol),totalArea,nv,vid};
   buildTriGrid(M);
   return M;
 }
@@ -433,6 +433,99 @@ function perfilFresa(tl){
   }
   PERFIL_FRESA.set(tl,{type:tl.type,D:tl.D,r:tl.r,angle:tl.angle,tipD:tl.tipD,taper:tl.taper,fluteLen:tl.fluteLen,h});
   return h;
+}
+/* CONTACTO EXACTO de la fresa vertical con la pieza («dejar caer la fresa»): devuelve z(x,y) = lo más abajo que puede
+   llegar la punta en ese lugar sin morder ningún triángulo de la malla. Revisa vértices, aristas y caras con la forma
+   real de la fresa; no usa cuadrícula de alturas, así que una pared recta queda donde está y no a ±1 casilla.
+   Fuera de la pieza devuelve -Infinity. */
+const INDICE_CAIDA=new WeakMap();
+function indiceCaida(M,lado){ // triángulos por casilla (vista desde arriba), los más altos primero
+  const c0=INDICE_CAIDA.get(M);if(c0&&c0.lado===lado)return c0;
+  const pos=M.pos,W=M.bmax[0]-M.bmin[0],Hh=M.bmax[1]-M.bmin[1];const c=Math.max(clamp(Math.sqrt(W*Hh*4/M.nT),lado/6,lado),Math.sqrt(W*Hh/250000),1e-3); // unas 4 caras por casilla
+  const nx=Math.floor(W/c)+1,ny=Math.floor(Hh/c)+1,ini=new Int32Array(nx*ny+1),zM=new Float32Array(M.nT),x0=M.bmin[0],y0=M.bmin[1];
+  const caja=t=>{const o=t*9;return [Math.floor((Math.min(pos[o],pos[o+3],pos[o+6])-x0)/c),Math.min(nx-1,Math.floor((Math.max(pos[o],pos[o+3],pos[o+6])-x0)/c)),Math.floor((Math.min(pos[o+1],pos[o+4],pos[o+7])-y0)/c),Math.min(ny-1,Math.floor((Math.max(pos[o+1],pos[o+4],pos[o+7])-y0)/c))];};
+  const orden=new Int32Array(M.nT);for(let t=0;t<M.nT;t++){const o=t*9;zM[t]=Math.max(pos[o+2],pos[o+5],pos[o+8]);orden[t]=t;const b=caja(t);for(let j=b[2];j<=b[3];j++)for(let i=b[0];i<=b[1];i++)ini[j*nx+i+1]++;}
+  for(let k=0;k<nx*ny;k++)ini[k+1]+=ini[k];
+  orden.sort((a,b)=>zM[b]-zM[a]);const lista=new Int32Array(ini[nx*ny]),pon=ini.slice(0,nx*ny);
+  for(const t of orden){const b=caja(t);for(let j=b[2];j<=b[3];j++)for(let i=b[0];i<=b[1];i++)lista[pon[j*nx+i]++]=t;}
+  const r={lado,c,nx,ny,x0,y0,ini,lista,zM,vez:new Int32Array(M.nT),n:0,parte:reparteCaida(M)};INDICE_CAIDA.set(M,r);return r;
+}
+/* Qué revisa cada triángulo: bits 1-2-4 sus vértices, 8-16-32 sus aristas. Cada vértice y cada arista se revisa una sola
+   vez, y no se revisan las aristas hundidas ni las planas: ahí la fresa siempre toca antes una de las dos caras.
+   «Hundida» se decide viendo desde arriba, sin fiarse de hacia dónde mira cada cara: muchos STL las traen volteadas. */
+function reparteCaida(M){
+  const {nT,vid,pos,fn,nv}=M,parte=new Uint8Array(nT),visto=new Uint8Array(nv),ar=new Map();
+  for(let t=0;t<nT;t++)for(let k=0;k<3;k++){const a=vid[t*3+k];if(!visto[a]){visto[a]=1;parte[t]|=1<<k;}
+    const b=vid[t*3+(k+1)%3];if(a===b)continue;const key=a<b?a*nv+b:b*nv+a,q=ar.get(key);if(q===undefined){ar.set(key,t*3+k);continue;}if(q<0)continue;
+    ar.set(key,-1); // segunda cara de esta arista: se decide aquí
+    const t1=q/3|0,k1=q%3,nz=fn[t1*3+2];
+    if(Math.abs(nz)>1e-3&&Math.abs(fn[t*3+2])>1e-3){
+      const e=t1*9+k1*3,g=t1*9+((k1+1)%3)*3,o1=t1*9+((k1+2)%3)*3,o=t*9+((k+2)%3)*3,dx=pos[g]-pos[e],dy=pos[g+1]-pos[e+1];
+      const l1=dx*(pos[o1+1]-pos[e+1])-dy*(pos[o1]-pos[e]),l2=dx*(pos[o+1]-pos[e+1])-dy*(pos[o]-pos[e]); // ¿una cara a cada lado de la arista?
+      const sube=Math.sign(nz)*((pos[o]-pos[e])*fn[t1*3]+(pos[o+1]-pos[e+1])*fn[t1*3+1]+(pos[o+2]-pos[e+2])*nz); // la otra cara, ¿queda por arriba de este plano?
+      if(l1*l2<0&&sube>=-1e-7)continue;}
+    parte[t1]|=8<<k1;}
+  for(const q of ar.values())if(q>=0)parte[q/3|0]|=8<<(q%3); // orillas de una malla abierta
+  return parte;
+}
+function caidaExacta(M,tl){
+  const R=tl.D/2-1e-4,R2=R*R,I=indiceCaida(M,tl.D/2),{c,nx,ny,x0,y0,ini,lista,zM,vez,parte}=I,pos=M.pos,fn=M.fn,h=perfilFresa(tl); // 0.1 µm menos: rozar una pared no es morderla
+  const plana=!['ball','bull','vbit','drill','taperball'].includes(tl.type);
+  // distancia al centro donde la fresa toca una cara con pendiente m (donde el perfil tiene esa misma pendiente)
+  let dToca;
+  if(plana)dToca=()=>R;
+  else if(tl.type==='ball')dToca=m=>R*m/Math.sqrt(1+m*m);
+  else if(tl.type==='bull'){const r=Math.min(tl.r,tl.D/2),e=tl.D/2-r;dToca=m=>Math.min(R,e+r*m/Math.sqrt(1+m*m));}
+  else if(tl.type==='taperball'){const rt=Math.min(tl.tipD/2,tl.D/2),a=clamp(tl.taper,0.1,45)*DEG,d0=rt*Math.cos(a),k=1/Math.tan(a);dToca=m=>m>k?R:Math.min(d0,rt*m/Math.sqrt(1+m*m),R);}
+  else{const k=1/Math.tan(clamp(tl.angle,1,179)/2*DEG);dToca=m=>m>k?R:0;}
+  // radio más cerrado de la punta: en una arista corta, la cima entre sus dos extremos sube a lo más largo²/(8·radio)
+  const rPunta=tl.type==='ball'?tl.D/2:tl.type==='bull'?Math.min(tl.r,tl.D/2):tl.type==='taperball'?Math.min(tl.tipD/2,tl.D/2):0,corta2=rPunta*8*0.002;
+  const bola=tl.type==='ball'?tl.D/2:0,PHI=0.6180339887498949;
+  const arista=(ax,ay,az,bx,by,bz,x,y,best)=>{
+    if(az<=best&&bz<=best)return best;
+    const dx=bx-ax,dy=by-ay,dz=bz-az,L2=dx*dx+dy*dy;if(L2<1e-14)return best; // vertical: ya la cubren sus vértices
+    const fx=ax-x,fy=ay-y,b=(fx*dx+fy*dy)/L2,q=b*b-(fx*fx+fy*fy-R2)/L2;if(q<=0)return best;
+    const s=Math.sqrt(q);let t0=Math.max(0,-b-s),t1=Math.min(1,-b+s);if(t1<t0)return best;
+    const zt=Math.max(az+dz*t0,az+dz*t1);if(zt<=best)return best;
+    if(plana)return zt;
+    if(L2<corta2&&t0===0&&t1===1)return best; // menos de 0.002 mm: la cubren sus vértices
+    {const tc=Math.max(t0,Math.min(t1,-b)),px=fx+dx*tc,py=fy+dy*tc;if(zt-h(Math.min(R,Math.sqrt(px*px+py*py)))<=best+0.001)return best;} // ni en el mejor caso sube
+    const f=t=>{const px=fx+dx*t,py=fy+dy*t;return az+dz*t-h(Math.min(R,Math.sqrt(px*px+py*py)));};
+    // la altura permitida a lo largo de la arista sube y luego baja (es cóncava): se busca la cima
+    if(bola){ // con fórmula: dónde toca una esfera a una recta inclinada
+      const px=fx-b*dx,py=fy-b*dy,ro=Math.sqrt(Math.max(0,bola*bola-px*px-py*py)),L=Math.sqrt(L2),m=dz/L,t=-b+ro*m/Math.sqrt(1+m*m)/L;
+      return Math.max(best,f(Math.max(t0,Math.min(t1,t))));}
+    {const f0=f(t0),f1=f(t1),fm=f((t0+t1)/2);best=Math.max(best,f0,f1,fm);
+      if(fm+Math.max(0,fm-f0,fm-f1)<=best+0.001)return best;} // por ser cóncava, no puede pasar de ahí
+    let lo=t0,hi=t1,p=hi-(hi-lo)*PHI,g=lo+(hi-lo)*PHI,fp=f(p),fg=f(g);
+    const fino=0.02/Math.sqrt(L2);for(let i=0;i<30&&hi-lo>fino;i++){if(fp>fg){hi=g;g=p;fg=fp;p=hi-(hi-lo)*PHI;fp=f(p);}else{lo=p;p=g;fp=fg;g=lo+(hi-lo)*PHI;fg=f(g);}}
+    return Math.max(best,fp,fg);
+  };
+  return (x,y)=>{
+    let best=-Infinity;const i0=Math.max(0,Math.floor((x-R-x0)/c)),i1=Math.min(nx-1,Math.floor((x+R-x0)/c)),j0=Math.max(0,Math.floor((y-R-y0)/c)),j1=Math.min(ny-1,Math.floor((y+R-y0)/c));
+    const n=++I.n;
+    // primero la casilla del centro: casi siempre tiene el contacto, y lo demás se descarta con una cuenta
+    const ci=Math.max(i0,Math.min(i1,Math.floor((x-x0)/c))),cj=Math.max(j0,Math.min(j1,Math.floor((y-y0)/c)));
+    for(let w=-1,tot=(i1-i0+1)*(j1-j0+1);w<tot;w++){const i=w<0?ci:i0+w%(i1-i0+1),j=w<0?cj:j0+Math.floor(w/(i1-i0+1));if(i1<i0||j1<j0)break;const k=j*nx+i;
+      if(ini[k]===ini[k+1]||(w>=0&&i===ci&&j===cj))continue;
+      const kx=Math.max(0,x0+i*c-x,x-x0-(i+1)*c),ky=Math.max(0,y0+j*c-y,y-y0-(j+1)*c),k2=kx*kx+ky*ky;if(k2>=R2||zM[lista[ini[k]]]<=best)continue;
+      const tapa=best0=>best0+h(Math.sqrt(k2))+1e-4;let corte=tapa(best); // lo más alto de la casilla ya no alcanza a tocar: se deja
+      for(let q=ini[k],qe=ini[k+1];q<qe;q++){const t=lista[q];if(zM[t]<=corte)break;if(vez[t]===n)continue;vez[t]=n;
+        const o=t*9,ax=pos[o],ay=pos[o+1],az=pos[o+2],bx=pos[o+3],by=pos[o+4],bz=pos[o+5],ex=pos[o+6],ey=pos[o+7],ez=pos[o+8];
+        const qx=Math.max(0,Math.min(ax,bx,ex)-x,x-Math.max(ax,bx,ex)),qy=Math.max(0,Math.min(ay,by,ey)-y,y-Math.max(ay,by,ey)),q2=qx*qx+qy*qy;
+        if(q2>=R2||zM[t]-h(Math.sqrt(q2))<=best+1e-4)continue;
+        const pa=parte[t];let d,z;if(pa&1&&(d=(ax-x)*(ax-x)+(ay-y)*(ay-y))<R2&&az>best){z=az-h(Math.sqrt(d));if(z>best)best=z;}
+        if(pa&2&&(d=(bx-x)*(bx-x)+(by-y)*(by-y))<R2&&bz>best){z=bz-h(Math.sqrt(d));if(z>best)best=z;}
+        if(pa&4&&(d=(ex-x)*(ex-x)+(ey-y)*(ey-y))<R2&&ez>best){z=ez-h(Math.sqrt(d));if(z>best)best=z;}
+        const nz=fn[t*3+2];
+        if(Math.abs(nz)>1e-5){const gx=-fn[t*3]/nz,gy=-fn[t*3+1]/nz,m=Math.sqrt(gx*gx+gy*gy),dt=m>1e-9?dToca(m):0,px=m>1e-9?x+gx/m*dt:x,py=m>1e-9?y+gy/m*dt:y;
+          const s1=(bx-ax)*(py-ay)-(by-ay)*(px-ax),s2=(ex-bx)*(py-by)-(ey-by)*(px-bx),s3=(ax-ex)*(py-ey)-(ay-ey)*(px-ex);
+          const eps=1e-6*Math.abs((bx-ax)*(ey-ay)-(by-ay)*(ex-ax)); // un pelo de más en la orilla: entre dos caras no queda rendija
+          if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zM[t]+1e-6){best=z;}}}
+        if(pa&8)best=arista(ax,ay,az,bx,by,bz,x,y,best);if(pa&16)best=arista(bx,by,bz,ex,ey,ez,x,y,best);if(pa&32)best=arista(ex,ey,ez,ax,ay,az,x,y,best);corte=tapa(best);
+      }}
+    return best;
+  };
 }
 function toolRadiusAt(tl,h){let lo=0,hi=tl.D/2;if(toolH(tl,hi)<=h)return hi;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(toolH(tl,m)<=h)lo=m;else hi=m;}return lo;}
 function cutterRadii(tl){
