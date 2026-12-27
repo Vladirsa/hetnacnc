@@ -27,6 +27,7 @@ import { pinterestConectado, publicarPinterest } from "./pinterest"
 import { sendEmail } from "./resend"
 import { modeloIA } from "./ia-modelo"
 import { limpiarTextoRed, sinLigasCrudas, tieneBasura } from "./limpiar-texto"
+import type { RitmoSemanal } from "./social-ritmo"
 
 export const T_POST = "hetna_social_post"
 export const T_LIGA = "hetna_social_liga"
@@ -72,6 +73,7 @@ export type ConfigSocial = {
   borrar_medios_dias: number // días para borrar del servidor las imágenes y videos generados (0 = nunca)
   max_dia: number // publicaciones de feed al día por mercado (las historias no cuentan)
   separacion_h: number // horas mínimas entre publicaciones
+  ritmo_semanal: RitmoSemanal // videos de taller y tope de anuncios por semana en Instagram y Facebook (lib/social-ritmo)
   mercados_redes: string[] // mercados que salen en las cuentas de HETNA (por omisión sólo México)
   // 28 nov 2026 (con permiso del dueño): cuentas propias por mercado. Lo que no es de México
   // sólo sale en las redes de su mercado que estén aquí (p. ej. { us: ["facebook", "instagram"] }),
@@ -99,6 +101,7 @@ const CONFIG_INICIAL: ConfigSocial = {
   borrar_medios_dias: 30,
   max_dia: 3,
   separacion_h: 3,
+  ritmo_semanal: { activo: true, videos: 4, anuncios: 1 },
   mercados_redes: ["mx"],
   cuentas_mercado: {},
   solo_imagenes: true,
@@ -139,6 +142,8 @@ export async function asegurarSocial(knex: any) {
   // De dónde salió el borrador (plan | promo | fabrica) y si lo programó el piloto automático
   await knex.raw(`alter table ?? add column if not exists fuente text`, [T_POST]).catch(() => {})
   await knex.raw(`alter table ?? add column if not exists piloto boolean`, [T_POST]).catch(() => {})
+  // La aprobó o programó una persona: el tope semanal de anuncios no la detiene (lib/social-ritmo)
+  await knex.raw(`alter table ?? add column if not exists aprobada boolean`, [T_POST]).catch(() => {})
   // Revisor con IA: si ya se revisó y la versión anterior de los textos (para deshacer)
   await knex.raw(`alter table ?? add column if not exists revisada_ia boolean`, [T_POST]).catch(() => {})
   await knex.raw(`alter table ?? add column if not exists version_anterior jsonb`, [T_POST]).catch(() => {})
@@ -203,6 +208,7 @@ export async function leerConfig(knex: any): Promise<ConfigSocial> {
     borrar_medios_dias: Number.isFinite(Number(v.borrar_medios_dias)) ? Math.max(0, Math.min(365, Number(v.borrar_medios_dias))) : 30,
     max_dia: Number.isFinite(Number(v.max_dia)) ? Math.max(0, Math.min(12, Number(v.max_dia))) : 3,
     separacion_h: Number.isFinite(Number(v.separacion_h)) ? Math.max(0, Math.min(12, Number(v.separacion_h))) : 3,
+    ritmo_semanal: require("./social-ritmo").limpiarRitmo(v.ritmo_semanal),
     mercados_redes: Array.isArray(v.mercados_redes) && v.mercados_redes.length ? v.mercados_redes.filter((x: string) => x in MERCADOS) : ["mx"],
     cuentas_mercado: limpiarCuentas(v.cuentas_mercado),
     solo_imagenes: v.solo_imagenes != null ? !!v.solo_imagenes : true,
@@ -270,6 +276,7 @@ export async function guardarConfig(knex: any, c: Partial<ConfigSocial>) {
     borrar_medios_dias: c.borrar_medios_dias != null ? Math.max(0, Math.min(365, Number(c.borrar_medios_dias) || 0)) : actual.borrar_medios_dias,
     max_dia: c.max_dia != null ? Math.max(0, Math.min(12, Number(c.max_dia) || 0)) : actual.max_dia,
     separacion_h: c.separacion_h != null ? Math.max(0, Math.min(12, Number(c.separacion_h) || 0)) : actual.separacion_h,
+    ritmo_semanal: require("./social-ritmo").limpiarRitmo(c.ritmo_semanal, actual.ritmo_semanal),
     mercados_redes: Array.isArray(c.mercados_redes) && c.mercados_redes.length ? (c.mercados_redes as string[]).filter((x) => x in MERCADOS) : actual.mercados_redes,
     cuentas_mercado: c.cuentas_mercado != null ? limpiarCuentas(c.cuentas_mercado) : actual.cuentas_mercado,
     solo_imagenes: c.solo_imagenes != null ? !!c.solo_imagenes : actual.solo_imagenes,
@@ -777,13 +784,14 @@ export async function publicarPendientes(knex: any, logger?: any) {
   await knex(T_POST).where({ estado: "publicando" }).where("updated_at", "<", knex.raw("now() - interval '30 minutes'")).update({ estado: "programada" })
   await descartarVencidas(knex, logger)
   // Las solicitudes de cotización van primero: tienen fecha de cierre y cada hora cuenta
-  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc, (titulo like ?) desc", [`${PREFIJO_CORTO}%`]).orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen", "titulo")
+  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc, (titulo like ?) desc", [`${PREFIJO_CORTO}%`]).orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen", "titulo", "aprobada", "notas")
+  const Ritmo = require("./social-ritmo")
   // Las cuentas de HETNA son de México: lo de otros mercados (EE. UU., Colombia…) no
   // sale en las mismas cuentas salvo que se active en Configuración (mercados_redes)
   const mercadosOk: string[] = Array.isArray(cfg.mercados_redes) && cfg.mercados_redes.length ? cfg.mercados_redes : ["mx"]
   const ritmo = { max: Number(cfg.max_dia ?? 3), separacion: Number(cfg.separacion_h ?? 3) }
   let n = 0
-  for (const { id, mercado, redes, medios, fuente, origen, titulo } of listas) {
+  for (const { id, mercado, redes, medios, fuente, origen, titulo, aprobada, notas } of listas) {
     const m = mercado || "mx"
     // Con cuentas propias (cuentas_mercado), sólo ahí; inglés y portugués, nunca en las de México
     const cuentasM = m === "mx" ? null : redesDelMercado(cfg, m)
@@ -794,6 +802,21 @@ export async function publicarPendientes(knex: any, logger?: any) {
     if (!cuentasM && !mercadosOk.includes(m)) {
       await knex(T_POST).where({ id }).update({ estado: "borrador", notas: `Es para el mercado ${String(m).toUpperCase()}; las cuentas son de México. Actívalo en Configuración si quieres publicarlo.`, updated_at: knex.fn.now() })
       continue
+    }
+    // Tope semanal de anuncios en Instagram y Facebook: ya con el cupo lleno, sale sólo en las demás redes
+    if (!cuentasM && cfg.ritmo_semanal.activo && !aprobada && Ritmo.esAnuncio({ origen, fuente, redes })) {
+      const quedan = Ritmo.redesConCupo({ origen, fuente, redes, aprobada }, cfg.ritmo_semanal, (await Ritmo.salidasSemana(knex, cfg)).anuncios)
+      if (quedan) {
+        const nota = quedan.length
+          ? "No salió en Instagram ni Facebook: ya se publicaron los anuncios de esta semana."
+          : "No se publicó: ya salieron los anuncios de esta semana en Instagram y Facebook (Configuración → Ritmo semanal)."
+        await knex(T_POST).where({ id, estado: "programada" }).update({
+          ...(quedan.length ? { redes: JSON.stringify(quedan) } : { estado: "descartada" }),
+          notas: [notas, nota].filter(Boolean).join(" · "), updated_at: knex.fn.now(),
+        })
+        // Con menos redes vuelve a pasar en la siguiente corrida (cada 5 min)
+        continue
+      }
     }
     // Ritmo: pocas publicaciones al día y separadas (muchas seguidas se ven como spam y el algoritmo las castiga).
     // Las historias no cuentan.

@@ -25,8 +25,8 @@ export type Pub = {
   notas?: string | null
   puntajes?: Record<string, { puntaje: number; revisiones: { ok: boolean; texto: string; consejo?: string }[] }>
 }
-export type Config = { redes: string[]; automatico: Record<string, boolean>; horario: { desde: number; hasta: number }; retraso_min: number; piloto?: { activo: boolean; minimo: number; redes: string[] }; aviso_hora?: number; primer_comentario?: boolean; youtube_auto?: boolean; auto_respuestas?: boolean; solo_imagenes?: boolean; video_animado?: boolean; imagen_pro?: boolean; imagen_nueva?: boolean; max_dia?: number; separacion_h?: number; mercados_redes?: string[]; cuentas_mercado?: Record<string, string[]>; borrar_medios_dias?: number }
-export type Datos = { publicaciones: Pub[]; redes: RedInfo[]; config: Config; n8n: boolean; mercados?: { clave: string; nombre: string }[] }
+export type Config = { redes: string[]; automatico: Record<string, boolean>; horario: { desde: number; hasta: number }; retraso_min: number; piloto?: { activo: boolean; minimo: number; redes: string[] }; aviso_hora?: number; primer_comentario?: boolean; youtube_auto?: boolean; auto_respuestas?: boolean; solo_imagenes?: boolean; video_animado?: boolean; imagen_pro?: boolean; imagen_nueva?: boolean; max_dia?: number; separacion_h?: number; ritmo_semanal?: { activo: boolean; videos: number; anuncios: number }; mercados_redes?: string[]; cuentas_mercado?: Record<string, string[]>; borrar_medios_dias?: number }
+export type Datos = { publicaciones: Pub[]; redes: RedInfo[]; config: Config; semana?: { anuncios: number; videos: number } | null; n8n: boolean; mercados?: { clave: string; nombre: string }[] }
 
 export const C = {
   borde: "var(--border-base, #e5e5e5)",

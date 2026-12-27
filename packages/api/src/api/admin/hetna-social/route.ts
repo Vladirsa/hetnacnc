@@ -5,6 +5,7 @@ import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { MERCADOS, ORIGENES, REDES, T_POST, asegurarSocial, crearPublicacion, leerConfig, urlN8nSocial, vistaPublicacion } from "../../../lib/social-hub"
+import { salidasSemana } from "../../../lib/social-ritmo"
 import { puntuar } from "../../../lib/estrategia"
 import { threadsListo } from "../../../lib/threads"
 import { tiktokConectado } from "../../../lib/tiktok"
@@ -39,6 +40,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     origenes: ORIGENES,
     mercados: Object.entries(MERCADOS).map(([clave, m]) => ({ clave, nombre: m.nombre })),
     config,
+    semana: await salidasSemana(knex, config).catch(() => null),
     n8n: !!urlN8nSocial(),
   })
 }

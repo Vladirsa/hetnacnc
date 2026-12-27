@@ -1152,7 +1152,7 @@ export function EstudioDiario() {
     <section style={caja}>
       <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>🎬 Estudio diario (clips reales)</h3>
       <p style={{ margin: "0 0 8px", color: C.tenue, fontSize: 13 }}>
-        Un video vertical al día para YouTube, Instagram, TikTok y Facebook, hecho con <b>tus clips reales</b> (máquinas cortando, piezas terminadas): el guionista escribe un gancho de 3 segundos, dos o tres golpes rápidos y la llamada a la acción; se pone la voz, subtítulos grandes y música, y se programa a la hora que mejor ha funcionado. Sin gasto en IA de video.
+        Videos verticales para YouTube, Instagram, TikTok y Facebook, hechos con <b>tus clips reales</b> (máquinas cortando, piezas terminadas): el guionista escribe un gancho de 3 segundos, dos o tres golpes rápidos y la llamada a la acción; se pone la voz, subtítulos grandes y música, y se programa a la hora que mejor ha funcionado. Sin gasto en IA de video.
         Antes de guardarlo se revisa que dure 15 s o más, que tenga los clips, voz que se oiga y subtítulos; si no, queda en error con el motivo.
       </p>
       <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginBottom: 8 }}>
@@ -1183,7 +1183,7 @@ export function EstudioDiario() {
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input type="checkbox" checked={!!d.activo} disabled={ocupado || !d.listo} onChange={async (e) => { try { setD(await api({ activo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Hacer uno cada día (de madrugada)
+          <input type="checkbox" checked={!!d.activo} disabled={ocupado || !d.listo} onChange={async (e) => { try { setD(await api({ activo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Hacerlos solos (de madrugada, los días del ritmo semanal)
         </label>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }} title="El mismo video sale con tres aperturas distintas (una por red) y el sistema aprende cuál retiene y trae más. Sólo graba de más dos frases cortas de voz.">
           <input type="checkbox" checked={d.tres_ganchos !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ tres_ganchos: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Tres ganchos por video

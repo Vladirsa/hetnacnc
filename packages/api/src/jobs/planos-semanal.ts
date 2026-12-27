@@ -11,6 +11,8 @@ import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_PROMO, asegurarPromo, promoPlano } from "../lib/fabrica/promociones"
+import { leerConfig } from "../lib/social-hub"
+import { salidasSemana } from "../lib/social-ritmo"
 import { avisarPlano } from "../lib/planos-avisos"
 
 /** Horas mínimas entre dos carruseles de planos (evita dos el mismo día si el job corre dos veces). */
@@ -23,7 +25,11 @@ export default async function planosSemanal(container: MedusaContainer) {
     await asegurarPromo(knex)
     const ultimo = await knex(T_PROMO).where({ tipo: "plano" }).orderBy("created_at", "desc").first("ref", "created_at")
     const horas = ultimo ? (Date.now() - new Date(ultimo.created_at).getTime()) / 3_600_000 : Infinity
-    if (horas >= HORAS_ENTRE_PLANOS) await promoPlano(container, logger)
+    // El carrusel sólo va a Instagram y Facebook: con el cupo de anuncios lleno no se hace
+    // (salvo que el correo semanal lo necesite)
+    const cfg = await leerConfig(knex)
+    const lleno = cfg.ritmo_semanal.activo && process.env.PLANOS_AVISO_CORREO !== "1" && (await salidasSemana(knex, cfg)).anuncios >= cfg.ritmo_semanal.anuncios
+    if (horas >= HORAS_ENTRE_PLANOS && !lleno) await promoPlano(container, logger)
 
     // Correo semanal: el plano que salió en redes el miércoles (hora del centro de México)
     if (process.env.PLANOS_AVISO_CORREO === "1") {

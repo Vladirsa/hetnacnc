@@ -617,7 +617,12 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
   const conReales = async (nota?: string) => {
     if (!estudioRealListo()) return { hecho: false, motivo: !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
     if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
-    if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+    if (!o.forzar) {
+      const cfgS = await require("../social-hub").leerConfig(knex)
+      // Con el ritmo semanal, los videos con clips reales sí salen aunque esté «Sólo imágenes», en sus días
+      if (cfgS.solo_imagenes && !cfgS.ritmo_semanal.activo) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+      if (!require("../social-ritmo").tocaVideo(cfgS.ritmo_semanal, diaSemanaMx())) return { hecho: false, motivo: `Hoy no toca: son ${cfgS.ritmo_semanal.videos} videos por semana` }
+    }
     if (!o.forzar) {
       const ult = await knex(T_ESTUDIO).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(2).pluck("estado")
       if (ult.length === 2 && ult.every((x: string) => x === "error")) return { hecho: false, motivo: "Los dos últimos videos fallaron: el automático se detuvo. Revisa el error y aprieta 'Hacer el de hoy'." }
