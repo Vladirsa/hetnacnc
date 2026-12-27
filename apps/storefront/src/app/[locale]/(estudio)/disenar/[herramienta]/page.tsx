@@ -12,6 +12,7 @@ import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
 import { guiaDe } from "@/lib/hetna/guia-herramientas"
 import { MUESTRAS_3D } from "@/lib/hetna/guia-herramientas-3d"
+import { faqDeHerramienta, preguntasDe } from "@/lib/hetna/preguntas-herramientas"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
@@ -99,6 +100,8 @@ const datosHerramienta = (h: HerramientaDiseno) => {
       { nombre: "Diseñar", ruta: `${SITIO}/mx/disenar` },
       { nombre: h.nombre },
     ]),
+    // Las preguntas que se ven abajo de la herramienta (lib/hetna/preguntas-herramientas.ts)
+    ...[faqDeHerramienta(h.slug, url)].filter((x) => x !== null),
   ]
 }
 
@@ -134,6 +137,7 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
 async function AcercaDe({ h }: { h: HerramientaDiseno }) {
   const tr = await traductor()
   const otras = ESTUDIOS[estudioDe(h.slug)].herramientas.filter((o) => o.slug !== h.slug)
+  const preguntas = preguntasDe(h.slug)
   return (
     <section aria-labelledby="acerca-herramienta" className="border-t border-[#2B3648] bg-[#0D1015] px-4 py-6 text-[#C9CED6] lg:px-8">
       <div className="mx-auto max-w-[920px]">
@@ -161,7 +165,21 @@ async function AcercaDe({ h }: { h: HerramientaDiseno }) {
             ))}
           </div>
         )}
-        <p className="m-0 mt-1.5 text-[13px] text-[#8D96A3]">
+        {preguntas.length > 0 && (
+          // Lo que la gente pregunta en el buscador, contestado a la vista (27 dic 2026)
+          <div className="mt-5">
+            <h2 className="m-0 text-[16px] font-semibold text-white"><TS>Preguntas frecuentes</TS></h2>
+            <dl className="m-0 mt-2 grid gap-3">
+              {preguntas.map((q) => (
+                <div key={q.p}>
+                  <dt className="text-[14px] font-semibold text-white"><TS>{q.p}</TS></dt>
+                  <dd className="m-0 mt-0.5 text-[14px] leading-relaxed"><TS>{q.r}</TS></dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+        <p className="m-0 mt-3 text-[13px] text-[#8D96A3]">
           <TS>Herramienta</TS> <TS>{h.acceso === "gratis" ? "gratis" : "con créditos"}</TS> <TS>de HETNA CNC, el marketplace mexicano de CNC. Funciona en el navegador, sin instalar nada.</TS>
         </p>
         {otras.length > 0 && (

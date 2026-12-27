@@ -7,6 +7,7 @@ import { cache } from "react"
 
 import { COOKIE_IDIOMA } from "./idioma"
 import { crearT, sinTraducir } from "./traducir"
+import { sinMarcaSiNoCabe } from "@/lib/seo/titulo"
 
 export type Idioma = "es" | "en"
 
@@ -51,13 +52,14 @@ export async function traducirDatos<D>(datos: D): Promise<D> {
 /** Traduce los textos de la metadata (título, descripción, Open Graph). */
 export async function metaEnIdioma<M extends Record<string, any>>(m: M): Promise<M> {
   const t = await traductor()
-  if (t === sinTraducir) return m
+  // En los dos idiomas: si el título no cabe con « | HETNA CNC», va sin la marca (lib/seo/titulo.ts)
+  if (t === sinTraducir) return m.title !== undefined ? { ...m, title: sinMarcaSiNoCabe(m.title) } : m
   const tr = (v: unknown) => (typeof v === "string" ? t(v) : v)
   const titulo = (v: any) =>
     typeof v === "string" ? t(v) : v && typeof v === "object" ? { ...v, ...(v.default ? { default: t(v.default) } : {}), ...(typeof v.template === "string" ? { template: v.template.replace(/^%s \| (.+)$/, (_: string, r: string) => `%s | ${t(r)}`) } : {}), ...(v.absolute ? { absolute: t(v.absolute) } : {}) } : v
   return {
     ...m,
-    ...(m.title !== undefined ? { title: titulo(m.title) } : {}),
+    ...(m.title !== undefined ? { title: sinMarcaSiNoCabe(titulo(m.title)) } : {}),
     ...(m.description !== undefined ? { description: tr(m.description) } : {}),
     ...(m.openGraph ? { openGraph: { ...m.openGraph, title: titulo(m.openGraph.title), description: tr(m.openGraph.description), locale: "en_US" } } : {}),
     ...(m.twitter ? { twitter: { ...m.twitter, title: titulo(m.twitter.title), description: tr(m.twitter.description) } } : {}),
