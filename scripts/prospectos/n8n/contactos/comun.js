@@ -63,6 +63,10 @@ const MARCAS = {
   no_contactar: 'Pidió no ser contactado el',
   numero_malo: 'Número equivocado el',
 };
+// Dijo que no por ahora: descansa hasta la fecha que sigue y vuelve UNA vez con el directorio gratis
+const MARCA_OTRA = 'Ofrecer otra herramienta';
+const DESCANSO = 45; // días
+const masDias = (n) => new Date(Date.parse(HOY + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const esFecha = (f) => /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(f);
 // Todas las fechas (AAAA-MM-DD) que siguen a una marca
 function fechasDe(notas, marca) {
@@ -220,6 +224,13 @@ function mensajes(r) {
   if (est === 'REGISTRADO') primero = 'Hola, soy Vladimir, de HetNa CnC. Vi que ya te registraste en HETNA, ¡gracias! ¿Te ayudo a dejar lista tu cuenta? Dime en qué te atoras y te ayudo por aquí.';
   else if (est === 'RESPONDIO' || clicCorreo(r.notas)) primero = 'Hola, buen día. ' + yo + '. Vi que ' + (est === 'RESPONDIO' ? 'respondiste' : 'abriste') + ' el correo que te mandé sobre ' + P.tema + '. ¿Te quedó alguna duda? Con gusto te la resuelvo por aquí.';
   else if (yaLeLlego) primero = conCorreo;
+  // Ya dijo que no una vez y pasó su descanso: se le ofrece otra cosa, no la app
+  const otra = ultima(r.notas, MARCA_OTRA);
+  if (otra && otra <= HOY) {
+    primero = 'Hola, buen día. ' + yo + '. Hace unas semanas te escribí y no quiero quitarte tiempo. Te comparto algo gratis: ' + (perfil === 'cotizador' || perfil === 'diseno'
+      ? 'registra ' + (nombreCorto(r.empresa) || 'tu taller') + ' en el directorio de talleres de HETNA y te llegan por correo solicitudes de clientes: ' + SITIO + '/mx/talleres#para-talleres'
+      : 'el foro de CNC, para resolver dudas y compartir trabajos: ' + SITIO + '/mx/foro-cnc') + NL + 'Si no te interesa, dime y no te vuelvo a escribir.';
+  }
   return {
     perfil,
     nombrePerfil: NOMBRE_PERFIL[perfil],

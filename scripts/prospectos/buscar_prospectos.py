@@ -761,7 +761,8 @@ def main() -> None:
             p["id"] = p.get("dominio", "")
             p["region"] = p.pop("estado", "")
         req = urllib.request.Request(args.enviar, data=json.dumps({"prospectos": lista}).encode(),
-                                     headers={"Content-Type": "application/json", "User-Agent": UA}, method="POST")
+                                     headers={"Content-Type": "application/json", "User-Agent": UA,
+                                          **({"x-hetna-token": os.environ["N8N_REDES_TOKEN"]} if os.environ.get("N8N_REDES_TOKEN") else {})}, method="POST")
         with urllib.request.urlopen(req, timeout=60) as r:
             print(f"Enviados {len(lista)} a n8n ({r.status}); n8n agrega sólo los que no estén en la hoja.")
 

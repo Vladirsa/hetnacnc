@@ -81,6 +81,7 @@ cd scripts/prospectos
 pip install -r requirements.txt && playwright install chromium
 export LLM_MODEL="openai/gpt-4o-mini"      # o groq/..., anthropic/..., ollama/llama3.1
 export LLM_API_KEY="..."                   # no hace falta con ollama
+source token_n8n.sh                        # contraseña del webhook (sale del .env de la API)
 python buscar_prospectos.py --max-por-consulta 15 \
   --enviar https://n8n.hetnacnc.com/webhook/hetna-prospectos-importar
 ```
@@ -88,6 +89,23 @@ python buscar_prospectos.py --max-por-consulta 15 \
 Edita `consultas.txt` para cambiar ciudades, países o tipos. El script descarta
 correos que no aparecen literalmente en la página y n8n vuelve a quitar
 duplicados (por dominio y por correo) antes de agregarlos a la hoja.
+
+## Contraseña de los webhooks
+
+Los webhooks que reciben datos (`hetna-cazador`, `hetna-cazador-talleres`,
+`hetna-prospectos-importar`, `hetna-prospecto-registrado`, `cotizacion-lead`)
+piden la cabecera `x-hetna-token` con `N8N_REDES_TOKEN`, el mismo valor del
+`.env` de la API. Los `correr_*.sh` lo leen solos con `token_n8n.sh`; en n8n es
+la credencial «Header Auth account 4». Si un envío responde 403, falta ese valor.
+Las ligas de baja, opinión, clics y fichas siguen abiertas: van en correos y Telegram.
+
+## El primer «no» no es baja
+
+En «Contacto directo» y en «Respuestas por WhatsApp» (`n8n/respuestas_whatsapp.js`,
+nodo «Decidir respuesta»), el primer «no me interesa» descansa 45 días y vuelve
+una sola vez a la lista con el directorio gratis o el foro. El segundo «no», o
+pedir que no le escriban, es `BAJA`. «Llamadas del día» quedó apagada: todo sale
+en la lista de «Contacto directo».
 
 ## Cambiar las plantillas de correo
 

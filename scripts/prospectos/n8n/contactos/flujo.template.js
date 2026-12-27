@@ -9,6 +9,7 @@ const PESTANA = { __rl: true, mode: 'list', value: 480734981, cachedResultName: 
 const GSHEETS = { googleSheetsOAuth2Api: { id: 'NVIJb4C1M9pp6Pp5', name: 'Google Sheets account' } };
 const TELEGRAM = { telegramApi: { id: 'bEA8sRVfpQBpl4py', name: 'Telegram account' } };
 const C_id = { id: 'id', displayName: 'id', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true };
+const C_proximo = { id: 'proximo_contacto', displayName: 'proximo_contacto', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true };
 const C_estatus = { id: 'estatus', displayName: 'estatus', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true };
 const C_notas = { id: 'notas', displayName: 'notas', required: false, defaultMatch: false, display: true, type: 'string', canBeUsedToMatch: true };
 
@@ -30,7 +31,7 @@ const pedirAhora = trigger({
   version: 2.1,
   config: {
     name: 'Pedir la lista ahora',
-    parameters: { httpMethod: 'POST', path: 'hetna-contactos-hoy', responseMode: 'onReceived', options: {} },
+    parameters: { httpMethod: 'POST', path: 'hetna-contactos-hoy', authentication: 'headerAuth', responseMode: 'onReceived', options: {} },
   },
 });
 
@@ -184,9 +185,10 @@ const anotarHoja = node({
         value: {
           id: expr('{{ $json.id }}'),
           estatus: expr('{{ $json.estatus }}'),
+          proximo_contacto: expr('{{ $json.proximo }}'),
           notas: expr('{{ $json.notas }}'),
         },
-        schema: [C_id, C_estatus, C_notas],
+        schema: [C_id, C_estatus, C_proximo, C_notas],
       },
       options: {},
     },

@@ -9,6 +9,7 @@ import { leerEmpresa } from "../../../lib/cliente-empresa"
 import { avisarPorAprobar, clientesDelEquipo, necesitaAprobacion } from "../../../lib/empresa-equipo"
 import { afiliar, ligaActivar, tieneCuenta } from "../../../lib/afiliacion"
 import { bloqueAfiliacion } from "../../../lib/afiliacion-correos"
+import { cabecerasN8n } from "../../../lib/n8n-cabeceras"
 import { sendEmail } from "../../../lib/resend"
 import { difundirSolicitud } from "../../../lib/difusion"
 import { estadoPorCp } from "../../../lib/estado-mx"
@@ -425,7 +426,7 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
     try {
       await fetch(n8n, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: cabecerasN8n(),
         body: JSON.stringify({
           tipo: "solicitud_taller",
           folio,
