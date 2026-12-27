@@ -94,3 +94,29 @@ test("contacto con la pieza girada, contra la fórmula: cara plana de un polín 
   const z = vm.runInContext(`caidaExacta(mallaGirada(buildMesh(new Float32Array(boxTris([-30,-12,-12],[30,12,12]))),Math.PI/2),{type:'flat',D:6,fluteLen:25})(0,5)`, motor()) as number
   cerca(z, 12)
 })
+
+/* Una cónica larga se queda sin filo (25 mm) antes de llegar a su diámetro completo: ahí el perfil se aplana. La búsqueda
+   del contacto sobre una arista suponía que el perfil siempre sube y se saltaba el contacto bueno junto al extremo de la
+   arista: la punta bajaba hasta 5 mm de más en 3 ejes y 0.4 mm en una moldura a 45° en 4 ejes. */
+test("fresa cónica larga: junto al extremo de una arista la punta no baja de más (3 y 4 ejes)", async () => {
+  const r = JSON.parse(await vm.runInContext(`(()=>{const o={tres:{},aristas4:{}};
+    for(const id of [4,12]){const tl=toolById(id),R=tl.D/2-1e-4;let p3=0,p4=0;
+      // 3 ejes: pirámide empinada (aristas largas), con uno de cada dos puntos justo sobre una arista
+      const a=4,H=40,v=[[-a,-a,0],[a,-a,0],[a,a,0],[-a,a,0],[0,0,H]],T=[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[0,2,1],[0,3,2]];
+      const ce=caidaExacta(buildMesh(new Float32Array(T.flatMap(t=>t.flatMap(i=>v[i])))),tl);
+      for(let k=0;k<160;k++){const x=((k+0.5)/160*2-1)*a,y=k%2?x:x*0.93;let m=-1e9; // referencia: puntos muy juntos bajo la fresa
+        for(let i=0;i<=60;i++){const d=i/60*R,h=toolH(tl,d);for(let j=0;j<72;j++){const q=j*Math.PI/36,u=Math.max(Math.abs(x+d*Math.cos(q)),Math.abs(y+d*Math.sin(q)))/a;if(u<=1)m=Math.max(m,H*(1-u)-h);}}
+        p3=Math.max(p3,m-ce(x,y));}
+      // 4 ejes: moldura con una rampa de 45° entre dos cilindros; las aristas de la malla quedan de frente cada 3°
+      const pf=[[-20,12],[2,12],[6,8],[20,8]],t=[],n=120,P=(x,r,q)=>[x,r*Math.cos(q),r*Math.sin(q)];
+      for(let k=0;k<n;k++){const q=k/n*2*Math.PI,w=(k+1)/n*2*Math.PI;for(let i=1;i<pf.length;i++){const [x0,r0]=pf[i-1],[x1,r1]=pf[i];t.push(...P(x0,r0,q),...P(x1,r1,q),...P(x1,r1,w),...P(x0,r0,q),...P(x1,r1,w),...P(x0,r0,w));}
+        t.push(-20,0,0,...P(-20,12,w),...P(-20,12,q),20,0,0,...P(20,8,q),...P(20,8,w));}
+      const cr=caidaRadial(buildMesh(new Float32Array(t)),tl),rad=x=>x<2?12:x<6?14-x:8;
+      for(let k=0;k<60;k++)for(const x of [4,5.6,5.96,6.2,7]){let m=0;for(let i=-60;i<=60;i++){const u=i/60*R;m=Math.max(m,rad(x+u)-toolH(tl,Math.abs(u)));}p4=Math.max(p4,m-cr(x,k*1.5*Math.PI/180));}
+      o.tres[id]=p3;o.aristas4[id]=p4;}
+    return JSON.stringify(o);})()`, motor()))
+  for (const id of ["4", "12"]) {
+    assert.ok(r.tres[id] <= 0.02, `3 ejes, fresa ${id}: baja ${r.tres[id].toFixed(3)} mm de más`)
+    assert.ok(r.aristas4[id] <= 0.02, `4 ejes, fresa ${id}: baja ${r.aristas4[id].toFixed(3)} mm de más`)
+  }
+})

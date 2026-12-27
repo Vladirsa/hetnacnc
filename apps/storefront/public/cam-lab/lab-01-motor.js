@@ -473,6 +473,11 @@ function reparteCaida(M){
 function filoDeFresa(tl){
   const R=tl.D/2-1e-4,R2=R*R,h=perfilFresa(tl); // 0.1 µm menos: rozar una pared no es morderla
   const plana=!['ball','bull','vbit','drill','taperball'].includes(tl.type);
+  /* En una fresa cónica larga el filo se acaba (fluteLen) antes de llegar a su diámetro completo, y de ahí para afuera el
+     perfil es plano: h(d) = lo menor entre el cono y el largo del filo. Las búsquedas de abajo necesitan un perfil que sólo
+     suba cada vez más, así que se hacen dos cuentas por separado y se queda la más alta: el cono sin recortar (hc) y la
+     tapa plana a la altura del filo (fl). Sin esto, junto al extremo de una arista la punta bajaba de más (0.4 a 5 mm). */
+  const fl=tl.fluteLen,hs=plana?h:perfilFresa({...tl,fluteLen:1e9}),tapado=!plana&&hs(R)>fl,hc=tapado?hs:h;
   // distancia al centro donde la fresa toca una cara con pendiente m (donde el perfil tiene esa misma pendiente)
   let dToca;
   if(plana)dToca=()=>R;
@@ -490,9 +495,10 @@ function filoDeFresa(tl){
     const s=Math.sqrt(q);let t0=-b-s,t1=-b+s;if(t0<0)t0=0;if(t1>1)t1=1;if(t1<t0)return best;
     const za=az+dz*t0,zb=az+dz*t1,zt=za>zb?za:zb;if(zt<=best)return best;
     if(plana)return zt;
+    if(tapado&&zt-fl>best)best=zt-fl; // la tapa: toca con lo más alto de la arista
     if(L2<corta2&&t0===0&&t1===1)return best; // menos de 0.002 mm: la cubren sus vértices
-    {const tc=-b<t0?t0:-b>t1?t1:-b,px=fx+dx*tc,py=fy+dy*tc,d=Math.sqrt(px*px+py*py);if(zt-h(d<R?d:R)<=best+0.001)return best;} // ni en el mejor caso sube
-    const f=t=>{const px=fx+dx*t,py=fy+dy*t,d=Math.sqrt(px*px+py*py);return az+dz*t-h(d<R?d:R);};
+    {const tc=-b<t0?t0:-b>t1?t1:-b,px=fx+dx*tc,py=fy+dy*tc,d=Math.sqrt(px*px+py*py);if(zt-hc(d<R?d:R)<=best+0.001)return best;} // ni en el mejor caso sube
+    const f=t=>{const px=fx+dx*t,py=fy+dy*t,d=Math.sqrt(px*px+py*py);return az+dz*t-hc(d<R?d:R);};
     // la altura permitida a lo largo de la arista sube y luego baja (es cóncava): se busca la cima
     if(bola){ // con fórmula: dónde toca una esfera a una recta inclinada
       const px=fx-b*dx,py=fy-b*dy,w=bola*bola-px*px-py*py,ro=w>0?Math.sqrt(w):0,L=Math.sqrt(L2),m=dz/L,t=-b+ro*m/Math.sqrt(1+m*m)/L,v=f(t<t0?t0:t>t1?t1:t);
@@ -503,10 +509,11 @@ function filoDeFresa(tl){
     const fino=0.02/Math.sqrt(L2);for(let i=0;i<30&&hi-lo>fino;i++){if(fp>fg){hi=g;g=p;fg=fp;p=hi-(hi-lo)*PHI;fp=f(p);}else{lo=p;p=g;fp=fg;g=lo+(hi-lo)*PHI;fg=f(g);}}
     return Math.max(best,fp,fg);
   };
-  return {R,R2,h,dToca,arista};
+  return {R,R2,h,dToca,arista,tapado,fl};
 }
+const dentroDe=(ax,ay,bx,by,ex,ey,x,y)=>{const a=(bx-ax)*(y-ay)-(by-ay)*(x-ax),b=(ex-bx)*(y-by)-(ey-by)*(x-bx),c=(ax-ex)*(y-ey)-(ay-ey)*(x-ex);return (a>=0&&b>=0&&c>=0)||(a<=0&&b<=0&&c<=0);};
 function caidaExacta(M,tl){
-  const {R,R2,h,dToca,arista}=filoDeFresa(tl),I=indiceCaida(M,tl.D/2),{c,nx,ny,x0,y0,ini,lista,zM,vez,parte}=I,pos=M.pos,fn=M.fn;
+  const {R,R2,h,dToca,arista,tapado,fl}=filoDeFresa(tl),I=indiceCaida(M,tl.D/2),{c,nx,ny,x0,y0,ini,lista,zM,vez,parte}=I,pos=M.pos,fn=M.fn;
   return (x,y)=>{
     let best=-Infinity;const i0=Math.max(0,Math.floor((x-R-x0)/c)),i1=Math.min(nx-1,Math.floor((x+R-x0)/c)),j0=Math.max(0,Math.floor((y-R-y0)/c)),j1=Math.min(ny-1,Math.floor((y+R-y0)/c));
     const n=++I.n;
@@ -527,7 +534,8 @@ function caidaExacta(M,tl){
         if(Math.abs(nz)>1e-5){const gx=-fn[t*3]/nz,gy=-fn[t*3+1]/nz,m=Math.sqrt(gx*gx+gy*gy),dt=m>1e-9?dToca(m):0,px=m>1e-9?x+gx/m*dt:x,py=m>1e-9?y+gy/m*dt:y;
           const s1=(bx-ax)*(py-ay)-(by-ay)*(px-ax),s2=(ex-bx)*(py-by)-(ey-by)*(px-bx),s3=(ax-ex)*(py-ey)-(ay-ey)*(px-ex);
           const eps=1e-6*Math.abs((bx-ax)*(ey-ay)-(by-ay)*(ex-ax)); // un pelo de más en la orilla: entre dos caras no queda rendija
-          if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zM[t]+1e-6){best=z;}}}
+          if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zM[t]+1e-6){best=z;}}
+          if(tapado&&dt<R){const u=x+gx/m*R,w=y+gy/m*R,zc=az+gx*(u-ax)+gy*(w-ay)-fl;if(m>1e-9&&zc>best&&zc<=zM[t]-fl+1e-6&&dentroDe(ax,ay,bx,by,ex,ey,u,w))best=zc;}}
         if(pa&8)best=arista(ax,ay,az,bx,by,bz,x,y,best);if(pa&16)best=arista(bx,by,bz,ex,ey,ez,x,y,best);if(pa&32)best=arista(ex,ey,ez,ax,ay,az,x,y,best);corte=tapa(best);
       }}
     return best;
@@ -575,7 +583,7 @@ function indiceRadial(M,Rt){
   const r={Rt,x0,cx,nx,nb,dB,ini,lista,rM,xA,xB,parte,vez:new Int32Array(nT),n:0};INDICE_RADIAL.set(M,r);return r;
 }
 function caidaRadial(M,tl){
-  const {R,R2,h,dToca,arista}=filoDeFresa(tl),I=indiceRadial(M,tl.D/2),{x0,cx,nx,nb,dB,ini,lista,rM,xA,xB,parte,vez}=I,pos=M.pos,fn=M.fn,T=2*Math.PI;
+  const {R,R2,h,dToca,arista,tapado,fl}=filoDeFresa(tl),I=indiceRadial(M,tl.D/2),{x0,cx,nx,nb,dB,ini,lista,rM,xA,xB,parte,vez}=I,pos=M.pos,fn=M.fn,T=2*Math.PI;
   let cola=new Int32Array(256),x=0,s=0,c=1,best=-Infinity;
   const una=(t,q2,zT)=>{ // un triángulo, ya girado al ángulo de la fresa
     const o=t*9,ax=pos[o],bx=pos[o+3],ex=pos[o+6],ay=pos[o+1]*c-pos[o+2]*s,az=pos[o+1]*s+pos[o+2]*c,by=pos[o+4]*c-pos[o+5]*s,bz=pos[o+4]*s+pos[o+5]*c,ey=pos[o+7]*c-pos[o+8]*s,ez=pos[o+7]*s+pos[o+8]*c;
@@ -586,7 +594,8 @@ function caidaRadial(M,tl){
     if(Math.abs(nz)>1e-5){const gx=-fn[t*3]/nz,gy=-(fn[t*3+1]*c-fn[t*3+2]*s)/nz,m=Math.sqrt(gx*gx+gy*gy),dt=m>1e-9?dToca(m):0,px=m>1e-9?x+gx/m*dt:x,py=m>1e-9?gy/m*dt:0;
       const s1=(bx-ax)*(py-ay)-(by-ay)*(px-ax),s2=(ex-bx)*(py-by)-(ey-by)*(px-bx),s3=(ax-ex)*(py-ey)-(ay-ey)*(px-ex);
       const eps=1e-6*Math.abs((bx-ax)*(ey-ay)-(by-ay)*(ex-ax));
-      if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zT+1e-6)best=z;}}
+      if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zT+1e-6)best=z;}
+      if(tapado&&dt<R&&m>1e-9){const u=x+gx/m*R,w=gy/m*R,zc=az+gx*(u-ax)+gy*(w-ay)-fl;if(zc>best&&zc<=zT-fl+1e-6&&dentroDe(ax,ay,bx,by,ex,ey,u,w))best=zc;}}
     if(pa&8)best=arista(ax,ay,az,bx,by,bz,x,0,best);if(pa&16)best=arista(bx,by,bz,ex,ey,ez,x,0,best);if(pa&32)best=arista(ex,ey,ez,ax,ay,az,x,0,best);
   };
   return (xq,th)=>{
