@@ -1094,6 +1094,14 @@ function OpcionesHistoria({ v, ocupado, hacer }: { v: any; ocupado: boolean; hac
   )
 }
 
+// Temas del modo niños que se pueden contar con los dibujos de Tuki (fabrica/tuki.ts)
+const TEMAS_NINOS = [
+  "¿Qué pasaría si la Luna desapareciera?", "¿Un T. rex corría más rápido que tú?", "¿Por qué flota un barco de acero?", "¿Cómo haces popó en el espacio?",
+  "¿Por qué no te caes en la montaña rusa?", "¿Qué pasa cuando le jalas al baño?", "¿Cómo sabe el celular dónde estás?", "¿Por qué te duele la cabeza con el helado?",
+  "¿Qué hay adentro de un volcán?", "¿Por qué los puentes tienen triángulos?", "¿Cómo se sostiene un avión en el aire?", "¿Cómo pelea tu cuerpo contra los gérmenes?",
+  "¿Existen los extraterrestres?", "¿Por qué a veces se ve la Luna de día?",
+]
+
 export function EstudioDiario() {
   const [d, setD] = useState<any>(null)
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
@@ -1219,8 +1227,10 @@ export function EstudioDiario() {
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🧒 Video para niños</b>
-        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura con Tuki, un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 1 USD.</span>
-        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 1 USD (imágenes, voz y guion).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Tarda entre 15 y 40 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
+        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura animada en la que Tuki se mueve y habla, con un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 0.70 USD (voz y guion).</span>
+        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 0.70 USD (voz y guion; la animación no cuesta).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Tarda entre 15 y 40 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
+        <span style={{ color: C.tenue, width: "100%" }}>Temas para empezar (toca uno y se pone en el campo de tema):</span>
+        {TEMAS_NINOS.map((t) => <button key={t} type="button" style={{ ...boton("normal"), fontSize: 12, padding: "3px 8px" }} disabled={ocupado} onClick={() => setTemaExp(t)}>{t}</button>)}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🎙️ Voz de los videos</b>

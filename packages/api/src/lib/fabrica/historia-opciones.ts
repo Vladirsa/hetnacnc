@@ -54,8 +54,9 @@ export async function opcionesHistoria(g: any, subir: (nombre: string, b: Buffer
   try {
     await enTandas(lista.length, async (k) => {
       try {
+        // La de niños sale del mismo dibujo animado del video: gratis y con el mismo Tuki
         const que = `${lista[k].imagen}. YouTube thumbnail composition: one large subject on the right side, simple darker background on the left, strong contrast`
-        const b = await ilustrar(N ? N.conPersonaje(que) : que, IMG, () => { costo += USD_IMAGEN }, N?.ESTILO_NINOS)
+        const b = N ? await require("./tuki").cuadroTuki(N.escenaMiniatura(g, lista[k].imagen, k)) : await ilustrar(que, IMG, () => { costo += USD_IMAGEN })
         if (!b) return
         const img = path.join(dir, `f${k}.jpg`)
         fs.writeFileSync(img, b)
