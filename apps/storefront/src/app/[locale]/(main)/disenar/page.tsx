@@ -134,6 +134,8 @@ const TarjetaEstudioGrande = ({
   </div>
 )
 
+const INDICE = [...HERRAMIENTAS_DISENO].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+
 export default function DisenarInicio() {
   const jsonLd = [
     {
@@ -284,6 +286,20 @@ export default function DisenarInicio() {
           <div className="mt-6">
             <CatalogoDisenar franja={null} />
           </div>
+          {/* Índice completo: 14 herramientas que comparten tarjeta con otra (engranes,
+              papel picado, lámpara LED…) no tenían ningún enlace en el sitio (27 dic 2026) */}
+          <nav aria-label="Todas las herramientas de diseño" className="mt-10 border-t border-[#E7E4DC] pt-6">
+            <h3 className="m-0 text-[17px] font-bold text-[#1B1B18]"><TS>Todas las herramientas de diseño</TS></h3>
+            <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-x-5 p-0 sm:grid-cols-3 lg:grid-cols-5">
+              {INDICE.map((h) => (
+                <li key={h.slug}>
+                  <LocalizedClientLink href={`/disenar/${h.slug}`} className="inline-flex min-h-[34px] items-center text-[13.5px] text-[#40403A] hover:text-[#B34D07] hover:underline">
+                    <TS>{h.nombre}</TS>
+                  </LocalizedClientLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </section>
 

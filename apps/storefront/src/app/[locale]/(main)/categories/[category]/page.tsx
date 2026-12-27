@@ -19,6 +19,7 @@ import isBot from "@/lib/helpers/isBot"
 import { headers } from "next/headers"
 import { listRegions } from "@/lib/data/regions"
 import { listProducts } from "@/lib/data/products"
+import { paginaDelCatalogo } from "@/lib/helpers/enlace-pagina"
 import {
   buildHreflangAlternates,
   getStorefrontLocales,
@@ -51,9 +52,13 @@ const ENCABEZADO_SERVICIO: Record<string, { titulo: string; h1: string }> = {
 
 async function generateMetadataEs({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string; locale: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }): Promise<Metadata> {
+  // La página 2, 3… de una categoría tiene su propia dirección (sin filtros)
+  const pagina = paginaDelCatalogo(await searchParams)
   const { category: handleCrudo, locale } = await params
   const categoryHandle = decodificar(handleCrudo)
   const headersList = await headers()
@@ -75,7 +80,7 @@ async function generateMetadataEs({
 
   const { canonical, languages } = buildHreflangAlternates({
     baseUrl,
-    path: `/categories/${categoryHandle}`,
+    path: `/categories/${categoryHandle}${pagina > 1 ? `?page=${pagina}` : ""}`,
     locale,
     locales,
   })
@@ -89,7 +94,7 @@ async function generateMetadataEs({
   const texto = contenidoCategoria(categoryHandle)
   return {
     // La plantilla del layout ya agrega "| HETNA CNC": se quita si el título SEO la trae
-    title: (texto?.titulo_seo || title).replace(/\s*[|·—-]\s*HETNA( CNC)?\s*$/i, ""),
+    title: (texto?.titulo_seo || title).replace(/\s*[|·—-]\s*HETNA( CNC)?\s*$/i, "") + (pagina > 1 ? ` (página ${pagina})` : ""),
     description: texto?.descripcion_seo || description,
     alternates: {
       canonical,

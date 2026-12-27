@@ -202,6 +202,8 @@ const SECCIONES_SIN_PAIS = new Set([
   'foro-cnc', 'aprendizaje-cnc', 'cnc', 'disenar', 'talleres', 'herramientas-cnc', 'calculadora-cnc',
   'laboratorio-cam', 'planos', 'programas', 'quienes-somos', 'preguntas-frecuentes', 'licencias-disenos',
   'aviso-de-privacidad', 'terminos-y-condiciones', 'terminos-vendedores',
+  // 27 dic 2026: tampoco cambian por país
+  'licitaciones-gobierno', 'maquinas', 'trabajos', 'modelos-3d-gratis',
 ]);
 const LOCALES_PROPIOS = new Set(['mx', 'us']);
 

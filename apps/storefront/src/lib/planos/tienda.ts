@@ -17,3 +17,9 @@ export function variantesPlano(p: ProductoPlano): VariantePlano[] {
     return { id: v.id, titulo, recomendado: Number.isFinite(n) && n > 0 ? n : null }
   })
 }
+
+/** Slug del plano (/planos/<slug>) del que sale este producto, o null si no es de un plano. */
+export function planoDeProducto(metadata: Record<string, unknown> | null | undefined): string | null {
+  const slug = metadata?.origen === "plano" ? metadata.plano_slug : null
+  return typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null
+}
