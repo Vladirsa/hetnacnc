@@ -5,7 +5,7 @@ import { createVendorCourseWorkflow } from "../../../workflows/create-vendor-cou
 import { VendorCreateCourseType, VendorGetCoursesParamsType } from "./validators"
 import { VendorCourseListResponse, VendorCourseResponse, VendorCourseDTO } from "./types"
 import { VendorRequest } from "./vendor-request"
-import { prepararVentaCurso } from "../../../lib/cursos"
+import { datosDigitales, prepararVentaCurso } from "../../../lib/cursos"
 
 export const GET = async (
   req: VendorRequest<unknown, VendorGetCoursesParamsType>,
@@ -35,6 +35,7 @@ export const POST = async (
   const { result } = await createVendorCourseWorkflow(req.scope).run({
     input: {
       ...req.validatedBody,
+      ...(await datosDigitales(req.scope)),
       seller_id: req.seller_context!.seller_id,
     },
   })
