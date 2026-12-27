@@ -789,6 +789,39 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Trofeos y medalleros para impresión 3D con nombre: copa, espiral, primer lugar, estrella, medalla que gira, caja y soporte. STL gratis.",
   },
   {
+    slug: "escritorio-3d",
+    nombre: "Cosas de escritorio para imprimir en 3D",
+    texto: "Porta celular, lapicero, organizador, placa con tu puesto y soporte para audífonos, con tu nombre o logo.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Porta celular, lapicero y placas de escritorio en 3D: STL gratis con tu nombre",
+    descripcion:
+      "Ocho piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos y ordenador de cables. A todas les pones tu nombre, un dibujo o tu logo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Porta celular, lapicero, organizador, placa de escritorio y soporte para audífonos en 3D con tu nombre o logo. STL gratis a tu medida.",
+  },
+  {
+    slug: "religiosos-3d",
+    nombre: "Cruces y recuerdos religiosos en 3D",
+    texto: "Cruces para rosario, denario, cruz de mesa, caja para rosario y medallas, con nombre y en lote.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cruces para rosario, denarios y medallas en 3D: STL gratis con nombre",
+    descripcion:
+      "Cinco modelos para bautizo, primera comunión o para tu casa: cruz para rosario o dije en seis estilos, denario de bolsillo, cruz de mesa, caja para rosario y medalla con virgen, Jesús, ángel, paloma o cáliz. Escribe el nombre, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Cruces para rosario, denario de bolsillo, cruz de mesa, caja para rosario y medallas religiosas en 3D con nombre. STL gratis.",
+  },
+  {
+    slug: "llaveros-3d",
+    nombre: "Llaveros y recuerdos para imprimir en 3D",
+    texto: "Llavero con tu nombre, con figura, de pareja y con moneda, e imán de recuerdo de tu ciudad.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Llaveros con nombre, de pareja e imanes de recuerdo en 3D: STL gratis",
+    descripcion:
+      "Cinco modelos para vender o regalar: llavero con la forma de tu nombre, llavero con doce figuras, llavero con moneda para el carrito del súper, llavero de pareja en dos mitades e imán de recuerdo con el nombre de tu ciudad. Ajusta las medidas, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Llaveros con nombre para impresión 3D: con figura, de pareja, con moneda para el carrito e imán de recuerdo de tu ciudad. STL gratis.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -945,6 +978,9 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
       { slug: "mascotas-3d", corto: "Mascotas" },
       { slug: "trofeos-3d", corto: "Trofeos y medallas" },
+      { slug: "escritorio-3d", corto: "Escritorio" },
+      { slug: "religiosos-3d", corto: "Cruces y religiosos" },
+      { slug: "llaveros-3d", corto: "Llaveros con figura" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -1071,7 +1107,8 @@ export const MODULOS_3D: Modulo[] = [
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
-  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "escritorio-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "regalos", nombre: "Regalos y recuerdos", pestanas: ["llaveros-3d", "religiosos-3d"] }, // 27 dic 2026
   { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 

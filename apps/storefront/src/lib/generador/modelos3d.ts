@@ -16,15 +16,17 @@ import { MODELOS_FABRICACION } from "./modelos3dFabricacion"
 import { MODELOS_LENTES } from "./modelos3dLentes"
 import { MODELOS_MASCOTAS } from "./modelos3dMascotas"
 import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
+import { MODELOS_ESCRITORIO } from "./modelos3dEscritorio"
 import { MODELOS_PREMIOS } from "./modelos3dPremios"
+import { MODELOS_REGALOS } from "./modelos3dRegalos"
 import { cargarManifold } from "./partir3d"
 import type { P } from "./vectores"
 
 type Wasm = any
 type S = any // un sólido de manifold
 
-export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string }
-export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron" | "lentes" | "cocina" | "mascotas"
+export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string; /** se elige de una lista: el valor es su lugar (0, 1, 2…) */ opciones?: string[] }
+export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron" | "lentes" | "cocina" | "mascotas" | "escritorio" | "religiosos" | "llaveros"
 
 /** Herramientas para armar las piezas (todas en mm, ángulos en grados). */
 export type Kit = {
@@ -59,6 +61,12 @@ export type Kit = {
   letrasEnPared: (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => S | null
   /** Une el nombre a la pieza (si hay) y lo deja marcado, para pintarlo de otro color en la vista. */
   pegarNombre: (pieza: S, letras: S | null) => S
+  /** Partes planas que se enciman (una cruz), unidas y extruidas. */
+  plano: (partes: P[][], h: number, z0?: number) => S
+  /** Una figura de figuras3d.ts centrada, lo más grande que quepa. Con `borde`, su respaldo: el contorno crecido, sin huecos y de una pieza. */
+  figura: (id: string, ancho: number, alto: number, h: number, borde?: number) => S
+  /** El respaldo del nombre: su contorno crecido `borde` mm, sin huecos y de una pieza; null si no hay nombre. */
+  letrasConBorde: (ancho: number, alto: number, borde: number, h: number) => S | null
 }
 
 export type Modelo3D = {
@@ -75,6 +83,10 @@ export type Modelo3D = {
   flexible?: boolean
   /** Lleva un nombre en relieve (kit.letras): la página pide el texto y la tipografía */
   conNombre?: boolean
+  /** Usa kit.figura: sus dibujos se bajan al armarlo */
+  conFiguras?: boolean
+  /** Cuántas letras acepta el nombre ("/" = otro renglón); 14 si no se dice */
+  largoNombre?: number
   /** Consejo de impresión propio, cuando el de su categoría no le queda */
   consejo?: string
 }
@@ -86,6 +98,9 @@ export const CATEGORIAS: { id: CategoriaModelo; nombre: string; material?: "PETG
   { id: "carpinteria", nombre: "Carpintería" },
   { id: "organizar", nombre: "Organizar" },
   { id: "casa", nombre: "Casa y oficina" },
+  { id: "escritorio", nombre: "Escritorio", consejo: "Imprímelo en PLA o PETG, con 3 perímetros y 15% de relleno, sin soportes." },
+  { id: "religiosos", nombre: "Cruces y religiosos", consejo: "Imprímelo acostado, con 3 perímetros y sin soportes." },
+  { id: "llaveros", nombre: "Llaveros y recuerdos", consejo: "Imprímelo acostado, con 3 perímetros. En PETG aguanta más los golpes que en PLA." },
   {
     id: "cocina",
     nombre: "Cocina",
@@ -1082,22 +1097,29 @@ export const MODELOS: Modelo3D[] = [
   ...MODELOS_COCINA,
   ...MODELOS_MASCOTAS,
   ...MODELOS_PREMIOS,
+  ...MODELOS_ESCRITORIO,
+  ...MODELOS_REGALOS,
   ...MODELOS_NAVIDAD,
 ]
 
 export const modeloPorId = (id: string) => MODELOS.find((m) => m.id === id)
 export const valoresIniciales = (m: Modelo3D): Record<string, number> => Object.fromEntries(m.params.map((p) => [p.k, p.def]))
 
+/** Letras que caben en el nombre, si el modelo no dice otra cosa. */
+export const LARGO_NOMBRE = 14
+/** El valor como se le dice a la gente: «45 mm», «68°» o el nombre de la opción. */
+export const valorDicho = (p: ParamModelo, v: number) => p.opciones?.[v] ?? `${Math.round(v * 10) / 10}${p.unidad ?? " mm"}`
+
 /** Ajusta cada valor a su rango (lo que escriba el cliente puede venir fuera). */
 export function limpiarValores(m: Modelo3D, v: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(m.params.map((p) => [p.k, lim(Number.isFinite(v[p.k]) ? v[p.k] : p.def, p.min, p.max)]))
+  return Object.fromEntries(m.params.map((p) => { const x = lim(Number.isFinite(v[p.k]) ? v[p.k] : p.def, p.min, p.max); return [p.k, p.opciones ? Math.round(x) : x] }))
 }
 
 /** Lo que se sabe del nombre ya puesto: sus sólidos y qué tan alto quedó (mm). */
 type NombrePuesto = { ids: Set<number>; alto: number }
 
 /** El kit de piezas sobre manifold-3d; guarda todo lo que crea para liberarlo después. */
-function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: NombrePuesto): Kit {
+function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: NombrePuesto, dibujos?: (id: string) => P[][]): Kit {
   const M = w.Manifold
   const v = (s: S) => (vivos.push(s), s)
   const cil = (d: number, h: number, x = 0, y = 0, z0 = 0, lados = 0) => v(v(M.cylinder(h, d / 2, d / 2, lados >= 3 ? lados : SEG, false)).translate([x, y, z0]))
@@ -1152,7 +1174,35 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: Nombre
     puesto.ids.add(marcado.originalID())
     return unir(pieza, marcado)
   }
-  return { bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
+  const plano = (partes: P[][], h: number, z0 = 0) => v(v(v(new w.CrossSection(partes, "NonZero")).extrude(h)).translate([0, 0, z0]))
+  /** El dibujo centrado y a la medida. */
+  const ajustar = (cs: S, ancho: number, alto: number) => {
+    const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
+    return v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k))
+  }
+  // crece el contorno y lo regresa: así se cierran los espacios entre partes hasta quedar en una sola pieza
+  const respaldo = (cs: S, borde: number) => {
+    const sinHuecos = (c: S) => v(new w.CrossSection((c.toPolygons() as P[][]).filter((q) => q.reduce((a, [x, y], i) => { const [z, t] = q[(i + 1) % q.length]; return a + x * t - y * z }, 0) > 0), "NonZero"))
+    const lleno = sinHuecos(cs)
+    let r = borde, fin = lleno
+    for (let i = 0; i < 14; i++, r *= 1.3) {
+      fin = sinHuecos(v(v(lleno.offset(r, "Round", 2, 48)).offset(borde - r, "Round", 2, 48)))
+      const firmes: S[] = v(fin.offset(-Math.min(borde * 0.8, 1.6), "Round", 2, 24)).decompose()
+      firmes.forEach(v)
+      if (firmes.length === 1) break
+    }
+    return fin
+  }
+  const figura = (id: string, ancho: number, alto: number, h: number, borde = 0) => {
+    const cs = ajustar(v(new w.CrossSection(dibujos!(id), "EvenOdd")), ancho, alto)
+    return v((borde ? respaldo(cs, borde) : cs).extrude(h))
+  }
+  const letrasConBorde = (ancho: number, alto: number, borde: number, h: number) => {
+    if (!nombre?.length) return null
+    const cs = v(new w.CrossSection(nombre, "EvenOdd"))
+    return cs.isEmpty() ? null : v(respaldo(ajustar(cs, ancho, alto), borde).extrude(h))
+  }
+  return { plano, figura, letrasConBorde, bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
 }
 
 export type MallaModelo = { /** Los triángulos del nombre (`deNombre`) van al final */ tris: number[]; deNombre: number; /** Alto del nombre en mm (0 = sin nombre) */ altoNombre: number; medidas: [number, number, number]; cerrado: boolean }
@@ -1163,7 +1213,8 @@ export async function construirMalla(m: Modelo3D, valores: Record<string, number
   const w = await cargarManifold(wasm)
   const vivos: S[] = [], puesto: NombrePuesto = { ids: new Set(), alto: 0 }
   try {
-    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos, nombre, puesto))
+    const dibujos = m.conFiguras ? (await import("./figuras3d")).figura3D : undefined
+    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos, nombre, puesto, dibujos))
     const caja = s.boundingBox()
     const mesh = s.getMesh()
     const np = mesh.numProp

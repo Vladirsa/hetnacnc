@@ -74,6 +74,25 @@ const GeneradorTrofeos3D = dynamic(() =>
     return Trofeos3D
   }),
 )
+// Escritorio, religiosos y llaveros (27 dic 2026)
+const GeneradorEscritorio3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control y ordenador de cables. Ponles tu nombre o tu logo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Escritorio3D
+  }),
+)
+const GeneradorReligiosos3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Religiosos3D = () => <m.GeneradorModelos3D inicial="cruz-rosario" titulo="Cruces y recuerdos religiosos para imprimir en 3D" descripcion="Cruces para rosario, denario, cruz de mesa, caja para rosario y medallas con figura. Escribe el nombre, elige el estilo y descarga el STL, o pide que un taller te lo imprima." />
+    return Religiosos3D
+  }),
+)
+const GeneradorLlaveros3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Llaveros3D = () => <m.GeneradorModelos3D inicial="llavero-nombre" titulo="Llaveros y recuerdos para imprimir en 3D" descripcion="Llavero con tu nombre, con figura, de pareja y con moneda para el carrito, e imán de recuerdo de tu ciudad. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Llaveros3D
+  }),
+)
 const GeneradorFundas = dynamic(() => import("@/components/hetna/generador/GeneradorFundas").then((m) => m.GeneradorFundas))
 // rompecabezas y engranes: Juegos y mecanismos
 const GeneradorJuegos = dynamic(() => import("@/components/hetna/generador/GeneradorJuegos").then((m) => m.GeneradorJuegos))
@@ -117,6 +136,9 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "utensilios-cocina": GeneradorCocina3D,
   "mascotas-3d": GeneradorMascotas3D,
   "trofeos-3d": GeneradorTrofeos3D,
+  "escritorio-3d": GeneradorEscritorio3D,
+  "religiosos-3d": GeneradorReligiosos3D,
+  "llaveros-3d": GeneradorLlaveros3D,
 }
 
 export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_MESA), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])
