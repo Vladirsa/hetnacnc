@@ -1284,12 +1284,16 @@ test("4.º eje por anillos: vueltas completas a X fija, en una sola pasada y sig
   const enAnillo = pts.filter(p => anillos.includes(Math.round(p.p[0] * 100) / 100)).length;
   const fondo = pts.filter(p => Math.abs(p.p[0]) < 1).map(rad), lomo = pts.filter(p => Math.abs(p.p[0] + 12) < 1).map(rad);
   let saltoMax = 0; for (let i = 1; i < pts.length; i++) saltoMax = Math.max(saltoMax, Math.abs(pts[i].p[0] - pts[i - 1].p[0]));
-  return JSON.stringify({ pasadas: g.passes.length, anillos: anillos.length, primero: anillos[0], ultimo: anillos[anillos.length - 1],
+  const fijos = anillos.filter(x => Math.abs(x - Math.round(x)) < 0.001), cierre = anillos.filter(x => !fijos.includes(x));
+  return JSON.stringify({ pasadas: g.passes.length, anillos: fijos.length, cierre, cierres: g.cierres, primero: anillos[0], ultimo: anillos[anillos.length - 1],
     paso: +(anillos[1] - anillos[0]).toFixed(2), fraccionEnAnillo: enAnillo / pts.length,
     fondo: [Math.min(...fondo), Math.max(...fondo)], lomo: [Math.min(...lomo), Math.max(...lomo)], saltoMax });
-  })()`, ctx)) as { pasadas: number; anillos: number; primero: number; ultimo: number; paso: number; fraccionEnAnillo: number; fondo: number[]; lomo: number[]; saltoMax: number }
+  })()`, ctx)) as { pasadas: number; anillos: number; cierre: number[]; cierres: number; primero: number; ultimo: number; paso: number; fraccionEnAnillo: number; fondo: number[]; lomo: number[]; saltoMax: number }
   assert.equal(r.pasadas, 1, "sale en una sola pasada, sin levantar la fresa entre anillos")
   assert.equal(r.anillos, 41, "un anillo por milímetro de -20 a 20")
+  // y uno más al pie de cada pared: la garganta va de -4 a 4 y la bola es de radio 2, así que ahí el centro queda en ±2
+  assert.equal(r.cierres, 2)
+  assert.ok(r.cierre.length === 2 && Math.abs(r.cierre[0] + 2) < 0.05 && Math.abs(r.cierre[1] - 2) < 0.05, `anillos de cierre al pie de las paredes (${r.cierre})`)
   assert.deepEqual([r.primero, r.ultimo, r.paso], [-20, 20, 1])
   assert.ok(r.fraccionEnAnillo > 0.75, `casi todo el corte va a X fija (${r.fraccionEnAnillo.toFixed(2)})`)
   assert.ok(Math.abs(r.fondo[0] - 7) < 0.15 && Math.abs(r.fondo[1] - 7) < 0.15, `en la garganta la punta va a radio 7 (${r.fondo})`)
