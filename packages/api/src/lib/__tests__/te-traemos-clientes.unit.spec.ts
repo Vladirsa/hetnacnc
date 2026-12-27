@@ -44,7 +44,11 @@ describe("dónde está el cliente", () => {
     expect(lugarDelCliente({ ciudad: "Apizaco" })).toEqual({ estado: null, fuera: false })
     expect(lugarDelCliente({})).toEqual({ estado: null, fuera: false })
   })
-  it("un estado que no es de México es fuera (no se avisa)", () => {
+  it("Estados Unidos no es fuera, y su código postal no se confunde con uno de México", () => {
+    expect(lugarDelCliente({ estado_mx: "Texas, EE. UU.", ciudad: "Laredo", cp: "78040" })).toEqual({ estado: "Texas, EE. UU.", fuera: false })
+  })
+  it("un estado que no es de México ni de Estados Unidos es fuera (no se avisa)", () => {
+    expect(lugarDelCliente({ estado_mx: "Ontario, Canada" }).fuera).toBe(true)
     expect(lugarDelCliente({ estado_mx: "Texas", ciudad: "Laredo" }).fuera).toBe(true)
     expect(lugarDelCliente({ estado_mx: "Fuera de México" }).fuera).toBe(true)
   })

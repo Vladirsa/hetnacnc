@@ -8,6 +8,7 @@ import { notFound } from "next/navigation"
 import { retrieveCustomer } from "@/lib/data/customer"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { cobraSiempreHetna, textosCobro } from "@/lib/hetna/cobro-fabricacion"
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
 import { FICHA_RESERVADA, conDatosParaCotizar, ideaPublica, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
 
@@ -72,7 +73,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
   const t = await trabajoPorFolio(folio)
   if (!t) notFound()
 
-  const { cliente, taller } = await sesion()
+  const [{ cliente, taller }, cobraHetna] = await Promise.all([sesion(), cobraSiempreHetna()])
   const conSesion = cliente || taller
   const dias = diasRestantes(t)
   const lugar = lugarTrabajo(t)
@@ -310,7 +311,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
             <div className="p-6">
               <ul className="grid gap-2 text-sm text-[#2B2A26]">
                 <li><TS>✓ Pones tu precio y tu tiempo de entrega</TS></li>
-                <li><TS>✓ Si te elige, te paga directo a tu Mercado Pago (o por HETNA si no lo conectas)</TS></li>
+                <li><TS>{textosCobro(cobraHetna).tallerSiTeElige}</TS></li>
                 <li><TS>✓ Registro gratis; tu primera propuesta no pide tarjeta</TS></li>
               </ul>
               {taller ? (

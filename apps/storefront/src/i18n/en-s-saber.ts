@@ -16,6 +16,7 @@ export const EN_S_SABER: Record<string, string> = {
   "Ver todo lo que incluye cada plan →": "See everything each plan includes →",
   "Cuándo te pagan": "When you get paid",
   "Solicitudes de fabricación con tu Mercado Pago conectado: el cliente te paga directo, al momento de pagar.": "Manufacturing requests with your Mercado Pago connected: the customer pays you directly, the moment they pay.",
+  "Solicitudes de fabricación: el cliente paga el 100 % a HETNA al elegirte y te lo transferimos cuando confirma que recibió.": "Manufacturing requests: the customer pays 100% to HETNA when choosing you and we transfer it to you when they confirm they received it.",
   "En las solicitudes de fabricación, a partir del 13 de diciembre de 2026, HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago o Stripe, que siempre paga el taller.": "On manufacturing requests starting December 13, 2026, HETNA charges for using the platform 1% for your first 3 months (6 if you are a founding shop) and 5% after that, plus the Mercado Pago or Stripe processing fee, which the shop always pays.",
   "Ver la lista de precios completa →": "See the full price list →",
   "Si hay un problema con un pedido": "If there's a problem with an order",

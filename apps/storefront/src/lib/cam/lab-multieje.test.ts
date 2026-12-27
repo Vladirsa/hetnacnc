@@ -1040,7 +1040,7 @@ test("repaso de restos: la fresa chica entra sólo a la ranura donde la grande n
   const dso = 0.25;
   const rd = await genTop3(dt, { ...st, stepover: dso, step: 0.25 }, { rest: { left: rf.left, thr: 0.1, dd: 1 } });
   rd.passes.forEach(p => { p.tid = dt.id; p.lk = rd.linkOK; });
-  let xmin=1e9,xmax=-1e9,zmin=1e9,n=0; for (const p of rd.passes) for (const q of p.pts) { xmin=Math.min(xmin,q.p[0]); xmax=Math.max(xmax,q.p[0]); zmin=Math.min(zmin,q.p[2]); n++; }
+  let xmin=1e9,xmax=-1e9,zmin=1e9,n=0; for (const p of rd.passes) for (const q of p.pts) { xmin=Math.min(xmin,q.p[0]); xmax=Math.max(xmax,q.p[0]); if (Math.abs(q.p[1]) < 10.99) zmin=Math.min(zmin,q.p[2]); n++; } // el fondo se mide dentro de la pieza: por fuera, rozando la orilla, sí puede bajar más
   const m1 = buildMoves({ ...rf }, st), m2 = buildMoves({ ...rf, passes: rf.passes.concat(rd.passes) }, st);
   const c1 = cutCompare(m1), c2 = cutCompare(m2);
   return JSON.stringify({ fin: rf.passes.length, det: rd.passes.length, rest: { cells: rd.rest.cells, pct: rd.rest.pct, maxLeft: rd.rest.maxLeft, levels: rd.rest.levels }, xmin, xmax, zmin, n,

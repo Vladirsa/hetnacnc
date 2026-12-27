@@ -141,6 +141,19 @@ export function estadoDeTaller(d: DatosUbicacion): { estado: string; fuente: "cp
   return null
 }
 
+/** Así guarda la tienda a un cliente de Estados Unidos: «Texas, EE. UU.»
+ *  (apps/storefront/src/lib/cotizador/estado-cliente.ts). */
+export const SUFIJO_EUA = ", EE. UU."
+export const esDeEua = (v: unknown) => String(v || "").trim().endsWith(SUFIJO_EUA)
+
+/** Estados de México pegados a la frontera de cada estado de Estados Unidos. */
+export const FRONTERA_EUA: Record<string, string[]> = {
+  "Texas, EE. UU.": ["Tamaulipas", "Nuevo León", "Coahuila", "Chihuahua"],
+  "New Mexico, EE. UU.": ["Chihuahua", "Sonora"],
+  "Arizona, EE. UU.": ["Sonora", "Baja California"],
+  "California, EE. UU.": ["Baja California"],
+}
+
 /** Estados con frontera (para buscar taller cerca cuando en el del cliente nadie cotiza). */
 export const VECINOS_MX: Record<string, string[]> = {
   "Aguascalientes": ["Jalisco", "Zacatecas"],
