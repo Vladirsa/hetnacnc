@@ -20,7 +20,8 @@ import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
 import { sdk } from "@/lib/client"
 import { categoriasConProductos, tieneContenido } from "@/lib/hetna/catalogo"
 import { secciones, temasParaMapa } from "@/lib/foro/consultas"
-import { directorioMexico, nombreVisible, sinAcentos } from "@/lib/hetna/directorio"
+import { directorioMexico, exigirDirectorio, nombreVisible } from "@/lib/hetna/directorio"
+import { sinAcentos } from "@/lib/hetna/estados-mx"
 import { esSlugDirectorio } from "@/lib/hetna/slug-directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { estadosIndexables, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
@@ -240,6 +241,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
     case "productos":
       return (await productos()).map((p) => pagina(`/products/${p.handle}`, "weekly", 0.7, p.fecha))
     case "talleres":
+      // Sin la lista el mapa perdería cientos de perfiles: se sigue sirviendo el anterior
+      await exigirDirectorio()
       return [
         ...(await listarTalleres().catch(() => [])).map((t) => pagina(`/talleres/${encodeURIComponent(t.handle)}`, "weekly", 0.6)),
         // Cada taller con cotizador en línea tiene su página /t/<slug> (sube tu archivo y pide cotización): faltaban en el mapa

@@ -15,7 +15,7 @@
 //
 // Los estados vecinos salen de @webrek/mx-geo 0.9.1 (vecinos.json, MIT,
 // geometrías de INEGI), copiados aquí por clave INEGI para no cargar el paquete.
-import { ESTADOS_MX, estadoMx, sinAcentos } from "@/lib/hetna/directorio"
+import { ESTADOS_MX, estadoMx, sinAcentos } from "@/lib/hetna/estados-mx"
 
 export type UbicacionCliente = { cp?: string; municipio?: string; estado?: string }
 export type UbicacionTaller = { ciudad?: string; estado?: string }

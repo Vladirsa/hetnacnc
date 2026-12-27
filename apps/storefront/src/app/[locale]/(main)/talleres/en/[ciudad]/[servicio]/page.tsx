@@ -15,6 +15,7 @@ import { notFound, redirect } from "next/navigation"
 import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { exigirDirectorio } from "@/lib/hetna/directorio"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
 import {
@@ -70,6 +71,7 @@ export default async function ServicioEnEstado({ params }: Props) {
   const p = await params
   const x = await cargar(p)
   if (!x) notFound()
+  await exigirDirectorio()
   const { c, s, pag, d, f } = x
   // Sin talleres de ese servicio no hay página: a la del estado
   if (!f.total) redirect(`/${p.locale}${rutaEstado(c)}`)
