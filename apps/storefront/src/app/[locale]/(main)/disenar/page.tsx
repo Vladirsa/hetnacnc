@@ -1,4 +1,6 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { metaEnIdioma, traductor } from "@/i18n/servidor"
+import { sinTraducir } from "@/i18n/traducir"
+import { SECCIONES } from "@/lib/hetna/disenar-catalogo"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
@@ -9,6 +11,7 @@ import { CatalogoDisenar } from "@/components/hetna/disenar/CatalogoDisenar"
 import { ServicioIcono } from "@/components/hetna/ServicioIcono"
 import { ESCANEAR, ESTUDIOS, HERRAMIENTAS_DISENO, buscarHerramientaDiseno, type Estudio } from "@/lib/hetna/disenar"
 import { DISENO_A_LA_MEDIDA } from "@/lib/hetna/herramientas"
+import { META_DISENAR, alternativas, datosEnIdioma, disenarEnIngles } from "@/lib/seo/paginas-en-ingles"
 
 // Portada de "Diseñar": vende los dos estudios (3D y 2D) con un carrusel cada
 // uno, cuenta lo demás que hace HETNA y trae el texto y las preguntas para
@@ -17,10 +20,7 @@ import { DISENO_A_LA_MEDIDA } from "@/lib/hetna/herramientas"
 const SITIO = "https://hetnacnc.com"
 
 const metadataEs: Metadata = {
-  // Título ≤ 60 y descripción ≤ 155 caracteres: lo que Google muestra sin cortar
-  title: "Diseño 2D y 3D gratis para CNC y láser",
-  description:
-    "Foto a modelo 3D con IA, letras 3D, litofanías, cajas para láser, letreros y vectores DXF. Gratis, en el navegador y listo para fabricar.",
+  ...META_DISENAR,
   alternates: {
     canonical: `${SITIO}/mx/disenar`,
     languages: { "es-MX": `${SITIO}/mx/disenar` },
@@ -33,14 +33,16 @@ const metadataEs: Metadata = {
   },
 }
 
-const tarjetas = (e: Estudio): TarjetaEstudio[] =>
+// `t`: el traductor de la página. Las tarjetas van a componentes de cliente, que no
+// tienen las traducciones que sólo están en el diccionario del servidor.
+const tarjetas = (e: Estudio, t: (x: string) => string): TarjetaEstudio[] =>
   ESTUDIOS[e].herramientas.map((x) => {
     const h = buscarHerramientaDiseno(x.slug)!
     const ia = x.slug === ESCANEAR
     return {
       slug: x.slug,
-      nombre: ia ? "Imagen a 3D con IA" : h.nombre,
-      texto: ia ? "Sube una foto y la IA crea el modelo 3D con textura. Descarga GLB o STL." : h.texto,
+      nombre: t(ia ? "Imagen a 3D con IA" : h.nombre),
+      texto: t(ia ? "Sube una foto y la IA crea el modelo 3D con textura. Descarga GLB o STL." : h.texto),
       icono: ia ? "ia" : h.icono,
       gratis: h.acceso === "gratis",
     }
@@ -136,8 +138,23 @@ const TarjetaEstudioGrande = ({
 
 const INDICE = [...HERRAMIENTAS_DISENO].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
 
-export default function DisenarInicio() {
-  const jsonLd = [
+type Props = { params: Promise<{ locale: string }> }
+
+export default async function DisenarInicio({ params }: Props) {
+  const { locale } = await params
+  const t = await traductor()
+  // El catálogo buscable (cliente) recibe sus textos ya en inglés; en español usa los suyos
+  const secciones =
+    t === sinTraducir
+      ? undefined
+      : SECCIONES.map((s) => ({
+          ...s,
+          titulo: t(s.titulo),
+          subtitulo: t(s.subtitulo),
+          ...(s.ver ? { ver: { ...s.ver, texto: t(s.ver.texto) } } : {}),
+          tarjetas: s.tarjetas.map((c) => ({ ...c, nombre: t(c.nombre), texto: t(c.texto) })),
+        }))
+  const jsonLd = datosEnIdioma([
     {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
@@ -161,7 +178,7 @@ export default function DisenarInicio() {
       "@type": "FAQPage",
       mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.p, acceptedAnswer: { "@type": "Answer", text: f.r } })),
     },
-  ]
+  ], locale, BILINGUE)
 
   return (
     <div className="bg-[#0D1015]">
@@ -260,7 +277,7 @@ export default function DisenarInicio() {
           titulo="Crea en 3D: de una foto, un texto o un logotipo"
           texto="Modelos para impresión 3D, router 3D y para mostrar tus productos en línea."
           abrir={ESCANEAR}
-          herramientas={tarjetas("3d")}
+          herramientas={tarjetas("3d", t)}
           acento="#F07A1A"
         />
         <CarruselEstudio
@@ -269,7 +286,7 @@ export default function DisenarInicio() {
           titulo="Corta en 2D: cajas, letreros, vectores y muebles"
           texto="Archivos DXF, SVG y PDF para corte láser, router CNC y plasma, con medidas exactas."
           abrir="caja-con-juntas"
-          herramientas={tarjetas("2d")}
+          herramientas={tarjetas("2d", t)}
           acento="#0EA5E9"
         />
       </div>
@@ -284,7 +301,7 @@ export default function DisenarInicio() {
             <TS>¿Qué quieres diseñar hoy?</TS>
           </h2>
           <div className="mt-6">
-            <CatalogoDisenar franja={null} />
+            <CatalogoDisenar franja={null} secciones={secciones} />
           </div>
           {/* Índice completo: 14 herramientas que comparten tarjeta con otra (engranes,
               papel picado, lámpara LED…) no tenían ningún enlace en el sitio (27 dic 2026) */}
@@ -414,6 +431,10 @@ export default function DisenarInicio() {
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
-export async function generateMetadata() {
-  return metaEnIdioma(metadataEs)
+// /mx y /us son cada una su página principal: el índice está en inglés (lib/seo/paginas-en-ingles.ts)
+const BILINGUE = disenarEnIngles()
+
+export async function generateMetadata({ params }: Props) {
+  const alternates = alternativas("/disenar", (await params).locale, BILINGUE)
+  return metaEnIdioma({ ...metadataEs, alternates, openGraph: { ...metadataEs.openGraph, url: alternates.canonical } })
 }

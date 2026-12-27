@@ -16,6 +16,7 @@ import { SERVICIOS } from "@/components/hetna/servicios-datos"
 import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
 import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { MODELOS } from "@/lib/generador/modelos3d"
+import { disenarEnIngles, disenoEnIngles, entradasConIngles, herramientaEnIngles, modeloEnIngles } from "@/lib/seo/paginas-en-ingles"
 import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
 import { sdk } from "@/lib/client"
 import { categoriasConProductos, tieneContenido } from "@/lib/hetna/catalogo"
@@ -58,6 +59,11 @@ const pagina = (ruta: string, changeFrequency: Frecuencia, priority: number, las
   changeFrequency,
   priority,
 })
+
+// Página que también se indexa en inglés (lib/seo/paginas-en-ingles.ts): la de /mx
+// y la de /us, cada una con sus pares (hreflang). Si no está traducida, sólo la de /mx.
+const paginaConIngles = (ruta: string, bilingue: boolean, changeFrequency: Frecuencia, priority: number): Entrada[] =>
+  entradasConIngles(ruta, bilingue, priority).map((e) => ({ ...e, changeFrequency }))
 
 // Rutas fijas que existen y se pueden indexar (las de cuenta, carrito y
 // formularios de "gracias" quedan fuera a propósito)
@@ -211,14 +217,14 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
           const app = { "es-MX": `${MX}/servicios/cotizador-cnc`, "en-US": `${US}/cotizador`, "x-default": `${MX}/servicios/cotizador-cnc` }
           return [{ url: `${US}/cotizador`, changeFrequency: "weekly" as Frecuencia, priority: 0.7, alternates: app }]
         })(),
-        ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p)),
-        ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8)),
+        ...FIJAS.filter(([r]) => r !== "").flatMap(([r, f, p]) => (r === "/disenar" ? paginaConIngles(r, disenarEnIngles(), f, p) : [pagina(r, f, p)])),
+        ...HERRAMIENTAS_DISENO.flatMap((h) => paginaConIngles(`/disenar/${h.slug}`, herramientaEnIngles(h), "weekly", 0.8)),
         // Planos de muebles: los del código y los publicados desde el panel
         ...(await todosLosPlanos()).map((p) => pagina(`/planos/${p.slug}`, "monthly", 0.6)),
         // Una página por diseño 2D (DXF gratis a la medida)
-        ...DISENOS_2D.map((d) => pagina(`/disenar/disenos-2d/${d.id}`, "monthly", 0.7)),
+        ...DISENOS_2D.flatMap((d) => paginaConIngles(`/disenar/disenos-2d/${d.id}`, disenoEnIngles(d), "monthly", 0.7)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
-        ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7)),
+        ...MODELOS.flatMap((m) => paginaConIngles(`/disenar/modelos-3d/${m.id}`, modeloEnIngles(m), "monthly", 0.7)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
         // servicio en su estado (las demás llevan noindex: cnc/[guia]/[ciudad])
         pagina("/cnc", "weekly", 0.8),

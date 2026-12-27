@@ -6,7 +6,7 @@ import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { ServicioIcono } from "@/components/hetna/ServicioIcono"
-import { PROCESOS, type Proceso, SECCIONES, type TarjetaDiseno } from "@/lib/hetna/disenar-catalogo"
+import { PROCESOS, type Proceso, SECCIONES, type SeccionDiseno, type TarjetaDiseno } from "@/lib/hetna/disenar-catalogo"
 
 // Catálogo del inicio de Diseñar: buscador, filtros por máquina y secciones de
 // tarjetas de color. Entre la segunda y la tercera sección va la franja del
@@ -41,19 +41,22 @@ const Tarjeta = ({ t }: { t: TarjetaDiseno }) => (
   </LocalizedClientLink>
 )
 
-export const CatalogoDisenar = ({ franja }: { franja: React.ReactNode }) => {
+// `secciones`: el catálogo ya traducido por el servidor (la página en inglés). Varias
+// traducciones sólo existen en el diccionario del servidor y el nombre de la tarjeta
+// salía siempre en español (27 dic 2026). Sin él, el catálogo en español de siempre.
+export const CatalogoDisenar = ({ franja, secciones: todas = SECCIONES }: { franja: React.ReactNode; secciones?: SeccionDiseno[] }) => {
   const [q, setQ] = useState("")
   const [proceso, setProceso] = useState<Proceso | "">("")
 
   const secciones = useMemo(() => {
     const nq = norm(q.trim())
-    return SECCIONES.map((s) => ({
+    return todas.map((s) => ({
       ...s,
       tarjetas: s.tarjetas.filter(
         (t) => (!proceso || t.para.includes(proceso)) && (!nq || norm(`${t.nombre} ${t.texto} ${t.claves || ""} ${s.titulo}`).includes(nq))
       ),
     })).filter((s) => s.tarjetas.length)
-  }, [q, proceso])
+  }, [q, proceso, todas])
 
   return (
     <div className="flex flex-col gap-8">
@@ -79,7 +82,7 @@ export const CatalogoDisenar = ({ franja }: { franja: React.ReactNode }) => {
                 className="rounded-full border px-3.5 py-1.5 text-[13.5px] font-bold transition"
                 style={activo ? { background: p.color, borderColor: p.color, color: "#fff" } : { background: `${p.color}1A`, borderColor: `${p.color}66`, color: TEXTO[p.id] }}
               >
-                {p.nombre}
+                <T>{p.nombre}</T>
               </button>
             )
           })}
