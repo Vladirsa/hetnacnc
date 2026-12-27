@@ -1,5 +1,5 @@
 // Nodo Code "Resolver" (Run Once for All Items). Siempre sale 1 item:
-//   { status, tipo, cuerpo, anotar, id, notas, estatus }
+//   { status, tipo, cuerpo, anotar, id, notas, estatus, proximo }
 // GET  /webhook/hetna-contacto?id=&t=        -> la ficha (página)
 // GET  /webhook/hetna-contacto?id=&t=&r=wa   -> anota "WhatsApp enviado" (liga ✅ del Telegram)
 // POST /webhook/hetna-contacto {id,t,r,nota} -> anota el resultado (botones de la ficha)
@@ -18,7 +18,7 @@ const pagina = (titulo, texto, extra) =>
   '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">' +
   '<title>' + esc(titulo) + ' · HETNA</title><body style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:48px auto;padding:0 20px;color:#142033">' +
   '<h1 style="font-size:22px">' + esc(titulo) + '</h1><p style="font-size:16px;line-height:1.5">' + esc(texto) + '</p>' + (extra || '') + '</body></html>';
-const sale = (o) => [{ json: Object.assign({ status: 200, tipo: HTML, cuerpo: '', anotar: false, id: '', notas: '', estatus: '' }, o) }];
+const sale = (o) => [{ json: Object.assign({ status: 200, tipo: HTML, cuerpo: '', anotar: false, id: '', notas: '', estatus: '', proximo: '' }, o) }];
 const error = (status, mensaje) =>
   sale({ status, tipo: esGet ? HTML : JSON_T, cuerpo: esGet ? pagina('Liga no válida', mensaje) : JSON.stringify({ ok: false, error: mensaje }) });
 
@@ -38,10 +38,20 @@ function anotacion(resultado) {
   // La misma marca del mismo día no se repite (dos toques al botón)
   const yaEsta = actuales.some((n) => n.indexOf(texto) === 0);
   const nuevas = yaEsta ? actuales : actuales.concat(texto + (nota ? ': ' + nota : ''));
+  let proximo = String(r.proximo_contacto || '').slice(0, 10);
   let estatus = String(r.estatus || '').trim() || 'NUEVO';
   // Sólo "no contactar" corta también los correos (BAJA); lo demás no toca el estatus
   if (resultado === 'no_contactar' && estatus.toUpperCase() !== 'REGISTRADO') estatus = 'BAJA';
-  return { texto, notas: nuevas, estatus };
+  // Primer «no»: descansa 45 días (tampoco le llegan correos). Segundo «no»: baja.
+  if (resultado === 'no_interesa' && !yaEsta && ['REGISTRADO', 'BAJA'].indexOf(estatus.toUpperCase()) < 0) {
+    if (tiene(r.notas, MARCA_OTRA)) estatus = 'BAJA';
+    else {
+      proximo = masDias(DESCANSO);
+      nuevas.push(MARCA_OTRA + ' ' + proximo);
+      if (['NUEVO', 'RESPONDIO'].indexOf(estatus.toUpperCase()) >= 0) estatus = 'PAUSA';
+    }
+  }
+  return { texto, notas: nuevas, estatus, proximo };
 }
 
 if (!esGet || res) {
@@ -52,7 +62,7 @@ if (!esGet || res) {
   const cuerpo = esGet
     ? pagina('✓ Anotado', a.texto + ' · ' + String(r.empresa || ''), '<p><a href="' + esc(ligaFicha(id)) + '" style="color:#A84303;font-weight:600">Abrir la ficha completa</a></p><p style="color:#6B675C;font-size:14px">Ya puedes cerrar esta pestaña.</p>')
     : JSON.stringify({ ok: true, marca: a.texto, notas: a.notas });
-  return sale({ tipo: esGet ? HTML : JSON_T, cuerpo, anotar: true, id, notas: a.notas.join(' | '), estatus: a.estatus });
+  return sale({ tipo: esGet ? HTML : JSON_T, cuerpo, anotar: true, id, notas: a.notas.join(' | '), estatus: a.estatus, proximo: a.proximo });
 }
 
 // ── La ficha ──

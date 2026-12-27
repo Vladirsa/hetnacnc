@@ -10,6 +10,7 @@ echo "===== $(date '+%F %T') ====="
 [ -f "$AQUI/.env" ] || { echo "Falta $AQUI/.env: corre instalar_servidor.sh"; exit 1; }
 [ -x "$AQUI/.venv/bin/python" ] || { echo "Falta el entorno .venv: corre instalar_servidor.sh"; exit 1; }
 set -a; source "$AQUI/.env"; set +a          # LLM_MODEL, LLM_API_KEY, TANDA, N8N_IMPORTAR_URL
+source "$AQUI/token_n8n.sh"
 case "${LLM_API_KEY:-}" in ""|PEGA_AQUI*) echo "Pega tu llave de Groq en $AQUI/.env (LLM_API_KEY)"; exit 1;; esac
 # n8n corre en este mismo servidor: se le manda directo (127.0.0.1:5678) para no
 # pasar por Cloudflare, que bloqueaba el envío con 403. La dirección pública del

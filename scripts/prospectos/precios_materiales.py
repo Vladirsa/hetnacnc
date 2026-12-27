@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import html as html_mod
 import json
+import os
 import re
 import statistics
 import sys
@@ -243,7 +244,8 @@ def main() -> None:
     with (DATOS / "precios_materiales.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(datos, ensure_ascii=False) + "\n")
     if a.enviar and not a.probar:
-        req = urllib.request.Request(a.enviar, data=json.dumps(datos).encode(), headers={"Content-Type": "application/json", "User-Agent": "precios-hetna"})
+        req = urllib.request.Request(a.enviar, data=json.dumps(datos).encode(), headers={"Content-Type": "application/json", "User-Agent": "precios-hetna",
+                                          **({"x-hetna-token": os.environ["N8N_REDES_TOKEN"]} if os.environ.get("N8N_REDES_TOKEN") else {})})
         with urllib.request.urlopen(req, timeout=60) as r:
             print(f"n8n respondió {r.status}")
 

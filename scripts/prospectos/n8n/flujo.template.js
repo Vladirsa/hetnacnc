@@ -109,7 +109,7 @@ const registro = trigger({
   version: 2.1,
   config: {
     name: 'Registro en HETNA',
-    parameters: { httpMethod: 'POST', path: 'hetna-prospecto-registrado', responseMode: 'onReceived', options: {} },
+    parameters: { httpMethod: 'POST', path: 'hetna-prospecto-registrado', authentication: 'headerAuth', responseMode: 'onReceived', options: {} },
   },
 });
 
@@ -258,7 +258,7 @@ const importar = trigger({
   version: 2.1,
   config: {
     name: 'Importar prospectos',
-    parameters: { httpMethod: 'POST', path: 'hetna-prospectos-importar', responseMode: 'onReceived', options: {} },
+    parameters: { httpMethod: 'POST', path: 'hetna-prospectos-importar', authentication: 'headerAuth', responseMode: 'onReceived', options: {} },
   },
 });
 

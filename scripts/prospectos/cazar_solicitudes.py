@@ -305,7 +305,8 @@ def cazar(n: int, probar: bool) -> list[dict]:
 
 def enviar(url: str, lista: list[dict]) -> None:
     req = urllib.request.Request(url, data=json.dumps({"solicitudes": lista, "avisos": AVISOS}).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": "cazador-hetna"})
+                                 headers={"Content-Type": "application/json", "User-Agent": "cazador-hetna",
+                                          **({"x-hetna-token": os.environ["N8N_REDES_TOKEN"]} if os.environ.get("N8N_REDES_TOKEN") else {})})
     with urllib.request.urlopen(req, timeout=60) as r:
         print(f"n8n respondió {r.status}")
 
