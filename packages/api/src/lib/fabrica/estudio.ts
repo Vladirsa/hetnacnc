@@ -568,6 +568,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
     facebook: `${abre("facebook")}${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
     instagram: `${abre("instagram")}${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
+    ...A.textosExtra(g, etiqueta),
     tiktok: `${abre("tiktok").trim() ? `${abre("tiktok").trim()} ` : ""}${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
   // El primer medio es el video principal; los demás llevan las redes donde salen (social-hub.ts → publicar)
@@ -577,7 +578,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
     // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
-    textos, url: A.ligaVideo(f.id), redes: [...A.REDES_VIDEO], medios,
+    textos, url: A.ligaVideo(f.id), redes: A.redesVideo({ threads: require("../threads").threadsListo() }), medios,
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })

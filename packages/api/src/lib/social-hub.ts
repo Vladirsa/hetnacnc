@@ -670,6 +670,12 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       const yt = resultado.youtube?.ok && resultado.youtube.url
       if (yt) texto = `${texto}\n\n▶️ ${yt}`
     }
+    // LinkedIn no recibe videos por n8n: sale el texto con la liga del video en YouTube
+    if (red === "linkedin" && videoRed) {
+      videoN8n = ""
+      const yt = resultado.youtube?.ok && resultado.youtube.url
+      if (yt) texto = `${texto}\n\n▶️ ${yt}`
+    }
     let r: any =
       red === "threads"
         ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes, ...(largo ? { topeSeg: 600 } : {}) })
