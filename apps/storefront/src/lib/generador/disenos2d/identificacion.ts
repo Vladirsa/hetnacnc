@@ -3,10 +3,10 @@
 import type { P } from "../geo2d"
 import { caja, circulo, corazon, desplazarC, rect, restarC, unirFiguras } from "../poligonos"
 import { enPared, filete, pared } from "./comunes"
-import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, type Zona, lis, noSale, num, op, r1, redondear, sec, sw } from "./kit"
+import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, type Zona, conLetras, lis, noSale, num, op, r1, redondear, sec, sw } from "./kit"
 
-/** Un renglón que sólo trae diagonales no es un nombre. */
-const conLetras = (x: string) => !!x.replace(/[\s/]/g, "")
+/** Más piezas que esto en un solo dibujo traban el navegador. */
+const TOPE_LOTE = 2000
 const enUno = (x: string) => x.replace(/\s*\/\s*/g, " ")
 
 // ───────────────────────── Placas para mascota ─────────────────────────
@@ -38,11 +38,12 @@ const mascota: Diseno2D = {
   hacer: (c) => {
     const W = c.n("ancho"), forma = c.s("forma") as FormaPlaca, d = c.d(c.n("hoyo")), nombres = c.l("nombres", 100).filter(conLetras), n = Math.round(c.n("piezas"))
     if (!nombres.length) noSale("Escribe al menos un nombre.")
+    if (nombres.length * n > TOPE_LOTE) noSale("Son demasiadas piezas para un solo archivo: baja las copias o divide la lista.")
     const p = placaMascota(c, forma, W, d)
     if (p.zona.y1 - p.zona.y0 < 5 || p.zona.x1 - p.zona.x0 < 10) noSale("La placa queda muy chica para ese agujero: hazla más ancha.")
     const sil = restarC(p.sil, [circulo(p.hoyo[0], p.hoyo[1], d / 2, 32)]), tx = c.parejos(nombres, nombres.map(() => p.zona))
     return {
-      piezas: nombres.map((x, i): Pieza2D => ({ ...c.marca(`Placa: ${enUno(x)}`, sil, [tx[i]]), copias: n, en: enPared(i, nombres.length, W, p.H), tono: "metal" })),
+      piezas: nombres.map((x, i): Pieza2D => ({ ...c.marca(`Placa de mascota: ${enUno(x)}`, sil, [tx[i]]), copias: n, en: enPared(i, nombres.length, W, p.H), tono: "metal" })),
       avisos: ["Para que dure a la intemperie: acrílico de dos capas, aluminio anodizado o acero inoxidable. El MDF y el triplay se hinchan con el agua.", "Lija la orilla hasta que no raspe y usa un aro partido que cierre bien. La placa no sustituye al microchip.", "Si quieres el teléfono por atrás, voltea la pieza y graba otro archivo con sólo ese renglón."],
       datos: [["Cada placa", `${r1(W)} × ${r1(p.H)} mm`], ["Total", String(nombres.length * n)]],
     }
@@ -73,13 +74,14 @@ const maleta: Diseno2D = {
   hacer: (c) => {
     const W = c.n("ancho"), H = c.n("alto"), forma = c.s("forma") as FormaEtiqueta, nombres = c.l("nombres", 100).filter(conLetras), n = Math.round(c.n("piezas")), largo = c.n("ojal")
     if (!nombres.length) noSale("Escribe al menos un nombre.")
+    if (nombres.length * n > TOPE_LOTE) noSale("Son demasiadas piezas para un solo archivo: baja las copias o divide la lista.")
     if (forma !== "maleta" && largo > H - 2 * pared(c) - 6) noSale("El ojal no cabe en ese alto: hazla más alta o el ojal más corto.")
     const p = etiqueta(c, forma, W, H, largo)
     if (p.zona.x1 - p.zona.x0 < 24) noSale("Queda muy poco lugar para el nombre: hazla más ancha.")
     const sil = restarC(p.sil, p.ojal), raya = c.b("filete") ? filete(c, p.sil, 2.2, p.ojal, 0.6) : [], q = c.b("filete") ? 2.4 : 0, zona = { x0: p.zona.x0 + q, x1: p.zona.x1 - q, y0: p.zona.y0 + q, y1: p.zona.y1 - q }
     const tx = c.parejos(nombres, nombres.map(() => zona))
     return {
-      piezas: nombres.map((x, i): Pieza2D => ({ ...c.marca(`Etiqueta: ${enUno(x)}`, sil, [tx[i]], raya), copias: n, en: enPared(i, nombres.length, W, p.alto), tono: "frente" })),
+      piezas: nombres.map((x, i): Pieza2D => ({ ...c.marca(`Etiqueta de equipaje: ${enUno(x)}`, sil, [tx[i]], raya), copias: n, en: enPared(i, nombres.length, W, p.alto), tono: "frente" })),
       avisos: ["Córtalas en acrílico, triplay o piel para láser, y pásales una correa de silicón o un cincho. No cortes PVC ni vinil con láser: sueltan cloro.", "Por seguridad, hay quien pone sólo el nombre y el teléfono, sin la dirección de su casa."],
       datos: [["Cada etiqueta", `${r1(W)} × ${r1(p.alto)} mm`], ["Total", String(nombres.length * n)]],
     }

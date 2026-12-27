@@ -2,7 +2,7 @@
 // correderas y cuadro de jugador con su número. Puros (sin DOM), en mm; el frente mira hacia -y.
 import type { P } from "../geo2d"
 import { circulo, estrella, rect, restarC } from "../poligonos"
-import { figuraFirme, filete, fotoEn, montada, opMontaje, pared } from "./comunes"
+import { figuraFirme, filete, fotoEn, hoyosColgar, margenColgar, montada, opMontaje, pared, placa } from "./comunes"
 import { A_PRESION } from "./escritorio"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
@@ -28,12 +28,13 @@ const graduacion: Diseno2D = {
       carrera ? c.opcional("La carrera", c.t(carrera, { x0: -L * 0.38, x1: L * 0.38, y0: L * 0.3, y1: Math.min(L * 0.44, L / 2 - libre) }, 2)) : [],
       gen ? c.opcional("La generación", c.t(gen, { x0: -L * 0.36, x1: L * 0.36, y0: L * 0.13, y1: L * 0.25 }, 2)) : [],
     ]
-    const sil = [rect(-L / 2, 0, L / 2, L)], raya = q ? filete(c, redondear(sil, L * 0.03), q, [], Math.max(0.7, L * 0.004)) : []
-    const m = montada(c, "Placa", L, L, textos, [...(f ? figuraFirme(c, f.sil) : []), ...raya], { montaje: enBirrete ? "lisa" : uso, huecos: boton, forma: enBirrete ? "recta" : "redondeada" })
+    // el filete sigue la misma orilla que la placa: recta en el birrete, redondeada en el cuadro
+    const forma = enBirrete ? "recta" : "redondeada", raya = q ? filete(c, enBirrete ? redondear(placa(forma, L, L), L * 0.03) : placa(forma, L, L), q, [], Math.max(0.7, L * 0.004)) : []
+    const m = montada(c, "Placa", L, L, textos, [...(f ? figuraFirme(c, f.sil) : []), ...raya], { montaje: enBirrete ? "lisa" : uso, huecos: boton, forma })
     return {
       piezas: m.piezas,
       avisos: enBirrete
-        ? ["Pégalo al birrete con cinta de doble cara removible o velcro adhesivo, con el botón de la borla pasando por el agujero. Pregunta antes en tu escuela si dejan adornarlo.", "Que pese poco: cartulina gruesa, acrílico de 2 mm o MDF de 2.5 a 3 mm."]
+        ? ["Pégalo al birrete con cinta de doble cara removible o cinta de contacto adhesiva, con el botón de la borla pasando por el agujero. Pregunta antes en tu escuela si dejan adornarlo.", "Que pese poco: cartulina gruesa, acrílico de 2 mm o MDF de 2.5 a 3 mm."]
         : [...(uso === "pie" ? [A_PRESION] : []), "Queda bien en acrílico espejo o en MDF pintado, con la letra grabada."],
       datos: [["Placa", `${r1(L)} × ${r1(L)} mm`], ...(db ? [["Agujero del botón", `${r1(db)} mm`] as [string, string]] : [])],
     }
@@ -54,7 +55,7 @@ const tareas: Diseno2D = {
     const cabeza = Math.max(34, H * 0.16), pie = Math.max(10, H * 0.04), hr = (H - cabeza - pie) / n, hc = Math.min(26, hr * 0.62), labio = Math.max(4, 1.6 * c.m.minimo), hs = hc - 2 * labio
     if (hr < 22 || hs < Math.max(5, c.m.fresa * 1.1)) noSale("No caben tantas tareas: haz el tablero más alto o pon menos.")
     const mx = Math.max(12, W * 0.05), carril = Math.max(90, W * 0.32), x1 = W / 2 - mx, x0 = x1 - carril, lb = hc * 1.25, z = (i: number) => H - cabeza - (i + 0.5) * hr
-    const d = c.d(4), q = Math.max(9, d / 2 + pared(c) + 2), hoyos = [-1, 1].map((s) => circulo(s * (W / 2 - q), H - q, d / 2, 32)), sil = restarC(redondear([rect(-W / 2, 0, W / 2, H)], Math.min(14, W * 0.04)), hoyos)
+    const d = c.d(4), esquina = Math.min(14, W * 0.04), q = margenColgar(c, esquina), hoyos = hoyosColgar(c, W, H, esquina), sil = restarC(redondear([rect(-W / 2, 0, W / 2, H)], esquina), hoyos)
     const filas = lista.map((_, i) => i), canales = filas.map((i) => rect(x0, z(i) - hc / 2, x1, z(i) + hc / 2)), rendijas = filas.flatMap((i) => redondear([rect(x0 + labio, z(i) - hs / 2, x1 - labio, z(i) + hs / 2)], Math.min(2, hs * 0.3)))
     // la estrella va en el fondo, donde descansa la corredera: al recorrerla queda a la vista
     const re = Math.max(2.5, hs / 2 - 1), estrellas = filas.map((i) => estrella(x0 + lb / 2, z(i), re, re * 0.45, 5))

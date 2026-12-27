@@ -74,7 +74,7 @@ export function placa(forma: Forma, W: number, H: number): P[][] {
   if (forma === "redonda" || forma === "ovalada") { const b = forma === "redonda" ? Math.min(W, H) : H, a = forma === "redonda" ? b : W; return [circulo(0, 0, 1, 120).map(([x, y]) => [(x * a) / 2, H / 2 + (y * b) / 2] as P)] }
   if (forma === "hexagonal") { const q = Math.min(H / 2, W * 0.22); return [[[-W / 2 + q, 0], [W / 2 - q, 0], [W / 2, H / 2], [W / 2 - q, H], [-W / 2 + q, H], [-W / 2, H / 2]]] }
   if (forma === "arco" || forma === "clasica") return siluetaPlaca(forma, W, H)
-  return forma === "recta" ? [rect(-W / 2, 0, W / 2, H)] : redondear([rect(-W / 2, 0, W / 2, H)], Math.min(W, H) * 0.12)
+  return forma === "recta" ? [rect(-W / 2, 0, W / 2, H)] : redondear([rect(-W / 2, 0, W / 2, H)], radioPlaca(W, H))
 }
 /** Cuánto hay que meterse para que lo escrito no toque la orilla de esa forma: [a los lados, arriba y abajo]. */
 export const aire = (forma: Forma, W: number, H: number): [number, number] => {
@@ -141,13 +141,13 @@ export function entera(c: Ctx, sil: P[][]): P[][] {
 }
 
 // ───────────────────────── Caja con tapa ─────────────────────────
-/** Caja de medidas interiores X × Y × Z con tapa que se levanta: la tapa lleva pegada por abajo una guía. `abierta`: qué tan arriba se ve la tapa. */
-export function cajaTapa(c: Ctx, X: number, Y: number, Z: number, o: { tapa?: P[][][]; adorno?: P[][]; frente?: P[][][]; adornoFrente?: P[][]; abierta?: number } = {}): { piezas: Pieza2D[]; z0: number; a: number; tapa: { x0: number; y0: number; x1: number; y1: number }; alto: number } {
+/** Caja de medidas interiores X × Y × Z con tapa que se levanta: la tapa lleva pegada por abajo una guía. `huecosTapa` atraviesa la tapa y su guía (una ranura); `abierta`: qué tan arriba se ve la tapa. */
+export function cajaTapa(c: Ctx, X: number, Y: number, Z: number, o: { tapa?: P[][][]; adorno?: P[][]; frente?: P[][][]; adornoFrente?: P[][]; huecosTapa?: P[][]; abierta?: number } = {}): { piezas: Pieza2D[]; z0: number; a: number; tapa: { x0: number; y0: number; x1: number; y1: number }; alto: number } {
   const k = cajon(c, X, Y, Z), e = c.e, y0 = -e - k.a, L = Y + 2 * e + 2 * k.a, j = c.h + 0.6, z = k.z0 + Z + (o.abierta ?? 0)
-  const tapa = c.marca("Tapa", redondear([rect(-e, y0, X + e, y0 + L)], 3), o.tapa ?? [], o.adorno ?? [])
+  const hoyo = o.huecosTapa ?? [], tapa = c.marca("Tapa", restarC(redondear([rect(-e, y0, X + e, y0 + L)], 3), hoyo), o.tapa ?? [], o.adorno ?? [])
   const frente = o.frente ? { ...k.frente, ...c.marca("Frente", k.frente.corte, o.frente, o.adornoFrente ?? []) } : k.frente
   return {
-    piezas: [k.fondo, frente, k.espalda, k.costados, { ...tapa, en: [acostada(0, 0, z)], tono: "frente" }, { nombre: "Guía de la tapa", corte: [rect(j, j, X - j, Y - j)], en: [acostada(0, 0, z - e)], tono: "fondo" }],
+    piezas: [k.fondo, frente, k.espalda, k.costados, { ...tapa, en: [acostada(0, 0, z)], tono: "frente" }, { nombre: "Guía de la tapa", corte: restarC([rect(j, j, X - j, Y - j)], hoyo), en: [acostada(0, 0, z - e)], tono: "fondo" }],
     z0: k.z0, a: k.a, tapa: { x0: -e, y0, x1: X + e, y1: y0 + L }, alto: k.z0 + Z + e,
   }
 }
@@ -201,6 +201,21 @@ export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; 
 /** Lo que queda de pared entre un agujero y la orilla. */
 export const pared = (c: Ctx) => Math.max(2, 1.5 * c.m.minimo)
 export const opMontaje = (): CampoIni => op("montaje", [["pie", "De pie, con base"], ["colgar", "Para colgar"], ["lisa", "Sin base ni barrenos"]], { columnas: 1 })
+/** Qué tan adentro de la esquina va el centro de un barreno para colgar. */
+export const margenColgar = (c: Ctx, radio = 0) => {
+  const libre = c.d(4) / 2 + pared(c) + 2
+  return Math.max(9, libre, radio * (1 - Math.SQRT1_2) + libre * Math.SQRT1_2)
+}
+/**
+ * Los dos barrenos de arriba para colgar una placa de W × H (centrada en x). `radio` es el de sus esquinas:
+ * en una esquina muy redonda el barreno se mete más, para que le quede la misma pared hacia la curva.
+ */
+export function hoyosColgar(c: Ctx, W: number, H: number, radio = 0): P[][] {
+  const d = c.d(4), q = margenColgar(c, radio)
+  return [-1, 1].map((s) => circulo(s * (W / 2 - q), H - q, d / 2, 32))
+}
+/** El radio de las esquinas de `placa("redondeada", W, H)`. */
+export const radioPlaca = (W: number, H: number) => Math.min(W, H) * 0.12
 /** Una placa (centrada en x = 0, de pie en y = 0) con su base, sus barrenos o lisa; `lugar` es donde queda puesta. */
 export function montada(c: Ctx, nombre: string, W: number, H: number, textos: P[][][], adorno: P[][], o: { montaje?: string; huecos?: P[][]; forma?: Forma } = {}): { piezas: Pieza2D[]; lugar: Lugar } {
   const sil = restarC(placa(o.forma ?? "redondeada", W, H), o.huecos ?? []), montaje = o.montaje ?? c.s("montaje")
@@ -208,7 +223,7 @@ export function montada(c: Ctx, nombre: string, W: number, H: number, textos: P[
     const p = conPie(c, sil, -W * 0.36, W * 0.36, { fondo: Math.max(50, Math.min(140, H * 0.4)) })
     return { piezas: [{ ...c.marca(nombre, p.sil, textos, adorno), en: [p.lugar], tono: "frente" }, p.base], lugar: p.lugar }
   }
-  const d = c.d(4), q = Math.max(9, d / 2 + pared(c) + 2), hoyos = montaje === "colgar" ? [-1, 1].map((s) => circulo(s * (W / 2 - q), H - q, d / 2, 32)) : [], lugar = deFrente(0, 0, 0)
+  const forma = o.forma ?? "redondeada", hoyos = montaje === "colgar" ? hoyosColgar(c, W, H, forma === "redondeada" ? radioPlaca(W, H) : 0) : [], lugar = deFrente(0, 0, 0)
   // el adorno (un filete, una raya) rodea a los barrenos
   return { piezas: [{ ...c.marca(nombre, restarC(sil, hoyos), textos, hoyos.length ? restarC(adorno, desplazarC(hoyos, 1.5)) : adorno), en: [lugar], tono: "frente" }], lugar }
 }

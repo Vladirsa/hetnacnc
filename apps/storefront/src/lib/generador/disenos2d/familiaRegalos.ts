@@ -2,9 +2,10 @@
 // cervezas con asa y alcancía con meta de ahorro. Puros (sin DOM), en mm; el frente mira hacia -y.
 import { type P, poligonoRegular } from "../geo2d"
 import { calar } from "../marcalugares"
+import { DIAGONAL } from "../mesa"
 import { aBarras, leerPicos, ondaDeMuestra } from "../ondaAudio"
 import { circulo, corazon, estrella, rect, restarC, unirC, unirFiguras } from "../poligonos"
-import { cajaTapa, montada, muesca, opMontaje, pared, placa } from "./comunes"
+import { cajaTapa, hoyosColgar, margenColgar, montada, muesca, opMontaje, pared, placa, radioPlaca } from "./comunes"
 import { A_PRESION } from "./escritorio"
 import { type Ajena, type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, type Tramo, aliviar, aud, cajon, espigas, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
@@ -33,8 +34,8 @@ const cumple: Diseno2D = {
     if (paso < D + 1) noSale("Las fichas chocarían entre sí: haz el tablero más ancho o las fichas más chicas.")
     // la argolla, tan larga que ni el tablero ni la ficha de arriba tapen a la que cuelga
     const L = Math.max(9, yh + semi - s + 2, 2 * (semi - s) + 2)
-    const hm = Math.min(H * 0.14, paso * 0.42), ym = yh + d / 2 + 2.5, d4 = c.d(4), q = Math.max(9, d4 / 2 + m + 2)
-    const sil = restarC(placa("redondeada", W, H), [...meses.map((_, i) => circulo(xm(i), yh, d / 2, 24)), ...[-1, 1].map((s) => circulo(s * (W / 2 - q), H - q, d4 / 2, 32))])
+    const hm = Math.min(H * 0.14, paso * 0.42), ym = yh + d / 2 + 2.5, d4 = c.d(4), q = margenColgar(c, radioPlaca(W, H))
+    const sil = restarC(placa("redondeada", W, H), [...meses.map((_, i) => circulo(xm(i), yh, d / 2, 24)), ...hoyosColgar(c, W, H, radioPlaca(W, H))])
     const rotulos = c.parejos(meses, meses.map((_, i) => ({ x0: xm(i) - paso * 0.42, x1: xm(i) + paso * 0.42, y0: ym, y1: ym + hm })), 2)
     const tablero = c.marca("Tablero", sil, [c.t(c.s("titulo"), { x0: -W / 2 + q + d4 + 6, x1: W / 2 - q - d4 - 6, y0: ym + hm + H * 0.08, y1: H - Math.max(8, H * 0.08) }), ...rotulos])
     // la ficha, centrada, con un agujero arriba y otro abajo
@@ -48,7 +49,7 @@ const cumple: Diseno2D = {
     const piezas: Pieza2D[] = gente.map((g, i) => {
       const k = cuantas[g.mes - 1]++, x = xm(g.mes - 1), z = yh - L - s - k * (2 * s + L)
       aros.push(deLado(x - 0.5, -c.e / 2, z + s + L / 2))
-      return { ...c.marca(`Colgante: ${g.nombre}`, ficha, [c.opcional(`El nombre «${g.nombre}»`, nombres[i]), dias[i]]), en: [deFrente(x, 0, z)], tono: "madera" }
+      return { ...c.marca(`Ficha de cumpleaños: ${g.nombre}`, ficha, [c.opcional(`El nombre «${g.nombre}»`, nombres[i]), dias[i]]), en: [deFrente(x, 0, z)], tono: "madera" }
     })
     return {
       piezas: [{ ...tablero, en: [deFrente(0, 0, 0)], tono: "frente" }, ...piezas], ajenas: aros.length ? [{ corte: aro, grueso: 1, en: aros, tono: "metal" }] : [],
@@ -59,6 +60,16 @@ const cumple: Diseno2D = {
 }
 
 // ───────────────────────── Línea de tiempo ─────────────────────────
+/**
+ * «fecha / qué pasó». Parte en la primera diagonal que tenga un espacio a un lado, para que una fecha
+ * como 14/02/2015 quede entera; si ninguna lo tiene, en la última, salvo que después sólo haya números.
+ */
+export function momento(x: string): { fecha: string; que: string } {
+  const m = /^(.*?)\s*(?:\s\/|\/\s)\s*(.*)$/.exec(x), k = x.lastIndexOf("/")
+  const [fecha, que] = m ? [m[1], m[2]] : k < 0 || /^[\d\s]*$/.test(x.slice(k + 1)) ? [x, ""] : [x.slice(0, k), x.slice(k + 1)]
+  // en la fecha la diagonal se escribe; en lo que pasó sigue partiendo el renglón
+  return { fecha: fecha.trim().replaceAll("/", DIAGONAL), que: que.trim() }
+}
 const linea: Diseno2D = {
   icono: "M2 12h20M6 12v-4M12 12v4M18 12v-4M6 12.500h.01M12 12.500h.01M18 12.500h.01",
   letras: DOS_LETRAS, inicioMaquina: { proceso: "co2", grueso: "3" }, grueso: [1, 9],
@@ -68,7 +79,7 @@ const linea: Diseno2D = {
   ],
   hacer: (c) => {
     const W = c.n("ancho"), H = c.n("alto"), titulo = c.s("titulo"), marca = c.s("marca")
-    const momentos = c.l("momentos", 8).map((x) => { const [fecha, ...que] = x.split("/").map((t) => t.trim()); return { fecha, que: que.filter(Boolean).join("/") } }).filter((x) => x.fecha || x.que), n = momentos.length
+    const momentos = c.l("momentos", 8).map(momento).filter((x) => x.fecha || x.que), n = momentos.length
     if (n < 2) noSale("Escribe al menos dos momentos.")
     const mx = Math.max(12, W * 0.07), paso = (W - 2 * mx) / n, yl = H * (titulo ? 0.46 : 0.52), r = Math.max(2.5, Math.min(paso * 0.13, H * 0.055)), g = Math.max(0.6, r * 0.18), x = (i: number) => -W / 2 + mx + (i + 0.5) * paso
     if (paso < 30) noSale("No caben tantos momentos: haz la placa más ancha o pon menos.")
@@ -164,7 +175,7 @@ const alcancia: Diseno2D = {
   icono: "M5 4h14v17H5zM9 4V2.500h6V4M8 9h2v2H8zM12 9h2v2h-2zM8 13h2v2H8zM12 13h2v2h-2zM16 9v6",
   letras: DOS_LETRAS, inicioMaquina: { proceso: "co2", grueso: "3" }, grueso: [2.5, 6.5],
   secciones: [
-    sec("Meta", [txt("nombre", "De quién es o para qué", "Mi bici", 30), num("meta", "Cuánto quieres juntar", 5000, [100, 1000000], { sufijo: "$" }), num("casillas", "Casillas para ir tachando", 50, [10, 100], { sufijo: "" }), sw("montos", "Escribir la meta y lo de cada casilla", true)], "Cada vez que metes lo de una casilla, la tachas o la rellenas con plumón. Cuando se llenan todas, llegaste."),
+    sec("Meta", [txt("nombre", "De quién es o para qué", "Mi bici", 30), num("meta", "Cuánto quieres juntar", 5000, [100, 1000000], { sufijo: "$" }), num("casillas", "Casillas para ir tachando", 50, [10, 100], { sufijo: "" }), sw("montos", "Escribir la meta y lo de cada casilla", true), op("idioma", [["es", "Texto en español"], ["en", "Texto en inglés"]], { columnas: 2, si: (v) => !!v.montos })], "Cada vez que metes lo de una casilla, la tachas o la rellenas con plumón. Cuando se llenan todas, llegaste."),
     sec("Caja por dentro", [num("ancho", "Ancho", 140, [100, 300]), num("fondo", "Fondo", 70, [50, 200]), num("alto", "Alto", 180, [120, 400]), num("ranura", "Largo de la ranura", 40, [30, 80])]),
   ],
   hacer: (c) => {
@@ -173,11 +184,12 @@ const alcancia: Diseno2D = {
     const x0 = X * 0.1, x1 = X * 0.9, y0 = Z * (montos ? 0.17 : 0.08), y1 = Z * 0.66, ideal = Math.max(2, Math.min(n, Math.round(Math.sqrt((n * (x1 - x0)) / (y1 - y0))))), cols = [0, 1, -1, 2, -2].map((k) => ideal + k).find((k) => k >= 2 && n % k === 0) ?? ideal, filas = Math.ceil(n / cols), lado = Math.min((x1 - x0) / cols, (y1 - y0) / filas), q = lado * 0.78, t = Math.max(0.5, Math.min(0.9, q * 0.08))
     if (q < 5) noSale("Las casillas quedan de menos de 5 mm: pon menos o haz la caja más grande.")
     const ancho = cols * lado, yt = y0 + (y1 - y0 + filas * lado) / 2, casillas = Array.from({ length: n }, (_, i) => { const cx = X / 2 - ancho / 2 + ((i % cols) + 0.5) * lado, cy = yt - (Math.floor(i / cols) + 0.5) * lado; return restarC([rect(cx - q / 2, cy - q / 2, cx + q / 2, cy + q / 2)], [rect(cx - q / 2 + t, cy - q / 2 + t, cx + q / 2 - t, cy + q / 2 - t)]) }).flat()
-    const textos = [c.t(c.s("nombre"), { x0: X * 0.1, x1: X * 0.9, y0: Z * (montos ? 0.8 : 0.72), y1: Z * 0.93 }), ...(montos ? [c.t(`Meta: ${pesos(meta)}`, { x0: X * 0.14, x1: X * 0.86, y0: Z * 0.69, y1: Z * 0.77 }, 2), c.opcional("Lo de cada casilla", c.t(`Cada casilla: ${pesos(meta / n)}`, { x0: X * 0.14, x1: X * 0.86, y0: Z * 0.06, y1: Z * 0.125 }, 2))] : [])]
-    const k = cajaTapa(c, X, Y, Z, { frente: textos, adornoFrente: casillas }), boca = redondear([rect(X / 2 - largo / 2, Y / 2 - g / 2, X / 2 + largo / 2, Y / 2 + g / 2)], g / 2 - 0.2)
+    const ingles = c.s("idioma") === "en"
+    const textos = [c.t(c.s("nombre"), { x0: X * 0.1, x1: X * 0.9, y0: Z * (montos ? 0.8 : 0.72), y1: Z * 0.93 }), ...(montos ? [c.t(`${ingles ? "Goal" : "Meta"}: ${pesos(meta)}`, { x0: X * 0.14, x1: X * 0.86, y0: Z * 0.69, y1: Z * 0.77 }, 2), c.opcional("Lo de cada casilla", c.t(`${ingles ? "Each box" : "Cada casilla"}: ${pesos(meta / n)}`, { x0: X * 0.14, x1: X * 0.86, y0: Z * 0.06, y1: Z * 0.125 }, 2))] : [])]
+    const boca = redondear([rect(X / 2 - largo / 2, Y / 2 - g / 2, X / 2 + largo / 2, Y / 2 + g / 2)], g / 2 - 0.2), k = cajaTapa(c, X, Y, Z, { frente: textos, adornoFrente: casillas, huecosTapa: boca })
     if (Y < g + 30) noSale("La caja es muy angosta para la ranura: dale más fondo.")
     return {
-      piezas: k.piezas.map((p) => (p.nombre === "Tapa" || p.nombre === "Guía de la tapa" ? { ...p, corte: restarC(p.corte, boca) } : p)),
+      piezas: k.piezas,
       avisos: [A_PRESION, "La tapa se levanta para sacar el dinero. Si quieres que no se abra hasta llegar a la meta, pégala.", "Por la ranura entran monedas y billetes doblados."],
       datos: [["Por fuera", `${r1(X + 2 * c.e)} × ${r1(Y + 2 * c.e + 2 * k.a)} × ${r1(k.alto)} mm`], ["Cada casilla", pesos(meta / n)], ["Ranura", `${r1(largo)} × ${r1(g)} mm`]],
     }

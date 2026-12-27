@@ -9,7 +9,7 @@ import type { FiguraImagen } from "../figuraImagen"
 import { type P, type Trazo, dibujo } from "../geo2d"
 import type { Fuente } from "../letreros"
 import { calar, conHueso, marcar, redondear } from "../marcalugares"
-import { renglones } from "../mesa"
+import { conDiagonales, renglones } from "../mesa"
 import { area, caja, desplazarC, exteriores, moverC, rect, restarC, unirC, unirTexto } from "../poligonos"
 import { slugArchivo } from "../slugArchivo"
 import type { MetaDiseno } from "./catalogo"
@@ -106,7 +106,7 @@ function contexto(v: Valores, m: Maquina, f: Fuente, f2: Fuente, figura: FiguraI
   const cabe = (texto: string, z: Zona, cual: 1 | 2 = 1) => {
     const fu = cual === 2 ? f2 : f, limpio = texto.split("/").map(visible).filter(Boolean).join("/")
     if (!limpio) return { pts: [] as P[][], alto: 0 }
-    const rev = revisarLetras(fu, limpio.split("/"))
+    const rev = revisarLetras(fu, limpio.split("/").map(conDiagonales))
     if (rev.error) noSale(rev.error)
     rev.faltan.filter((x) => !faltan.has(x)).forEach((x) => faltan.add(x))
     if (rev.faltan.length && !avisos.some((a) => a.startsWith("La letra no trae"))) avisos.push(avisoFaltan(rev.faltan))
@@ -216,12 +216,15 @@ export function conPie(c: Ctx, sil: P[][], x0: number, x1: number, o: { fondo?: 
   }
 }
 
+/** Un renglón que sólo trae diagonales no es un nombre. */
+export const conLetras = (x: string) => !!x.replace(/[\s/]/g, "")
+
+/** Lo que sobresalen los costados de un cajón, del canto a la ranura: medio milímetro más que el grueso, para que el puente no quede justo en el límite de la revisión. */
+export const orillaCajon = (c: Ctx) => Math.max(4, c.e + 0.5, c.m.minimo)
 /**
  * Caja abierta por arriba. Los costados abarcan todo y llevan las ranuras; el piso, el frente y la
  * espalda entran en ellos. Medidas de adentro: el hueco va de (0, 0) a (X, Y) y el piso queda en `z0`.
  */
-/** Lo que sobresalen los costados de un cajón, del canto a la ranura: medio milímetro más que el grueso, para que el puente no quede justo en el límite de la revisión. */
-export const orillaCajon = (c: Ctx) => Math.max(4, c.e + 0.5, c.m.minimo)
 export function cajon(c: Ctx, X: number, Y: number, Z: number, o: { frente?: number; perfil?: (Y: number, Z: number, F: number) => P[][]; orilla?: number } = {}) {
   const e = c.e, F = o.frente ?? Z, a = o.orilla ?? orillaCajon(c), z0 = a + e, prof = Y + 2 * e
   const tY = espigas(prof, e), tZ = espigas(Z, e), tF = espigas(F, e), lateral = prof + 2 * a

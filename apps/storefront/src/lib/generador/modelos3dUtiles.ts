@@ -17,7 +17,7 @@ export function medidasAutorriego(p: Record<string, number>) {
   return { R, H, w, t, sube, ri, zt, zf, rf, zc, boca, yb: ri - t - boca / 2 + 0.8, nivel: sube + zf + 0.7 * (zc - zf) }
 }
 
-/** Los pasos que dan vuelta para ir de (x0, y) a (x1, y) por un camino en U: asa, clip. */
+/** Media vuelta (o el tramo de `a0` a `a1` grados) con centro en (cx, cy): la U del asa y del clip. */
 const vuelta = (cx: number, cy: number, r: number, a0: number, a1: number): XY[] => arco(cx, cy, r, a0, a1, 12)
 
 export const MODELOS_UTILES: Modelo3D[] = [
@@ -204,7 +204,7 @@ export const MODELOS_UTILES: Modelo3D[] = [
     texto: "Una V con dientes que agarra tapas de casi cualquier tamaño: la encajas hasta donde tope y giras con todo el mango, sin apretar con los dedos.",
     categoria: "hogar",
     conNombre: true,
-    claves: "abridor frascos tapas botellas destapar ayuda artritis manos agarre palanca cocina adulto mayor nombre jar opener",
+    claves: "abridor frascos tapas botellas destapar ayuda manos agarre palanca cocina adulto mayor nombre jar opener",
     params: [
       { k: "tapa", nombre: "Tapa más grande", def: 80, min: 60, max: 100 },
       { k: "mango", nombre: "Largo del mango", def: 80, min: 60, max: 130 },
@@ -231,7 +231,7 @@ export const MODELOS_UTILES: Modelo3D[] = [
     texto: "Un mango grueso y con estrías que se pone sobre la cuchara, el lápiz o el cepillo de dientes, para agarrarlos sin cerrar tanto la mano.",
     categoria: "hogar",
     flexible: true,
-    claves: "engrosador mango agarre grueso cuchara tenedor cubiertos lapiz pluma cepillo dientes artritis manos ayuda adulto mayor grip",
+    claves: "engrosador mango agarre grueso cuchara tenedor cubiertos lapiz pluma cepillo dientes manos ayuda adulto mayor grip",
     params: [
       { k: "diametro", nombre: "Diámetro por fuera", def: 28, min: 20, max: 40 },
       { k: "largo", nombre: "Largo", def: 90, min: 40, max: 130 },
