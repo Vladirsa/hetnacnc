@@ -74,6 +74,16 @@ describe("cuenta del taller en los correos de HETNA", () => {
     expect(textoCuentaTaller(null)).toContain("no la ha guardado")
   })
 
+  it("lee la cuenta vigente de ese taller", async () => {
+    const pasos: any[] = []
+    const q: any = {}
+    for (const m of ["where", "whereNull", "orderBy"]) q[m] = (...a: any[]) => (pasos.push([m, ...a]), q)
+    q.first = async () => ({ account_number: LIMPIO.clabe, holder_name: "Luis" })
+    const knex: any = (t: string) => (pasos.push(t), q)
+    expect(await cuentaParaTransferir(knex, "sel_1")).toContain(LIMPIO.clabe)
+    expect(pasos).toEqual(["payment_details", ["where", { seller_id: "sel_1" }], ["whereNull", "deleted_at"], ["orderBy", "updated_at", "desc"]])
+  })
+
   it("si la base falla, el correo sale y lo dice", async () => {
     const roto: any = () => { throw new Error("sin tabla") }
     expect(await cuentaParaTransferir(roto, "sel_1")).toContain("no se pudo leer")

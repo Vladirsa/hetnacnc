@@ -23,7 +23,7 @@ export function textoCuentaTaller(c: Cuenta | null | undefined): string {
 export async function cuentaParaTransferir(knex: any, sellerId: string | null | undefined): Promise<string> {
   try {
     if (!sellerId) return textoCuentaTaller(null)
-    const c = await knex("payment_details").where({ seller_id: sellerId }).whereNull("deleted_at").first("holder_name", "bank_name", "account_number", "iban")
+    const c = await knex("payment_details").where({ seller_id: sellerId }).whereNull("deleted_at").orderBy("updated_at", "desc").first("holder_name", "bank_name", "account_number", "iban")
     return textoCuentaTaller(c)
   } catch {
     return "Cuenta del taller: no se pudo leer. Búscala en Pagos a talleres."
