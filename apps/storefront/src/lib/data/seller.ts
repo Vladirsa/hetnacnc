@@ -1,6 +1,7 @@
 import { SellerDTO } from '@mercurjs/types';
 
 import { sdk } from '../client';
+import { handleDeRuta } from '../hetna/handle-ruta';
 
 const SELLER_FIELDS =
   'id,name,handle,description,logo,banner,is_premium,metadata,created_at';
@@ -8,8 +9,9 @@ const SELLER_FIELDS =
 // Sin correo ni teléfono: la API pública ya no los da (api/store/proteger-vendedores.ts)
 
 export const getSellerByHandle = async (
-  handle: string
+  ruta: string
 ): Promise<SellerDTO | null> => {
+  const handle = handleDeRuta(ruta);
   return (
     sdk.store.sellers.query({
       handle,

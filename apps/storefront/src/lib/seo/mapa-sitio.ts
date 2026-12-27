@@ -25,7 +25,8 @@ import { esSlugDirectorio } from "@/lib/hetna/slug-directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { estadosIndexables, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
 import { listLearningArticles } from "@/lib/data/learning-articles"
-import { PLANOS } from "@/lib/planos/modelos"
+import { todosLosPlanos } from "@/lib/planos/fuente"
+import { planoDeProducto } from "@/lib/planos/tienda"
 import { listCourses } from "@/lib/data/courses"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { leerDirectorio } from "@/lib/cotizador/taller-publico"
@@ -47,7 +48,10 @@ export type Entrada = {
 const MX = `${SITIO_CANONICO}/mx`
 const US = `${SITIO_CANONICO}/us`
 
-const pagina = (ruta: string, changeFrequency: Frecuencia, priority: number, lastModified: Date = new Date()): Entrada => ({
+// `lastModified` sólo cuando se sabe de verdad (producto, artículo, tema del foro):
+// antes las 1,700 páginas decían "cambió hoy" en cada lectura, y Google ignora esa
+// fecha en todo el mapa cuando ve que no es cierta (27 dic 2026).
+const pagina = (ruta: string, changeFrequency: Frecuencia, priority: number, lastModified?: Date): Entrada => ({
   url: `${MX}${ruta}`,
   lastModified,
   changeFrequency,
@@ -113,7 +117,6 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/servicios/envios-hetna/condiciones", "yearly", 0.3],
   ["/planos", "weekly", 0.7],
   ["/modelos-3d-gratis", "monthly", 0.6],
-  ...(PLANOS.map((p) => [`/planos/${p.slug}`, "monthly", 0.6]) as [string, Frecuencia, number][]),
   ["/anunciate", "monthly", 0.6],
   ["/quienes-somos", "monthly", 0.5],
   ["/contacto", "monthly", 0.5],
@@ -154,7 +157,7 @@ const categorias = async (): Promise<string[]> => {
   }
 }
 
-const productos = async (): Promise<{ handle: string; fecha: Date }[]> => {
+const productos = async (): Promise<{ handle: string; fecha?: Date }[]> => {
   try {
     const r = (await sdk.store.products.query({
       fields: "handle,updated_at,metadata",
@@ -166,8 +169,9 @@ const productos = async (): Promise<{ handle: string; fecha: Date }[]> => {
     return (r.products ?? [])
       // Los paquetes de créditos 3D no se compran desde su ficha (se pagan en
       // /user/creditos) y llevan noindex (lib/helpers/seo.ts): fuera del mapa.
-      .filter((p) => p.handle && p.metadata?.producto_creditos_3d !== true)
-      .map((p) => ({ handle: p.handle as string, fecha: p.updated_at ? new Date(p.updated_at) : new Date() }))
+      // Los de un plano apuntan a /planos/<slug>, que ya está en el mapa.
+      .filter((p) => p.handle && p.metadata?.producto_creditos_3d !== true && !planoDeProducto(p.metadata))
+      .map((p) => ({ handle: p.handle as string, fecha: p.updated_at ? new Date(p.updated_at) : undefined }))
   } catch {
     return []
   }
@@ -195,29 +199,30 @@ export const ARCHIVOS_MAPA = ["paginas", "servicios", "categorias", "productos",
 export type ArchivoMapa = (typeof ARCHIVOS_MAPA)[number]
 
 export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
-  const hoy = new Date()
   switch (archivo) {
     case "paginas": {
       const portada = { "es-MX": MX, "en-US": US, "x-default": MX }
       return [
-        { url: MX, lastModified: hoy, changeFrequency: "daily", priority: 1, alternates: portada },
-        { url: US, lastModified: hoy, changeFrequency: "daily", priority: 0.6, alternates: portada },
+        { url: MX, changeFrequency: "daily", priority: 1, alternates: portada },
+        { url: US, changeFrequency: "daily", priority: 0.6, alternates: portada },
         // La app para talleres en inglés (/us/cotizador) y su par en español
         ...(() => {
           const app = { "es-MX": `${MX}/servicios/cotizador-cnc`, "en-US": `${US}/cotizador`, "x-default": `${MX}/servicios/cotizador-cnc` }
-          return [{ url: `${US}/cotizador`, lastModified: hoy, changeFrequency: "weekly" as Frecuencia, priority: 0.7, alternates: app }]
+          return [{ url: `${US}/cotizador`, changeFrequency: "weekly" as Frecuencia, priority: 0.7, alternates: app }]
         })(),
-        ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p, hoy)),
-        ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
+        ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p)),
+        ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8)),
+        // Planos de muebles: los del código y los publicados desde el panel
+        ...(await todosLosPlanos()).map((p) => pagina(`/planos/${p.slug}`, "monthly", 0.6)),
         // Una página por diseño 2D (DXF gratis a la medida)
-        ...DISENOS_2D.map((d) => pagina(`/disenar/disenos-2d/${d.id}`, "monthly", 0.7, hoy)),
+        ...DISENOS_2D.map((d) => pagina(`/disenar/disenos-2d/${d.id}`, "monthly", 0.7)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
-        ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7, hoy)),
+        ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
         // servicio en su estado (las demás llevan noindex: cnc/[guia]/[ciudad])
-        pagina("/cnc", "weekly", 0.8, hoy),
-        ...GUIAS.map((g) => pagina(`/cnc/${g.slug}`, "weekly", 0.8, hoy)),
-        ...(await ciudadesIndexables()).map((r) => pagina(r, "weekly", 0.7, hoy)),
+        pagina("/cnc", "weekly", 0.8),
+        ...GUIAS.map((g) => pagina(`/cnc/${g.slug}`, "weekly", 0.8)),
+        ...(await ciudadesIndexables()).map((r) => pagina(r, "weekly", 0.7)),
       ]
     }
     case "servicios":
@@ -226,22 +231,23 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
       return SERVICIOS.filter(
         (s) =>
           s.slug !== "generador-2d-3d" &&
+          s.slug !== "generador-2d-3d/despiece-muebles" && // → /cam/muebles
           !HERRAMIENTAS_DISENO.some((h) => s.slug === `generador-2d-3d/${h.slug}`) &&
           !s.slug.startsWith("laboratorio-cam")
-      ).map((s) => pagina(`/servicios/${s.slug}`, "weekly", s.padre ? 0.7 : 0.8, hoy))
+      ).map((s) => pagina(`/servicios/${s.slug}`, "weekly", s.padre ? 0.7 : 0.8))
     case "categorias":
-      return (await categorias()).map((h) => pagina(`/categories/${h}`, "daily", 0.8, hoy))
+      return (await categorias()).map((h) => pagina(`/categories/${h}`, "daily", 0.8))
     case "productos":
       return (await productos()).map((p) => pagina(`/products/${p.handle}`, "weekly", 0.7, p.fecha))
     case "talleres":
       return [
-        ...(await listarTalleres().catch(() => [])).map((t) => pagina(`/talleres/${t.handle}`, "weekly", 0.6, hoy)),
+        ...(await listarTalleres().catch(() => [])).map((t) => pagina(`/talleres/${encodeURIComponent(t.handle)}`, "weekly", 0.6)),
         // Cada taller con cotizador en línea tiene su página /t/<slug> (sube tu archivo y pide cotización): faltaban en el mapa
-        ...(await leerDirectorio()).filter((t) => /^[a-z0-9-]{1,60}$/.test(t.slug)).map((t) => pagina(`/t/${t.slug}`, "weekly", 0.6, hoy)),
+        ...(await leerDirectorio()).filter((t) => /^[a-z0-9-]{1,60}$/.test(t.slug)).map((t) => pagina(`/t/${t.slug}`, "weekly", 0.6)),
         // "Talleres CNC en <estado>": sólo los estados con suficientes empresas (lib/seo/estados.ts)
-        ...(await estadosIndexables()).map((x) => pagina(rutaEstado(x.ciudad), "weekly", 0.7, hoy)),
+        ...(await estadosIndexables()).map((x) => pagina(rutaEstado(x.ciudad), "weekly", 0.7)),
         // "Corte láser en <estado>", "Router CNC en <estado>"…: sólo con suficientes talleres de ese servicio
-        ...(await serviciosEstadoIndexables()).map((x) => pagina(rutaServicioEstado(x.ciudad, x.clave), "weekly", 0.7, hoy)),
+        ...(await serviciosEstadoIndexables()).map((x) => pagina(rutaServicioEstado(x.ciudad, x.clave), "weekly", 0.7)),
         // Perfiles no reclamados: sólo los que tienen descripción (los demás son
         // noindex) y cuyo slug la ruta [slug] puede servir tal cual: uno con
         // diagonales o acentos daba 404 (24 nov 2026)
@@ -257,7 +263,7 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
               vistas.add(k)
               return true
             })
-            .map((e) => pagina(`/talleres/directorio/${e.slug}`, "monthly", 0.3, hoy))
+            .map((e) => pagina(`/talleres/directorio/${e.slug}`, "monthly", 0.3))
         })()),
       ]
     case "articulos": {
@@ -268,19 +274,19 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
       ])
       // De los trabajos sólo van los abiertos: uno cerrado sale del índice (noindex).
       return [
-        ...learning_articles.map((a) => pagina(`/foro-cnc/blog/${a.slug}`, "monthly", 0.6, a.published_at ? new Date(a.published_at) : hoy)),
-        ...courses.map((c) => pagina(`/aprendizaje-cnc/cursos/${c.slug}`, "weekly", 0.7, c.published_at ? new Date(c.published_at) : hoy)),
-        pagina("/trabajos", "daily", 0.8, hoy),
+        ...learning_articles.map((a) => pagina(`/foro-cnc/blog/${a.slug}`, "monthly", 0.6, a.published_at ? new Date(a.published_at) : undefined)),
+        ...courses.map((c) => pagina(`/aprendizaje-cnc/cursos/${c.slug}`, "weekly", 0.7, c.published_at ? new Date(c.published_at) : undefined)),
+        pagina("/trabajos", "daily", 0.8),
         // Licitaciones de gobierno: la página general y una por estado (14 dic 2026)
-        pagina("/licitaciones-gobierno", "daily", 0.8, hoy),
-        ...ESTADOS_LICITACION.map((e) => pagina(`/licitaciones-gobierno/${e.slug}`, "daily", 0.7, hoy)),
+        pagina("/licitaciones-gobierno", "daily", 0.8),
+        ...ESTADOS_LICITACION.map((e) => pagina(`/licitaciones-gobierno/${e.slug}`, "daily", 0.7)),
         ...trabajos.map((t) => pagina(`/trabajos/${t.folio}`, "daily", 0.6, new Date(t.creada))),
       ]
     }
     case "maquinas": {
       // Catálogo de maquinaria: la portada, los tipos con máquinas y cada modelo
       const ini = await inicioMaquinas()
-      if (!ini) return [pagina("/maquinas", "daily", 0.8, hoy)]
+      if (!ini) return [pagina("/maquinas", "daily", 0.8)]
       const conMaquinas = ini.categorias.filter((c) => (c.total || 0) > 0)
       const listas = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof categoriaMaquinas>>>[]
       const modelos = listas.flatMap((d) => d.maquinas)
@@ -293,11 +299,11 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         ]
       })
       return [
-        pagina("/maquinas", "daily", 0.8, hoy),
-        pagina("/maquinas/vender", "monthly", 0.6, hoy),
-        ...conMaquinas.map((c) => pagina(`/maquinas/${c.slug}`, "daily", 0.8, hoy)),
-        ...modelos.map((m) => pagina(rutaModelo(m), "weekly", 0.7, hoy)),
-        ...landings.map((r) => pagina(r, "weekly", 0.6, hoy)),
+        pagina("/maquinas", "daily", 0.8),
+        pagina("/maquinas/vender", "monthly", 0.6),
+        ...conMaquinas.map((c) => pagina(`/maquinas/${c.slug}`, "daily", 0.8)),
+        ...modelos.map((m) => pagina(rutaModelo(m), "weekly", 0.7)),
+        ...landings.map((r) => pagina(r, "weekly", 0.6)),
       ]
     }
     case "foro": {
@@ -305,8 +311,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
       if (!secs) return []
       const fijas = new Set(FIJAS.map(([r]) => r))
       return [
-        pagina("/foro-cnc", "daily", 0.8, hoy),
-        ...secs.filter((s) => !fijas.has(`/foro-cnc/${s.slug}`)).map((s) => pagina(`/foro-cnc/${s.slug}`, "daily", 0.7, s.ultima ? new Date(s.ultima) : hoy)),
+        pagina("/foro-cnc", "daily", 0.8),
+        ...secs.filter((s) => !fijas.has(`/foro-cnc/${s.slug}`)).map((s) => pagina(`/foro-cnc/${s.slug}`, "daily", 0.7, s.ultima ? new Date(s.ultima) : undefined)),
         ...temas.map((t) => pagina(t.url, "weekly", 0.6, new Date(t.fecha))),
       ]
     }
@@ -335,8 +341,7 @@ export function xmlUrlset(lista: Entrada[]): string {
 }
 
 export function xmlIndice(): string {
-  const hoy = new Date().toISOString()
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ARCHIVOS_MAPA.map(
-    (a) => `<sitemap><loc>${SITIO_CANONICO}/sitemaps/${a}.xml</loc><lastmod>${hoy}</lastmod></sitemap>`
+    (a) => `<sitemap><loc>${SITIO_CANONICO}/sitemaps/${a}.xml</loc></sitemap>`
   ).join("\n")}\n</sitemapindex>\n`
 }

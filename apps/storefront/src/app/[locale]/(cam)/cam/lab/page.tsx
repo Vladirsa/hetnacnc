@@ -32,6 +32,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
 
   return (
     <div>
+      <h1 className="sr-only"><TS>CAM Studio 3D: 3 y 4 ejes</TS></h1>
       {/* Ronda 21 (irene, sam): abajo tapaba «Copiar» del G-code y las coordenadas X; va arriba a la derecha */}
       <details className="group fixed top-16 right-3 z-20 sm:top-auto sm:left-auto sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
         <summary className="sm:ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-3 py-2 text-[13px] sm:px-4 font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
