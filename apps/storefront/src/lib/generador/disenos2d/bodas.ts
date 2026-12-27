@@ -1,4 +1,5 @@
 // Diseños 2D › Bodas, XV y eventos. Puros (sin DOM), en mm.
+import { cajaVino } from "./casaRegalos"
 import { birrete, coronita } from "../fiestas"
 import { textoEnArco } from "../letreros2d"
 import type { P } from "../geo2d"
@@ -241,4 +242,4 @@ const alcancia: Diseno2D = {
   },
 }
 
-export const BODAS: Record<string, Diseno2D> = { "invitacion-calada": invitacion, "letrero-bienvenida": bienvenida, "plano-mesas": planoMesas, "caja-recuerdo": cajaRecuerdo, "medallas-liston": medallas, "trofeo-base": trofeo, "arbol-firmas": arbolFirmas, "porta-anillos": portaAnillos, "alcancia-sobres": alcancia }
+export const BODAS: Record<string, Diseno2D> = { "invitacion-calada": invitacion, "letrero-bienvenida": bienvenida, "plano-mesas": planoMesas, "caja-recuerdo": cajaRecuerdo, "medallas-liston": medallas, "trofeo-base": trofeo, "arbol-firmas": arbolFirmas, "porta-anillos": portaAnillos, "alcancia-sobres": alcancia, "caja-vino": cajaVino }

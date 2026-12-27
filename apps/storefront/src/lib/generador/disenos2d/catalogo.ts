@@ -3,7 +3,7 @@
 // y se baja cuando se abre uno de sus diseños (cargar.ts).
 import type { ProcesoCorte } from "../procesoCorte"
 
-export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios" | "escritorio" | "llaveros"
+export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios" | "escritorio" | "llaveros" | "musica"
 export type MetaDiseno = {
   id: string
   familia: Familia
@@ -28,6 +28,7 @@ export const FAMILIAS: { id: Familia; nombre: string; texto: string }[] = [
   { id: "jardin", nombre: "Jardín y campo", texto: "Casitas para pájaros, estacas, jardineras y figuras de jardín." },
   { id: "escritorio", nombre: "Escritorio y oficina", texto: "Organizadores, porta celular, base para laptop, elevador de monitor y más, sin tornillos." },
   { id: "llaveros", nombre: "Llaveros y recuerdos", texto: "Llaveros con nombre o figura en lote, de pareja y recuerdos de tu ciudad con imán." },
+  { id: "musica", nombre: "Música", texto: "Púas con nombre en lote, caja de kalimba y soporte de pared para tu guitarra." },
   { id: "premios", nombre: "Deportes y premios", texto: "Medalleros, cajas y cuadros para tus medallas, trofeos y medallas que se unen." },
   { id: "luz", nombre: "Luz y sombra", texto: "Con una vela LED, su sombra dibuja una figura, tu mascota, tu logo o un nombre." },
   { id: "papel", nombre: "Papel, vinil, piel y tela", texto: "Calcomanías, tarjetas, carteras, bolsas y dijes en lote." },
@@ -113,6 +114,8 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "dinosaurio-encastre", nombre: "Dinosaurio de encastre", texto: "Tres dinosaurios que se arman sin pegamento, del tamaño que quieras.", claves: "dinosaurio animal encastre armable 3d puzzle costillas", maquinas: ["co2", "router", "fibra"] },
     { id: "medidor-crecimiento", nombre: "Medidor de crecimiento", texto: "Regla de pared en centímetros, con su nombre, partida en tramos.", claves: "medidor crecimiento estatura regla niños pared", maquinas: TABLERO },
     { id: "mapa-mexico", nombre: "Mapa de México por estados", texto: "Rompecabezas de los estados con su nombre, o de una pieza grabado para la pared.", claves: "mapa mexico estados republica rompecabezas escuela geografia", maquinas: TABLERO },
+    { id: "torre-dados", nombre: "Torre de dados con bandeja", texto: "Los dados caen por tres rampas y salen a la bandeja; con tu nombre o figura al frente.", claves: "torre dados rol juegos de mesa bandeja tirar dados regalo jugador calabozos tablero", maquinas: TABLERO },
+    { id: "bandeja-dados", nombre: "Bandeja para tirar dados", texto: "Hexagonal, octagonal, rectangular o redonda, por capas, con tu nombre en la orilla.", claves: "bandeja dados charola tirar rol juegos de mesa fieltro hexagonal regalo jugador", maquinas: TABLERO },
   ]),
   ...de("bodas", [
     { id: "invitacion-calada", nombre: "Invitación calada", texto: "En cartulina, con el frente calado, los nombres al centro y su tarjeta de adentro.", claves: "invitacion boda xv años bautizo cartulina papel calada", maquinas: ["co2"] },
@@ -124,6 +127,7 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "arbol-firmas", nombre: "Árbol de huellas o de firmas", texto: "Tablero con árbol para dejar la huella, o con hojas y corazones para firmar.", claves: "arbol huellas firmas invitados boda bautizo libro", maquinas: TABLERO },
     { id: "porta-anillos", nombre: "Porta anillos", texto: "Corazón, redondo o rectangular, para amarrar con listón o con los anillos parados.", claves: "porta anillos boda alianzas argollas liston", maquinas: TABLERO },
     { id: "alcancia-sobres", nombre: "Alcancía para sobres", texto: "Caja grande con ranura en la tapa, nombres y adorno al frente.", claves: "alcancia sobres boda regalo dinero caja buzon", maquinas: TABLERO },
+    { id: "caja-vino", nombre: "Caja para botella de vino o tequila", texto: "Para una o dos botellas, con los nombres, la fecha o tu logo grabados en la tapa.", claves: "caja botella vino tequila mezcal regalo boda empresa corporativo navidad padrinos", maquinas: TABLERO },
   ]),
   ...de("hogar", [
     { id: "arbol-genealogico", nombre: "Árbol genealógico", texto: "Escribes la familia por generaciones y sale el árbol con una ficha por nombre.", claves: "arbol genealogico familia abuelos nietos nombres cuadro", maquinas: TABLERO },
@@ -137,6 +141,16 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "especiero", nombre: "Especiero y porta botellas", texto: "Dices cuántos frascos o botellas y su medida, y sale el mueble armable.", claves: "especiero especias frascos cocina vino botellas cava estante", maquinas: ["router", "co2"] },
     { id: "casillero-fotos", nombre: "Casillero de fotos", texto: "Marco para varias fotos con título y fecha debajo de cada una.", claves: "fotos marco portarretratos casillero collage recuerdos", maquinas: TABLERO },
     { id: "contorno-foto", nombre: "Contorno de una foto o dibujo", texto: "El puro contorno en una sola pieza, como de alambre, para pared o con base.", claves: "contorno silueta linea alambre foto dibujo decoracion pared", maquinas: ["co2", "router", "fibra", "plasma"] },
+    { id: "charola-servir", nombre: "Charola para servir con nombre", texto: "Con asas en las cabeceras y el nombre de la familia grabado en el piso.", claves: "charola bandeja servir desayuno cama cocina asas regalo boda familia nombre", maquinas: TABLERO },
+    { id: "tabla-receta", nombre: "Tabla con la receta de la familia", texto: "La receta de la abuela grabada en una tabla, con mango o para colgar en la cocina.", claves: "tabla picar receta abuela mama cocina regalo dia de las madres grabada recuerdo", maquinas: TABLERO },
+    { id: "sujetalibros", nombre: "Sujetalibros con figura o inicial", texto: "Con la figura recortada o grabada y el nombre; se arma sin tornillos y sale el par.", claves: "sujetalibros apoyalibros librero libros figura inicial nombre regalo maestro lector", maquinas: TABLERO },
+    { id: "joyero", nombre: "Joyero con divisiones y nombre", texto: "Caja con tapa grabada y los espacios que digas para aretes, anillos y relojes.", claves: "joyero alhajero caja joyas aretes anillos relojes divisiones nombre regalo xv mama", maquinas: TABLERO },
+    { id: "repisa-hexagonal", nombre: "Repisas hexagonales en panal", texto: "Dices cuántas y de qué tamaño; salen iguales para acomodarlas en panal en la pared.", claves: "repisa hexagonal panal pared estante decoracion sala recamara plantas flotante", maquinas: TABLERO },
+    { id: "vitrina-coleccion", nombre: "Vitrina de pared para tu colección", texto: "Niveles a la medida de tus autos a escala o figuras, con letrero arriba.", claves: "vitrina exhibidor coleccion autos escala hot carritos figuras funko juguetes pared estante", maquinas: TABLERO },
+    { id: "panel-ondas", nombre: "Panel de pared con ondas", texto: "Costillas numeradas que juntas dibujan ondas, dunas o una gota; para sala o recepción.", claves: "panel pared ondas parametrico costillas decoracion cabecera recepcion muro listones 3d", maquinas: TABLERO },
+    { id: "banquito", nombre: "Banquito de encastre con nombre", texto: "Cuatro piezas que entran a presión, sin tornillos, con el nombre en el asiento.", claves: "banco banquito taburete nino escalon mueble encastre sin tornillos cnc triplay", maquinas: TABLERO },
+    { id: "mesita-encastre", nombre: "Mesita de encastre de tres piezas", texto: "Dos patas cruzadas y la cubierta redonda, cuadrada o hexagonal, sin tornillos.", claves: "mesa mesita auxiliar lateral buro centro mueble encastre sin tornillos cnc triplay", maquinas: TABLERO },
+    { id: "zapatera", nombre: "Zapatera de encastre a tu medida", texto: "Dices el ancho, los niveles y el alto libre, y sale el mueble sin tornillos.", claves: "zapatera zapatos estante entrada recamara mueble encastre sin tornillos cnc triplay", maquinas: TABLERO },
   ]),
   ...de("recuerdo", [
     { id: "placa-conmemorativa", nombre: "Placa conmemorativa", texto: "Para panteón, inauguración o reconocimiento: nombre, fechas, frase y símbolo.", claves: "placa conmemorativa panteon lapida memoria inauguracion reconocimiento", maquinas: TODAS },
@@ -171,6 +185,8 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "llavero-correa-funda", nombre: "Llavero, correa y funda de piel", texto: "Llaveros en lote, correas con hebilla y fundas a la medida de tu herramienta.", claves: "llavero correa collar cinturon funda piel cuero herramienta", maquinas: ["co2"] },
     { id: "patron-tela", nombre: "Patrón de bolsa, cojín y mandil", texto: "Las piezas de tela a tu medida, con lo de la costura ya sumado y marcado.", claves: "patron tela bolsa cojin mandil costura molde ropa", maquinas: ["co2"] },
     { id: "aretes-dijes", nombre: "Aretes y dijes en lote", texto: "Figura, gota calada, aro o nombre, con su agujero y el par ya volteado.", claves: "aretes dijes joyeria bisuteria collar nombre pares", maquinas: ["co2", "fibra"] },
+    { id: "parche-gorra", nombre: "Parches de piel para gorra en lote", texto: "Un parche por renglón, con figura o tu logo y agujeros para coser o filete.", claves: "parche gorra piel cuero leatherette chamarra mochila logo rancho negocio bordado lote", maquinas: ["co2"] },
+    { id: "grabado-rodillo", nombre: "Arte para grabar vasos y termos en rodillo", texto: "Una franja por nombre, a la medida del vaso, lista para el rodillo de tu láser.", claves: "termo vaso taza rodillo rotativo grabado laser nombres lote franja regalo personalizado", maquinas: ["co2", "fibra"] },
   ]),
   ...de("premios", [
     { id: "medallero-nombre", nombre: "Medallero de pared con nombre", texto: "Con su nombre, su deporte y las barras que necesites para colgar las medallas.", claves: "medallero porta medallas colgar medallas pared corredor futbol natacion gimnasia nombre deporte", maquinas: TODAS },
@@ -198,6 +214,11 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "llavero-forma-nombre", nombre: "Llaveros con la forma del nombre", texto: "Escribes la lista y cada llavero se corta con el contorno de su nombre.", claves: "llavero nombre contorno letras lote mochila escuela personalizado", maquinas: TODAS },
     { id: "llavero-pareja", nombre: "Llavero de pareja que embona", texto: "Corazón, círculo o rectángulo en dos mitades, cada una con su nombre.", claves: "llavero pareja rompecabezas corazon mitades amigos novios san valentin aniversario", maquinas: TODAS },
     { id: "recuerdo-ciudad", nombre: "Recuerdo de tu ciudad con imán", texto: "Dos capas con montaña, pirámide, agave o tu figura; imán o llavero, en lote.", claves: "souvenir recuerdo iman refrigerador ciudad pueblo magico turista viaje negocio llavero", maquinas: TABLERO },
+  ]),
+  ...de("musica", [
+    { id: "puas-guitarra", nombre: "Púas de guitarra con nombre en lote", texto: "Clásica, jazz, triangular o gota; una por renglón, con agujero para collar si quieres.", claves: "pua plumilla uña guitarra bajo nombre lote banda regalo musico collar llavero", maquinas: ["co2", "fibra"] },
+    { id: "kalimba", nombre: "Caja de kalimba con nombre", texto: "La caja de resonancia con su boca, las marcas de las notas y tu nombre grabado.", claves: "kalimba piano de pulgar instrumento musica caja resonancia notas regalo escuela", maquinas: TABLERO },
+    { id: "soporte-guitarra", nombre: "Soporte de pared para guitarra", texto: "Placa con tu nombre y horquilla a la medida del mástil, para guitarra, bajo o ukulele.", claves: "soporte colgador gancho pared guitarra bajo ukulele violin instrumento musico estudio", maquinas: TABLERO },
   ]),
   ...de("luz", [
     { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },

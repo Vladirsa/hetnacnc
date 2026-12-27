@@ -1,4 +1,5 @@
 // Diseños 2D › Papel, vinil, piel y tela. Puros (sin DOM), en mm.
+import { PARCHES } from "./parches"
 import type { P } from "../geo2d"
 import { area, bez, caja, circulo, desplazarC, engrosar, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { entera, firme, fotoEn, type Forma, placa } from "./comunes"
@@ -267,4 +268,4 @@ const aretes: Diseno2D = {
   },
 }
 
-export const PAPEL: Record<string, Diseno2D> = { calcomanias, "vinil-vasos": vasos, "tarjeta-3d": popup, "sobre-etiqueta": sobre, "cartera-piel": cartera, "llavero-correa-funda": piel, "patron-tela": tela, "aretes-dijes": aretes }
+export const PAPEL: Record<string, Diseno2D> = { calcomanias, "vinil-vasos": vasos, "tarjeta-3d": popup, "sobre-etiqueta": sobre, "cartera-piel": cartera, "llavero-correa-funda": piel, "patron-tela": tela, "aretes-dijes": aretes, ...PARCHES }

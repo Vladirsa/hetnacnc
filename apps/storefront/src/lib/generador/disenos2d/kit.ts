@@ -219,8 +219,8 @@ export function conPie(c: Ctx, sil: P[][], x0: number, x1: number, o: { fondo?: 
  * Caja abierta por arriba. Los costados abarcan todo y llevan las ranuras; el piso, el frente y la
  * espalda entran en ellos. Medidas de adentro: el hueco va de (0, 0) a (X, Y) y el piso queda en `z0`.
  */
-export function cajon(c: Ctx, X: number, Y: number, Z: number, o: { frente?: number; perfil?: (Y: number, Z: number, F: number) => P[][] } = {}) {
-  const e = c.e, F = o.frente ?? Z, a = Math.max(4, e, c.m.minimo), z0 = a + e, prof = Y + 2 * e
+export function cajon(c: Ctx, X: number, Y: number, Z: number, o: { frente?: number; perfil?: (Y: number, Z: number, F: number) => P[][]; orilla?: number } = {}) {
+  const e = c.e, F = o.frente ?? Z, a = o.orilla ?? Math.max(4, e, c.m.minimo), z0 = a + e, prof = Y + 2 * e
   const tY = espigas(prof, e), tZ = espigas(Z, e), tF = espigas(F, e), lateral = prof + 2 * a
   const sil = redondear(o.perfil ? o.perfil(lateral, z0 + Z, z0 + F) : [F < Z ? [[0, 0], [lateral, 0], [lateral, z0 + Z], [a + e + Y * 0.6, z0 + Z], [0, z0 + F]] : rect(0, 0, lateral, z0 + Z)], 3)
   const costado = restarC(sil, [...ranurasX(c, tY, a, a), ...ranurasY(c, tF, a, z0), ...ranurasY(c, tZ, a + e + Y, z0)])
