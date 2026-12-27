@@ -103,3 +103,19 @@ test("ordenador: cada cable entra en su canal y la boca es más angosta que él"
     assert.ok(s.intersect(cable(d * 0.45)).volume() > 0.05, `${JSON.stringify(c)}: el cable se sale solo`)
   }
 })
+
+/** Un nombre de verdad con cajas: cada renglón, una tira de `an` × `al` centrada en (x, y). */
+const tiras = (t: [number, number, number, number][]): P[][] => t.map(([x, y, an, al]) => [[x - an / 2, y - al / 2], [x + an / 2, y - al / 2], [x + an / 2, y + al / 2], [x - an / 2, y + al / 2]])
+
+test("llavero de pareja: una letra angosta al centro no queda volando sobre la muesca", async () => {
+  // «Lili»: palitos altos, uno justo en medio
+  const palitos = tiras([[-9, 0, 2, 20], [-3, 0, 2, 20], [0, 0, 1.5, 20], [4, 0, 2, 20], [9, 0, 2, 20]])
+  for (const c of [{}, { ancho: 120, holgura: 0.5 }, { ancho: 45 }] as Record<string, number>[]) {
+    const { tris } = await arma("llavero-pareja", c, palitos)
+    assert.ok(colgando(tris) < 0.004, `${JSON.stringify(c)}: ${(colgando(tris) * 100).toFixed(2)} % en el aire`)
+  }
+})
+
+test("llavero con la forma del nombre: la argolla queda unida aunque el primer renglón sea corto", async () => {
+  for (const c of [{}, { largo: 100, alto: 36 }, { largo: 100, alto: 50 }] as Record<string, number>[]) await arma("llavero-nombre", c, tiras([[0, 14, 16, 20], [0, -8, 90, 12]]))
+})

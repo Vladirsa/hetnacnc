@@ -37,7 +37,7 @@ const espejo = (p: P[][], x = 50): P[][] => p.map((q) => q.map(([a, b]) => [2 * 
 
 const dosLados = (p: P[]): P[][] => [p, p.map(([x, y]) => [-x, y] as P)]
 /** Las figuras, dibujadas para una cruz de 280 mm: miden unos 425 de alto y rodean los cuatro brazos. */
-export const FIGURAS: Record<string, () => P[][]> = {
+export const FIGURAS_CRUZ: Record<string, () => P[][]> = {
   jesus: () => fundir([
     elipse(0, 151, 41, 43), [[-36, 150], [-45, 98], [45, 98], [36, 150]],
     ...dosLados([[0, 104], ...bez([26, 104], [58, 92], [88, 66], [146, 47], 14), ...bez([146, 47], [156, 10], [160, -30], [156, -68], 10), ...bez([156, -68], [120, -58], [84, -62], [50, -78], 10), [0, -78]]),
@@ -115,7 +115,7 @@ const DIBUJOS: Record<Figura, () => P[][]> = {
     ...tira([30, 34, 7], [48, 42, 13], [66, 54, 10], [77, 65, 7.5]), [[82, 70], [96, 65], [82, 60]], ...tira([36, 36, 7], [14, 24, 6], [4, 16, 4]), ...tira([34, 34, 6], [16, 14, 5], [10, 6, 3.4]),
     [...bez([64, 56], [62, 78], [48, 92], [26, 97], 14), ...bez([26, 97], [34, 88], [32, 84], [22, 82], 5), ...bez([22, 82], [31, 76], [30, 72], [22, 68], 5), ...bez([22, 68], [32, 64], [32, 60], [28, 54], 5), [38, 40]],
   ], 1.6),
-  angel: () => FIGURAS.angel(), jesus: () => FIGURAS.jesus(),
+  angel: () => FIGURAS_CRUZ.angel(), jesus: () => FIGURAS_CRUZ.jesus(),
   virgen: () => {
     // el manto dentro de su resplandor; se agarra por los pies
     const rayos = Array.from({ length: 56 }, (_, i): P => { const a = (i * Math.PI) / 28, k = i % 2 ? 0.88 : 1; return [50 + 33 * k * Math.cos(a), 50 + 49 * k * Math.sin(a)] })

@@ -791,13 +791,13 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "escritorio-3d",
     nombre: "Cosas de escritorio para imprimir en 3D",
-    texto: "Porta celular, lapicero, organizador, placa con tu puesto y soporte para audífonos, con tu nombre o logo.",
+    texto: "Porta celular, lapicero, organizador, placa con tu puesto y soporte para audífonos, con tu nombre.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Porta celular, lapicero y placas de escritorio en 3D: STL gratis con tu nombre",
     descripcion:
-      "Ocho piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos y ordenador de cables. A todas les pones tu nombre, un dibujo o tu logo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
-    meta: "Porta celular, lapicero, organizador, placa de escritorio y soporte para audífonos en 3D con tu nombre o logo. STL gratis a tu medida.",
+      "Ocho piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos y ordenador de cables. A todas les pones tu nombre o un dibujo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Porta celular, lapicero, organizador, placa de escritorio y soporte para audífonos en 3D con tu nombre. STL gratis a tu medida.",
   },
   {
     slug: "religiosos-3d",

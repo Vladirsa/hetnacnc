@@ -1,7 +1,7 @@
 // Texto → contornos cerrados en mm (mayúsculas de 20 mm), con las letras que se enciman ya
 // unidas: listos para extruir. Lo usan las fundas de celular y los modelos 3D con nombre.
 import { cajaDe, moverC } from "./contornos"
-import type { DibujoNombre } from "./dibujosNombre"
+import { type DibujoNombre, renglonesDe } from "./dibujosNombre"
 import { type Fuente, letrasQueFaltan, textoACurvas, visible } from "./letreros"
 import { aplanar } from "./llaveros"
 import { figura } from "./texturizador"
@@ -13,9 +13,9 @@ export const contornosTexto = (fuente: Fuente, texto: string, alto = 20): P[][] 
     textoACurvas(fuente, { texto: visible(texto), alto, espaciado: 0, interlineado: 1.45, alineacion: "centro" }).curvas.map((x) => aplanar(x, 0.4)).filter((p) => p.length >= 3)
   )
 
-/** "Ana Rivera / Gerente": el segundo renglón va abajo y más chico. */
+/** "Ana Rivera / Gerente": el segundo renglón va abajo y más chico. Una fecha o «24/7» no se parte. */
 function renglones(fuente: Fuente, texto: string): P[][] {
-  const [uno, ...mas] = texto.split("/").map((x) => x.trim()).filter(Boolean)
+  const [uno, ...mas] = renglonesDe(texto)
   let todo = uno ? contornosTexto(fuente, uno) : []
   for (const x of mas) {
     const q = contornosTexto(fuente, x, 12)

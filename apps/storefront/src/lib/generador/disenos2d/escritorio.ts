@@ -68,7 +68,7 @@ const portaCelular: Diseno2D = {
     const ventana = c.hueco(-cola / 2, tv, cola / 2, tv + e), legibles = Math.min(18, tv * 0.4)
     const respaldo = c.marca("Respaldo", restarC(sil, [ventana]), [c.s("nombre") ? c.t(c.s("nombre"), { x0: -W / 2 + m * 0.8, x1: W / 2 - m * 0.8, y0: tv * 0.5 - legibles / 2, y1: tv * 0.5 + legibles / 2 }) : []], adorno)
     // el asiento: cabeza al frente, hombros contra el respaldo y cola hasta el piso
-    const asiento = aliviar(c, restarC(unirFiguras([redondear([rect(-W / 2, 0, W / 2, hondo)], 4)[0], rect(-W / 2, 0, W / 2, hondo * 0.5), rect(-cola / 2, -e - Lcola, cola / 2, 1)]), q > 0 ? [redondear([rect(-q / 2, hondo * 0.25, q / 2, hondo + 9)], 3)[0]] : []))
+    const asiento = aliviar(c, restarC(unirFiguras([redondear([rect(-W / 2, 0, W / 2, hondo)], 4)[0], rect(-W / 2, 0, W / 2, hondo * 0.5), rect(-cola / 2, -e - Lcola, cola / 2, 1)]), q > 0 ? redondear([rect(-q / 2, hondo * 0.25, q / 2, hondo + 9)], Math.min(3, q * 0.3)) : []))
     // en la vista, el respaldo se recarga hacia atrás y el asiento sube hacia el frente
     return {
       piezas: [
@@ -185,8 +185,8 @@ const audifonos: Diseno2D = {
     const e = c.e, min = c.m.minimo, H = c.n("alto"), B = c.n("base"), col = Math.max(38, 6 * min + e), R = 62, w = 84, hc = Math.max(26, 6 * min), T = Math.max(c.n("banda") + 2 * e + 2 * Math.max(5, 2 * min), 5 * e), pieA = Math.min(100, B * 0.62), pieB = Math.min(74, B * 0.45), medio = (H - hc) * 0.5
     if (H - hc < 110) noSale("Queda muy bajo: hazlo más alto.")
     const f = Math.asin(w / 2 / R), arco: P[] = [...Array.from({ length: 33 }, (_, i): P => { const t = Math.PI / 2 - f + (2 * f * i) / 32; return [R * Math.cos(t), H - R + R * Math.sin(t)] }), [-w / 2 + 6, H - hc], [w / 2 - 6, H - hc]]
-    const columna = (pie: number): P[][] => { const g = Math.max(14, 3 * min), x = pie / 2 - g - 4; return [rect(-col / 2, 0, col / 2, H - hc + 2), [[-pie / 2, 0], [pie / 2, 0], [pie / 2, 8], [col / 2, 48], [-col / 2, 48], [-pie / 2, 8]], ...[-1, 1].map((s) => rect(s * (x + g / 2) - g / 2, -e, s * (x + g / 2) + g / 2, 3))] }
     const espiga = (pie: number) => { const g = Math.max(14, 3 * min), x = pie / 2 - g - 4; return [-1, 1].map((s) => [s * (x + g / 2) - g / 2, s * (x + g / 2) + g / 2]) }
+    const columna = (pie: number): P[][] => [rect(-col / 2, 0, col / 2, H - hc + 2), [[-pie / 2, 0], [pie / 2, 0], [pie / 2, 8], [col / 2, 48], [-col / 2, 48], [-pie / 2, 8]], ...espiga(pie).map(([a, b]) => rect(a, -e, b, 3))]
     // los arcos y la barra se cruzan a media madera; la barra queda 4 mm abajo para que sólo toquen los arcos
     const mitad = H - hc / 2 - 2, ya = T / 2 - e / 2 - Math.max(5, 2 * min)
     if (ya < e * 1.6 + 2 * min) noSale("La diadema es muy angosta para ese grueso de material.")

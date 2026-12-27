@@ -1196,6 +1196,9 @@ export const REGLAS_DISENOS2D: [RegExp, string][] = [
   r("Medalla: (.+)", "Medal: $1"),
   r("Tapa: (.+)", "Lid: $1"),
   r("Llavero: (.+)", "Keychain: $1"),
+  // el campo se sale de su rango
+  r("(.+): de # a # ?(mm|°|%|m|cm)\\.", "⟪$1⟫: from $2 to $3 $4."),
+  r("(.+): de # a #\\.", "⟪$1⟫: from $2 to $3."),
   r("Cruz: (.+)", "Cross: $1"),
   r("Frente de charola #", "Tray $1 front"),
   r("equipo de hasta # mm de grueso", "device up to $1 mm thick"),

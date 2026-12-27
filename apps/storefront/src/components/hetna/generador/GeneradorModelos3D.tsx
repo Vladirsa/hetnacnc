@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, LARGO_NOMBRE, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valorDicho, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
-import { DIBUJOS_NOMBRE, type DibujoNombre } from "@/lib/generador/dibujosNombre"
+import { DIBUJOS_NOMBRE, parteDelRenglon, type DibujoNombre } from "@/lib/generador/dibujosNombre"
 import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
 import { type P, conPartes, mallaSTL, separarCuerpos, type Malla } from "@/lib/generador/vectores"
 import { pasarModelo } from "@/lib/generador/pasarModelo"
@@ -320,14 +320,14 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                     </button>
                   ))}
                 </div>
-                {!!modelo.largoNombre && <span className="text-[12px] text-[#6B675C]"><T>Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente».</T></span>}
+                {modelo.conNombre && <span className="text-[12px] text-[#6B675C]"><T>Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente».</T></span>}
                 <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
                 {relieve && !letras && sinFuente === (letra || "dibujo") && (
                   <span role="alert" className="text-[13px] text-[#8A1C1C]">
                     <T>No se pudo cargar la tipografía. Revisa tu conexión.</T> <button type="button" onClick={() => setIntento(intento + 1)} className="font-semibold underline"><T>Reintentar</T></button>
                   </span>
                 )}
-                {texto && alDia && !!malla?.altoNombre && malla.altoNombre < NOMBRE_MINIMO && <span role="status" className="text-[13px] text-[#8A4B00]"><T>El nombre sale muy chico y se puede perder al imprimir. Usa uno más corto, otra letra o una pieza más grande.</T></span>}
+                {texto && alDia && !!malla?.altoNombre && malla.altoNombre * parteDelRenglon(texto) < NOMBRE_MINIMO && <span role="status" className="text-[13px] text-[#8A4B00]"><T>El nombre sale muy chico y se puede perder al imprimir. Usa uno más corto, otra letra o una pieza más grande.</T></span>}
                 {texto && letras && !letras.length && <span role="alert" className="text-[13px] text-[#8A1C1C]"><T>Ese nombre trae símbolos que no se pueden imprimir. Usa letras y números.</T></span>}
               </div>
             )}

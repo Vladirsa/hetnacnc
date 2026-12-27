@@ -1149,13 +1149,18 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: Nombre
   const revolver = (perfil: [number, number][], lados = SEG * 2) => v(M.revolve([perfil], lados))
   const deformar = (s: S, f: (p: number[]) => void) => v(s.warp(f))
   const envolverPuntos = (puntos: [number, number, number][]) => v(M.hull(puntos))
+  /** El dibujo centrado y a la medida. */
+  const ajustar = (cs: S, ancho: number, alto: number) => {
+    const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
+    return v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k))
+  }
   const letras = (ancho: number, alto: number, h: number) => {
     if (!nombre?.length) return null
     const cs = v(new w.CrossSection(nombre, "EvenOdd"))
     if (cs.isEmpty()) return null
-    const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
-    puesto.alto = k * (max[1] - min[1])
-    return v(v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k)).extrude(h))
+    const justas = ajustar(cs, ancho, alto), { min, max } = justas.bounds()
+    puesto.alto = max[1] - min[1]
+    return v(justas.extrude(h))
   }
   const letrasEnPared = (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => {
     const HUNDE = 0.6 // lo que entra en la pared, para que queden en una sola pieza
@@ -1175,11 +1180,6 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: Nombre
     return unir(pieza, marcado)
   }
   const plano = (partes: P[][], h: number, z0 = 0) => v(v(v(new w.CrossSection(partes, "NonZero")).extrude(h)).translate([0, 0, z0]))
-  /** El dibujo centrado y a la medida. */
-  const ajustar = (cs: S, ancho: number, alto: number) => {
-    const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
-    return v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k))
-  }
   // crece el contorno y lo regresa: así se cierran los espacios entre partes hasta quedar en una sola pieza
   const respaldo = (cs: S, borde: number) => {
     const sinHuecos = (c: S) => v(new w.CrossSection((c.toPolygons() as P[][]).filter((q) => q.reduce((a, [x, y], i) => { const [z, t] = q[(i + 1) % q.length]; return a + x * t - y * z }, 0) > 0), "NonZero"))

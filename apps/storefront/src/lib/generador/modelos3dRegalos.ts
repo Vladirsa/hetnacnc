@@ -1,8 +1,10 @@
 // Regalos para imprimir: cruces y recuerdos religiosos, llaveros y souvenirs (27 dic 2026, pedido de
 // Vlado). Mismo contrato que modelos3d.ts: apoyado en Z = 0 y sin soportes; el nombre va en relieve
-// y las figuras son las de los diseños 2D (kit.figura).
-import { lugarArgolla } from "./argolla"
-import { ESTILOS_CRUZ, type EstiloCruz, medidasCruz, partesCruz } from "./cruces"
+// y las figuras son las de los diseños 2D (kit.figura). La liga compartida guarda la posición de la
+// figura o del estilo en su lista: lo nuevo va siempre al final.
+import { ladoArgolla, lugarArgolla } from "./argolla"
+import { ESTILOS_CRUZ, medidasCruz, partesCruz } from "./cruces"
+import type { Figura } from "./disenos2d/figuras"
 import type { Kit, Modelo3D, ParamModelo } from "./modelos3d"
 import { deLista } from "./paramModelo"
 
@@ -10,13 +12,13 @@ type S = any // un sólido de manifold
 type XY = [number, number]
 
 const RELIEVE = 1
-const SANTAS: [string, string][] = [["virgen", "Virgen"], ["jesus", "Jesús"], ["angel", "Ángel"], ["paloma", "Paloma"], ["caliz", "Cáliz"], ["iglesia", "Iglesia"], ["cruz", "Cruz"]]
-const DE_LLAVERO: [string, string][] = [["corazon", "Corazón"], ["estrella", "Estrella"], ["gato", "Gato"], ["perro", "Perro"], ["huella", "Huella"], ["balon", "Balón de futbol"], ["basquet", "Balón de basquetbol"], ["mariposa", "Mariposa"], ["flor", "Flor"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
-const DE_VIAJE: [string, string][] = [["montana", "Montaña"], ["piramide", "Pirámide"], ["iglesia", "Iglesia"], ["cactus", "Cactus"], ["agave", "Agave"], ["sombrero", "Sombrero charro"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
+const SANTAS: [Figura, string][] = [["virgen", "Virgen"], ["jesus", "Jesús"], ["angel", "Ángel"], ["paloma", "Paloma"], ["caliz", "Cáliz"], ["iglesia", "Iglesia"], ["cruz", "Cruz"]]
+const DE_LLAVERO: [Figura, string][] = [["corazon", "Corazón"], ["estrella", "Estrella"], ["gato", "Gato"], ["perro", "Perro"], ["huella", "Huella"], ["balon", "Balón de futbol"], ["basquet", "Balón de basquetbol"], ["mariposa", "Mariposa"], ["flor", "Flor"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
+const DE_VIAJE: [Figura, string][] = [["montana", "Montaña"], ["piramide", "Pirámide"], ["iglesia", "Iglesia"], ["cactus", "Cactus"], ["agave", "Agave"], ["sombrero", "Sombrero charro"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
 
 const estilo = deLista("estilo", "Estilo de la cruz", ESTILOS_CRUZ.map((x) => x[1]))
 const piezas = (def: number, max = 24): ParamModelo => ({ k: "piezas", nombre: "Piezas iguales", def, min: 1, max, paso: 1, unidad: "" })
-const cruz = (k: Kit, p: Record<string, number>, H: number, t: number, h: number, z0 = 0): S => k.plano(partesCruz(ESTILOS_CRUZ[p.estilo][0] as EstiloCruz, H, t), h, z0)
+const cruz = (k: Kit, p: Record<string, number>, H: number, t: number, h: number, z0 = 0): S => k.plano(partesCruz(ESTILOS_CRUZ[p.estilo][0], H, t), h, z0)
 /** `n` copias acomodadas en la cama, a 4 mm una de otra; el nombre sigue pegado a cada una. */
 const lote = (k: Kit, s: S, n: number): S => {
   if (n < 2) return s
@@ -26,14 +28,14 @@ const lote = (k: Kit, s: S, n: number): S => {
 /** Ojo para la argolla con el centro en (x, y), amarrado a la pieza hasta (xa, ya). */
 const ojo = (k: Kit, x: number, y: number, xa: number, ya: number, h: number, d = 4.4): { mas: S; hoyo: S } => ({ mas: k.envolver(k.cil(d + 4.4, h, x, y), k.cil(d + 1.6, h, xa, ya)), hoyo: k.barreno(d, h + 4, x, y) })
 /** Figura realzada sobre su respaldo, con letrero abajo si hay nombre. Centrada en x; regresa hasta dónde llega. */
-function conRespaldo(k: Kit, id: string, ancho: number, alto: number, borde: number, h: number, hn: number) {
+function conRespaldo(k: Kit, id: Figura, ancho: number, alto: number, borde: number, h: number, hn: number) {
   const f = k.figura(id, ancho - 2 * borde, alto - 2 * borde, h, borde), b = f.boundingBox(), y0 = b.min[1], y1 = b.max[1], W = Math.max(ancho, b.max[0] - b.min[0])
   const t = k.letras(W - 5, hn - 4, RELIEVE + 0.01), pie = t ? [k.bloque(W, hn, h, -W / 2, y0 - hn + 1.5, 0, Math.min(4, hn / 3)), k.envolver(k.bloque(W * 0.3, 1, h, -W * 0.15, y0 - 1), k.bloque(W * 0.2, 1, h, -W * 0.1, y0 + (y1 - y0) * 0.3))] : []
   // el letrero va abajo del respaldo: la figura no lo pisa
   return { fondo: k.unir(f, ...pie), figura: k.figura(id, ancho - 2 * borde, alto - 2 * borde, h + 1.2), letras: t && k.mover(t, 0, y0 - hn / 2 + 0.9, h - 0.01), y0: t ? y0 - hn + 1.5 : y0, y1, contorno: f.slice(h / 2).toPolygons() as XY[][] }
 }
 
-export const MODELOS_RELIGIOSOS: Modelo3D[] = [
+const MODELOS_RELIGIOSOS: Modelo3D[] = [
   {
     id: "cruz-rosario",
     nombre: "Cruz para rosario o dije",
@@ -124,7 +126,7 @@ export const MODELOS_RELIGIOSOS: Modelo3D[] = [
   },
 ]
 
-export const MODELOS_LLAVEROS: Modelo3D[] = [
+const MODELOS_LLAVEROS: Modelo3D[] = [
   {
     id: "llavero-nombre",
     nombre: "Llavero con tu nombre",
@@ -135,8 +137,8 @@ export const MODELOS_LLAVEROS: Modelo3D[] = [
     params: [{ k: "largo", nombre: "Largo del nombre", def: 62, min: 30, max: 160 }, { k: "alto", nombre: "Alto máximo de la letra", def: 18, min: 8, max: 50 }, { k: "borde", nombre: "Borde alrededor", def: 2.6, min: 1.6, max: 6, paso: 0.2 }, { k: "grosor", nombre: "Grosor", def: 2.6, min: 1.6, max: 6, paso: 0.2 }, { k: "relieve", nombre: "Relieve de la letra", def: 1.2, min: 0.6, max: 3, paso: 0.2 }, piezas(1)],
     consejo: "Imprímelo acostado, con 3 perímetros. Cambia de color cuando empiecen las letras para que resalten; en PETG aguanta más los golpes de las llaves.",
     construir: (p, k) => {
-      const h = p.grosor, fondo = k.letrasConBorde(p.largo, p.alto, p.borde, h) ?? k.bloque(p.largo, p.alto, h, -p.largo / 2, -p.alto / 2, 0, Math.min(6, p.alto * 0.3)), b = fondo.boundingBox()
-      const a = ojo(k, b.min[0] - 2.4, 0, b.min[0] + Math.min(p.alto * 0.5, 9), 0, h), L = k.letras(p.largo, p.alto, p.relieve + 0.01)
+      const h = p.grosor, fondo = k.letrasConBorde(p.largo, p.alto, p.borde, h) ?? k.bloque(p.largo, p.alto, h, -p.largo / 2, -p.alto / 2, 0, Math.min(6, p.alto * 0.3)), { y, libre, pie } = ladoArgolla(fondo.slice(h / 2).toPolygons(), 4.4)
+      const a = ojo(k, libre - 2.4, y, pie + 4, y, h), L = k.letras(p.largo, p.alto, p.relieve + 0.01)
       return lote(k, k.pegarNombre(k.restar(k.unir(fondo, a.mas), a.hoyo), L && k.mover(L, 0, 0, h - 0.01)), Math.round(p.piezas))
     },
   },
@@ -158,10 +160,10 @@ export const MODELOS_LLAVEROS: Modelo3D[] = [
   {
     id: "llavero-moneda",
     nombre: "Llavero con moneda para el carrito",
-    texto: "Una ficha del tamaño de tu moneda para soltar el carrito del súper, con tu nombre o tu logo y colgada de tus llaves.",
+    texto: "Una ficha del tamaño de tu moneda para soltar el carrito del súper, con tu nombre o un dibujo y colgada de tus llaves.",
     categoria: "llaveros",
     conNombre: true,
-    claves: "llavero moneda ficha carrito supermercado super token nombre logo publicidad",
+    claves: "llavero moneda ficha carrito supermercado super token nombre publicidad",
     params: [{ k: "diametro", nombre: "Diámetro de la moneda", def: 28, min: 20, max: 32, paso: 0.1 }, { k: "grosor", nombre: "Grosor de la moneda", def: 2.2, min: 1.4, max: 3.2, paso: 0.1 }, { k: "mango", nombre: "Largo del mango", def: 24, min: 18, max: 45 }, piezas(1)],
     consejo: "Mide la moneda que usa tu súper: la de 10 pesos mide 28 mm y la de 5 pesos, 25.5 mm. Imprímelo en PETG acostado; prueba uno antes de hacer el lote.",
     construir: (p, k) => {
@@ -182,7 +184,8 @@ export const MODELOS_LLAVEROS: Modelo3D[] = [
     consejo: "Las dos mitades se imprimen acostadas y separadas. Si no embonan, sube la holgura una décima. En PETG aguanta más los golpes de las llaves.",
     construir: (p, k) => {
       const W = p.ancho, h = p.grosor, r = W * 0.1, cz = -W * 0.06, corazon: XY[] = Array.from({ length: 120 }, (_, i): XY => { const t = (i * Math.PI) / 60; return [(W / 32) * 16 * Math.sin(t) ** 3, (W / 32) * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))] }).reverse()
-      const L = k.letras(W * 0.72, W * 0.2, RELIEVE + 0.01), ojos = [-1, 1].map((s) => ojo(k, s * W * 0.3, W * 0.41, s * W * 0.27, W * 0.26, h))
+      // el texto no pasa de donde el corazón se hunde al centro (0.156 W)
+      const L = k.letras(W * 0.72, W * 0.17, RELIEVE + 0.01), ojos = [-1, 1].map((s) => ojo(k, s * W * 0.3, W * 0.41, s * W * 0.27, W * 0.26, h))
       const entero = k.restar(k.unir(k.extruir(corazon, h), ...ojos.map((o) => o.mas)), ...ojos.map((o) => o.hoyo))
       // la perilla de una mitad entra en la otra; las dos se cortan con la misma línea y su holgura
       const izquierda = (d: number) => k.unir(k.bloque(W, 2 * W, h + 9, -W + d, -W, -4), k.cil(2 * (r + d), h + 9, r * 1.35, cz, -4, 48), k.bloque(r * 1.35, r * 1.1 + 2 * d, h + 9, -0.1, cz - r * 0.55 - d, -4))
@@ -190,7 +193,7 @@ export const MODELOS_LLAVEROS: Modelo3D[] = [
       const corta = (x: S) => [k.restar(x, sinIzquierda), k.mover(k.restar(x, conHolgura), W * 0.34, 0, 0)]
       const [a, b] = corta(entero)
       if (!L) return k.unir(a, b)
-      const letras = k.mover(L, 0, W * 0.13, h - 0.01), [la, lb] = corta(letras)
+      const letras = k.mover(L, 0, W * 0.055, h - 0.01), [la, lb] = corta(letras)
       return k.pegarNombre(k.unir(a, b), k.unir(la, lb))
     },
   },
