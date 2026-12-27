@@ -1,4 +1,5 @@
 // Diseños 2D › Escuela y juegos. Puros (sin DOM), en mm.
+import { GRADUACION_TAREAS } from "./escuelaDeportes"
 import { JUEGOS } from "./juegosMusica"
 import { NOMBRE_FIGURA, type Figura, elipse, figura, opcionesFigura } from "./figuras"
 import type { P } from "../geo2d"
@@ -437,4 +438,4 @@ const mapa: Diseno2D = {
   },
 }
 
-export const ESCUELA: Record<string, Diseno2D> = { domino, loteria, memorama, tangram, "ajedrez-damas": ajedrez, "juegos-tablero": mesaJuegos, "nombre-encaje": nombreEncaje, "material-didactico": didactico, "dinosaurio-encastre": animal, "medidor-crecimiento": medidor, "mapa-mexico": mapa, ...JUEGOS }
+export const ESCUELA: Record<string, Diseno2D> = { domino, loteria, memorama, tangram, "ajedrez-damas": ajedrez, "juegos-tablero": mesaJuegos, "nombre-encaje": nombreEncaje, "material-didactico": didactico, "dinosaurio-encastre": animal, "medidor-crecimiento": medidor, "mapa-mexico": mapa, ...JUEGOS, ...GRADUACION_TAREAS }

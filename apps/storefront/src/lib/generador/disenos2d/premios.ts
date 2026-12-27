@@ -3,6 +3,7 @@
 import type { P } from "../geo2d"
 import { bez, caja, circulo, desplazarC, engrosar, estrella, exteriores, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { cabeEnHoja, cajaTapa, entera, figuraFirme, filete, fotoEn, placa } from "./comunes"
+import { JUGADOR } from "./escuelaDeportes"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Ajena, type CampoIni, type Ctx, DOS_LETRAS, type Diseno2D, type Lugar, type Pieza2D, type Tramo, aliviar, conPie, espigas, img, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
@@ -365,5 +366,5 @@ const medallasUnidas: Diseno2D = {
 
 export const PREMIOS: Record<string, Diseno2D> = {
   "medallero-nombre": medalleroNombre, "medallero-corredor": medalleroCorredor, "panal-medallas": panal, "base-medallas": baseMedallas, "caja-medallas": cajaMedallas, "estuche-medalla": estuche, "cuadro-carrera": cuadroCarrera,
-  "trofeo-capas": trofeoCapas, "trofeo-cruzado": trofeoCruzado, "trofeo-hueco": trofeoHueco, "medallas-unidas": medallasUnidas,
+  "trofeo-capas": trofeoCapas, "trofeo-cruzado": trofeoCruzado, "trofeo-hueco": trofeoHueco, "medallas-unidas": medallasUnidas, ...JUGADOR,
 }

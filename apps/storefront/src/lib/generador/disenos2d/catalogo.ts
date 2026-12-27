@@ -3,7 +3,7 @@
 // y se baja cuando se abre uno de sus diseños (cargar.ts).
 import type { ProcesoCorte } from "../procesoCorte"
 
-export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios" | "escritorio" | "llaveros" | "musica"
+export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios" | "escritorio" | "llaveros" | "musica" | "regalos"
 export type MetaDiseno = {
   id: string
   familia: Familia
@@ -29,6 +29,7 @@ export const FAMILIAS: { id: Familia; nombre: string; texto: string }[] = [
   { id: "escritorio", nombre: "Escritorio y oficina", texto: "Organizadores, porta celular, base para laptop, elevador de monitor y más, sin tornillos." },
   { id: "llaveros", nombre: "Llaveros y recuerdos", texto: "Llaveros con nombre o figura en lote, de pareja y recuerdos de tu ciudad con imán." },
   { id: "musica", nombre: "Música", texto: "Púas con nombre en lote, caja de kalimba y soporte de pared para tu guitarra." },
+  { id: "regalos", nombre: "Regalos y familia", texto: "Calendario de cumpleaños, línea de tiempo, onda de voz, porta cervezas y alcancía con meta." },
   { id: "premios", nombre: "Deportes y premios", texto: "Medalleros, cajas y cuadros para tus medallas, trofeos y medallas que se unen." },
   { id: "luz", nombre: "Luz y sombra", texto: "Con una vela LED, su sombra dibuja una figura, tu mascota, tu logo o un nombre." },
   { id: "papel", nombre: "Papel, vinil, piel y tela", texto: "Calcomanías, tarjetas, carteras, bolsas y dijes en lote." },
@@ -101,6 +102,7 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "silueta-mascota", nombre: "Silueta de tu mascota desde una foto", texto: "Sube su foto y sale de pie con base, para la pared o como llavero.", claves: "silueta foto perro gato mascota llavero recorte", maquinas: TODAS },
     { id: "urna-mascota", nombre: "Urna o placa de recuerdo", texto: "Con su nombre, fechas y frase; la urna se calcula según lo que pesaba.", claves: "urna cenizas mascota recuerdo placa perro gato huella", maquinas: TABLERO },
     { id: "cuidado-perro", nombre: "Letrero de cuidado con el perro", texto: "Con la silueta de tu perro desde una foto, grabado o calado en lámina.", claves: "cuidado perro letrero aviso puerta silueta foto", maquinas: TODAS },
+    { id: "placa-mascota", nombre: "Placas de identificación para mascota", texto: "Hueso, corazón o redonda, con su nombre y tu teléfono: una placa por renglón.", claves: "placa identificacion mascota perro gato collar hueso nombre telefono chapa plaquita lote", maquinas: GRABA },
   ]),
   ...de("escuela", [
     { id: "domino", nombre: "Dominó con nombre y caja", texto: "Doble seis o doble nueve, con su caja y tu nombre en la tapa.", claves: "domino fichas mula juego mesa caja", maquinas: TABLERO },
@@ -116,6 +118,8 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "mapa-mexico", nombre: "Mapa de México por estados", texto: "Rompecabezas de los estados con su nombre, o de una pieza grabado para la pared.", claves: "mapa mexico estados republica rompecabezas escuela geografia", maquinas: TABLERO },
     { id: "torre-dados", nombre: "Torre de dados con bandeja", texto: "Los dados caen por tres rampas y salen a la bandeja; con tu nombre o figura al frente.", claves: "torre dados rol juegos de mesa bandeja tirar dados regalo jugador calabozos tablero", maquinas: TABLERO },
     { id: "bandeja-dados", nombre: "Bandeja para tirar dados", texto: "Hexagonal, octagonal, rectangular o redonda, por capas, con tu nombre en la orilla.", claves: "bandeja dados charola tirar rol juegos de mesa fieltro hexagonal regalo jugador", maquinas: TABLERO },
+    { id: "graduacion-birrete", nombre: "Graduación: adorno de birrete o cuadro", texto: "Tu nombre, tu carrera y tu generación, para pegar al birrete o dejar de recuerdo.", claves: "graduacion birrete adorno topper generacion egresado licenciatura prepa kinder cuadro recuerdo toga", maquinas: GRABA },
+    { id: "tablero-tareas", nombre: "Tablero de tareas para niños", texto: "Cada tarea tiene una corredera: al recorrerla aparece una estrella grabada.", claves: "tablero tareas rutina ninos responsabilidades quehaceres correderas estrellas habitos montessori premio", maquinas: TABLERO },
   ]),
   ...de("bodas", [
     { id: "invitacion-calada", nombre: "Invitación calada", texto: "En cartulina, con el frente calado, los nombres al centro y su tarjeta de adentro.", claves: "invitacion boda xv años bautizo cartulina papel calada", maquinas: ["co2"] },
@@ -145,6 +149,8 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "tabla-receta", nombre: "Tabla con la receta de la familia", texto: "La receta de la abuela grabada en una tabla, con mango o para colgar en la cocina.", claves: "tabla picar receta abuela mama cocina regalo dia de las madres grabada recuerdo", maquinas: TABLERO },
     { id: "sujetalibros", nombre: "Sujetalibros con figura o inicial", texto: "Con la figura recortada o grabada y el nombre; se arma sin tornillos y sale el par.", claves: "sujetalibros apoyalibros librero libros figura inicial nombre regalo maestro lector", maquinas: TABLERO },
     { id: "joyero", nombre: "Joyero con divisiones y nombre", texto: "Caja con tapa grabada y los espacios que digas para aretes, anillos y relojes.", claves: "joyero alhajero caja joyas aretes anillos relojes divisiones nombre regalo xv mama", maquinas: TABLERO },
+    { id: "organizador-maquillaje", nombre: "Organizador de maquillaje con porta labiales", texto: "Atrás las brochas de pie y adelante una repisa con agujeros para los labiales.", claves: "organizador maquillaje brochas labiales cosmeticos tocador acrilico porta lapices pinceles regalo", maquinas: TABLERO },
+    { id: "caja-te", nombre: "Caja para té o cápsulas de café", texto: "Con divisiones a la medida de tus sobres o cápsulas, tapa y tu nombre grabado.", claves: "caja te sobres infusiones capsulas cafe divisiones tapa cocina regalo organizador tisanas", maquinas: TABLERO },
     { id: "repisa-hexagonal", nombre: "Repisas hexagonales en panal", texto: "Dices cuántas y de qué tamaño; salen iguales para acomodarlas en panal en la pared.", claves: "repisa hexagonal panal pared estante decoracion sala recamara plantas flotante", maquinas: TABLERO },
     { id: "vitrina-coleccion", nombre: "Vitrina de pared para tu colección", texto: "Niveles a la medida de tus autos a escala o figuras, con letrero arriba.", claves: "vitrina exhibidor coleccion autos escala carritos figuras munecos juguetes pared estante", maquinas: TABLERO },
     { id: "panel-ondas", nombre: "Panel de pared con ondas", texto: "Costillas numeradas que juntas dibujan ondas, dunas o una gota; para sala o recepción.", claves: "panel pared ondas parametrico costillas decoracion cabecera recepcion muro listones 3d", maquinas: TABLERO },
@@ -200,6 +206,7 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "trofeo-cruzado", nombre: "Trofeo armado en cruz", texto: "Copa, estrella o llama con dos siluetas cruzadas: se ve con volumen por todos lados.", claves: "trofeo copa 3d cruzado armado estrella llama premio torneo", maquinas: TABLERO },
     { id: "trofeo-hueco", nombre: "Trofeo con la figura en hueco", texto: "Moderno y sencillo: una forma lisa con el deporte calado y el nombre en la base.", claves: "trofeo minimalista moderno hueco calado silueta deporte premio reconocimiento", maquinas: GRABA },
     { id: "medallas-unidas", nombre: "Medallas que se unen", texto: "Una por carrera del serial: embonan entre sí y juntas completan el dibujo.", claves: "medallas rompecabezas serial serie coleccionables embonan unir carrera torneo", maquinas: TABLERO },
+    { id: "cuadro-jugador", nombre: "Cuadro de jugador con nombre y número", texto: "Una playera con su nombre y su número sobre un fondo con el equipo y la temporada.", claves: "cuadro jugador playera jersey numero nombre equipo futbol basquet beisbol liga temporada regalo entrenador", maquinas: GRABA },
   ]),
   ...de("escritorio", [
     { id: "organizador-armable", nombre: "Organizador de escritorio armable", texto: "Para plumas, clips y notas, con las divisiones que quieras y tu nombre al frente.", claves: "organizador escritorio lapicero plumas clips oficina escuela nombre armable", maquinas: TABLERO },
@@ -214,6 +221,14 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "llavero-forma-nombre", nombre: "Llaveros con la forma del nombre", texto: "Escribes la lista y cada llavero se corta con el contorno de su nombre.", claves: "llavero nombre contorno letras lote mochila escuela personalizado", maquinas: TODAS },
     { id: "llavero-pareja", nombre: "Llavero de pareja que embona", texto: "Corazón, círculo o rectángulo en dos mitades, cada una con su nombre.", claves: "llavero pareja rompecabezas corazon mitades amigos novios san valentin aniversario", maquinas: TODAS },
     { id: "recuerdo-ciudad", nombre: "Recuerdo de tu ciudad con imán", texto: "Dos capas con montaña, pirámide, agave o tu figura; imán o llavero, en lote.", claves: "souvenir recuerdo iman refrigerador ciudad pueblo magico turista viaje negocio llavero", maquinas: TABLERO },
+    { id: "etiqueta-maleta", nombre: "Etiquetas de maleta y mochila en lote", texto: "Con ojal para la correa, nombre y teléfono: sale una etiqueta por renglón.", claves: "etiqueta maleta equipaje mochila lonchera viaje identificador nombre telefono escuela regreso a clases lote", maquinas: GRABA },
+  ]),
+  ...de("regalos", [
+    { id: "calendario-cumpleanos", nombre: "Calendario de cumpleaños de la familia", texto: "Tablero con los doce meses y una ficha colgante por persona, con su nombre y su día.", claves: "calendario cumpleanos familia tablero fichas colgantes fechas abuela nietos regalo dia de las madres recordatorio", maquinas: GRABA },
+    { id: "linea-tiempo", nombre: "Línea de tiempo de nuestra historia", texto: "De dos a ocho fechas con lo que pasó en cada una, sobre una línea con corazones.", claves: "linea de tiempo nuestra historia aniversario pareja fechas boda novios regalo san valentin recuerdo", maquinas: GRABA },
+    { id: "onda-voz", nombre: "Onda de voz en cuadro", texto: "Sube un audio y su onda sale grabada o calada, con tu frase y la fecha debajo.", claves: "onda de voz audio sonido te amo latido ultrasonido bebe risa cancion cuadro regalo aniversario", maquinas: TODAS },
+    { id: "porta-cervezas", nombre: "Porta cervezas con asa y nombre", texto: "Caja para cuatro o seis botellas con asa al centro, divisiones y tu frase al frente.", claves: "porta cervezas six pack caja botellas asa dia del padre regalo cerveza refrescos carrier cargador", maquinas: TABLERO },
+    { id: "alcancia-meta", nombre: "Alcancía con meta de ahorro", texto: "Caja con ranura y una rejilla de casillas al frente para ir tachando lo que juntas.", claves: "alcancia meta ahorro reto casillas dinero monedas billetes viaje ninos cochinito tachar", maquinas: TABLERO },
   ]),
   ...de("musica", [
     { id: "puas-guitarra", nombre: "Púas de guitarra con nombre en lote", texto: "Clásica, jazz, triangular o gota; una por renglón, con agujero para collar si quieres.", claves: "pua plumilla uña guitarra bajo nombre lote banda regalo musico collar llavero", maquinas: ["co2", "fibra"] },

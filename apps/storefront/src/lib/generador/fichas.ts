@@ -18,6 +18,8 @@ export type Campo = Base &
     | { tipo: "interruptor"; etiqueta: string }
     /** una foto o dibujo: el motor recibe su contorno en `figura` */
     | { tipo: "imagen"; etiqueta: string }
+    /** un audio: el motor recibe sus picos, ya medidos en el navegador, como texto (ondaAudio.ts) */
+    | { tipo: "audio"; etiqueta: string }
   )
 export type Seccion = { titulo: string; nota?: string | ((v: Valores) => string); campos: Campo[]; si?: (v: Valores) => boolean }
 export type ResultadoFicha = Omit<ResultadoArmado, "vista"> & { vista?: ResultadoArmado["vista"]; /** la pieza armada, para verla en 3D */ solido?: Solido | null }

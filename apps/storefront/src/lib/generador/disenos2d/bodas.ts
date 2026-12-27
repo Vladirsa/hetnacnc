@@ -6,7 +6,7 @@ import type { P } from "../geo2d"
 import { bez, caja, circulo, corazon, desplazarC, engrosar, moverC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { type Forma, aire, barrenos, cajaTapa, camposPatron, despejar, enPared, entera, filete, firme, huecosDe, opForma, patas, placa, ramas } from "./comunes"
 import { type Figura, elipse, figura, opcionesFigura } from "./figuras"
-import { type Ctx, type Diseno2D, DOS_LETRAS, type Pieza2D, conPie, lis, noSale, num, op, r1, redondear, sec, sw, txt } from "./kit"
+import { type Ctx, type Diseno2D, DOS_LETRAS, type Pieza2D, conPie, lis, noSale, num, op, orillaCajon, r1, redondear, sec, sw, txt } from "./kit"
 import { acostada, deFrente } from "./solido"
 
 const ADORNOS: [string, string][] = [["ninguno", "Ninguno"], ["corazon", "Corazones"], ["anillos", "Anillos"], ["corona", "Corona"], ["birrete", "Birrete"], ["flor", "Flores"], ["paloma", "Paloma"], ["cruz", "Cruz"], ["estrella", "Estrella"]]
@@ -116,7 +116,7 @@ const cajaRecuerdo: Diseno2D = {
   hacer: (c) => {
     const ns = c.l("nombres", 60), X = c.n("ancho"), Y = c.n("fondo"), Z = c.n("alto"), m = Math.max(4, 2 * c.m.minimo)
     if (!ns.length) noSale("Escribe al menos un nombre.")
-    const L = Y + 2 * c.e + 2 * Math.max(4, c.e, c.m.minimo), y0 = -c.e - Math.max(4, c.e, c.m.minimo), tx = c.parejos(ns, ns.map(() => ({ x0: m, x1: X - m, y0: y0 + L * 0.18, y1: y0 + L * 0.42 }))), ad = adorno(c, c.s("adorno"), X / 2, y0 + L * 0.68, X * 0.5, L * 0.38)
+    const L = Y + 2 * c.e + 2 * orillaCajon(c), y0 = -c.e - orillaCajon(c), tx = c.parejos(ns, ns.map(() => ({ x0: m, x1: X - m, y0: y0 + L * 0.18, y1: y0 + L * 0.42 }))), ad = adorno(c, c.s("adorno"), X / 2, y0 + L * 0.68, X * 0.5, L * 0.38)
     const frente = [c.t(c.s("frente"), { x0: m, x1: X - m, y0: Z * 0.3, y1: Z * 0.7 }, 2)], una = cajaTapa(c, X, Y, Z, { tapa: [tx[0], ad], frente }), paso = X + 6 * c.e + 25, ver = Math.min(ns.length, 3)
     const corre = (p: Pieza2D, solo?: number): Pieza2D => ({ ...p, copias: solo === undefined ? ns.length * (p.en?.length ?? 1) : 1, en: p.en!.flatMap((l) => (solo === undefined ? Array.from({ length: ver }, (_, i) => i) : solo < ver ? [solo] : []).map((i) => ({ ...l, o: [l.o[0] + i * paso, l.o[1], l.o[2]] as [number, number, number] }))) })
     const [fondo, fr, esp, cos, tapa, guia] = una.piezas

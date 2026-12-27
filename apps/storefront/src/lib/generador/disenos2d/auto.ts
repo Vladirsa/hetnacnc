@@ -28,7 +28,10 @@ const bocina: Diseno2D = {
     if (Y < 90) noSale("La caja queda muy delgada: baja el ancho o el alto.")
     if (Y > 1200) noSale("La caja queda muy honda: sube el ancho o el alto.")
     const paso = (W - m0 + g) / n, xs = lado ? [e + g + D / 2] : Array.from({ length: n }, (_, i) => e + g / 2 + (i + 0.5) * paso)
-    const yB = arriba ? e + g + D / 2 : H / 2, xP = lado ? W - e - g - Dt / 2 : W / 2, zP = arriba ? H - e - g / 2 - Dt / 2 : H / 2, puerto = con ? [circulo(xP, zP, Dt / 2 + c.h, 90)] : [], frente = [rect(0, 0, W, H)], dT = c.n("terminal")
+    const yB = arriba ? e + g + D / 2 : H / 2, xP = lado ? W - e - g - Dt / 2 : W / 2, zP = arriba ? H - e - g / 2 - Dt / 2 : H / 2, puerto = con ? [circulo(xP, zP, Dt / 2 + c.h, 90)] : [], frente = [rect(0, 0, W, H)]
+    // el hueco de la terminal no puede ser más chico que la herramienta que lo corta
+    const pedido = c.n("terminal"), dT = pedido ? Math.max(pedido, c.m.fresa + 1, 3) : 0
+    if (dT > pedido) c.avisa(`El hueco de la terminal salió de ${r1(dT)} mm: tu máquina no lo hace más chico.`)
     const t = Math.max(60, Math.min(120, Y * 0.3)), refuerzo = Y > 420 || W > 700
     // si el tubo llega hasta el refuerzo, éste le deja su paso
     const paso2 = con && L * 10 > Y * 0.62 - e - 10 ? [circulo(xP - e, zP - e, Dt / 2 + 6, 90)] : []

@@ -7,6 +7,7 @@ import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, type Tramo, aliviar, ca
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 import { CASA_REGALOS } from "./casaRegalos"
 import { MUEBLES } from "./muebles"
+import { TOCADOR } from "./tocador"
 
 // ───────────────────────── Árbol genealógico ─────────────────────────
 const genealogico: Diseno2D = {
@@ -289,4 +290,4 @@ const contorno: Diseno2D = {
   },
 }
 
-export const HOGAR: Record<string, Diseno2D> = { "arbol-genealogico": genealogico, "mapa-calles": mapaCalles, "porta-llaves": perchero, biombo, "celosia-arquitectura": cenefa, farol, vitral, salvamanteles, especiero, "casillero-fotos": fotos, "contorno-foto": contorno, ...CASA_REGALOS, ...MUEBLES }
+export const HOGAR: Record<string, Diseno2D> = { "arbol-genealogico": genealogico, "mapa-calles": mapaCalles, "porta-llaves": perchero, biombo, "celosia-arquitectura": cenefa, farol, vitral, salvamanteles, especiero, "casillero-fotos": fotos, "contorno-foto": contorno, ...CASA_REGALOS, ...MUEBLES, ...TOCADOR }

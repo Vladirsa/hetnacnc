@@ -14,6 +14,7 @@ import type { Campo, Ficha, Valores } from "@/lib/generador/fichas"
 import { LADO_FIGURA, hacerFigura } from "@/lib/generador/figuraImagen"
 import { FUENTES } from "@/lib/generador/fuentes"
 
+import { CampoAudio } from "./CampoAudio"
 import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { useFuente } from "./useFuente"
 import { useImagenSubida } from "./useImagenSubida"
@@ -31,7 +32,7 @@ function deLaLiga(ficha: Ficha): Valores {
   const q = new URLSearchParams(window.location.search), out: Valores = {}
   for (const c of ficha.secciones.flatMap((s) => s.campos)) {
     const x = q.get(c.clave)
-    if (x === null || c.tipo === "imagen") continue
+    if (x === null || c.tipo === "imagen" || c.tipo === "audio") continue
     if (c.tipo === "opciones") { if (c.opciones.some((o) => o.id === x)) Object.assign(out, c.pone?.[x], { [c.clave]: x }) }
     else if (c.tipo === "interruptor") out[c.clave] = x === "1" || x === "true"
     else if (c.tipo === "numero") { if (Number.isFinite(numero(x))) out[c.clave] = x }
@@ -89,6 +90,7 @@ export function PantallaFicha({ ficha, cabecera }: { ficha: Ficha; cabecera?: Re
     }
     if (c.tipo === "interruptor") return <Interruptor key={i} etiqueta={c.etiqueta} activo={!!v[c.clave]} cambiar={(x) => pon({ [c.clave]: x })} />
     if (c.tipo === "numero") return <CampoNum key={i} etiqueta={c.etiqueta} valor={String(v[c.clave])} cambiar={(x) => pon({ [c.clave]: x })} sufijo={c.sufijo} />
+    if (c.tipo === "audio") return <CampoAudio key={i} etiqueta={c.etiqueta} valor={String(v[c.clave] ?? "")} cambiar={(x) => pon({ [c.clave]: x })} />
     if (c.tipo === "imagen")
       return (
         <div key={i} className="flex flex-col gap-2">

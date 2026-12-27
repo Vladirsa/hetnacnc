@@ -3,6 +3,7 @@ import type { P } from "../geo2d"
 import { area, bez, caja, circulo, desplazarC, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { barrenos, cajaTapa, casita, entera, filete, firme, type Forma, fotoEn, opForma, placa } from "./comunes"
 import { type Figura, figura, opcionesFigura } from "./figuras"
+import { PLACAS_MASCOTA } from "./identificacion"
 import { type Diseno2D, CURSIVA, MOLDE, cajon, conPie, espigas, img, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
 
@@ -166,4 +167,4 @@ const cuidado: Diseno2D = {
   },
 }
 
-export const MASCOTAS: Record<string, Diseno2D> = { "casa-mascota": casa, "base-platos": platos, "cama-mascota": cama, "silueta-mascota": siluetaM, "urna-mascota": urna, "cuidado-perro": cuidado }
+export const MASCOTAS: Record<string, Diseno2D> = { "casa-mascota": casa, "base-platos": platos, "cama-mascota": cama, "silueta-mascota": siluetaM, "urna-mascota": urna, "cuidado-perro": cuidado, ...PLACAS_MASCOTA }

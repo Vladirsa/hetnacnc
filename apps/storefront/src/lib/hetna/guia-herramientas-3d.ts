@@ -116,7 +116,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "escritorio-3d": {
-    que: "Ocho piezas para tu escritorio, a tu medida: porta celular, lapicero, organizador, placa, soporte para audífonos, base para control y ordenador de cables. Tu nombre o un dibujo salen en relieve.",
+    que: "Nueve piezas para tu escritorio, a tu medida: porta celular, lapicero, organizador, placa, soporte para audífonos, base para control, ordenador de cables y base vertical para laptop. Tu nombre o un dibujo salen en relieve.",
     pasos: ["Elige la pieza y escribe tu nombre", "Mide tu celular con funda, tu control o tus cables y ajusta", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Porta celular con tu nombre", texto: "Con paso para el cable de carga.", href: `${ESCRITORIO}?modelo=porta-celular-nombre&nombre=Taller` },
@@ -134,7 +134,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "llaveros-3d": {
-    que: "Cinco modelos para vender o regalar: con la forma de tu nombre, con figura, con moneda para el carrito, de pareja y un imán de recuerdo. Escribe el nombre y sale en relieve.",
+    que: "Siete modelos para vender o regalar: con la forma de tu nombre, con figura, con moneda para el carrito, de pareja, un imán de recuerdo, etiqueta de mochila y tirador de cierre. Escribe el nombre y sale en relieve.",
     pasos: ["Elige el modelo y escribe el nombre", "Escoge la figura, el tamaño y cuántas piezas", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Llavero con tu nombre", texto: "Toma la forma de las letras.", href: `${RECUERDOS}?modelo=llavero-nombre&nombre=Sof%C3%ADa` },
@@ -143,16 +143,16 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "juegos-3d": {
-    que: "Nueve modelos para la mesa de juego y el rincón de videojuegos: torre y bandeja de dados, porta barajas, atril de cartas, spinner, llavero giratorio, soporte para consola portátil, repisa y gancho. Casi todos llevan tu nombre en relieve.",
+    que: "Doce modelos para la mesa de juego y el rincón de videojuegos: torre y bandeja de dados, porta barajas, atril de cartas, caja para mazo con contador, bases para miniaturas, losetas de terreno, spinner, llavero giratorio, soporte para consola portátil, repisa y gancho. Casi todos llevan tu nombre en relieve.",
     pasos: ["Elige el modelo y escribe el nombre", "Pon la medida de tus dados, cartas o consola", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Torre de dados", texto: "Una sola pieza, con rampas y tu nombre al frente.", href: `${JUEGOS}?modelo=torre-dados&nombre=Leo` },
       { titulo: "Soporte para consola portátil", texto: "Inclinado, con paso para el cable de carga.", href: `${JUEGOS}?modelo=soporte-consola&nombre=Sof%C3%ADa` },
-      { titulo: "Spinner con tu nombre", texto: "Gira sobre un balero 608.", href: `${JUEGOS}?modelo=spinner-nombre&nombre=Max` },
+      { titulo: "Caja para mazo con contador", texto: "Dos ruedas del 0 al 9 en la tapa llevan la cuenta.", href: `${JUEGOS}?modelo=caja-mazo-contador&nombre=Max` },
     ],
   },
   "auto-3d": {
-    que: "Tres accesorios a la medida de tu coche: adaptador de portavasos, gancho para la cabecera y soporte de celular para la rejilla del aire. Mide antes e imprímelos en PETG, que aguanta el calor.",
+    que: "Cuatro accesorios a la medida de tu coche: adaptador de portavasos, gancho para la cabecera, soporte de celular para la rejilla del aire y clip de lentes para la visera. Mide antes e imprímelos en PETG, que aguanta el calor.",
     pasos: ["Elige el accesorio", "Mide tu coche y pon las medidas", "Descarga el STL para imprimir en PETG"],
     ejemplos: [
       { titulo: "Adaptador de portavasos", texto: "Para el termo que no cabe en el hueco.", href: `${AUTO}?modelo=adaptador-portavasos` },
@@ -161,16 +161,16 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "hogar-3d": {
-    que: "Cinco piezas para el baño y para reponer lo que se rompe en casa: jabonera con drenaje, porta cepillos, perilla, tapón o regatón para tubo y nivelador de mueble. Mide con vernier y pon tus medidas.",
+    que: "Doce piezas para la casa: jabonera y porta cepillos, macetas con autorriego o de pared, pastillero semanal, abridor de frascos, engrosador de mango, asa para bolsas, engrane, perilla, tapón o regatón y nivelador de mueble. Mide con vernier y pon tus medidas.",
     pasos: ["Elige la pieza", "Mide lo que vas a reponer y pon las medidas", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Jabonera con drenaje", texto: "El agua escurre por el pico hacia el lavabo.", href: `${HOGAR}?modelo=jabonera-drenaje&nombre=Casa` },
       { titulo: "Regatones para tubo", texto: "Redondos o cuadrados, cuatro a la vez.", href: `${HOGAR}?modelo=tapon-regaton` },
-      { titulo: "Perilla de repuesto", texto: "Para eje en D o redondo con tornillo.", href: `${HOGAR}?modelo=perilla-electrodomestico` },
+      { titulo: "Maceta con autorriego", texto: "Riegas por la boca y ahí mismo ves cuánta agua queda.", href: `${HOGAR}?modelo=maceta-autorriego&nombre=Menta` },
     ],
   },
   "regalos-nombre-3d": {
-    que: "Cinco regalos que llevan nombre: dos nombres en una sola pieza, base de exhibición con placa, luz de noche para vela LED, anillo y dije con inicial.",
+    que: "Siete regalos que llevan nombre: dos nombres en una sola pieza, base de exhibición con placa, luz de noche para vela LED, anillo, dije con inicial, serpiente articulada y silbato.",
     pasos: ["Elige el regalo y escribe el nombre", "Ajusta el tamaño y la letra", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Dos nombres en uno", texto: "De un lado se lee uno y del otro, el otro.", href: `${DETALLES}?modelo=dos-nombres&nombre=Ana%20%2F%20Luis` },

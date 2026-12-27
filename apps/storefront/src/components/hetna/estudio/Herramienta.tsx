@@ -77,7 +77,7 @@ const GeneradorTrofeos3D = dynamic(() =>
 // Escritorio, religiosos y llaveros (27 dic 2026)
 const GeneradorEscritorio3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control y ordenador de cables. Ponles tu nombre o un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control, ordenador de cables y base vertical para laptop. Ponles tu nombre o un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Escritorio3D
   }),
 )
@@ -89,32 +89,32 @@ const GeneradorReligiosos3D = dynamic(() =>
 )
 const GeneradorLlaveros3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Llaveros3D = () => <m.GeneradorModelos3D inicial="llavero-nombre" titulo="Llaveros y recuerdos para imprimir en 3D" descripcion="Llavero con tu nombre, con figura, de pareja y con moneda para el carrito, e imán de recuerdo de tu ciudad. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Llaveros3D = () => <m.GeneradorModelos3D inicial="llavero-nombre" titulo="Llaveros y recuerdos para imprimir en 3D" descripcion="Llavero con tu nombre, con figura, de pareja y con moneda para el carrito, imán de recuerdo de tu ciudad, etiqueta de mochila y tirador de cierre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Llaveros3D
   }),
 )
 // juegos, auto, baño y refacciones, y regalos con nombre (27 dic 2026)
 const GeneradorJuegos3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Juegos3D = () => <m.GeneradorModelos3D inicial="torre-dados" titulo="Juegos de mesa y videojuegos para imprimir en 3D" descripcion="Torre y bandeja de dados, porta barajas, atril para cartas, spinner, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Juegos3D = () => <m.GeneradorModelos3D inicial="torre-dados" titulo="Juegos de mesa y videojuegos para imprimir en 3D" descripcion="Torre y bandeja de dados, porta barajas, atril para cartas, caja para mazo con contador, bases para miniaturas, losetas de terreno, spinner, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Juegos3D
   }),
 )
 const GeneradorAuto3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Auto3D = () => <m.GeneradorModelos3D inicial="adaptador-portavasos" titulo="Accesorios para el auto para imprimir en 3D" descripcion="Adaptador de portavasos para tu termo, gancho para la cabecera y soporte de celular para la rejilla del aire. Mide tu coche, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Auto3D = () => <m.GeneradorModelos3D inicial="adaptador-portavasos" titulo="Accesorios para el auto para imprimir en 3D" descripcion="Adaptador de portavasos para tu termo, gancho para la cabecera, soporte de celular para la rejilla del aire y clip de lentes para la visera. Mide tu coche, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Auto3D
   }),
 )
 const GeneradorHogar3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Hogar3D = () => <m.GeneradorModelos3D inicial="jabonera-drenaje" titulo="Baño y refacciones para la casa en 3D" descripcion="Jabonera con drenaje, porta cepillos, perilla para electrodomésticos, tapón o regatón para tubo y nivelador de mueble. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Hogar3D = () => <m.GeneradorModelos3D inicial="jabonera-drenaje" titulo="Casa en 3D: baño, macetas, ayudas y refacciones" descripcion="Jabonera con drenaje, porta cepillos, macetas con autorriego o de pared, pastillero semanal, abridor de frascos, engrosador de mango, asa para bolsas, engrane, perilla, tapón o regatón y nivelador de mueble. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Hogar3D
   }),
 )
 const GeneradorRegalosNombre3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const RegalosNombre3D = () => <m.GeneradorModelos3D inicial="dos-nombres" titulo="Regalos con nombre para imprimir en 3D" descripcion="Dos nombres en uno, base de exhibición con placa, luz de noche, anillo y dije con inicial. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const RegalosNombre3D = () => <m.GeneradorModelos3D inicial="dos-nombres" titulo="Regalos con nombre para imprimir en 3D" descripcion="Dos nombres en uno, base de exhibición con placa, luz de noche, anillo, dije con inicial, serpiente articulada y silbato con nombre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return RegalosNombre3D
   }),
 )

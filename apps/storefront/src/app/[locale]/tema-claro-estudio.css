@@ -233,6 +233,7 @@
 .zona-estudio[data-tema="claro"] .focus-visible\:bg-\[\#FF6A1A\]\/60:focus-visible { background-color: rgb(255 106 26 / 0.6); }
 .zona-estudio[data-tema="claro"] .focus-visible\:border-\[\#F28A3C\]:focus-visible { border-color: #F28A3C; }
 .zona-estudio[data-tema="claro"] .focus-visible\:outline-white:focus-visible { outline-color: rgb(20 18 10 / 0.20); }
+.zona-estudio[data-tema="claro"] .focus-visible\:ring-\[\#C2560A\]:focus-visible { --tw-ring-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus-within\:bg-\[\#1C2635\]:focus-within { background-color: #F2F2F2; }
 .zona-estudio[data-tema="claro"] .focus-within\:border-\[\#C2560A\]:focus-within { border-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus-within\:ring-\[\#C2560A\]:focus-within { --tw-ring-color: #C2560A; }

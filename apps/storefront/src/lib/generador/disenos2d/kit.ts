@@ -9,7 +9,7 @@ import type { FiguraImagen } from "../figuraImagen"
 import { type P, type Trazo, dibujo } from "../geo2d"
 import type { Fuente } from "../letreros"
 import { calar, conHueso, marcar, redondear } from "../marcalugares"
-import { renglones } from "../mesa"
+import { conDiagonales, renglones } from "../mesa"
 import { area, caja, desplazarC, exteriores, moverC, rect, restarC, unirC, unirTexto } from "../poligonos"
 import { slugArchivo } from "../slugArchivo"
 import type { MetaDiseno } from "./catalogo"
@@ -27,6 +27,7 @@ export const txt = (clave: string, etiqueta: string, ini: string, largo = 40, si
 export const lis = (clave: string, etiqueta: string, ini: string[], largo = 1500, si?: Si): CampoIni => ({ tipo: "lista", clave, etiqueta, largo, ini: ini.join("\n"), si })
 export const sw = (clave: string, etiqueta: string, ini: boolean, si?: Si): CampoIni => ({ tipo: "interruptor", clave, etiqueta, ini, si })
 export const img = (clave: string, etiqueta: string, si?: Si): CampoIni => ({ tipo: "imagen", clave, etiqueta, ini: "", si })
+export const aud = (clave: string, etiqueta: string, si?: Si): CampoIni => ({ tipo: "audio", clave, etiqueta, ini: "", si })
 export const op = (clave: string, opciones: [string, string][], x: { ini?: string; columnas?: number; etiqueta?: string; si?: Si; pone?: Record<string, Valores> } = {}): CampoIni => ({
   tipo: "opciones", clave, opciones: opciones.map(([id, nombre]) => ({ id, nombre })), ini: x.ini ?? opciones[0][0], columnas: x.columnas ?? Math.min(3, opciones.length), etiqueta: x.etiqueta, si: x.si, pone: x.pone,
 })
@@ -105,7 +106,7 @@ function contexto(v: Valores, m: Maquina, f: Fuente, f2: Fuente, figura: FiguraI
   const cabe = (texto: string, z: Zona, cual: 1 | 2 = 1) => {
     const fu = cual === 2 ? f2 : f, limpio = texto.split("/").map(visible).filter(Boolean).join("/")
     if (!limpio) return { pts: [] as P[][], alto: 0 }
-    const rev = revisarLetras(fu, limpio.split("/"))
+    const rev = revisarLetras(fu, limpio.split("/").map(conDiagonales))
     if (rev.error) noSale(rev.error)
     rev.faltan.filter((x) => !faltan.has(x)).forEach((x) => faltan.add(x))
     if (rev.faltan.length && !avisos.some((a) => a.startsWith("La letra no trae"))) avisos.push(avisoFaltan(rev.faltan))
@@ -215,12 +216,17 @@ export function conPie(c: Ctx, sil: P[][], x0: number, x1: number, o: { fondo?: 
   }
 }
 
+/** Un renglón que sólo trae diagonales no es un nombre. */
+export const conLetras = (x: string) => !!x.replace(/[\s/]/g, "")
+
+/** Lo que sobresalen los costados de un cajón, del canto a la ranura: medio milímetro más que el grueso, para que el puente no quede justo en el límite de la revisión. */
+export const orillaCajon = (c: Ctx) => Math.max(4, c.e + 0.5, c.m.minimo)
 /**
  * Caja abierta por arriba. Los costados abarcan todo y llevan las ranuras; el piso, el frente y la
  * espalda entran en ellos. Medidas de adentro: el hueco va de (0, 0) a (X, Y) y el piso queda en `z0`.
  */
 export function cajon(c: Ctx, X: number, Y: number, Z: number, o: { frente?: number; perfil?: (Y: number, Z: number, F: number) => P[][]; orilla?: number } = {}) {
-  const e = c.e, F = o.frente ?? Z, a = o.orilla ?? Math.max(4, e, c.m.minimo), z0 = a + e, prof = Y + 2 * e
+  const e = c.e, F = o.frente ?? Z, a = o.orilla ?? orillaCajon(c), z0 = a + e, prof = Y + 2 * e
   const tY = espigas(prof, e), tZ = espigas(Z, e), tF = espigas(F, e), lateral = prof + 2 * a
   const sil = redondear(o.perfil ? o.perfil(lateral, z0 + Z, z0 + F) : [F < Z ? [[0, 0], [lateral, 0], [lateral, z0 + Z], [a + e + Y * 0.6, z0 + Z], [0, z0 + F]] : rect(0, 0, lateral, z0 + Z)], 3)
   const costado = restarC(sil, [...ranurasX(c, tY, a, a), ...ranurasY(c, tF, a, z0), ...ranurasY(c, tZ, a + e + Y, z0)])

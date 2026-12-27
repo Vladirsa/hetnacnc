@@ -11,9 +11,13 @@ type Pieza = ResultadoFiesta["piezas"][number]
 
 const redondear = (c: P[][], r: number) => desplazarC(desplazarC(c, -r), r)
 
+/** Una diagonal que se escribe en vez de partir el renglón (la de una fecha: 14∕02∕2015). Se dibuja con la diagonal común de la letra. */
+export const DIAGONAL = "\u2215"
+export const conDiagonales = (t: string) => t.replaceAll(DIAGONAL, "/")
+
 /** Un renglón o dos (separados por "/"): el de arriba 55 % y el de abajo 45 % de la zona. */
 export function renglones(fuente: Fuente, texto: string, z: { x0: number; x1: number; y0: number; y1: number }): { pts: P[][]; alto: number } {
-  const partes = texto.split("/").map(visible).filter(Boolean).slice(0, 2)
+  const partes = texto.split("/").map(visible).filter(Boolean).slice(0, 2).map(conDiagonales)
   if (partes.length < 2) return textoEnCaja(fuente, partes[0] || "", z)
   const H = z.y1 - z.y0
   const arriba = textoEnCaja(fuente, partes[0], { ...z, y0: z.y1 - H * 0.52 })

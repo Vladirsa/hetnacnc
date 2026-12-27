@@ -4,10 +4,8 @@ import type { P } from "../geo2d"
 import { circulo, desplazarC, rect, restarC } from "../poligonos"
 import { aire, enPared, figuraFirme, filete, fotoEn, type Forma, opForma, placa } from "./comunes"
 import { type Figura, opcionesFigura } from "./figuras"
-import { type Diseno2D, MOLDE, type Pieza2D, img, lis, noSale, num, op, r1, redondear, sec } from "./kit"
+import { type Diseno2D, MOLDE, type Pieza2D, conLetras, img, lis, noSale, num, op, r1, redondear, sec } from "./kit"
 
-/** Un renglón que sólo trae diagonales no es un nombre. */
-const conLetras = (x: string) => !!x.replace(/[\s/]/g, "")
 const DE_GORRA: Figura[] = ["caballo", "toro", "gallo", "venado", "agave", "cactus", "montana", "sombrero", "estrella", "pez", "tuerca", "calavera"]
 /** Puntos a cada `paso` mm sobre un contorno cerrado, repartidos parejo. */
 function alLargo(p: P[], paso: number): P[] {
