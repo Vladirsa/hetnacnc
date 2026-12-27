@@ -568,6 +568,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
     facebook: `${abre("facebook")}${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
     instagram: `${abre("instagram")}${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
+    ...A.textosExtra(g, etiqueta),
     tiktok: `${abre("tiktok").trim() ? `${abre("tiktok").trim()} ` : ""}${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
   // El primer medio es el video principal; los demás llevan las redes donde salen (social-hub.ts → publicar)
@@ -577,7 +578,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
     // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
-    textos, url: A.ligaVideo(f.id), redes: [...A.REDES_VIDEO], medios,
+    textos, url: A.ligaVideo(f.id), redes: A.redesVideo({ threads: require("../threads").threadsListo() }), medios,
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })
@@ -617,7 +618,12 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
   const conReales = async (nota?: string) => {
     if (!estudioRealListo()) return { hecho: false, motivo: !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
     if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
-    if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+    if (!o.forzar) {
+      const cfgS = await require("../social-hub").leerConfig(knex)
+      // Con el ritmo semanal, los videos con clips reales sí salen aunque esté «Sólo imágenes», en sus días
+      if (cfgS.solo_imagenes && !cfgS.ritmo_semanal.activo) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+      if (!require("../social-ritmo").tocaVideo(cfgS.ritmo_semanal, diaSemanaMx())) return { hecho: false, motivo: `Hoy no toca: son ${cfgS.ritmo_semanal.videos} videos por semana` }
+    }
     if (!o.forzar) {
       const ult = await knex(T_ESTUDIO).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(2).pluck("estado")
       if (ult.length === 2 && ult.every((x: string) => x === "error")) return { hecho: false, motivo: "Los dos últimos videos fallaron: el automático se detuvo. Revisa el error y aprieta 'Hacer el de hoy'." }
