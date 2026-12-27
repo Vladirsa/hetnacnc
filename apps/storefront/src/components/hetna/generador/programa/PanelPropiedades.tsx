@@ -6,7 +6,7 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
 
 import { COLORES_ACC, esAccesorio, hexValido } from "@/lib/generador/accesorios"
 import { type ModeloCocina, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
-import { DISENOS_FRENTE, type DisenoFrente, MATERIALES, type Material, type MuebleCompleto, type PiezaMueble, TIRADORES, type TableroC, type Tirador, esIdPropio, materialDe } from "@/lib/generador/componentes"
+import { DISENOS_FRENTE, type DisenoFrente, type Material, type MuebleCompleto, type PiezaMueble, TIRADORES, type TableroC, type Tirador, esIdPropio, materialDe } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, type Abertura, type AjustePieza, type Cuarto, type Escena, type ItemEscena, type MedidaReal, NOMBRE_PARED, type Pared, type ParedReal, esRelleno, filaDe, maxAncho, paredDe, sinCaja, variacionPared } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import type { DefHerraje } from "@/lib/generador/herrajes"
@@ -16,11 +16,12 @@ import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { CompraAccesorio } from "./AccesoriosProveedor"
 import CantoPieza from "./CantoPieza"
 import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
-import { type Doc, FRENTES, grosorPara } from "./docEstudio"
+import { type Doc, FRENTES } from "./docEstudio"
 import { HojasPorTablero } from "./HojasCuarto"
-import { MisTablerosCuarto, abrirPreciosCuarto } from "./MisTablerosCuarto"
+import { abrirPreciosCuarto } from "./MisTablerosCuarto"
 import { RecorteCostados } from "./RecorteCostados"
 import { ReglasCuarto } from "./ReglasCuarto"
+import { TarjetasMaterial } from "./TarjetasMaterial"
 import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
 import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
@@ -31,17 +32,10 @@ import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./p
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 export const CORTO_PARED: Record<Pared, string> = { A: "Fondo", izq: "Izquierda", der: "Derecha", isla: "Isla" }
 
-// tipos de tablero para todo el proyecto (la melamina escoge además su color)
-const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string) => boolean }[] = [
-  { id: "melamina-blanca", nombre: "Melamina", nota: "Con canto de PVC; muchos colores", es: (m) => m.startsWith("melamina") },
-  { id: "mdf-brillo", nombre: "MDF alto brillo", nota: "Blanco brillante, con canto", es: (m) => m === "mdf-brillo" },
-  { id: "mdf", nombre: "MDF para pintar", nota: "Crudo: se pinta o laquea", es: (m) => m === "mdf" },
-  { id: "triplay-pino", nombre: "Triplay", nota: "De pino: barniz o pintura", es: (m) => m.startsWith("triplay") },
-  { id: "encino", nombre: "Madera de encino", nota: "Maciza: el taller la cotiza aparte", es: (m) => m === "encino" },
-]
-
 type Props = {
   gruesoCanto: number
+  /** mm entre piezas en la hoja (regla del taller) */
+  separacion?: number
   precio: PrecioCuarto
   /** los precios guardados (de ahí sale la hoja de compra de cada tablero) */
   precios: Record<string, unknown>
@@ -99,8 +93,11 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto }: Props) {
+export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto, separacion }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
+  // el cuerpo y los frentes pueden ir de distinto material: basta uno con canto o con veta
+  const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
+  const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
@@ -200,7 +197,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
           <div>
             <h2 className="text-[15px] font-bold text-white">{selModelo.nombre}</h2>
             <p className="text-[11px] text-[#8A97AB]">{filaDe(sel) === "pared" ? "Va colgado en la pared" : "Va en el piso"}</p>
-            {alEditarSolo && puedeEditarSolo(sel) && (() => { const pierde = perdidasAlEditarSolo(sel); return (
+            {alEditarSolo && puedeEditarSolo(sel) && (() => { const pierde = [...perdidasAlEditarSolo(sel), ...(doc.materialFrentes && !sel.material ? ["el material aparte de los frentes"] : [])]; return (
               <div className="mt-2">
                 <button type="button" data-testid="editar-solo" onClick={() => alEditarSolo(sel, doc.material)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A] hover:text-white">
                   Editar solo este mueble
@@ -251,7 +248,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-[11px] text-[#8A97AB]">Para cambiarle el color a una sola pieza o quitarla: «Cambiar una pieza» o doble clic en el 3D.</p>
+              <p className="mt-1 text-[11px] text-[#8A97AB]">{doc.materialFrentes ? "Pinta todo el mueble, también sus frentes. " : ""}Para cambiarle el color a una sola pieza o quitarla: «Cambiar una pieza» o doble clic en el 3D.</p>
               {(() => {
                 const quitadas = Object.entries(sel.piezas || {}).filter(([, a]) => a.quitar).map(([n]) => n)
                 return quitadas.length ? (
@@ -458,48 +455,12 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
       <HojaPestana id="material" activa={pestana}>
       <section className="space-y-3" aria-label="Todo el proyecto">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
-        <div>
-          <span className={SUBTITULO}>Tablero</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de tablero">
-            {TIPOS_TABLERO.map((t) => {
-              const activo = t.es(material)
-              return (
-                <Chip key={t.id} activo={activo} onClick={() => !activo && cambiarDoc(() => ({ material: t.id, grosor: grosorPara(t.id, grosor) }))} title={t.nota}>
-                  {t.nombre}
-                </Chip>
-              )
-            })}
-          </div>
-          <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">{TIPOS_TABLERO.find((t) => t.es(material))?.nota}</p>
-        </div>
-        <MisTablerosCuarto m={m} material={material} grosor={grosor} cambiarDoc={cambiarDoc} locale={locale} />
-        <div>
-          <span className={SUBTITULO}>Grosor de la estructura</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Grosor de la estructura">
-            {(grosoresMat.length ? grosoresMat : [grosor]).map((g) => (
-              <Chip key={g} activo={grosor === g} onClick={() => grosor !== g && cambiarDoc(() => ({ grosor: g }))} title={`${g} mm`}>
-                {g} mm
-              </Chip>
-            ))}
-          </div>
-          <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">Costados, piso, techo y repisas. El fondo va en HDF de 3 mm.</p>
-        </div>
-        {materialDe(material).canto && (
-        <div>
-          <span className={SUBTITULO}>Color</span>
-          <div className="flex flex-wrap gap-1.5">
-            {MATERIALES.filter((x) => x.canto).map((x) => (
-              <button key={x.id} type="button" onClick={() => cambiarDoc(() => ({ material: x.id, grosor: grosorPara(x.id, grosor) }))} aria-pressed={material === x.id} title={x.nombre} aria-label={x.nombre} className={`h-8 w-8 rounded-full border-2 ${material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
-            ))}
-          </div>
-          <p className="mt-1 text-[11px] text-[#8A97AB]">{materialDe(material).nombre}</p>
-        </div>
-        )}
-        {(materialDe(material).canto || materialDe(material).veta) && (
+        <TarjetasMaterial {...{ m, material, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto }} materialFrentes={doc.materialFrentes} conCambios={doc.items.some((it) => it.material || Object.values(it.piezas || {}).some((x) => x.material))} aviso={avisosGrosor.find((x) => x.startsWith("Frentes:"))} separacion={separacion} />
+        {(conCanto || conVeta) && (
           <div className="space-y-1 rounded-[8px] border border-[#2A3546] p-2 text-[11.5px] leading-snug text-[#8A97AB]" data-testid="corte-cuarto">
             <span className={SUBTITULO}>Al cortar</span>
-            {materialDe(material).canto && <p className="m-0">{gruesoCanto > 0 ? `Canto: las piezas se cortan ${gruesoCanto} mm más chicas en cada orilla con canto (regla de tu taller).` : "Canto: los archivos van a medida final. Si usas canto de 1 o 2 mm, pon «Descontar el grueso del canto» en Un mueble → Reglas de mi taller."}</p>}
-            {materialDe(material).veta && <p className="m-0">Veta: las piezas no se giran, y las puertas y cajones vecinos se cortan juntos para que el dibujo siga de uno a otro (si no cuesta otra hoja).</p>}
+            {conCanto && <p className="m-0">{gruesoCanto > 0 ? `Canto: las piezas se cortan ${gruesoCanto} mm más chicas en cada orilla con canto (regla de tu taller).` : "Canto: los archivos van a medida final. Si usas canto de 1 o 2 mm, pon «Descontar el grueso del canto» en Un mueble → Reglas de mi taller."}</p>}
+            {conVeta && <p className="m-0">Veta: las piezas no se giran, y las puertas y cajones vecinos se cortan juntos para que el dibujo siga de uno a otro (si no cuesta otra hoja).</p>}
           </div>
         )}
         {!materialDe(material).canto && <p className="text-[11px] leading-snug text-[#8A97AB]">{materialDe(material).nombre}: sin canto de PVC. Las orillas se lijan y se pintan o barnizan.</p>}
