@@ -1,6 +1,27 @@
 // Guía de G96/G97 del foro, talleres por municipio y guías por ciudad (26 dic 2026).
 // Sólo en el servidor (diccionario-servidor.ts).
 export const EN_S_SEO_DIC: Record<string, string> = {
+  // Página /programas: software para CNC (27 dic 2026)
+  "Software y programas para CNC gratis en línea": "Free online CNC software and programs",
+  "Software para CNC gratis en el navegador: G-code para router desde tu DXF, diseñador de vectores, simulador, cocinas y muebles de melamina. Sin instalar nada.": "Free CNC software in your browser: G-code for routers from your DXF, vector designer, simulator, kitchens and melamine furniture. Nothing to install.",
+  "Software y programas para CNC gratis, en tu navegador": "Free CNC software and programs, in your browser",
+  "Programas para router CNC que abren en el navegador, sin instalar nada: dibuja tus vectores, saca el G-code de tu DXF, diseña cocinas y muebles de melamina con su despiece y revisa tu programa en el simulador.": "CNC router programs that open in the browser, with nothing to install: draw your vectors, get G-code from your DXF, design kitchens and melamine furniture with their cut lists, and check your program in the simulator.",
+  "Más herramientas gratis para tu CNC": "More free tools for your CNC",
+  "Simulador de G-code": "G-code simulator",
+  "Corre tu programa de fresadora, router o torno en 3D y encuentra choques y errores antes de usar tu máquina.": "Run your mill, router or lathe program in 3D and find crashes and errors before using your machine.",
+  "Herramientas de diseño 2D y 3D": "2D and 3D design tools",
+  "Letreros, cajas, vectorizador, letras 3D, moldes y modelos a tu medida para láser, router e impresión 3D.": "Signs, boxes, vectorizer, 3D letters, molds and made-to-measure models for laser, router and 3D printing.",
+  "Calculadora CNC": "CNC calculator",
+  "Calcula el avance y las revoluciones (RPM) para tu material y tu herramienta.": "Calculate feed rate and spindle speed (RPM) for your material and tool.",
+  "¿Qué software necesito para trabajar con un router CNC?": "What software do I need to run a CNC router?",
+  "Tres cosas: un programa para dibujar la pieza (CAD), uno que convierta el dibujo en trayectorias y G-code (CAM) y el control de la máquina, que lee ese G-code. Aquí tienes el dibujo y el CAM en el navegador; el control es el de tu máquina.": "Three things: a program to draw the part (CAD), one that turns the drawing into toolpaths and G-code (CAM), and the machine controller, which reads that G-code. Here you get drawing and CAM in the browser; the controller is the one on your machine.",
+  "¿Para qué controles sale el G-code?": "Which controllers is the G-code for?",
+  "CAM Studio 2D saca el G-code de tu DXF para NcStudio (Weihong), Richauto DSP, Syntec, Mach3, GRBL y LinuxCNC.": "CAM Studio 2D outputs G-code from your DXF for NcStudio (Weihong), Richauto DSP, Syntec, Mach3, GRBL and LinuxCNC.",
+  "¿Hay programa para torno CNC?": "Is there a program for CNC lathes?",
+  "El simulador de G-code corre programas de torno, fresadora y router en 3D, para revisarlos antes de cortar. Los programas de diseño y CAM de esta página son para router CNC.": "The G-code simulator runs lathe, mill and router programs in 3D so you can check them before cutting. The design and CAM programs on this page are for CNC routers.",
+  "¿Tengo que instalar algo o pagar?": "Do I have to install anything or pay?",
+  "No hay que instalar nada: todos abren en el navegador. La mayoría son gratis; Mueble desde imagen usa inteligencia artificial y consume créditos.": "There is nothing to install: they all open in the browser. Most are free; Furniture from an image uses artificial intelligence and consumes credits.",
+  "Programas para CNC": "CNC programs",
   // Índice de herramientas y encabezados del CAM (27 dic 2026)
   "Todas las herramientas de diseño": "All design tools",
   "Talleres CNC en México: directorio de maquinado y láser": "CNC shops in Mexico: machining and laser cutting directory",

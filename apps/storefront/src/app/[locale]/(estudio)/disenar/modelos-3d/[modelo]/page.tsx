@@ -1,4 +1,4 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { idiomaServidor, metaEnIdioma, traductor } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -12,6 +12,7 @@ import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CATEGORIAS, MODELOS, consejoImpresion, modeloPorId, type Modelo3D } from "@/lib/generador/modelos3d"
 import { migas } from "@/lib/hetna/schema"
+import { alternativas, datosEnIdioma, metaModelo3d, metaModelo3dEn, modeloEnIngles } from "@/lib/seo/paginas-en-ingles"
 
 // Una página por modelo 3D paramétrico (25 nov 2026): cada uno es una entrada
 // desde Google ("soporte nema 17 stl", "tapón para ptr imprimir 3d"...). El
@@ -25,20 +26,21 @@ type Props = { params: Promise<{ locale: string; modelo: string }> }
 // estudio lee datos de la visita y una página pregenerada (generateStaticParams)
 // daba error 500 en producción.
 
-const rango = (p: Modelo3D["params"][number]) => `${p.min} a ${p.max}${p.unidad ?? " mm"}`
+const rango = (p: Modelo3D["params"][number], a: string) => `${p.min} ${a} ${p.max}${p.unidad ?? " mm"}`
 const url = (m: Modelo3D) => `${SITIO}/mx/disenar/modelos-3d/${m.id}`
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
-  const { modelo } = await params
+  const { modelo, locale } = await params
   const m = modeloPorId(modelo)
   if (!m) return {}
-  const title = `${m.nombre}: STL gratis a tu medida para imprimir en 3D`
-  const description = `${m.texto} Ajusta ${m.params.slice(0, 3).map((p) => p.nombre.toLowerCase()).join(", ")} y descarga el STL gratis, listo para imprimir. O pide que un taller te lo imprima.`.slice(0, 300)
+  const { title, description } = (await idiomaServidor()) === "en" && modeloEnIngles(m) ? metaModelo3dEn(m) : metaModelo3d(m)
+  // /mx y /us son cada una su página principal cuando el modelo está en inglés (lib/seo/paginas-en-ingles.ts)
+  const alternates = alternativas(`/disenar/modelos-3d/${m.id}`, locale, modeloEnIngles(m))
   return {
     title,
     description,
-    alternates: { canonical: url(m), languages: { "es-MX": url(m) } },
-    openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title, description, url: url(m) },
+    alternates,
+    openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title, description, url: alternates.canonical },
     twitter: { card: "summary", title, description },
   }
 }
@@ -73,9 +75,11 @@ export default async function PaginaModelo3D({ params }: Props) {
   const parecidos = MODELOS.filter((o) => o.categoria === m.categoria && o.id !== m.id)
   // Ronda 8: gratis y sin cuenta, también la descarga del STL.
   const cliente = await retrieveCustomer().catch(() => null)
+  const t = await traductor()
+  const en = (await idiomaServidor()) === "en"
   return (
     <>
-      <JsonLd datos={datos(m)} />
+      <JsonLd datos={datosEnIdioma(datos(m), locale, modeloEnIngles(m))} />
       <ContarUsoHerramienta herramienta="modelos-3d" />
       <CorreoTrasDescarga herramienta="modelos-3d" servicio="Impresión 3D" />
       {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/modelos-3d/${m.id}`} />}
@@ -91,7 +95,7 @@ export default async function PaginaModelo3D({ params }: Props) {
             {m.params.map((p) => (
               <li key={p.k}>
                 <TS>{p.nombre}</TS>
-                {p.opciones ? <>: {p.opciones.map((o, i) => <span key={o}>{i ? ", " : ""}<TS>{o}</TS></span>)}</> : <><TS>: de</TS> {rango(p)} <TS>(de fábrica,</TS> <TS>{p.def}</TS><TS>{p.unidad ?? " mm"}</TS>)</>}
+                {p.opciones ? <>: {p.opciones.map((o, i) => <span key={o}>{i ? ", " : ""}<TS>{o}</TS></span>)}</> : <><TS>: de</TS> {rango(p, en ? "to" : "a")} <TS>(de fábrica,</TS> <TS>{p.def}</TS><TS>{p.unidad ?? " mm"}</TS>)</>}
               </li>
             ))}
           </ul>
@@ -105,7 +109,7 @@ export default async function PaginaModelo3D({ params }: Props) {
           </p>
           {parecidos.length > 0 && (
             <>
-              <h3 className="m-0 mt-4 text-[14px] font-semibold text-white"><TS>Más modelos:</TS> {categoria?.nombre.toLowerCase()}</h3>
+              <h3 className="m-0 mt-4 text-[14px] font-semibold text-white"><TS>Más modelos:</TS> {t(categoria?.nombre || "").toLowerCase()}</h3>
               <nav aria-label="Modelos parecidos" className="mt-2 flex flex-wrap gap-2 text-[13px]">
                 {parecidos.map((o) => (
                   <LocalizedClientLink key={o.id} href={`/disenar/modelos-3d/${o.id}`} className="rounded-full border border-[#2B3648] px-3 py-1 hover:border-[#FF6A1A] hover:text-white">

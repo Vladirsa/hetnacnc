@@ -801,8 +801,22 @@ function Configuracion({ datos, alGuardar }: { datos: Datos; alGuardar: () => vo
       setNota((e as Error).message)
     }
   }
+  const ritmo = c.ritmo_semanal || { activo: true, videos: 4, anuncios: 1 }
+  const cambiaRitmo = (x: Partial<typeof ritmo>) => setC({ ...c, ritmo_semanal: { ...ritmo, ...x } })
   return (
     <section style={caja}>
+      <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>🎥 Ritmo semanal: más taller, menos anuncios</h3>
+      <div style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", flexWrap: "wrap" }}>
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={ritmo.activo} onChange={(e) => cambiaRitmo({ activo: e.target.checked })} /> Activar
+        </label>
+        <input type="number" aria-label="Videos de taller por semana" min={1} max={7} disabled={!ritmo.activo} style={{ ...campo, width: 60 }} value={ritmo.videos} onChange={(e) => cambiaRitmo({ videos: Number(e.target.value) })} /> videos con tus clips y máximo
+        <input type="number" aria-label="Anuncios por semana" min={0} max={21} disabled={!ritmo.activo} style={{ ...campo, width: 60 }} value={ritmo.anuncios} onChange={(e) => cambiaRitmo({ anuncios: Number(e.target.value) })} /> anuncios por semana en Instagram y Facebook
+      </div>
+      {datos.semana && <p style={{ fontSize: 13, margin: "6px 0 0" }}>Desde el lunes han salido <b>{datos.semana.videos}</b> videos y <b>{datos.semana.anuncios}</b> anuncios.</p>}
+      <p style={{ color: C.tenue, fontSize: 13, margin: "4px 0 16px" }}>
+        Anuncio es lo que el sistema genera solo: promociones, plan, planos, productos y talleres nuevos. Las solicitudes de clientes, lo que escribes tú y lo que apruebas salen siempre. Para los videos sube al menos 3 clips en Estudio y prende «Hacerlos solos».
+      </p>
       <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>Redes para las publicaciones automáticas</h3>
       <p style={{ color: C.tenue, fontSize: 13, margin: "0 0 8px" }}>Activa sólo las que ya estén conectadas en n8n (Facebook y Telegram ya lo están; Instagram en cuanto la prueba salga bien). ✋ = copiar y pegar.</p>
       <PruebaInstagram />
@@ -907,7 +921,7 @@ function Configuracion({ datos, alGuardar }: { datos: Datos; alGuardar: () => vo
       </div>
       <label style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", marginTop: 6, fontWeight: 700 }}>
         <input type="checkbox" checked={c.solo_imagenes !== false} onChange={(e) => setC({ ...c, solo_imagenes: e.target.checked })} />
-        Sólo imágenes: no hacer videos automáticos (ni del plan, ni promociones, ni Estudio diario). Los botones manuales del Estudio siguen funcionando
+        Sólo imágenes: no hacer videos automáticos (ni del plan ni promociones; los de tus clips siguen el ritmo semanal si está activo). Los botones manuales del Estudio siguen funcionando
       </label>
       <label style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", marginTop: 6 }}>
         <input type="checkbox" checked={!!c.video_animado} onChange={(e) => setC({ ...c, video_animado: e.target.checked })} />

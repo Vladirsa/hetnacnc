@@ -84,6 +84,20 @@ export function precioDeProducto(p: any): PrecioCurso {
 }
 
 /**
+ * Perfil de envío y etiqueta "digital" que lleva el producto de todo curso.
+ * El producto debe NACER con ellos: si nace sin perfil, el suscriptor
+ * "producto-digital-sin-envio" se lo pone al mismo tiempo que prepararVentaCurso
+ * y el alta del curso truena con "Cannot create multiple links".
+ */
+export async function datosDigitales(c: MedusaContainer) {
+  const productService = c.resolve(Modules.PRODUCT)
+  let [tag] = await productService.listProductTags({ value: "digital" }, { take: 1 })
+  if (!tag) [tag] = await productService.createProductTags([{ value: "digital" }])
+  const perfil = await obtenerPerfilDigital(c)
+  return { shipping_profile_id: perfil.id as string, tag_ids: [tag.id] }
+}
+
+/**
  * Deja el producto del curso listo para venderse (o en borrador si es gratis).
  * Se llama al crear el curso y al cambiarle el precio. Idempotente.
  */
@@ -111,12 +125,10 @@ export async function prepararVentaCurso(
   const usd = !gratis && aceptadas.has("usd") ? precioEnDolares(datos.precio) : null
 
   // Etiqueta "digital" (perfil sin envío) y categoría "Cursos" (comisión 5%)
-  let [tag] = await productService.listProductTags({ value: "digital" }, { take: 1 })
-  if (!tag) [tag] = await productService.createProductTags([{ value: "digital" }])
+  const digital = await datosDigitales(c)
   const [cat] = await productService.listProductCategories({ name: "Cursos" }, { take: 1 })
-  const perfil = await obtenerPerfilDigital(c)
 
-  const tagIds = [...new Set([...(p.tags || []).map((t: any) => t.id), tag.id])]
+  const tagIds = [...new Set([...(p.tags || []).map((t: any) => t.id), ...digital.tag_ids])]
   const catIds = [...new Set([...(p.categories || []).map((x: any) => x.id), ...(cat ? [cat.id] : [])])]
   await updateProductsWorkflow(c).run({
     input: {
@@ -124,7 +136,7 @@ export async function prepararVentaCurso(
       update: {
         // En la tienda sólo si es de pago y el taller ya publicó el curso
         status: !gratis && datos.publicado !== false ? "published" : "draft",
-        shipping_profile_id: perfil.id,
+        shipping_profile_id: digital.shipping_profile_id,
         tag_ids: tagIds,
         category_ids: catIds,
         ...(datos.thumbnail ? { thumbnail: datos.thumbnail, images: [{ url: datos.thumbnail }] } : {}),
@@ -206,7 +218,7 @@ export async function prepararVentaCurso(
           created_by: datos.memberId || "academia",
           sku,
           variant_id: variantId,
-          shipping_profile_id: perfil.id,
+          shipping_profile_id: digital.shipping_profile_id,
           // Un curso no se agota, pero Mercur pide un registro de inventario
           manage_inventory: false,
           allow_backorder: true,

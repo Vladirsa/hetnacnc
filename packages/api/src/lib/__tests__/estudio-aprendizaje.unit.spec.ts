@@ -142,3 +142,18 @@ describe("estudio: qué está funcionando", () => {
     expect(r.peor).toMatchObject({ clave: "consejo", videos: 2, cotizaciones: 0, registros: 0, visitas: 0 })
   })
 })
+
+describe("Estudio: el video sale en todas las redes", () => {
+  const { REDES_VIDEO, redesVideo, textosExtra } = require("../fabrica/estudio-aprendizaje")
+  it("agrega historia, Telegram y LinkedIn; Threads sólo conectado", () => {
+    expect(redesVideo({ threads: false })).toEqual([...REDES_VIDEO, "instagram_historia", "telegram", "linkedin"])
+    expect(redesVideo({ threads: true })).toContain("threads")
+    expect(redesVideo({ threads: true })[0]).toBe("youtube")
+  })
+  it("los textos llevan una sola liga y Threads cabe en 500", () => {
+    const t = textosExtra({ titulo_seo: "T".repeat(90), descripcion: `${"palabra ".repeat(120)}{{liga}}` }, "\n\n(Historia ficticia)")
+    for (const x of Object.values(t) as string[]) expect(x.split("{{liga}}")).toHaveLength(2)
+    expect(t.threads.length).toBeLessThanOrEqual(450)
+    expect(textosExtra({ titulo_seo: "Hola", descripcion: "Corta {{liga}}" }).threads).toBe("Hola\n\nCorta\n\n{{liga}}")
+  })
+})

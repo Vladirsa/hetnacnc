@@ -15,6 +15,7 @@ import { cargarFicha } from "@/lib/generador/disenos2d/cargar"
 import { DISENOS_2D, FAMILIAS, type MetaDiseno, disenoPorId } from "@/lib/generador/disenos2d/catalogo"
 import { PROCESOS_CORTE } from "@/lib/generador/procesoCorte"
 import { migas } from "@/lib/hetna/schema"
+import { alternativas, datosEnIdioma, disenoEnIngles, metaDiseno2d } from "@/lib/seo/paginas-en-ingles"
 
 // Una página por diseño 2D: arriba el generador abierto en él y abajo, en el HTML del servidor, qué
 // es, qué se le puede cambiar, para qué máquinas sale y los parecidos. Se arma al momento, como las
@@ -25,15 +26,17 @@ const url = (d: MetaDiseno) => `${SITIO}/mx/disenar/disenos-2d/${d.id}`
 type Props = { params: Promise<{ locale: string; diseno: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const d = disenoPorId((await params).diseno)
+  const { diseno, locale } = await params
+  const d = disenoPorId(diseno)
   if (!d) return {}
-  const title = `${d.nombre}: DXF y SVG gratis a tu medida`
-  const description = `${d.texto} Ponle tu texto y tus medidas y descarga gratis el DXF, SVG o PDF para cortar.`
+  const { title, description } = metaDiseno2d(d)
+  // /mx y /us son cada una su página principal cuando el diseño está en inglés (lib/seo/paginas-en-ingles.ts)
+  const alternates = alternativas(`/disenar/disenos-2d/${d.id}`, locale, disenoEnIngles(d))
   const imagen = `${SITIO}/img/disenos-2d/${d.id}.webp`
   return metaEnIdioma({
     title, description,
-    alternates: { canonical: url(d), languages: { "es-MX": url(d) } },
-    openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title, description, url: url(d), images: [{ url: imagen, width: 400, height: 300 }] },
+    alternates,
+    openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title, description, url: alternates.canonical, images: [{ url: imagen, width: 400, height: 300 }] },
     twitter: { card: "summary", title, description, images: [imagen] },
   })
 }
@@ -56,7 +59,7 @@ export default async function PaginaDiseno2D({ params }: Props) {
   const parecidos = DISENOS_2D.filter((o) => o.familia === d.familia && o.id !== d.id).slice(0, 10)
   return (
     <>
-      <JsonLd datos={datos(d)} />
+      <JsonLd datos={datosEnIdioma(datos(d), locale, disenoEnIngles(d))} />
       <ContarUsoHerramienta herramienta="disenos-2d" />
       <CorreoTrasDescarga herramienta="disenos-2d" />
       {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/disenos-2d/${d.id}`} />}

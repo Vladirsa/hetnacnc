@@ -5,6 +5,7 @@
 // Lo cargan el servidor (i18n/servidor.ts), <T>/useT y el Traductor del navegador.
 import { EN as EN_BASE, REGLAS as REGLAS_BASE } from "./en"
 import { EN_FASE1, REGLAS_FASE1 } from "./en-fase1"
+import { EN_US_HERRAMIENTAS, REGLAS_US_HERRAMIENTAS } from "./en-us-herramientas"
 import { EN_META_CLIENTE } from "./en-meta-cliente"
 import { EN_FASE2_A } from "./en-fase2-a"
 import { EN_FASE2_B } from "./en-fase2-b"
@@ -81,8 +82,9 @@ export const EN: Record<string, string> = {
   ...EN_LIBROS,
   ...EN_REVISOR,
   ...EN_MIS_MATERIALES,
+  ...EN_US_HERRAMIENTAS,
   // Lo de en.ts manda si una frase está en los dos
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D, ...REGLAS_BLOQUES, ...REGLAS_ASISTENTE]
+export const REGLAS: [RegExp, string][] = [...REGLAS_US_HERRAMIENTAS, ...REGLAS_CELULAR_DRON, ...REGLAS_LENTES_COCINA, ...REGLAS_CAJAS, ...REGLAS_DECORACION, ...REGLAS_GENERADORES, ...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ESTUDIO, ...REGLAS_ARMADOS, ...REGLAS_SAN_VALENTIN, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR, ...REGLAS_MIS_MATERIALES, ...REGLAS_DISENOS2D, ...REGLAS_BLOQUES, ...REGLAS_ASISTENTE]
