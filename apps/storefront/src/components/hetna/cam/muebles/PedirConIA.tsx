@@ -2,10 +2,10 @@
 
 // «Diseña con IA» (Un mueble): se describe el mueble con palabras y se arma. Salió de
 // EstudioMuebles.tsx para que ese archivo no crezca más.
-import Link from "next/link"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import { Titulo } from "./PiezasUi"
 
 type Props = {
@@ -45,11 +45,7 @@ export function PedirConIA({ pedido, alEscribir, pensando, respuesta, crear, loc
       {respuesta && (
         <p role="status" className={`m-0 mt-1.5 text-[11.5px] leading-snug ${respuesta.error ? "text-[#F6B8AE]" : "text-[#9FE0B5]"}`}>
           <T>{respuesta.texto}</T>{" "}
-          {respuesta.login && (
-            <Link href={`/${locale}/login`} className="underline">
-              <T>Iniciar sesión</T>
-            </Link>
-          )}
+          <LigasCuenta locale={locale} login={respuesta.login} />
         </p>
       )}
     </section>

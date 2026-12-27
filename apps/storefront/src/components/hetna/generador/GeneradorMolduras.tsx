@@ -8,6 +8,7 @@
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 
@@ -22,7 +23,6 @@ import { MisDisenos, PanelCreditos } from "./PanelCuenta"
 import { claveDiseno } from "./GeneradorEnsamble"
 import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
-import Link from "next/link"
 import { Visor3D } from "./Visor3D"
 import { trackHerramienta } from "@/lib/analytics/events"
 
@@ -314,8 +314,7 @@ export function GeneradorMolduras({ cabecera }: { cabecera?: React.ReactNode }) 
           {avisoCobro && (
             <span className="text-[12px] text-[#F6B8AE]">
               <T>{avisoCobro.texto}</T><T>{" "}</T>
-              {avisoCobro.login && <Link href={`/${locale}/login`} className="underline"><T>Iniciar sesión</T></Link>}
-              {avisoCobro.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
+              <LigasCuenta locale={locale} login={avisoCobro.login} creditos={avisoCobro.creditos} />
             </span>
           )}
           <span className="text-[12px] text-[#8A97AB]"><T>Ver el perfil, el tallado y las medidas es gratis.</T></span>

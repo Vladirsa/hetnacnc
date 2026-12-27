@@ -1,0 +1,230 @@
+// Animación de Tuki (videos para niños). Dibuja un cuadro a partir de la escena y del
+// tiempo: no guarda nada entre cuadros, así cualquier cuadro sale igual siempre.
+// Lo abre Chrome en el servidor (src/lib/fabrica/tuki.ts). Escena:
+// { dur, voz, lugar, accion, objetos: [{ id, efecto }], letrero, voltea, entra, reto, cierre, boca: [0..1 por cuadro] }
+const W = 1920, H = 1080, PISO = 890, OUT = "#17324a", TAU = Math.PI * 2
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k
+const seg = (t, a, b) => cl((t - a) / (b - a)), suave = (k) => k * k * (3 - 2 * k)
+const rebote = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + Math.pow(2, -9 * k) * Math.sin(((k * 9 - 0.75) * TAU) / 3))
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x) }
+let c
+
+// ---- trazos
+const trazo = (lw = 8, col = OUT) => { c.lineWidth = lw; c.strokeStyle = col; c.lineJoin = c.lineCap = "round"; c.stroke() }
+const pinta = (col, lw = 8) => { c.fillStyle = col; c.fill(); if (lw) trazo(lw) }
+const elip = (x, y, a, b = a, r = 0) => { c.beginPath(); c.ellipse(x, y, Math.max(0.1, a), Math.max(0.1, b), r, 0, TAU) }
+const rr = (x, y, w, h, r = 10) => { c.beginPath(); c.roundRect(x, y, w, h, r) }
+const poli = (...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath() }
+const linea = (lw, col, ...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); trazo(lw, col) }
+const svg = (d, col, lw = 8) => { const p = new Path2D(d); if (col) { c.fillStyle = col; c.fill(p) } if (lw) { c.lineWidth = lw; c.strokeStyle = OUT; c.lineJoin = c.lineCap = "round"; c.stroke(p) } }
+const en = (x, y, f, s = 1, r = 0) => { c.save(); c.translate(x, y); c.rotate(r); c.scale(s, s); f(); c.restore() }
+const cielo = (a, b, y0 = 0, y1 = H) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(-60, -60, W + 120, H + 120) }
+const estrella = (r, n = 5, k = 0.48) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, q = i % 2 ? r * k : r; c.lineTo(Math.cos(a) * q, Math.sin(a) * q) } c.closePath() }
+const nube = (x, y, s) => en(x, y, () => { for (const [a, b, r] of [[0, 0, 60], [65, 10, 46], [-62, 12, 42], [25, -28, 48]]) { elip(a, b, r, r * 0.8); pinta("rgba(255,255,255,.95)", 0) } }, s)
+const engrane = (r, n = 8) => { for (let i = 0; i < n; i++) en(0, 0, () => { rr(-r * 0.2, -r, r * 0.4, r * 0.5, 5); pinta("#90a4ae", 7) }, 1, (i * TAU) / n); elip(0, 0, r * 0.74); pinta("#b0bec5"); elip(0, 0, r * 0.26); pinta("#fff3dc") }
+const ojos = (x, y, r, d = 30) => { for (const l of [0, 1]) { elip(x + l * d, y, r); pinta("#fff", 5); elip(x + l * d + r * 0.2, y, r * 0.45); pinta(OUT, 0) } }
+
+// ---- objetos: centrados en 0,0 y de unos 240 de lado
+const O = {
+  tornillo: () => { rr(-26, -60, 52, 180, 12); pinta("#aeb9c4"); for (let i = 0; i < 6; i++) linea(7, OUT, -26, -22 + i * 24, 26, -36 + i * 24); rr(-68, -118, 136, 62, 14); pinta("#d4dde5") },
+  engrane: () => engrane(118),
+  iman: () => { svg("M-100-110V10A100 100 0 0 0 100 10V-110H40V8A40 40 0 0 1-40 8V-110Z", "#ef5350"); rr(-100, -118, 60, 52, 4); pinta("#eceff1"); rr(40, -118, 60, 52, 4); pinta("#eceff1") },
+  foco: () => { elip(0, -30, 88); pinta("#ffe082"); linea(7, "#f57c00", -28, -10, -12, -44, 0, -14, 12, -44, 28, -10); rr(-40, 54, 80, 62, 12); pinta("#90a4ae"); linea(6, OUT, -40, 76, 40, 76); linea(6, OUT, -40, 96, 40, 96) },
+  pila: () => { rr(-28, -122, 56, 30, 8); pinta("#cfd8dc"); rr(-64, -96, 128, 216, 18); pinta("#37474f"); rr(-64, -96, 128, 74, 18); pinta("#ffb300"); linea(12, "#fff", -22, 48, 22, 48); linea(12, "#fff", 0, 26, 0, 70) },
+  rayo: () => svg("M20-122-72 20H-8L-32 122 76-28H8L48-122Z", "#ffd23f"),
+  globo: (t) => { svg("M0 60Q-14 92 6 122", null); svg("M-14 62H14L0 44Z", "#e53935"); elip(0, -34, 82, 92); pinta("#ff5252"); elip(-30, -72, 16, 26, 0.5); pinta("rgba(255,255,255,.6)", 0) },
+  balon: () => { elip(0, 0, 112); pinta("#fff"); poli(0, -40, 38, -12, 24, 34, -24, 34, -38, -12); pinta(OUT, 6); for (let i = 0; i < 5; i++) { const a = (i * TAU) / 5 - Math.PI / 2; linea(7, OUT, Math.cos(a) * 40, Math.sin(a) * 40, Math.cos(a) * 82, Math.sin(a) * 82); elip(Math.cos(a) * 98, Math.sin(a) * 98, 13); pinta(OUT, 0) } },
+  moneda: () => { elip(0, 0, 112); pinta("#ffca28"); elip(0, 0, 84); trazo(7, "#f57f17"); estrella(52); pinta("#fff3c4", 6) },
+  helado: () => { poli(-66, -6, 66, -6, 0, 122); pinta("#e0a458"); linea(5, "#a8692a", -40, 6, 14, 92); linea(5, "#a8692a", 40, 6, -14, 92); elip(-34, -36, 46); pinta("#ff8fb1"); elip(34, -36, 46); pinta("#8bdbc5"); elip(0, -82, 46); pinta("#fff3dc"); elip(8, -124, 13); pinta("#e53935", 6) },
+  dulce: () => { poli(-60, 0, -122, -46, -112, 46); pinta("#ffd54f"); poli(60, 0, 122, -46, 112, 46); pinta("#ffd54f"); elip(0, 0, 70); pinta("#ff6f91"); c.save(); elip(0, 0, 66); c.clip(); for (const x of [-60, 0, 60]) linea(18, "rgba(255,255,255,.75)", x - 34, 76, x + 34, -76); c.restore() },
+  pizza: () => { svg("M-108-70Q0-122 108-70L0 122Z", "#ffd54f"); svg("M-112-66Q0-126 112-66L98-40Q0-92-98-40Z", "#d88b3c"); for (const [x, y] of [[-34, -26], [32, -18], [0, 34]]) { elip(x, y, 21); pinta("#e53935", 6) } },
+  celular: () => { rr(-66, -122, 132, 244, 24); pinta("#37474f"); rr(-52, -98, 104, 186, 8); pinta("#6fd3fa", 5); elip(0, 104, 9); pinta("#fff", 0); en(0, -6, () => { estrella(34); pinta("#ffd23f", 6) }) },
+  control: () => { svg("M-70-62H70C118-62 132 20 118 70 106 104 74 84 48 42H-48C-74 84-106 104-118 70-132 20-118-62-70-62Z", "#7e57c2"); linea(17, "#fff", -92, -8, -44, -8); linea(17, "#fff", -68, -32, -68, 16); for (const [x, y, k] of [[68, -32, "#ffd23f"], [92, -8, "#ef5350"], [44, -8, "#4fc3f7"], [68, 16, "#66bb6a"]]) { elip(x, y, 12); pinta(k, 5) } },
+  dinosaurio: (t) => { svg("M-120 60Q-90 0-44-10-36-70 6-78 6-122 56-122 118-122 118-84 118-50 58-50 60 20 30 62L36 116H2L-6 74H-34L-38 116H-70L-72 58Q-96 80-120 60Z", "#66bb6a"); elip(64, -92, 11); pinta("#fff", 5); elip(67, -92, 5); pinta(OUT, 0); linea(6, OUT, 74, -66, 112, -70); linea(12, "#388e3c", 44, -14, 66, -2 + Math.sin(t * 9) * 8); for (const [x, y] of [[-20, 6], [6, -30], [-52, 34]]) { elip(x, y, 10); pinta("#388e3c", 0) } },
+  hueso: () => en(0, 0, () => { linea(56, OUT, -70, 0, 70, 0); for (const x of [-1, 1]) for (const y of [-1, 1]) { elip(x * 88, y * 25, 31); pinta("#fff8e1") } linea(40, "#fff8e1", -82, 0, 82, 0) }, 1, -0.5),
+  volcan: (t) => { for (let i = 0; i < 9; i++) { const b = (t * 0.7 + i / 9) % 1; elip((rnd(i) - 0.5) * 170 * b, -60 - Math.sin(b * Math.PI) * 90, 15 * (1 - b) + 5); pinta(i % 2 ? "#ff7043" : "#ffca28", 4) } svg("M-122 120-42-56H42L122 120Z", "#8d6e63"); svg("M-44-56H44L56-24Q38 22 26-14 14 44-4-10-22 34-34-12-48 6-56-24Z", "#ff5722") },
+  tiburon: (t) => { svg(`M-122 ${-44 + Math.sin(t * 7) * 12}L-84 0-122 ${48 + Math.sin(t * 7) * 12}-68 16Q20 74 112 8 60-58-20-44L6-104-52-40-70-14Z`, "#78909c"); svg("M-30 40Q40 58 98 14 60 26-30 40Z", "#eceff1", 0); elip(66, -10, 8); pinta(OUT, 0); for (let i = 0; i < 4; i++) { poli(54 + i * 10, 24 - i * 2, 62 + i * 10, 22 - i * 2, 58 + i * 10, 35 - i * 2); pinta("#fff", 3) } },
+  pez: (t) => { poli(-60, 0, -118, -46 + Math.sin(t * 9) * 10, -118, 46 + Math.sin(t * 9) * 10); pinta("#ff8a3d"); elip(8, 0, 92, 62); pinta("#ffb74d"); linea(16, "#fff", 6, -52, 6, 52); elip(58, -12, 12); pinta("#fff", 5); elip(61, -12, 5); pinta(OUT, 0) },
+  planeta: () => { elip(0, 0, 82); pinta("#ffa726"); c.save(); elip(0, 0, 78); c.clip(); for (const y of [-40, 0, 40]) linea(15, "#ef7d1a", -90, y + 8, 90, y - 8); c.restore(); c.save(); c.rotate(-0.3); c.beginPath(); c.ellipse(0, 0, 128, 34, 0, -0.35, Math.PI + 0.35); trazo(24, OUT); c.beginPath(); c.ellipse(0, 0, 128, 34, 0, -0.35, Math.PI + 0.35); trazo(12, "#ffe0b2"); c.restore() },
+  tierra: () => { elip(0, 0, 112); pinta("#42a5f5"); c.save(); elip(0, 0, 108); c.clip(); svg("M-70-90Q-10-110-20-60 10-40-20-20-10 20-40 60-70 40-60 0-110-20-70-90Z", "#66bb6a", 6); svg("M30-50Q90-70 110-10 100 50 50 60 20 30 40 0 10-20 30-50Z", "#66bb6a", 6); c.restore(); elip(-42, -58, 18, 10, -0.6); pinta("rgba(255,255,255,.6)", 0) },
+  luna: () => { elip(0, 0, 108); pinta("#eceff1"); for (const [x, y, r] of [[-36, -34, 24], [38, 10, 30], [-22, 48, 17], [36, -58, 13]]) { elip(x, y, r); pinta("#cfd8dc", 5) } },
+  sol: (t) => { for (let i = 0; i < 12; i++) en(0, 0, () => { rr(-9, -122, 18, 34, 8); pinta("#ffb300", 5) }, 1, t * 0.4 + (i * TAU) / 12); elip(0, 0, 76); pinta("#ffd23f"); ojos(-16, -10, 11, 32); c.beginPath(); c.arc(0, 12, 26, 0.3, Math.PI - 0.3); trazo(7) },
+  cohete: (t) => { poli(-24, 70, 24, 70, 0, 122 + Math.sin(t * 30) * 18); pinta("#ff9800"); svg("M-40 20-84 82-38 74ZM40 20 84 82 38 74Z", "#ef5350"); svg("M0-124Q58-60 42 74H-42Q-58-60 0-124Z", "#eceff1"); svg("M0-124Q34-88 42-52H-42Q-34-88 0-124Z", "#ef5350"); elip(0, -14, 25); pinta("#6fd3fa") },
+  avion: () => { poli(-108, -8, -122, -72, -86, -72, -54, -8); pinta("#ef5350"); svg("M-112-12H66Q122-8 122 20 118 44 66 44H-70Q-108 34-112-12Z", "#eceff1"); poli(-20, 20, 34, 20, -26, 98, -58, 98); pinta("#4fc3f7"); for (let i = 0; i < 4; i++) { elip(-46 + i * 34, 4, 9); pinta("#6fd3fa", 5) } svg("M74-8Q104-6 108 10H74Z", "#6fd3fa", 6) },
+  barco: () => { rr(-14, -122, 40, 52, 5); pinta("#ff7043"); rr(-54, -76, 118, 72, 8); pinta("#fff"); for (const x of [-28, 5, 38]) { elip(x, -42, 11); pinta("#6fd3fa", 5) } svg("M-122-6H122L90 78H-80Z", "#35557f"); svg("M-94 40H104L90 78H-80Z", "#d84343") },
+  tren: (t) => { rr(-116, -86, 92, 146, 10); pinta("#ef5350"); rr(-98, -66, 56, 50, 6); pinta("#6fd3fa", 6); rr(-26, -30, 128, 90, 16); pinta("#42a5f5"); rr(54, -84, 34, 56, 6); pinta("#37474f"); for (let i = 0; i < 4; i++) { const b = (t * 0.8 + i / 4) % 1; elip(71 - b * 50, -94 - b * 60, 9 + b * 18); pinta(`rgba(255,255,255,${0.9 * (1 - b)})`, 0) } poli(100, 60, 124, 88, 80, 88); pinta("#ffca28"); for (const x of [-78, -8, 58]) en(x, 82, () => { elip(0, 0, 32); pinta("#546e7a"); linea(6, "#eceff1", -20, 0, 20, 0); linea(6, "#eceff1", 0, -20, 0, 20) }, 1, t * 5) },
+  carro: (t) => { svg("M-66-22-36-78H40L78-22Z", "#6fd3fa"); linea(8, OUT, 2, -78, 2, -22); svg("M-118-24H96Q122-20 122 40H-122V0Q-122-24-118-24Z", "#ffca28"); elip(108, 4, 10); pinta("#fff", 5); for (const x of [-64, 66]) en(x, 46, () => { elip(0, 0, 35); pinta("#37474f"); elip(0, 0, 14); pinta("#eceff1", 5); linea(5, OUT, 0, 0, 13, 0) }, 1, t * 6) },
+  bicicleta: (t) => { for (const x of [-72, 72]) en(x, 48, () => { elip(0, 0, 58); trazo(12); for (let i = 0; i < 4; i++) linea(4, "#78909c", -52 * Math.cos((i * TAU) / 8), -52 * Math.sin((i * TAU) / 8), 52 * Math.cos((i * TAU) / 8), 52 * Math.sin((i * TAU) / 8)) }, 1, t * 4); linea(14, "#ef5350", -72, 48, -26, -42, 48, -42, 4, 48, -72, 48); linea(14, "#ef5350", -30, -52, 4, 48); linea(14, "#ef5350", 72, 48, 42, -76); linea(12, OUT, 42, -78, 74, -84); linea(18, OUT, -52, -58, -10, -58) },
+  montana_rusa: (t) => { for (let i = 0; i < 6; i++) linea(7, "#90a4ae", -110 + i * 44, 118, -110 + i * 44, [24, -30, -88, -52, 20, 52][i]); const f = (k) => [-122 + k * 244, 40 * Math.cos(k * 6.4 + 0.1) - 34 + (k > 0.5 ? (k - 0.5) * 90 : 0)]; c.beginPath(); for (let k = 0; k <= 1.001; k += 0.04) c.lineTo(...f(k)); trazo(18); c.beginPath(); for (let k = 0; k <= 1.001; k += 0.04) c.lineTo(...f(k)); trazo(8, "#ef5350"); const k = (t * 0.35) % 0.9, a = f(k), b = f(k + 0.04); en(a[0], a[1], () => { rr(-30, -42, 60, 34, 10); pinta("#42a5f5"); elip(-10, -50, 12); pinta("#ffd23f", 5); elip(16, -50, 12); pinta("#ff8a65", 5) }, 1, Math.atan2(b[1] - a[1], b[0] - a[0])) },
+  puente: () => { linea(6, "#78909c", -122, 30, -60, -88, 0, 14, 60, -88, 122, 30); for (const x of [-60, 60]) { rr(x - 14, -100, 28, 218, 6); pinta("#ef7d1a") } for (const x of [-34, -16, 16, 34]) linea(5, "#78909c", x, 34, x, 10 - Math.abs(Math.abs(x) - 8) * 1.3); rr(-124, 32, 248, 26, 6); pinta("#90a4ae") },
+  triangulo: () => { poli(0, -92, 104, 88, -104, 88); trazo(38); poli(0, -92, 104, 88, -104, 88); trazo(22, "#ff9636"); for (const [x, y] of [[0, -92], [104, 88], [-104, 88]]) { elip(x, y, 18); pinta("#ffd23f", 6) } },
+  cuadrado: (t) => { const d = Math.sin(t * 2) * 26, p = [-92 + d, -92, 92 + d, -92, 92, 92, -92, 92]; poli(...p); trazo(38); poli(...p); trazo(22, "#4fc3f7"); for (let i = 0; i < 8; i += 2) { elip(p[i], p[i + 1], 18); pinta("#ffd23f", 6) } },
+  elevador: (t) => { rr(-86, -122, 172, 244, 8); pinta("#cfd8dc"); const y = Math.sin(t * 1.1) * 48; linea(7, OUT, 0, -118, 0, y - 56); rr(-54, y - 56, 108, 112, 8); pinta("#ffca28"); linea(6, OUT, 0, y - 56, 0, y + 56); elip(0, -118, 15); pinta("#90a4ae", 6) },
+  hielo: () => { svg("M-88-50-30-92H92L36-50Z", "#e1f5fe"); svg("M36-50 92-92V34L36 86Z", "#81d4fa"); rr(-88, -50, 124, 136, 8); pinta("#b3e5fc"); linea(9, "#fff", -62, -22, -62, 24) },
+  gota: () => { svg("M0-120Q88-10 78 44A78 78 0 0 1-78 44Q-88-10 0-120Z", "#4fc3f7"); elip(-32, 42, 13, 26, 0.3); pinta("rgba(255,255,255,.65)", 0) },
+  fuego: (t) => { const k = Math.sin(t * 13) * 10; svg(`M${k}-120Q92-30 78 46A78 74 0 0 1-78 46Q-82 4-44-34-34-4-18-8-32-70 ${k}-120Z`, "#ff7043"); svg(`M${-k / 2}-34Q46 20 40 62A40 40 0 0 1-40 62Q-42 24 ${-k / 2}-34Z`, "#ffd23f", 6) },
+  lupa: () => { linea(40, OUT, 40, 40, 100, 100); linea(24, "#8d5524", 44, 44, 100, 100); elip(-22, -22, 82); pinta("rgba(190,232,255,.75)", 18); elip(-52, -54, 14, 26, 0.7); pinta("rgba(255,255,255,.9)", 0) },
+  corazon: (t) => en(0, 0, () => svg("M0 108C-150 4-108-104-46-100-14-98 0-68 0-68S14-98 46-100C108-104 150 4 0 108Z", "#ff5252"), 1 + Math.max(0, Math.sin(t * 7)) * 0.08),
+  cerebro: () => { svg("M-8 84C-50 104-88 84-86 48-124 34-122-14-92-30-94-74-52-94-26-80-14-98 14-98 26-80 52-94 94-74 92-30 122-14 124 34 86 48 88 84 50 104 8 84Z", "#ff9eb5"); linea(7, OUT, 0, -84, 0, 82); svg("M-60-40Q-30-50-34-14M-70 24Q-40 10-30 40M60-40Q30-50 34-14M70 24Q40 10 30 40", null, 7) },
+  germen: (t) => { for (let i = 0; i < 9; i++) { const a = (i * TAU) / 9 + Math.sin(t * 3) * 0.1; linea(13, OUT, Math.cos(a) * 70, Math.sin(a) * 70, Math.cos(a) * 104, Math.sin(a) * 104); elip(Math.cos(a) * 108, Math.sin(a) * 108, 11); pinta("#aed581", 5) } elip(0, 0, 80); pinta("#8bc34a"); ojos(-24, -14, 19, 48); c.beginPath(); c.arc(0, 48, 24, Math.PI + 0.4, -0.4); trazo(7) },
+  inodoro: () => { rr(-84, -118, 70, 110, 10); pinta("#fff"); elip(-50, -90, 8); pinta("#4fc3f7", 5); svg("M-60-10H96Q92 52 34 66L44 118H-44L-34 60Q-60 40-60-10Z", "#fff"); rr(-66, -26, 168, 24, 12); pinta("#e3f2fd") },
+  satelite: (t) => en(0, 0, () => { for (const x of [-1, 1]) { linea(10, OUT, x * 34, 0, x * 56, 0); rr(x > 0 ? 54 : -122, -36, 68, 72, 5); pinta("#42a5f5"); linea(5, OUT, x * 88, -36, x * 88, 36) } rr(-36, -46, 72, 92, 10); pinta("#cfd8dc"); linea(8, OUT, 0, -46, 0, -76); svg("M-34-104Q0-52 34-104Z", "#ffca28"); for (let i = 0; i < 2; i++) { const b = (t * 0.9 + i / 2) % 1; c.beginPath(); c.arc(0, 50, 14 + b * 52, 0.8, Math.PI - 0.8); trazo(7, `rgba(255,152,0,${1 - b})`) } }, 1, Math.sin(t * 1.5) * 0.08),
+  extraterrestre: (t) => { for (const x of [-1, 1]) { linea(9, OUT, x * 26, -84, x * 46, -112); elip(x * 48, -114, 10); pinta("#ffca28", 5) } svg("M-34 30H34L46 118H-46Z", "#66bb6a"); linea(16, "#66bb6a", 40, 56, 78, 22 + Math.sin(t * 8) * 16); linea(16, "#66bb6a", -40, 56, -74, 84); svg("M0 56C-50 50-86-10-76-44-66-92 66-92 76-44 86-10 50 50 0 56Z", "#9ccc65"); for (const x of [-1, 1]) { elip(x * 32, -22, 17, 26, x * 0.45); pinta(OUT, 0); elip(x * 32 - 5, -32, 6); pinta("#fff", 0) } c.beginPath(); c.arc(0, 14, 16, 0.3, Math.PI - 0.3); trazo(6) },
+  casa: () => { rr(50, -112, 28, 60, 4); pinta("#a1887f"); rr(-86, -22, 172, 142, 6); pinta("#ffe0b2"); poli(-118, -18, 0, -118, 118, -18); pinta("#ef5350"); rr(-24, 40, 48, 80, 6); pinta("#8d5524"); for (const x of [-68, 36]) { rr(x, 6, 32, 32, 5); pinta("#6fd3fa", 6) } },
+  caja: () => { rr(-100, -56, 200, 170, 8); pinta("#d7a566"); rr(-112, -92, 224, 46, 8); pinta("#e8bd82"); rr(-20, -92, 40, 70, 4); pinta("#c48a45", 6) },
+  bola_plastilina: () => { elip(0, 0, 92); pinta("#ab47bc"); elip(-32, -38, 24, 13, -0.6); pinta("rgba(255,255,255,.45)", 0) },
+  barco_plastilina: () => svg("M-120-34Q-104 74-50 74H50Q104 74 120-34 98-46 88-26 78 32 44 34H-44Q-78 32-88-26-98-46-120-34Z", "#ab47bc"),
+  flecha_arriba: (t) => en(0, Math.sin(t * 6) * 10, () => svg("M0-116 92-18H40V112H-40V-18H-92Z", "#66bb6a")),
+  flecha_abajo: (t) => en(0, Math.sin(t * 6) * 10, () => svg("M0 116 92 18H40V-112H-40V18H-92Z", "#ef5350")),
+  signo_pregunta: () => { c.font = "900 260px Archivo, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 34; c.lineJoin = "round"; c.strokeStyle = OUT; c.strokeText("?", 0, 6); c.fillStyle = "#ffd23f"; c.fillText("?", 0, 6) },
+}
+// Se dibujan en el aire, no en el piso
+const AIRE = new Set(["foco", "rayo", "globo", "planeta", "tierra", "luna", "sol", "avion", "gota", "corazon", "cerebro", "germen", "flecha_arriba", "flecha_abajo", "signo_pregunta", "triangulo", "cuadrado", "tiburon", "pez", "lupa", "satelite"])
+
+// ---- lugares: el piso queda cerca de y = 850
+const piso = (a, b, y = 850) => { c.fillStyle = a; c.fillRect(-60, y, W + 120, H - y + 60); for (let i = 0; i < 6; i++) { c.fillStyle = b; c.fillRect(-60, y + i * 46, W + 120, 5) } }
+const olas = (y, am, v, t, col, esp) => { c.beginPath(); c.moveTo(-60, H + 60); for (let x = -60; x <= W + 60; x += 14) c.lineTo(x, y + Math.sin(x * 0.009 + t * v) * am + Math.sin(x * 0.021 - t * v * 1.4) * am * 0.4); c.lineTo(W + 60, H + 60); c.closePath(); c.fillStyle = col; c.fill(); if (esp) trazo(7, "rgba(255,255,255,.65)") }
+const aves = (t, y0 = 300) => { for (let i = 0; i < 3; i++) { const x = ((500 + i * 170 + t * 70) % 2100) - 80, y = y0 + i * 50 + Math.sin(t * 2 + i) * 20, a = Math.sin(t * 9 + i * 2) * 26; c.beginPath(); c.moveTo(x - 44, y - a); c.quadraticCurveTo(x - 16, y - 14, x, y); c.quadraticCurveTo(x + 16, y - 14, x + 44, y - a); trazo(8, "#fff") } }
+const arbol = (x, y, s, t) => en(x, y, () => { rr(-16, -90, 32, 92, 6); pinta("#8d5524"); c.rotate(Math.sin(t * 1.3 + x) * 0.02); for (const [a, b, r] of [[-44, -120, 56], [44, -120, 56], [0, -170, 66]]) { elip(a, b, r); pinta("#66bb6a") } elip(0, -128, 58); pinta("#66bb6a", 0) }, s)
+const L = {
+  laboratorio(t) {
+    cielo("#ffe9b8", "#ffd18a"); rr(150, 90, 430, 330, 26); c.save(); c.clip(); c.fillStyle = "#9be0ff"; c.fillRect(150, 90, 430, 330); nube(((t * 26 + 200) % 700) + 40, 210, 0.8); nube(((t * 17 + 480) % 700) + 40, 320, 0.55); c.restore(); rr(150, 90, 430, 330, 26); trazo(18, "#b86b2e"); linea(12, "#b86b2e", 365, 92, 365, 418)
+    rr(1240, 330, 540, 22, 8); pinta("#b86b2e", 6); for (const [i, k] of ["#ff7043", "#4fc3f7", "#9ccc65"].entries()) { rr(1280 + i * 78, 214 + i * 14, 56, 116 - i * 14, 8); pinta(k, 6) } en(1640, 258, () => engrane(72), 1, t * 0.9); en(980, 210, () => { rr(-130, -90, 260, 170, 14); pinta("#35557f"); linea(6, "#fff", -90, 40, -50, -30, -10, 20, 40, -50, 90, 10) }); piso("#e39a56", "#d1853f")
+  },
+  puerto(t) { cielo("#4fbdf5", "#dff7ff", 0, 700); en(1620, 170, () => O.sol(t)); nube(((t * 22 + 300) % 2300) - 150, 190, 1.3); nube(((t * 14 + 1000) % 2300) - 150, 120, 0.9); aves(t); olas(610, 8, 1.2, t, "#2f9fe0"); en(((2300 - t * 40) % 2400) - 200, 590 + Math.sin(t * 1.5) * 6, () => O.barco(), 0.6); olas(700, 12, 1.7, t, "#1f86cf", 1); for (let i = 0; i < 8; i++) { rr(60 + i * 260, 900, 48, 260, 8); pinta("#7a4a20") } rr(-80, 846, W + 160, 84, 12); pinta("#b9742f", 9); for (let i = 0; i < 16; i++) linea(5, OUT, 40 + i * 124, 850, 40 + i * 124, 926) },
+  ciudad(t) { cielo("#7fd3ff", "#e9f9ff", 0, 800); nube(((t * 18 + 250) % 2300) - 150, 150, 1.1); nube(((t * 12 + 1300) % 2300) - 150, 230, 0.8); aves(t, 220); for (let i = 0; i < 9; i++) { const h = 300 + rnd(i + 3) * 330, x = -40 + i * 225; rr(x, 800 - h, 195, h + 60, 10); pinta(["#90caf9", "#ffcc80", "#b39ddb", "#a5d6a7"][i % 4]); for (let a = 0; a < Math.floor(h / 82); a++) for (let b = 0; b < 3; b++) { rr(x + 24 + b * 54, 826 - h + a * 78, 36, 44, 5); pinta(rnd(i * 31 + a * 7 + b) > 0.45 ? "#fff59d" : "#eaf6ff", 5) } } c.fillStyle = "#b0bec5"; c.fillRect(-60, 830, W + 120, 120); linea(8, OUT, -60, 830, W + 60, 830); c.fillStyle = "#607d8b"; c.fillRect(-60, 940, W + 120, 200); for (let i = 0; i < 9; i++) { c.fillStyle = "#fff"; c.fillRect(i * 240, 1015, 130, 14) } },
+  campo(t) { cielo("#6fccff", "#e6f8ff", 0, 760); en(260, 180, () => O.sol(t)); nube(((t * 20 + 700) % 2300) - 150, 170, 1.2); nube(((t * 13 + 1500) % 2300) - 150, 260, 0.8); aves(t, 330); for (const [y, k, f, a] of [[640, "#a5d6a7", 0.004, 60], [740, "#81c784", 0.006, 40]]) { c.beginPath(); c.moveTo(-60, H + 60); for (let x = -60; x <= W + 60; x += 20) c.lineTo(x, y + Math.sin(x * f + y) * a); c.lineTo(W + 60, H + 60); c.closePath(); pinta(k, 0) } arbol(1700, 830, 1.15, t); arbol(120, 820, 0.9, t); arbol(1180, 790, 0.6, t); piso("#66bb6a", "#5cae60", 845); for (let i = 0; i < 12; i++) en(80 + i * 165, 960 + rnd(i) * 80, () => { for (let j = 0; j < 5; j++) { elip(Math.cos((j * TAU) / 5) * 11, Math.sin((j * TAU) / 5) * 11, 8); pinta(["#fff", "#ff8fb1", "#ffd23f"][i % 3], 0) } elip(0, 0, 6); pinta("#ff9800", 0) }) },
+  fabrica(t) { cielo("#cfe6f5", "#a9c9de"); for (let i = 0; i < 4; i++) { rr(90 + i * 470, 80, 320, 190, 12); pinta("#e8f7ff"); linea(7, OUT, 250 + i * 470, 80, 250 + i * 470, 270) } linea(52, OUT, -60, 350, W + 60, 350); linea(36, "#ff9636", -60, 350, W + 60, 350); en(1440, 520, () => engrane(130, 10), 1, t * 0.8); en(1650, 610, () => engrane(92), 1, -t * 1.05 + 0.2); en(330, 560, () => engrane(110, 9), 1, -t * 0.7); rr(-80, 730, W + 160, 60, 20); pinta("#546e7a"); for (let i = 0; i < 12; i++) en(i * 175 + 40, 760, () => { elip(0, 0, 20); pinta("#cfd8dc", 6); linea(5, OUT, 0, 0, 16, 0) }, 1, t * 4); for (let i = 0; i < 5; i++) en(((i * 430 + t * 90) % 2150) - 110, 680, () => O.caja(), 0.42); piso("#8fa9b8", "#7f9aaa") },
+  cocina(t) { cielo("#e3f6ef", "#c8ecdf"); for (let y = 0; y < 5; y++) for (let x = 0; x < 13; x++) { rr(-40 + x * 160, 400 + y * 92, 152, 84, 6); pinta("#f4fffb", 0) } for (const x of [120, 460, 1180, 1520]) { rr(x, 60, 310, 250, 14); pinta("#ffb870"); elip(x + 270, 190, 11); pinta("#fff", 5) } rr(830, 90, 290, 260, 14); c.save(); c.clip(); c.fillStyle = "#9be0ff"; c.fillRect(830, 90, 290, 260); nube(((t * 20) % 500) + 740, 200, 0.7); c.restore(); rr(830, 90, 290, 260, 14); trazo(14, "#fff"); rr(-80, 690, W + 160, 190, 8); pinta("#ffcf99"); rr(-80, 660, W + 160, 44, 8); pinta("#8d6e63"); en(1700, 560, () => { rr(-86, -30, 172, 120, 18); pinta("#ef5350"); rr(-98, -50, 196, 28, 12); pinta("#ff8a80"); for (let i = 0; i < 3; i++) { const b = (t * 0.6 + i / 3) % 1; elip(-40 + i * 40 + Math.sin(b * 6) * 12, -70 - b * 110, 12 + b * 16); pinta(`rgba(255,255,255,${0.8 * (1 - b)})`, 0) } }); piso("#d9a877", "#cc9a68", 870) },
+  espacio(t) { cielo("#141b4d", "#3a2a78"); for (let i = 0; i < 90; i++) { elip(rnd(i) * W, rnd(i + 200) * 800, 2 + rnd(i + 90) * 4); pinta(`rgba(255,255,255,${0.45 + 0.5 * Math.abs(Math.sin(t * 1.6 + i))})`, 0) } en(1650, 210, () => O.planeta(), 1.15, 0.1); en(260, 190, () => O.tierra(), 0.85); const k = (t * 0.25) % 1; linea(8, `rgba(255,255,255,${Math.sin(k * Math.PI)})`, 1300 - k * 900, 60 + k * 330, 1390 - k * 900, 27 + k * 330); c.beginPath(); c.moveTo(-60, H + 60); for (let x = -60; x <= W + 60; x += 20) c.lineTo(x, 846 + Math.sin(x * 0.005) * 14); c.lineTo(W + 60, H + 60); c.closePath(); pinta("#b0b8d6"); for (const [x, y, r] of [[240, 970, 70], [860, 1010, 90], [1420, 950, 60], [1760, 1020, 80]]) { elip(x, y, r, r * 0.32); pinta("#8f99bf", 6) } },
+  bajo_agua(t) { cielo("#38b6ea", "#0c5f9e"); for (let i = 0; i < 5; i++) { poli(200 + i * 380 + Math.sin(t + i) * 30, -60, 330 + i * 380 + Math.sin(t + i) * 30, -60, 250 + i * 380, 880, 20 + i * 380, 880); pinta("rgba(255,255,255,.07)", 0) } for (let i = 0; i < 26; i++) { const b = (t * 0.13 + rnd(i)) % 1; elip(rnd(i + 50) * W + Math.sin(t * 2 + i) * 14, 900 - b * 950, 6 + rnd(i + 8) * 12); c.fillStyle = "rgba(255,255,255,.18)"; c.fill(); trazo(4, "rgba(255,255,255,.6)") } for (let i = 0; i < 4; i++) en(((rnd(i + 3) * 2100 + t * (50 + i * 16)) % 2200) - 140, 180 + i * 120, () => O.pez(t + i), 0.34); for (let i = 0; i < 9; i++) { const x = 60 + i * 235; c.beginPath(); c.moveTo(x, 900); for (let k = 1; k <= 6; k++) c.lineTo(x + Math.sin(t * 1.8 + k * 0.8 + i) * 7 * k, 900 - k * (24 + rnd(i) * 18)); trazo(30, OUT); trazo(16, "#4caf7a") } piso("#e8cf94", "#dcc083", 860) },
+  parque(t) { cielo("#83d6ff", "#eefaff", 0, 760); nube(((t * 19 + 500) % 2300) - 150, 160, 1.2); nube(((t * 11 + 1500) % 2300) - 150, 250, 0.8); en(1480, 480, () => { linea(22, OUT, -130, 380, 0, 0, 130, 380); linea(10, "#ff9636", -130, 380, 0, 0, 130, 380); c.save(); c.rotate(t * 0.35); elip(0, 0, 250); trazo(18); elip(0, 0, 250); trazo(8, "#ab47bc"); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; linea(7, "#7e57c2", 0, 0, Math.cos(a) * 250, Math.sin(a) * 250); en(Math.cos(a) * 250, Math.sin(a) * 250, () => { rr(-34, 0, 68, 48, 12); pinta(["#ef5350", "#ffca28", "#66bb6a", "#42a5f5"][i % 4]) }, 1, -t * 0.35) } c.restore(); elip(0, 0, 24); pinta("#ffd23f") }); arbol(160, 840, 1.1, t); arbol(960, 820, 0.7, t); for (let i = 0; i < 16; i++) { poli(i * 130 - 40, 40 + Math.sin(i * 0.9) * 14, i * 130 + 50, 40 + Math.sin(i * 0.9 + 0.9) * 14, i * 130 + 5, 120); pinta(["#ef5350", "#ffca28", "#42a5f5"][i % 3], 6) } piso("#8bc97a", "#7dbb6c") },
+}
+
+// ---- Tuki
+const hexa = (r, red) => { c.beginPath(); for (let i = 0; i < 6; i++) { const P = (k) => [Math.cos((k * TAU) / 6) * r, Math.sin((k * TAU) / 6) * r], p = P(i), q = P(i + 1), s = P(i + 2); if (!i) c.moveTo((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); c.arcTo(q[0], q[1], (q[0] + s[0]) / 2, (q[1] + s[1]) / 2, red) } c.closePath() }
+function brazo(sx, sy, hx, hy, codo) { for (const [w, k] of [[40, OUT], [25, "#23a9a5"]]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo((sx + hx) / 2 + codo[0], (sy + hy) / 2 + codo[1], hx, hy); trazo(w, k) } elip(hx, hy, 27); pinta("#ffd23f", 7) }
+function tuki(x, y, s, t, p) {
+  const an = p.fase != null, f = p.fase || 0, bob = an ? -Math.abs(Math.sin(f)) * 16 : Math.sin(t * 2.6) * 4, salto = p.salto || 0, sq = p.squash || 0
+  c.save(); c.translate(x, y); c.scale(s * (p.voltea ? -1 : 1), s)
+  elip(0, 6, 120 * (1 - salto / 500), 20 * (1 - salto / 500)); pinta("rgba(10,40,60,.22)", 0); c.translate(0, -salto)
+  for (const l of [1, -1]) {
+    const fa = f + (l > 0 ? 0 : Math.PI), fx = l * 44 + (an ? Math.sin(fa) * 46 : 0), fy = an ? -Math.max(0, Math.cos(fa)) * 34 : 0
+    for (const [w, k] of [[38, OUT], [23, "#23a9a5"]]) { c.beginPath(); c.moveTo(l * 42, -95 + bob); c.quadraticCurveTo(l * 46 + (an ? Math.sin(fa) * 30 : 0), -55, fx, -24 + fy); trazo(w, k) }
+    en(fx, fy, () => svg("M-34-40H20Q24-26 50-24 68-18 64 0H-36Z", "#ffd23f"), 1, an ? -Math.max(0, Math.cos(fa)) * 0.35 : 0)
+  }
+  c.translate(0, -210 + bob); c.rotate(p.inclina || 0); c.scale(1 + sq, 1 - sq)
+  const a1 = Math.sin(t * 7) * (an ? 16 : 6) + (p.antena || 0); c.beginPath(); c.moveTo(0, -140); c.quadraticCurveTo(0, -185, a1, -212); trazo(11); elip(a1, -220, 17); pinta("#ff7043", 7)
+  const mI = p.manoI || [-165, 40 + Math.sin(t * 2.6) * 6], mD = p.manoD || [165, 40 + Math.sin(t * 2.6 + 1) * 6]
+  brazo(-125, 5, mI[0], mI[1], p.codoI || [-30, 25])
+  elip(0, 0, 150, 146); const g = c.createRadialGradient(-50, -70, 20, 0, 0, 175); g.addColorStop(0, "#7ff0e4"); g.addColorStop(0.55, "#35cbc3"); g.addColorStop(1, "#1b9c9c"); pinta(g, 9); elip(-78, -92, 30, 14, -0.7); pinta("rgba(255,255,255,.5)", 0)
+  const mx = p.ojos ? p.ojos[0] : 0, my = p.ojos ? p.ojos[1] : 0; c.save(); c.translate(mx * 9, my * 7 - 4); hexa(124, 16); pinta("#ff9636"); elip(0, 0, 92, 88); pinta("#fff3dc", 7)
+  const q = (t + 0.4) % 2.7, par = q < 0.16 ? Math.abs(q - 0.08) / 0.08 : 1, so = p.sorpresa || 0, pr = p.preocupa || 0
+  for (const l of [-1, 1]) {
+    const ex = l * 36 + mx * 5, ey = -16 + my * 4; elip(ex, ey, 27 + so * 6, (31 + so * 9) * Math.max(0.07, par)); pinta("#fff", 6)
+    if (par > 0.35) { elip(ex + mx * 11, ey + my * 13, 14 - so * 3, 16 - so * 3); pinta(OUT, 0); elip(ex + mx * 11 - 5, ey + my * 13 - 6, 5); pinta("#fff", 0) }
+    c.beginPath(); c.moveTo(ex - 22, ey - 46 - so * 16 + (l < 0 ? pr * 14 : -3 - pr * 8)); c.quadraticCurveTo(ex, ey - 58 - so * 22, ex + 22, ey - 46 - so * 16 + (l < 0 ? -3 - pr * 8 : pr * 14)); trazo(8)
+    elip(l * 64, 22, 13, 8); pinta("rgba(255,110,90,.45)", 0)
+  }
+  const bo = p.boca || 0, cur = pr ? -8 : 12; c.beginPath()
+  if (p.oh && bo < 0.25) elip(mx * 5, 42, 13, 17)
+  else { c.moveTo(-26 + mx * 5, 32); c.quadraticCurveTo(mx * 5, 30 + cur + bo * 4, 26 + mx * 5, 32); c.quadraticCurveTo(mx * 5, 36 + cur + bo * 54, -26 + mx * 5, 32); c.closePath() }
+  pinta("#8c2f39", 6); c.restore()
+  brazo(125, 5, mD[0], mD[1], p.codoD || [30, 25])
+  if (p.lupa) en(mD[0] + 10, mD[1] - 72, () => { c.scale(-1, 1); O.lupa() }, 0.75)
+  c.restore()
+}
+/** Pose según la acción. */
+function pose(e, t, hay) {
+  const a = suave(seg(t, 0.15, 0.55)), b = e.boca ? e.boca[Math.min(e.boca.length - 1, Math.round(t * 30))] || 0 : 0
+  const p = { boca: b, ojos: [hay && Math.sin(t * 0.9 + 0.6) > -0.2 ? 0.7 : 0, 0.05], voltea: e.voltea }, g = Math.sin(t * 3.1), g2 = Math.sin(t * 2.3 + 1)
+  const brinco = (t0, h, d = 0.55) => { const k = seg(t, t0, t0 + d); return Math.sin(k * Math.PI) * h }
+  switch (e.accion) {
+    case "saluda": p.manoI = [-200 + Math.sin(t * 13) * 34 * a, lerp(40, -175, a)]; p.codoI = [-55, 30]; p.ojos = [0, 0]; break
+    case "senala": p.manoD = [lerp(165, 262, a), lerp(40, -80 + g * 12, a)]; p.codoD = [16, 40]; p.ojos = [0.9, -0.05]; break
+    case "salta": p.salto = Math.abs(Math.sin(t * 4.4)) * 85; p.manoI = [-185, -40 - p.salto]; p.manoD = [185, -40 - p.salto]; p.squash = p.salto < 12 ? 0.07 : -0.03; break
+    case "piensa": p.manoD = [lerp(165, 70, a), lerp(40, 112 + g * 3, a)]; p.codoD = [80, 60]; p.ojos = [0.4 + g2 * 0.4, -0.9]; p.inclina = 0.07 * a; p.antena = g * 12; break
+    case "sorpresa": { const k = rebote(seg(t, 0.35, 0.9)); p.sorpresa = k; p.oh = true; p.salto = brinco(0.35, 95); p.manoI = [-175, 50 - k * 145]; p.manoD = [175, 50 - k * 145]; p.antena = Math.sin(t * 20) * 22 * Math.exp(-Math.max(0, t - 0.4) * 2); break }
+    case "celebra": p.salto = Math.abs(Math.sin(t * 5)) * 70; p.manoI = [-170 + g * 20, -165]; p.manoD = [170 - g * 20, -165]; p.codoI = [-50, 20]; p.codoD = [50, 20]; p.ojos = [0, -0.2]; break
+    case "baila": p.inclina = Math.sin(t * 5.5) * 0.16; p.salto = Math.abs(Math.sin(t * 5.5)) * 22; p.manoI = [-175, 10 - Math.sin(t * 5.5) * 120]; p.manoD = [175, 10 + Math.sin(t * 5.5) * 120]; p.ojos = [0, 0]; break
+    case "lupa": p.manoD = [lerp(165, 215, a) + g * 14, lerp(40, 20, a) + g2 * 10]; p.lupa = true; p.ojos = [0.9, 0.15]; p.inclina = 0.05; break
+    case "asustado": p.preocupa = a; p.sorpresa = 0.6 * a; p.inclina = Math.sin(t * 38) * 0.018; p.manoI = [-95, 78]; p.manoD = [95, 78]; p.codoI = [-70, 40]; p.codoD = [70, 40]; break
+    default: { const k = 0.35 + 0.65 * suave(cl(Math.sin(t * 1.7) + 0.4)); p.manoD = [165 + 40 * k * a, 40 - (95 + g * 22) * k * a]; p.manoI = [-165 - 20 * (1 - k) * a, 40 - (55 + g2 * 18) * (1 - k) * a] }
+  }
+  return p
+}
+
+// ---- objetos en escena
+const CAE_AGUA = 1.45
+const apar = (i) => 0.3 + i * 0.45
+function pecera(id, x, s, t, i, flota) {
+  const t0 = CAE_AGUA + i * 0.45, dt = t - t0, w = 430, h = 300, top = -300, agua = top + 78, am = dt > 0 ? Math.exp(-dt * 1.7) * 24 : 0
+  const ola = (q) => agua + Math.sin(q * 0.03 + t * 3) * 4 + Math.sin(q * 0.045 - dt * 13) * am
+  en(x, PISO, () => {
+    const cae = t - (t0 - 0.45), fondo = flota ? agua - 6 : -66
+    const y = dt < 0 ? lerp(-560, agua, Math.pow(cl(cae / 0.45), 2)) : flota ? agua - 6 + Math.sin(dt * 7) * 34 * Math.exp(-dt * 1.6) + Math.sin(t * 2.4) * 5 : lerp(agua, fondo, suave(seg(dt, 0, 1.1)))
+    const obj = () => en(Math.sin(dt * 5) * (flota ? 0 : 22) * Math.exp(-Math.max(0, dt) * 2), y, () => O[id](t), 0.52, flota ? Math.sin(t * 2.1) * 0.06 : Math.sin(Math.max(0, dt) * 4) * 0.3 * Math.exp(-Math.max(0, dt)))
+    elip(0, 6, w * 0.56, 18); pinta("rgba(10,40,60,.2)", 0)
+    if (cae > 0 && (dt < 0 || flota)) obj()
+    c.save(); rr(-w / 2, top, w, h, 18); c.clip(); c.beginPath(); c.moveTo(-w / 2, 10); for (let q = -w / 2; q <= w / 2; q += 8) c.lineTo(q, ola(q)); c.lineTo(w / 2, 10); c.closePath(); const g = c.createLinearGradient(0, top, 0, 0); g.addColorStop(0, "rgba(80,200,245,.8)"); g.addColorStop(1, "rgba(25,125,200,.88)"); pinta(g, 0)
+    if (dt >= 0 && !flota) { obj(); for (let k = 0; k < 14; k++) { const b = dt - 0.1 - k * 0.1; if (b > 0 && b < 1) { elip(Math.sin(b * 8 + k) * 14 + (rnd(k) - 0.5) * 70, lerp(-90, agua, b), 4 + rnd(k + 9) * 8); pinta("rgba(255,255,255,.55)", 0) } } }
+    c.beginPath(); for (let q = -w / 2; q <= w / 2; q += 8) c.lineTo(q, ola(q)); trazo(6, "rgba(255,255,255,.85)"); c.restore(); rr(-w / 2, top, w, h, 18); trazo(9, "rgba(23,50,74,.75)"); linea(12, "rgba(255,255,255,.5)", -w / 2 + 32, top + 40, -w / 2 + 32, -60)
+    if (dt > 0 && dt < 1.1) for (let k = 0; k < 18; k++) { const px = (rnd(k) - 0.5) * 620 * dt, py = agua + (-420 - rnd(k + 40) * 430) * dt + 1100 * dt * dt; if (py < agua + 10) { elip(px, py, 6 + rnd(k + 7) * 9, 8 + rnd(k + 7) * 11); pinta("#6fd3fa", 4) } }
+  }, s)
+}
+function objeto(o, i, n, x, t, dur) {
+  if (o.efecto === "hunde" || o.efecto === "flota") return pecera(o.id, x, n > 2 ? 0.72 : n > 1 ? 0.95 : 1.15, t, i, o.efecto === "flota")
+  const base = [0, 1.75, 1.45, 1.12][n], aire = AIRE.has(o.id), t0 = apar(i), u = t - t0
+  let s = base * rebote(seg(u, 0, 0.55)), y = aire ? 560 + Math.sin(t * 1.8 + i * 2) * 14 : PISO - 120 * base, r = 0, sq = 0, som = !aire
+  if (u <= 0 && o.efecto !== "cruza") return
+  if (o.efecto === "gira") r = suave(seg(u, 0.4, 1.2)) * u * 1.6
+  if (o.efecto === "rebota") { const k = Math.abs(Math.sin(Math.max(0, u - 0.4) * 4)); y -= k * 170; sq = k < 0.12 ? 0.12 : 0 }
+  if (o.efecto === "vuela") { y -= suave(seg(u, 0.7, Math.max(1.8, dur * 0.7))) * 330 * (aire ? 0.6 : 1); r = Math.sin(t * 2.2) * 0.06 }
+  if (o.efecto === "cae") { s = base; const k = seg(u, 0, 0.55); y = lerp(-250, y, k * k) - (k >= 1 ? Math.abs(Math.sin((u - 0.55) * 7)) * 90 * Math.exp(-(u - 0.55) * 3) : 0); sq = u > 0.53 && u < 0.68 ? 0.16 : 0 }
+  if (o.efecto === "cruza") { s = base; const k = ((t / Math.max(3, Math.min(dur, 6))) + i * 0.33) % 1; x = lerp(-300, W + 300, k); som = !aire; y += Math.sin(t * 9) * 4 }
+  if (o.efecto === "tiembla") { x += Math.sin(t * 46) * 7; r = Math.sin(t * 39) * 0.035 }
+  if (o.efecto === "crece") s = base * lerp(0.45, 1.25, suave(seg(u, 0.2, Math.max(1.6, dur * 0.55)))) * rebote(seg(u, 0, 0.5))
+  if (o.efecto === "crece" && !aire) y = PISO - 120 * s
+  if (som) { elip(x, PISO + 6, 110 * s, 15 * s); pinta("rgba(10,40,60,.2)", 0) }
+  c.save(); c.translate(x, y + sq * 120 * s); c.rotate(r); c.scale(s * (1 + sq), s * (1 - sq)); O[o.id](t); c.restore()
+}
+const confeti = (t) => { for (let i = 0; i < 70; i++) { const b = (t * (0.22 + rnd(i) * 0.2) + rnd(i + 70)) % 1; en(rnd(i + 140) * W + Math.sin(t * 2 + i) * 30, -40 + b * 1000, () => { rr(-11, -6, 22, 12, 3); pinta(["#ef5350", "#ffca28", "#66bb6a", "#42a5f5", "#ab47bc"][i % 5], 0) }, 1, t * 4 + i) } }
+function letrero(s, t, dur) {
+  const k = Math.min(seg(t, 0.7, 1.15), seg(dur - t, 0, 0.18)); if (k <= 0) return
+  en(W / 2, 130, () => { c.font = "900 84px Archivo, sans-serif"; const w = c.measureText(s).width + 110; rr(-w / 2, -66, w, 132, 34); pinta("#ffd23f", 10); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = OUT; c.fillText(s, 0, 6) }, rebote(k), Math.sin(t * 2) * 0.012)
+}
+
+// ---- cámara: corta a otra toma cada 3 o 4 segundos
+function toma(e, t, tx, ox) {
+  if (e.fija || e.reto || e.cierre) return [960, 540, 1 + 0.03 * seg(t, 0, e.dur)]
+  const n = Math.max(1, Math.round(e.dur / 3.6)), d = e.dur / n, k = Math.min(n - 1, Math.floor(t / d)), u = suave(seg(t - k * d, 0, d))
+  const mueve = e.objetos.some((o) => ["cruza", "vuela", "hunde", "flota"].includes(o.efecto))
+  const orden = ["general", ...(ox != null && !mueve ? ["objeto"] : []), ...(tx != null ? ["tuki"] : []), "general"], q = orden[k % orden.length]
+  if (q === "general" || n === 1) return [960, 560, 1 + 0.06 * u]
+  // Tan cerca que Tuki queda fuera de cuadro completo, no cortado a la mitad
+  const zo = tx == null ? 1.32 : e.objetos.length > 2 ? 1.6 : 1.75
+  return q === "objeto" ? [ox, 680, zo + 0.06 * u] : [tx, 650, lerp(1.6, 1.7, u)]
+}
+
+window.dibuja = (e, t) => {
+  c = document.getElementById("c").getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1
+  // Miniatura: todo a la derecha, porque el texto va a la izquierda
+  const n = e.objetos.length, ver = e.accion !== "fuera", esp = (x) => (e.voltea ? W - x : x)
+  const xs = (ver ? [[], [1320], [1070, 1600], [880, 1270, 1660]] : [[], [960], [620, 1300], [430, 960, 1490]])[n].map((x) => (e.miniatura ? 1640 : esp(x)))
+  const tx = e.miniatura ? 1170 : ver ? esp(n > 2 ? 390 : n ? 470 : 960) : null
+  let [fx, fy, z] = toma(e, t, tx, n ? xs.reduce((a, b) => a + b, 0) / n : null)
+  fx = cl(fx, W / 2 / z, W - W / 2 / z); fy = cl(fy, H / 2 / z, H - H / 2 / z)
+  c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-fx, -fy)
+  ;(L[e.lugar] || L.laboratorio)(t + (e.reloj || 0))
+  e.objetos.forEach((o, i) => { if (O[o.id]) objeto(o, i, n, xs[i], t, e.dur) })
+  if (ver) {
+    const p = pose(e, t, n > 0); let x = tx
+    if (e.accion === "camina" || e.accion === "corre") { const v = e.accion === "corre" ? 900 : 520, ini = e.voltea ? W + 200 : -200, d = Math.abs(tx - ini), k = Math.min(1, (t * v) / d); x = lerp(ini, tx, k); if (k < 1) { p.fase = (t * v) / 62; p.inclina = e.accion === "corre" ? 0.16 : 0.06; p.manoI = [-120 - Math.sin(p.fase) * 60, 40]; p.manoD = [120 + Math.sin(p.fase) * 60, 40]; p.ojos = [0.4, 0] } }
+    tuki(x, PISO, e.escala || 1.15, t, p)
+  }
+  c.restore()
+  if (e.accion === "celebra" || e.cierre) confeti(t)
+  if (e.letrero) letrero(e.letrero, t, e.dur)
+  if (e.entra && t < 0.35) { c.beginPath(); c.rect(0, 0, W, H); c.arc(W / 2, H / 2, (t / 0.35) * 1250, 0, TAU, true); c.fillStyle = "#ff9636"; c.fill("evenodd") }
+}
+window.CATALOGO = { objetos: Object.keys(O), lugares: Object.keys(L) }
