@@ -802,5 +802,18 @@ if [ "${DESPLIEGUE_FOTOS:-1}" != "0" ]; then
   verde "   ✓ optimizando fotos en segundo plano (resultado en /tmp/hetna-calentar-fotos.log)"
 fi
 
+# --- 9. Aviso a Bing y demás buscadores (IndexNow) ---
+#
+# Google se entera por el mapa del sitio; Bing (y con él Copilot y la búsqueda
+# de ChatGPT), Yandex, Seznam y Naver aceptan que se les avise al momento.
+# scripts/indexnow-nuevas.mjs manda sólo las páginas nuevas o cambiadas desde el
+# último aviso (la primera vez, todas). En segundo plano y sin tumbar nada si
+# falla. DESPLIEGUE_INDEXNOW=0 lo salta.
+if [ "${DESPLIEGUE_INDEXNOW:-1}" != "0" ]; then
+  if command -v bun >/dev/null 2>&1; then JS=bun; else JS=node; fi
+  nohup "$JS" scripts/indexnow-nuevas.mjs "$SITIO" > /tmp/hetna-indexnow.log 2>&1 9>&- &
+  verde "   ✓ avisando páginas nuevas a Bing en segundo plano (resultado en /tmp/hetna-indexnow.log)"
+fi
+
 paso "Listo"
 verde "$(git log --oneline -1)"
