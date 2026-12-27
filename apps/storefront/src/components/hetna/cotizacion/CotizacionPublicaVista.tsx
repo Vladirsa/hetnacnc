@@ -9,6 +9,7 @@ import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
 import { ComprobanteCliente } from "./ComprobanteCliente"
 import { CotizacionAjustable } from "./CotizacionAjustable"
+import { DatosTransferencia } from "./DatosTransferencia"
 import { PosventaCliente } from "./PosventaCliente"
 
 // Lo que ve el cliente del taller en hetnacnc.com/c/<token>: la cotización,
@@ -291,6 +292,8 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                           <Tr>{!aceptada ? " Al pagar, la cotización queda aceptada." : ""}</Tr>
                         </p>
                       </>
+                    ) : c.anticipo.banco ? (
+                      <DatosTransferencia banco={c.anticipo.banco} taller={c.taller.nombre} />
                     ) : (
                       <p className="m-0 mt-2 text-[13px] text-[#40403A]"><T>Ponte de acuerdo con el taller para el pago del anticipo.</T></p>
                     )}
@@ -300,6 +303,8 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                         resta={resta}
                         comprobantes={c.comprobantes || []}
                         dinero={mxn}
+                        // Con Mercado Pago, la cuenta sale al abrir el comprobante; sin él ya está arriba
+                        datos={metodos.mercadopago && c.anticipo.banco ? <DatosTransferencia banco={c.anticipo.banco} taller={c.taller.nombre} /> : null}
                         alSubir={async () => {
                           const n = await recargar(token)
                           if (n) setC(n)
