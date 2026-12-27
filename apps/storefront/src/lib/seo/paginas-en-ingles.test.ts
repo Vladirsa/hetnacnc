@@ -4,7 +4,8 @@ import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { MODELOS } from "@/lib/generador/modelos3d"
 import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
 import { SECCIONES } from "@/lib/hetna/disenar-catalogo"
-import { aIngles, alternativas, entradasConIngles, datosEnIdioma, disenoEnIngles, enIngles, herramientaEnIngles, metaModelo3d, modeloEnIngles, pareceIngles, traducido } from "./paginas-en-ingles"
+import { consejoImpresion } from "@/lib/generador/modelos3d"
+import { aIngles, alternativas, entradasConIngles, datosEnIdioma, disenoEnIngles, enIngles, herramientaEnIngles, metaModelo3dEn, modeloEnIngles, pareceIngles, traducido } from "./paginas-en-ingles"
 
 const S = "https://hetnacnc.com"
 
@@ -29,11 +30,26 @@ describe("páginas que se indexan también en inglés", () => {
   test("casi todas las herramientas y diseños 2D ya están en inglés (si baja, se rompió el diccionario)", () => {
     expect(HERRAMIENTAS_DISENO.filter(herramientaEnIngles).length).toBeGreaterThanOrEqual(80)
     expect(DISENOS_2D.filter(disenoEnIngles).length).toBeGreaterThanOrEqual(140)
-    expect(MODELOS.filter(modeloEnIngles).length).toBeGreaterThanOrEqual(30)
   })
-  test("un modelo sin traducir se queda sólo en español", () => {
-    const sin = MODELOS.find((m) => !modeloEnIngles(m))
-    if (sin) expect(aIngles(metaModelo3d(sin).title) === metaModelo3d(sin).title || !pareceIngles(aIngles(metaModelo3d(sin).title)) || !traducido(sin.texto) || !traducido(metaModelo3d(sin).description) || !traducido(sin.nombre)).toBe(true)
+  test("todos los modelos 3D están en inglés: nombre, texto, medidas y consejo", () => {
+    expect(MODELOS.filter((m) => !modeloEnIngles(m)).map((m) => m.id)).toEqual([])
+    // iguales en los dos idiomas
+    const iguales = new Set(["Cactus", "Cables", "Agave"])
+    const sin = MODELOS.flatMap((m) => [consejoImpresion(m), ...m.params.flatMap((p) => [p.nombre, ...(p.opciones || [])])]).filter((x) => /[a-z]{3}/i.test(x) && !iguales.has(x) && aIngles(x) === x)
+    expect([...new Set(sin)]).toEqual([])
+  })
+  test("título y descripción de cada modelo en inglés, sin restos en español ni repetidos", () => {
+    const metas = MODELOS.map(metaModelo3dEn)
+    for (const { title, description } of metas) {
+      expect(title).toContain("STL")
+      expect(`${title} ${description}`).not.toMatch(/\b(para|con|gratis|del|una|medida|Ajusta|descarga)\b/)
+      expect(pareceIngles(description)).toBe(true)
+      expect(description.length).toBeLessThanOrEqual(300)
+      // la página los vuelve a pasar por el traductor: no deben cambiar
+      expect(aIngles(title)).toBe(title)
+      expect(aIngles(description)).toBe(description)
+    }
+    expect(new Set(metas.map((m) => m.title)).size).toBe(MODELOS.length)
   })
   test("canonical y hreflang: cada idioma es su propia página principal y se apuntan una a otra", () => {
     expect(alternativas("/disenar/letreros", "mx", true)).toEqual({

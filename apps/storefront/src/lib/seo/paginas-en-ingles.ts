@@ -86,11 +86,32 @@ export const metaModelo3d = (m: Modelo3D) => ({
   title: `${m.nombre}: STL gratis a tu medida para imprimir en 3D`,
   description: `${m.texto} Ajusta ${m.params.slice(0, 3).map((p) => p.nombre.toLowerCase()).join(", ")} y descarga el STL gratis, listo para imprimir. O pide que un taller te lo imprima.`.slice(0, 300),
 })
-export const modeloEnIngles = (m: Modelo3D) => {
-  const { title, description } = metaModelo3d(m)
-  // el nombre y el texto del modelo son lo que se ve en la página
-  return enIngles(title, description) && traducido(m.nombre, m.texto)
+// En inglés no hace falta una traducción de cada título y descripción completos: se
+// arman con el nombre, el texto y las medidas, que ya están en el diccionario. Si
+// alguien tradujo la frase completa, ésa manda.
+const minuscula = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
+/** Recorta en la última palabra completa. */
+const recorta = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\s,.;:]+\S*$/, "")}…`)
+/** El final más completo que quepa en los ~60 caracteres que Google enseña. */
+const tituloCorto = (nombre: string) => {
+  const opciones = [": Free Custom-Size STL for 3D Printing", ": Free STL for 3D Printing", ": Free Custom STL"].map((f) => nombre + f)
+  return opciones.find((x) => x.length <= 60) ?? opciones[opciones.length - 1]
 }
+export const metaModelo3dEn = (m: Modelo3D) => {
+  const es = metaModelo3d(m)
+  const medidas = m.params.slice(0, 3).map((p) => minuscula(aIngles(p.nombre)))
+  return {
+    title: traducido(es.title) ? aIngles(es.title) : tituloCorto(aIngles(m.nombre)),
+    description: recorta(
+      traducido(es.description)
+        ? aIngles(es.description)
+        : `${aIngles(m.texto)} Adjust ${medidas.join(", ")} and download the free STL, ready to print. Or have a shop print it for you.`,
+      300
+    ),
+  }
+}
+// el nombre y el texto del modelo son lo que se ve en la página
+export const modeloEnIngles = (m: Modelo3D) => traducido(m.nombre, m.texto)
 
 export const metaDiseno2d = (d: MetaDiseno) => ({
   title: `${d.nombre}: DXF y SVG gratis a tu medida`,
@@ -117,7 +138,8 @@ export function datosEnIdioma<D>(datos: D, locale: string, bilingue: boolean): D
       return aIngles(v)
     }
     if (Array.isArray(v)) return v.map((x) => va(x, llave))
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, va(x, k)]))
+    // las palabras clave son sólo en español: en inglés no van
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([k, x]) => k !== "keywords" || (typeof x === "string" && traducido(x))).map(([k, x]) => [k, va(x, k)]))
     return v
   }
   return va(datos) as D
