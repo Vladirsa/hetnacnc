@@ -15,7 +15,7 @@
 import { tipoProducto } from "@/lib/hetna/tipo-producto"
 import type { Taller } from "@/lib/hetna/talleres"
 import type { TipoMaquina } from "@/lib/cotizador/estimador"
-import { sinAcentos } from "@/lib/hetna/directorio"
+import { sinAcentos } from "@/lib/hetna/estados-mx"
 
 export type Proceso = "impresion_3d" | "corte_laser" | "corte_plasma" | "router" | "maquinado_metal" | "torno"
 

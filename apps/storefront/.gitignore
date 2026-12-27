@@ -19,6 +19,7 @@
 /.next-b/
 /.dist-actual
 /.avisos-cache
+/.directorio-copia.json*
 /out/
 
 # motor CAD (WASM) de replicad - se copia en postinstall, no se comete al repo

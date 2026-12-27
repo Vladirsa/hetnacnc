@@ -6,7 +6,7 @@
 // no tienen ninguna dan 404. Los conteos salen de los datos, nunca se inventan.
 import { unstable_cache } from "next/cache"
 
-import { directorioMexico, type EmpresaDirectorio } from "@/lib/hetna/directorio"
+import { directorioMexico, hayDirectorio, type EmpresaDirectorio } from "@/lib/hetna/directorio"
 import { listarTalleres, type Taller } from "@/lib/hetna/talleres"
 import { CIUDADES, enCiudad, type Ciudad } from "@/lib/seo/guias"
 
@@ -124,16 +124,29 @@ export async function estadosIndexables(): Promise<{ ciudad: Ciudad; total: numb
   return datos.filter((d) => d.total >= MIN_EMPRESAS).map((d) => ({ ciudad: d.ciudad, total: d.total }))
 }
 
+/** Guarda el cálculo 1 hora, menos cuando no hay directorio: recién desplegado se
+ *  guardaban vacíos los enlaces por estado y así se quedaban la hora completa. */
+function guardarUnaHora<A extends unknown[], R>(calcular: (...a: A) => Promise<R>, clave: string[]): (...a: A) => Promise<R> {
+  const guardado = unstable_cache(
+    async (...a: A) => {
+      if (!(await hayDirectorio())) throw new Error("Sin directorio: no se guarda")
+      return calcular(...a)
+    },
+    clave,
+    { revalidate: 3600, tags: ["directorio-talleres"] }
+  )
+  return (...a) => guardado(...a).catch(() => calcular(...a))
+}
+
 /** Para enlazar las páginas por estado (pestaña Talleres de /categories): nombre,
  *  ruta y número de empresas, guardado 1 hora. Calcularlo en cada visita leía y
  *  revisaba el directorio completo una vez por estado (≈0.5 s por visita). */
-export const estadosParaEnlaces = unstable_cache(
+export const estadosParaEnlaces = guardarUnaHora(
   async () =>
     (await estadosIndexables())
       .map((x) => ({ nombre: x.ciudad.estado, ruta: rutaEstado(x.ciudad), total: x.total }))
       .sort((a, b) => b.total - a.total),
-  ["estados-para-enlaces"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["estados-para-enlaces"]
 )
 
 // ── Páginas por servicio y estado: /mx/talleres/en/<estado>/<servicio> ──
@@ -230,7 +243,7 @@ export const servicioDeCategoria = (handle: string) =>
   SERVICIOS_ESTADO.find((s) => CATEGORIA_NACIONAL[s.clave] === handle)
 
 /** Talleres de un servicio en cada estado (todos los que tienen al menos uno). */
-export const servicioPorEstados = unstable_cache(
+export const servicioPorEstados = guardarUnaHora(
   async (clave: ClaveServicio) => {
     const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
     return datos
@@ -238,12 +251,11 @@ export const servicioPorEstados = unstable_cache(
       .filter((x) => x.total > 0)
       .sort((a, b) => b.total - a.total)
   },
-  ["servicio-por-estados"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["servicio-por-estados"]
 )
 
 /** Servicio × estado que se indexan (mapa del sitio y enlaces). */
-export const serviciosEstadoIndexables = unstable_cache(
+export const serviciosEstadoIndexables = guardarUnaHora(
   async () => {
     const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
     return datos.flatMap((d) =>
@@ -252,8 +264,7 @@ export const serviciosEstadoIndexables = unstable_cache(
       )
     )
   },
-  ["servicios-estado-indexables"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["servicios-estado-indexables"]
 )
 
 /** Google corta el título hacia los 60 caracteres: el primero que quepa, sin
