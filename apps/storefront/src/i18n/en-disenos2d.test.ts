@@ -51,7 +51,7 @@ test("diseños 2D: nombres de pieza, avisos y datos en inglés", () => {
   const D = `${AQUI}/../lib/generador/disenos2d/`, x: string[] = []
   for (const a of ["negocios", "senales", "herreria", "industria", "taller", "mascotas", "escuela", "bodas", "hogar", "recuerdo", "luz", "cruzSombra", "sombras", "premios", "escritorio", "religiosos", "llaveros", "casaRegalos", "muebles", "juegosMusica", "parches", "auto", "jardin", "papel", "comunes", "kit"]) {
     const s = readFileSync(`${D}${a}.ts`, "utf8")
-    for (const re of [/noSale\("([^"]+)"/g, /avisa\("([^"]+)"/g, /nombre: "([^"]+)"/g, /marca\("([^"]+)"/g, /opcional\("([^"]+)"/g, /\[\["([A-ZÁÉÍÓÚ][^"]+)", (?:`|String|r1)/g, /, \["([A-ZÁÉÍÓÚ][^"]+)", (?:`|String)/g]) for (const m of s.matchAll(re)) x.push(m[1])
+    for (const re of [/noSale\("([^"]+)"/g, /avisa\("([^"]+)"/g, /nombre: "([^"]+)"/g, /marca\("([^"]+)"/g, /marca\([a-z]+ \? `[^`]*` : "([^"]+)"/g, /opcional\("([^"]+)"/g, /\[\["([A-ZÁÉÍÓÚ][^"]+)", (?:`|String|r1)/g, /, \["([A-ZÁÉÍÓÚ][^"]+)", (?:`|String)/g]) for (const m of s.matchAll(re)) x.push(m[1])
     for (const m of s.matchAll(/avisos: (?:\[|[^[]{0,60}\? \[)(.*)/g)) for (const q of m[1].split("datos:")[0].matchAll(/"([^"]{12,})"/g)) x.push(q[1])
   }
   // con números: una muestra de cada frase

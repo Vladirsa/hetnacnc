@@ -1,6 +1,6 @@
-// Piezas de apoyo que comparten los modelos 3D de juegos, auto, hogar y regalos con nombre
+// Piezas de apoyo que comparten los modelos 3D de escritorio, regalos, juegos, auto y hogar
 // (27 dic 2026). Todo en mm; los perfiles se pueden dar en cualquier sentido: aquí se enderezan.
-import type { Kit } from "./modelos3d"
+import type { Kit, ParamModelo } from "./modelos3d"
 
 export type S = any // un sólido de manifold
 export type XY = [number, number]
@@ -10,7 +10,7 @@ export const RAD = Math.PI / 180
 
 const area = (p: XY[]) => p.reduce((a, [x, y], i) => { const [z, t] = p[(i + 1) % p.length]; return a + x * t - y * z }, 0) / 2
 /** El contorno en sentido contrario a las manecillas (al revés, manifold lo toma por hueco). */
-export const derecho = (p: XY[]): XY[] => (area(p) < 0 ? [...p].reverse() : p)
+const derecho = (p: XY[]): XY[] => (area(p) < 0 ? [...p].reverse() : p)
 /** Contorno en XY extruido en Z desde z0; `escala` lo abre o lo cierra arriba. */
 export const ex = (k: Kit, p: XY[], h: number, z0 = 0, escala = 1): S => k.extruir(derecho(p), h, 0, escala, z0)
 /** Perfil (y, z) estirado a lo ancho, de x0 a x0 + W. */
@@ -41,6 +41,8 @@ export function cinta(camino: XY[], ancho: number): XY[] {
   }
   return derecho([...der, ...izq.reverse()])
 }
+/** La medida «Piezas iguales» de los modelos que salen en lote. */
+export const piezas = (def: number, max = 12): ParamModelo => ({ k: "piezas", nombre: "Piezas iguales", def, min: 1, max, paso: 1, unidad: "" })
 /** `n` copias acomodadas en la cama, a 4 mm una de otra; el nombre sigue pegado a cada una. */
 export const lote = (k: Kit, s: S, n: number): S => {
   if (n < 2) return s
@@ -51,8 +53,8 @@ export const lote = (k: Kit, s: S, n: number): S => {
 export const ojo = (k: Kit, x: number, y: number, xa: number, ya: number, h: number, d = 4.4): { mas: S; hoyo: S } => ({ mas: k.envolver(k.cil(d + 4.4, h, x, y), k.cil(d + 1.6, h, xa, ya)), hoyo: k.barreno(d, h + 4, x, y) })
 
 /**
- * Atril de una pieza (el mismo del porta celular de escritorio): repisa con labio, respaldo inclinado
- * y dos costillas. El cable baja por la repisa y sale por atrás en un canal con techo de dos aguas.
+ * Atril de una pieza: repisa con labio, respaldo inclinado y dos costillas. El cable baja por la
+ * repisa y sale por atrás en un canal con techo de dos aguas (así no pide soportes).
  */
 export function atril(k: Kit, o: { W: number; hueco: number; angulo: number; largo: number; repisa: number; labio: number; cable: number }): S {
   const { W, repisa: hs } = o, a = o.angulo * RAD, g = o.hueco / Math.sin(a) + 0.8, l = 4, ys = l + g, t = 5 / Math.sin(a), c = Math.cos(a), s = Math.sin(a), F = Math.max(ys + o.largo * c + t + 6, ys + 42), top: XY = [ys + o.largo * c, hs + o.largo * s]

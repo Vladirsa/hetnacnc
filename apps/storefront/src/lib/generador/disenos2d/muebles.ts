@@ -2,8 +2,7 @@
 // hexagonal, vitrina de pared y panel de ondas. Puros (sin DOM), en mm; el frente mira hacia -y.
 import type { P } from "../geo2d"
 import { circulo, rect, restarC, unirFiguras } from "../poligonos"
-import { muesca } from "./casaRegalos"
-import { cabeEnHoja } from "./comunes"
+import { cabeEnHoja, muesca } from "./comunes"
 import { type Ctx, type Diseno2D, MOLDE, type Pieza2D, aliviar, espigas, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 

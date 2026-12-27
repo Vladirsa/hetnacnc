@@ -1,16 +1,14 @@
 // Diseños 2D › Juegos de mesa y música: torre y bandeja de dados, púas con nombre, caja de kalimba y
 // soporte de pared para guitarra. Puros (sin DOM), en mm; el frente mira hacia -y.
-import type { P } from "../geo2d"
+import { type P, poligonoRegular } from "../geo2d"
 import { bez, caja, circulo, rect, restarC, unirFiguras } from "../poligonos"
-import { parado } from "./casaRegalos"
-import { enPared, figuraFirme, fotoEn, type Forma, opForma, placa } from "./comunes"
+import { enPared, figuraFirme, fotoEn, type Forma, opForma, parado, placa } from "./comunes"
 import { A_PRESION } from "./escritorio"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, MOLDE, type Pieza2D, type Tramo, aliviar, cajon, espigas, lis, noSale, num, op, r1, ranurasY, ranurasX, redondear, sec, sw, tabla, txt } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
 const RAD = Math.PI / 180
-const poligono = (n: number, R: number, giro = 0): P[] => Array.from({ length: n }, (_, i): P => [R * Math.cos(giro + (i * 2 * Math.PI) / n), R * Math.sin(giro + (i * 2 * Math.PI) / n)])
 
 // ───────────────────────── Torre de dados ─────────────────────────
 const DE_JUEGO: Figura[] = ["calavera", "estrella", "luna", "sol", "corazon", "gato", "ajolote", "montana", "arbol"]
@@ -55,7 +53,7 @@ const torre: Diseno2D = {
     ]
     return {
       piezas, avisos: [A_PRESION, "Arma primero un costado con las tres rampas y las paredes, y al final cierra con el otro. Forra la bandeja con fieltro para que no suene tanto."],
-      datos: [["Por fuera", `${r1(X + 2 * e)} × ${r1(Ltot)} × ${r1(z0 + H)} mm`], ["Salida", `${r1(S - (sobre3(0) - z0))} mm de alto`]],
+      datos: [["Por fuera", `${r1(X + 2 * e)} × ${r1(Ltot)} × ${r1(z0 + H)} mm`], ["Boca de salida", `${r1(S - (sobre3(0) - z0))} mm de alto`]],
     }
   },
 }
@@ -71,7 +69,7 @@ const bandeja: Diseno2D = {
   hacer: (c) => {
     const e = c.e, W = c.n("ancho"), F = c.n("fondo"), w = Math.max(c.n("orilla"), 3 * c.m.minimo), n = Math.round(c.n("capas")), forma = c.s("forma"), nombre = c.s("nombre"), C30 = Math.cos(Math.PI / 6), C22 = Math.cos(Math.PI / 8)
     // el contorno metido `d` mm, y su orilla de enfrente: de dónde a dónde corre y a qué altura
-    const contorno = (d: number): P[][] => forma === "hexagonal" ? [poligono(6, W / 2 - d / C30)] : forma === "octagonal" ? [poligono(8, (W / 2 - d) / C22, Math.PI / 8)] : forma === "redonda" ? [circulo(0, 0, W / 2 - d, 120)] : redondear([rect(-W / 2 + d, -F / 2 + d, W / 2 - d, F / 2 - d)], Math.max(2, 12 - d))
+    const contorno = (d: number): P[][] => forma === "hexagonal" ? [poligonoRegular(0, 0, W / 2 - d / C30, 6)] : forma === "octagonal" ? [poligonoRegular(0, 0, (W / 2 - d) / C22, 8, Math.PI / 8)] : forma === "redonda" ? [circulo(0, 0, W / 2 - d, 120)] : redondear([rect(-W / 2 + d, -F / 2 + d, W / 2 - d, F / 2 - d)], Math.max(2, 12 - d))
     const alto = forma === "hexagonal" ? W * C30 : forma === "rectangular" ? F : W, largo = forma === "hexagonal" ? W / 2 : forma === "octagonal" ? W * Math.tan(Math.PI / 8) : forma === "rectangular" ? W - 24 : 0
     if (alto - 2 * w < 60) noSale("La orilla se come la bandeja: hazla más ancha o con la orilla más angosta.")
     const fuera = contorno(0), aro = restarC(fuera, contorno(w)), y0 = -alto / 2, enOrilla = largo > 0
@@ -92,7 +90,7 @@ const bandeja: Diseno2D = {
 const PUAS: Record<string, { w: number; h: number; hombro: number; punta: number }> = { clasica: { w: 26, h: 31, hombro: 0.66, punta: 0.24 }, jazz: { w: 21, h: 26, hombro: 0.68, punta: 0.14 }, gota: { w: 20, h: 28, hombro: 0.72, punta: 0.1 } }
 function pua(forma: string, k: number): { sil: P[][]; w: number; h: number } {
   const medida = (sil: P[][]) => { const q = caja(sil); return { sil: sil.map((p) => p.map(([x, y]) => [x, y - q.y0] as P)), w: q.x1 - q.x0, h: q.y1 - q.y0 } }
-  if (forma === "triangular") return medida(redondear([poligono(3, 19.500 * k, -Math.PI / 2)], 5 * k))
+  if (forma === "triangular") return medida(redondear([poligonoRegular(0, 0, 19.5 * k, 3, -Math.PI / 2)], 5 * k))
   const q = PUAS[forma] || PUAS.clasica, w = q.w * k, h = q.h * k, y = h * q.hombro
   const der: P[] = [...bez([0, 0], [w * q.punta, 0], [w * 0.52, y - h * 0.34], [w / 2, y], 22), ...bez([w / 2, y], [w / 2, y + (h - y) * 0.62], [w * 0.28, h], [0, h], 22)]
   return medida([[...der, ...der.slice(1, -1).reverse().map(([a, b]): P => [-a, b])]])
@@ -130,7 +128,7 @@ const kalimba: Diseno2D = {
     if (paso < 6.5) noSale("No caben tantas teclas en ese ancho: hazla más ancha o usa un juego de menos teclas.")
     const yp = Y * 0.76, tapa = restarC(redondear([rect(-e, -e - k.a, X + e, Y + e + k.a)], 3), [circulo(X / 2, Y * 0.4, d / 2, 72)])
     // la más grave va al centro y las demás suben alternando a la izquierda y a la derecha
-    const centro = Math.floor(n / 2), lugar = (p: number) => centro + (p % 2 ? -(p + 1) / 2 : p / 2), orden = Array.from({ length: n }, (_, p) => p).filter((p) => lugar(p) >= 0 && lugar(p) < n)
+    const centro = Math.floor(n / 2), lugar = (p: number) => centro + (p % 2 ? -(p + 1) / 2 : p / 2), orden = Array.from({ length: n }, (_, p) => p)
     const marcas = notas ? c.parejos(orden.map((p) => notas[p % 7]), orden.map((p) => { const x = X * 0.05 + (lugar(p) + 0.5) * paso; return { x0: x - paso * 0.42, x1: x + paso * 0.42, y0: Y * 0.9, y1: Y * 0.955 } })) : []
     const guia = [yp, yp + Y * 0.07].map((y) => rect(X * 0.05, y - 0.3, X * 0.95, y + 0.3))
     return {

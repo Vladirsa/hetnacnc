@@ -2,17 +2,12 @@
 // para botella. Puros (sin DOM), en mm; el frente mira hacia -y.
 import type { P } from "../geo2d"
 import { bez, caja, circulo, moverC, rect, restarC, unirFiguras } from "../poligonos"
-import { cajaTapa, entera, figuraFirme, fotoEn, placa } from "./comunes"
+import { cajaTapa, entera, figuraFirme, fotoEn, muesca, parado, placa } from "./comunes"
 import { A_PRESION } from "./escritorio"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Ctx, type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, aliviar, cajon, espigas, img, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
 import { acostada, deFrente, deLado } from "./solido"
 
-/** Ranura abierta para un empalme a media madera: de `x` a `x + e`, con su holgura. */
-export const muesca = (c: Ctx, x: number, y0: number, y1: number): P[] => rect(x - c.h, y0, x + c.e + c.h, y1)
-/** Texto escrito a lo largo (de abajo hacia arriba) dentro de una zona. */
-export const parado = (c: Ctx, texto: string, z: { x0: number; x1: number; y0: number; y1: number }, cual?: 1 | 2): P[][] =>
-  texto ? c.t(texto, { x0: 0, x1: z.y1 - z.y0, y0: 0, y1: z.x1 - z.x0 }, cual).map((p) => p.map(([x, y]) => [z.x1 - y, z.y0 + x] as P)) : []
 const COMIDA = "Si va a tocar comida, séllala con aceite mineral o cera para tablas, no con barniz común."
 
 // ───────────────────────── Charola para servir ─────────────────────────

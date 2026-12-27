@@ -3,10 +3,9 @@
 // (frenos, cinturones, sillas, volante, bolsas de aire) ni de gas. Nadie ha impreso estas piezas
 // todavía: las medidas de fábrica son un punto de partida. Lo nuevo de cada lista va al final.
 import type { Modelo3D } from "./modelos3d"
-import { RELIEVE, type S, type XY, alFrente, arco, cinta, circulo, cuadrado, deFrente, ex } from "./modelos3dApoyo"
+import { RAD, RELIEVE, type S, type XY, alFrente, arco, cinta, circulo, cuadrado, deFrente, ex, lote, piezas } from "./modelos3dApoyo"
 import { deLista } from "./paramModelo"
 
-const RAD = Math.PI / 180
 /** Tornillos del nivelador: [nombre, cuerpo, entre caras de la cabeza, alto de la cabeza] en mm. */
 const TORNILLOS: [string, number, number, number][] = [["M6", 6, 10, 4], ["M8", 8, 13, 5.3], ["M10", 10, 17, 6.4], ["1/4 de pulgada", 6.35, 11.1, 4.2], ["5/16 de pulgada", 7.94, 12.7, 5.4], ["3/8 de pulgada", 9.53, 14.3, 6.2]]
 
@@ -184,7 +183,7 @@ const MODELOS_HOGAR: Modelo3D[] = [
       { k: "dentro", nombre: "Medida del tubo por dentro", def: 22, min: 8, max: 58, paso: 0.1 },
       { k: "fuera", nombre: "Medida del tubo por fuera", def: 25, min: 10, max: 60, paso: 0.1 },
       { k: "hondo", nombre: "Lo que entra o cubre", def: 18, min: 8, max: 40 },
-      { k: "piezas", nombre: "Piezas iguales", def: 4, min: 1, max: 12, paso: 1, unidad: "" },
+      piezas(4),
     ],
     consejo: "En TPU 95A (flexible) entra a presión y no raya el piso. Si lo haces en PETG queda duro: mide con vernier y, si entra muy justo, líjalo. Imprímelo como sale en la vista, sin soportes.",
     construir: (p, k) => {
@@ -202,8 +201,7 @@ const MODELOS_HOGAR: Modelo3D[] = [
         const r = F / 2 + 0.2, R = r + 2.4
         pieza = k.restar(k.unir(base(R), ex(k, forma(R), hondo + 3, 1)), ex(k, forma(r), hondo + 1, 4))
       }
-      const n = Math.round(p.piezas), b = pieza.boundingBox(), paso = b.max[0] - b.min[0] + 4, cols = Math.ceil(Math.sqrt(n))
-      return n < 2 ? pieza : k.unir(...Array.from({ length: n }, (_, i) => k.mover(pieza, (i % cols) * paso, -Math.floor(i / cols) * paso, 0)))
+      return lote(k, pieza, Math.round(p.piezas))
     },
   },
   {
@@ -216,15 +214,14 @@ const MODELOS_HOGAR: Modelo3D[] = [
       deLista("tornillo", "Tornillo", TORNILLOS.map((x) => x[0]), 1),
       { k: "base", nombre: "Diámetro de la base", def: 40, min: 25, max: 80 },
       { k: "alto", nombre: "Alto", def: 16, min: 12, max: 50 },
-      { k: "piezas", nombre: "Piezas iguales", def: 4, min: 1, max: 8, paso: 1, unidad: "" },
+      piezas(4, 8),
     ],
     consejo: "Se imprime de cabeza, como sale en la vista, en PETG con 4 perímetros y 40% de relleno, sin soportes. Mete el tornillo por el lado ancho y pégale un fieltro encima. Nadie lo ha probado con peso: no lo uses en muebles muy pesados sin revisarlo.",
     construir: (p, k) => {
       const [, cuerpo, caras, cabeza] = TORNILLOS[p.tornillo], R = p.base / 2, H = p.alto, hk = cabeza + 1.5, rt = Math.min(R, Math.max(cuerpo / 2 + 5, R - Math.max(0, H - hk - 3)))
       // lo que toca el mueble va en la cama; la base se abre a 45° hacia arriba
       const pata = k.restar(k.revolver([[0, 0], [rt, 0], [R, R - rt], [R, H], [0, H]], 96), k.barreno(cuerpo + 0.5, H), k.cil((caras + 0.3) / Math.cos(Math.PI / 6), hk + 1, 0, 0, H - hk, 6))
-      const n = Math.round(p.piezas), cols = Math.ceil(Math.sqrt(n))
-      return n < 2 ? pata : k.unir(...Array.from({ length: n }, (_, i) => k.mover(pata, (i % cols) * (2 * R + 4), -Math.floor(i / cols) * (2 * R + 4), 0)))
+      return lote(k, pata, Math.round(p.piezas))
     },
   },
 ]

@@ -3,37 +3,11 @@
 // las de los diseños 2D (kit.figura).
 import type { Figura } from "./disenos2d/figuras"
 import type { Kit, Modelo3D } from "./modelos3d"
+import { RAD, RELIEVE, type S, type XY, alFrente, atril, deCostado } from "./modelos3dApoyo"
 import { deLista } from "./paramModelo"
 
-type S = any // un sólido de manifold
-type XY = [number, number]
-
-const RELIEVE = 1
-const RAD = Math.PI / 180
 /** Las figuras de esta página, ya en una pieza al darles respaldo. */
 const FIGURAS: [Figura, string][] = [["gato", "Gato"], ["perro", "Perro"], ["corazon", "Corazón"], ["estrella", "Estrella"], ["balon", "Balón de futbol"], ["huella", "Huella"], ["mariposa", "Mariposa"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["luna", "Luna"]]
-/** Perfil (y, z) estirado a lo ancho, de x0 a x0 + W. */
-const deCostado = (k: Kit, perfil: XY[], W: number, x0: number): S => k.mover(k.girar(k.extruir(perfil, W), 90, 0, 90), x0, 0, 0)
-/** El nombre parado en una cara que mira al frente (y = 0), centrado en (x, z). */
-const alFrente = (k: Kit, pieza: S, ancho: number, alto: number, x: number, z: number): S => {
-  const t = k.letras(ancho, alto, RELIEVE + 0.4)
-  return k.pegarNombre(pieza, t && k.mover(k.girar(t, 90, 0, 0), x, 0.4, z))
-}
-
-/**
- * Atril de una pieza: repisa con labio, respaldo inclinado y dos costillas. El cable baja por la
- * repisa y sale por atrás en un canal con techo de dos aguas (así no pide soportes).
- */
-function atril(k: Kit, o: { W: number; hueco: number; angulo: number; largo: number; repisa: number; labio: number; cable: number }): S {
-  const { W, repisa: hs } = o, a = o.angulo * RAD, g = o.hueco / Math.sin(a) + 0.8, l = 4, ys = l + g, t = 5 / Math.sin(a), c = Math.cos(a), s = Math.sin(a), F = Math.max(ys + o.largo * c + t + 6, ys + 42), top: XY = [ys + o.largo * c, hs + o.largo * s]
-  const lado = deCostado(k, [[0, 0], [F, 0], [F, 6], [top[0] + t, top[1]], top, [ys, hs], [l, hs], [l, hs + o.labio], [0, hs + o.labio]], W, 0), costilla = 6
-  // lo que se quita de atrás, entre costillas, dejando un piso de 5 mm
-  const yp = Math.max(ys + t + (5 - hs) / Math.tan(a), l + g + 4), hueco = deCostado(k, [[yp, 5], [F + 1, 5], [F + 1, top[1] + 9], [top[0] + t + 9 * c / s, top[1] + 9], [yp + 0.01, Math.max(5.01, hs + (yp - ys - t) * Math.tan(a))]], W - 2 * costilla, costilla)
-  if (!o.cable) return k.restar(lado, hueco)
-  const q = Math.min(o.cable, W - 2 * costilla - 8), x = (W - q) / 2, techo = Math.min(hs - 4, 8 + q / 2), recto = Math.max(1, techo - q / 2)
-  const canal = k.mover(k.girar(k.extruir([[x, -1], [x + q, -1], [x + q, recto], [x + q / 2, techo], [x, recto]], F - l + 1), 90, 0, 0), 0, F + 1, 0)
-  return k.restar(lado, hueco, k.bloque(q, g, hs + 2, x, l, -1), k.bloque(q, l + 2, o.labio + 2, x, -1, hs), canal)
-}
 
 export const MODELOS_ESCRITORIO: Modelo3D[] = [
   {

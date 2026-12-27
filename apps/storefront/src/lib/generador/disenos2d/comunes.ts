@@ -199,3 +199,9 @@ export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; 
 
 /** Avisa si la pieza no cabe en la hoja que se consigue. */
 export const cabeEnHoja = (c: Ctx, W: number, H: number) => { if (Math.min(W, H) > 1220 || Math.max(W, H) > 2440) c.avisa("No cabe en una hoja de 1220 × 2440 mm: hazlo más chico o en dos partes.") }
+
+/** Ranura abierta para un empalme a media madera: de `x` a `x + e`, con su holgura. */
+export const muesca = (c: Ctx, x: number, y0: number, y1: number): P[] => rect(x - c.h, y0, x + c.e + c.h, y1)
+/** Texto escrito a lo largo (de abajo hacia arriba) dentro de una zona. */
+export const parado = (c: Ctx, texto: string, z: { x0: number; x1: number; y0: number; y1: number }, cual?: 1 | 2): P[][] =>
+  texto ? c.t(texto, { x0: 0, x1: z.y1 - z.y0, y0: 0, y1: z.x1 - z.x0 }, cual).map((p) => p.map(([x, y]) => [z.x1 - y, z.y0 + x] as P)) : []

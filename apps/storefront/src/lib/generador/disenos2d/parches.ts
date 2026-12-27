@@ -64,7 +64,7 @@ const rodillo: Diseno2D = {
     return {
       piezas: lista.map((x, i): Pieza2D => ({ ...c.marca(x ? `Franja: ${x.replace(/\s*\/\s*/g, " ")}` : "Franja", sil, [tx[i]], marca), en: enPared(i, lista.length, W, h), tono: "metal" })),
       avisos: ["El rectángulo es la guía de la franja, para centrar el dibujo: no lo grabes en el vaso. Si tu rodillo corre en el otro eje, gira el dibujo 90°.", "En vasos cónicos, calza el rodillo hasta que la cara de arriba quede a nivel y mide el diámetro a media franja.", "Haz una prueba sobre cinta de enmascarar antes de grabar el vaso bueno."],
-      datos: [["Contorno del vaso", `${r1(contorno)} mm`], ["Franja", `${r1(W)} × ${r1(h)} mm`], ["Giro", `${r1(360 * v)}°`]],
+      datos: [["Contorno del vaso", `${r1(contorno)} mm`], ["Franja", `${r1(W)} × ${r1(h)} mm`], ["Vuelta que abarca", `${r1(360 * v)}°`]],
     }
   },
 }

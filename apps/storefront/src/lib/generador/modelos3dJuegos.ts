@@ -1,10 +1,9 @@
 // Juegos de mesa y videojuegos para imprimir (27 dic 2026, pedido de Vlado). Mismo contrato que
 // modelos3d.ts: todo sale apoyado en Z = 0 y sin soportes; el nombre va en relieve (kit.letras).
 // Nadie ha impreso estas piezas todavía: las medidas de fábrica son un punto de partida.
-import type { Kit, Modelo3D, ParamModelo } from "./modelos3d"
-import { RELIEVE, type S, type XY, alFrente, arco, atril, cinta, deCostado, deFrente, ex, lote, ojo } from "./modelos3dApoyo"
+import type { Kit, Modelo3D } from "./modelos3d"
+import { RELIEVE, type S, type XY, alFrente, arco, atril, cinta, deCostado, deFrente, ex, lote, ojo, piezas } from "./modelos3dApoyo"
 
-const piezas = (def: number, max = 12): ParamModelo => ({ k: "piezas", nombre: "Piezas iguales", def, min: 1, max, paso: 1, unidad: "" })
 /** Cono acostado a lo largo de Y: la base en s·(hasta − largo) y la punta en s·hasta, a media altura. */
 const punta = (k: Kit, s: number, base: number, hasta: number, largo: number, z: number): S => k.mover(k.girar(k.cono(2 * base, 0.02, largo), s > 0 ? -90 : 90, 0, 0), 0, s * (hasta - largo), z)
 

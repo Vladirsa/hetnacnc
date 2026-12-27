@@ -3,13 +3,11 @@
 // Nadie ha impreso estas piezas todavía: las medidas de fábrica son un punto de partida.
 // Lo nuevo de cada lista va al final: la liga compartida guarda la posición.
 import { CELDA_LETRA } from "./dibujosNombre"
-import type { Modelo3D, ParamModelo } from "./modelos3d"
-import { RELIEVE, type S, type XY, circulo, deCostado, deFrente, ex, lote, ojo } from "./modelos3dApoyo"
+import type { Modelo3D } from "./modelos3d"
+import { RAD, RELIEVE, type S, type XY, circulo, deCostado, deFrente, ex, lote, ojo, piezas } from "./modelos3dApoyo"
 import { deLista } from "./paramModelo"
 import type { P } from "./vectores"
 
-const RAD = Math.PI / 180
-const piezas = (def: number, max = 12): ParamModelo => ({ k: "piezas", nombre: "Piezas iguales", def, min: 1, max, paso: 1, unidad: "" })
 /** Corazón de ancho W, centrado en x; de alto mide 0.83 W (el pico de abajo queda en −0.45 W). */
 const corazon = (W: number): XY[] => Array.from({ length: 72 }, (_, i): XY => { const t = (2 * Math.PI * i) / 72, s = W / 32; return [16 * Math.sin(t) ** 3 * s, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.55) * s] })
 const FORMAS_DIJE = ["Redondo", "Corazón", "Hexágono"]
