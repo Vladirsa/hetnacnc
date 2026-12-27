@@ -39,6 +39,7 @@ import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
+import { metrosDe } from "@/lib/muebles/cobros"
 import { DISENOS } from "@/lib/muebles/disenos"
 import { ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
@@ -922,7 +923,7 @@ export function EstudioMuebles() {
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
             </section>
 
-            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} enProyecto={tablerosEnUso} cotizar={{ nombre: estado.nombre || plantilla.nombre, detalle: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${m.piezas.length} piezas.`, pendiente: ok ? undefined : "Corrige los avisos del mueble antes de cotizar." }} />
+            <CostoMueble metros={metrosDe(m.medidas.ancho)} renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} enProyecto={tablerosEnUso} cotizar={{ nombre: estado.nombre || plantilla.nombre, detalle: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${m.piezas.length} piezas.`, pendiente: ok ? undefined : "Corrige los avisos del mueble antes de cotizar." }} />
 
             <RevisorDiseno sugerencias={sugerencias} buscando={buscandoAhorro} alAplicar={aplicarSugerencia} alRevisar={revisarSugerencia} />
             </>
