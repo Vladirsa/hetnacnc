@@ -4,6 +4,7 @@ import { bez, caja, circulo, corazon, desplazarC, engrosar, estrella, moverC, re
 import { barrenos, casita, enPared, entera, filete, firme, type Forma, fotoEn, opForma, placa } from "./comunes"
 import { type Figura, elipse, figura } from "./figuras"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, conPie, img, lis, noSale, num, op, r1, sec, sw, txt } from "./kit"
+import { RELIGIOSOS } from "./religiosos"
 import { deFrente } from "./solido"
 
 const SIMBOLOS: [string, string][] = [["cruz", "Cruz"], ["paloma", "Paloma"], ["caliz", "Cáliz"], ["corazon", "Corazón"], ["flor", "Flor"], ["estrella", "Estrella"]]
@@ -111,4 +112,4 @@ const capas: Diseno2D = {
   },
 }
 
-export const RECUERDO: Record<string, Diseno2D> = { "placa-conmemorativa": conmemorativa, "nicho-capilla": nicho, "recuerdo-bautizo": recuerdo, "cuadro-capas": capas }
+export const RECUERDO: Record<string, Diseno2D> = { "placa-conmemorativa": conmemorativa, "nicho-capilla": nicho, "recuerdo-bautizo": recuerdo, "cuadro-capas": capas, ...RELIGIOSOS }

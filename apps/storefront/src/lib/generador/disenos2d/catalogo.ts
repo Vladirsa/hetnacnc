@@ -3,7 +3,7 @@
 // y se baja cuando se abre uno de sus diseños (cargar.ts).
 import type { ProcesoCorte } from "../procesoCorte"
 
-export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios"
+export type Familia = "negocios" | "senales" | "herreria" | "industria" | "taller" | "mascotas" | "escuela" | "bodas" | "hogar" | "recuerdo" | "auto" | "jardin" | "papel" | "luz" | "premios" | "escritorio" | "llaveros"
 export type MetaDiseno = {
   id: string
   familia: Familia
@@ -23,9 +23,11 @@ export const FAMILIAS: { id: Familia; nombre: string; texto: string }[] = [
   { id: "escuela", nombre: "Escuela y juegos", texto: "Juegos de mesa, rompecabezas y material didáctico con tu nombre." },
   { id: "bodas", nombre: "Bodas, XV y eventos", texto: "Invitaciones, letreros, plano de mesas, recuerdos, medallas y trofeos." },
   { id: "hogar", nombre: "Hogar y decoración", texto: "Árbol genealógico, percheros, biombos, faroles, vitrales y más." },
-  { id: "recuerdo", nombre: "Recuerdo y religión", texto: "Placas conmemorativas, capillas, recuerdos de bautizo y cuadros por capas." },
+  { id: "recuerdo", nombre: "Recuerdo y religión", texto: "Cruces, denarios, cajas para rosario, capillas, recuerdos de bautizo y placas." },
   { id: "auto", nombre: "Auto, moto y audio", texto: "Cajas de bocina calculadas, aros, emblemas, marcos y cajoneras." },
   { id: "jardin", nombre: "Jardín y campo", texto: "Casitas para pájaros, estacas, jardineras y figuras de jardín." },
+  { id: "escritorio", nombre: "Escritorio y oficina", texto: "Organizadores, porta celular, base para laptop, elevador de monitor y más, sin tornillos." },
+  { id: "llaveros", nombre: "Llaveros y recuerdos", texto: "Llaveros con nombre o figura en lote, de pareja y recuerdos de tu ciudad con imán." },
   { id: "premios", nombre: "Deportes y premios", texto: "Medalleros, cajas y cuadros para tus medallas, trofeos y medallas que se unen." },
   { id: "luz", nombre: "Luz y sombra", texto: "Con una vela LED, su sombra dibuja una figura, tu mascota, tu logo o un nombre." },
   { id: "papel", nombre: "Papel, vinil, piel y tela", texto: "Calcomanías, tarjetas, carteras, bolsas y dijes en lote." },
@@ -141,6 +143,10 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "nicho-capilla", nombre: "Nicho o capilla", texto: "A la medida de tu imagen, de encastre, con arco, texto al pie y techo.", claves: "nicho capilla santo virgen altar imagen religion", maquinas: TABLERO },
     { id: "recuerdo-bautizo", nombre: "Recuerdo de bautizo o comunión", texto: "Con cruz, paloma o cáliz, nombre y fecha; de pie o para colgar, en lote.", claves: "recuerdo bautizo comunion confirmacion cruz paloma caliz", maquinas: TABLERO },
     { id: "cuadro-capas", nombre: "Cuadro por capas y vía crucis", texto: "Corazón, cruz o tu imagen con resplandor en capas, o las 14 estaciones.", claves: "capas via crucis sagrado corazon santo resplandor cuadro iglesia", maquinas: TABLERO },
+    { id: "cruces-lote", nombre: "Cruces para rosario y dije", texto: "Seis estilos, lisas o caladas, con su agujero y un nombre distinto en cada una.", claves: "cruz cruces rosario dije colgante bautizo primera comunion confirmacion recuerdo lote nombre", maquinas: TODAS },
+    { id: "denario-coche", nombre: "Denario para el coche o la bolsa", texto: "Una rueda con diez bolitas y su cruz al centro, con nombre y agujero para listón.", claves: "denario decenario rosario coche carro bolsa oracion cuentas cruz recuerdo", maquinas: TODAS },
+    { id: "caja-rosario", nombre: "Caja para rosario con cruz", texto: "A la medida del rosario, con la cruz encimada o grabada, el nombre y la fecha.", claves: "caja rosario estuche cruz bautizo comunion padrinos recuerdo regalo", maquinas: TABLERO },
+    { id: "cruz-ganchos", nombre: "Cruz de pared para colgar el rosario", texto: "Con uno o tres ganchos que entran a presión, tu apellido y una frase.", claves: "cruz pared gancho colgar rosario familia bendicion hogar perchero", maquinas: TABLERO },
   ]),
   ...de("auto", [
     { id: "caja-bocina", nombre: "Caja para bocina o subwoofer", texto: "Pones los litros y el hueco, y sale la caja con el largo de su puerto calculado.", claves: "caja bocina subwoofer bajo audio carro puerto litros", maquinas: ["router", "co2"] },
@@ -178,6 +184,20 @@ export const DISENOS_2D: MetaDiseno[] = [
     { id: "trofeo-cruzado", nombre: "Trofeo armado en cruz", texto: "Copa, estrella o llama con dos siluetas cruzadas: se ve con volumen por todos lados.", claves: "trofeo copa 3d cruzado armado estrella llama premio torneo", maquinas: TABLERO },
     { id: "trofeo-hueco", nombre: "Trofeo con la figura en hueco", texto: "Moderno y sencillo: una forma lisa con el deporte calado y el nombre en la base.", claves: "trofeo minimalista moderno hueco calado silueta deporte premio reconocimiento", maquinas: GRABA },
     { id: "medallas-unidas", nombre: "Medallas que se unen", texto: "Una por carrera del serial: embonan entre sí y juntas completan el dibujo.", claves: "medallas rompecabezas serial serie coleccionables embonan unir carrera torneo", maquinas: TABLERO },
+  ]),
+  ...de("escritorio", [
+    { id: "organizador-armable", nombre: "Organizador de escritorio armable", texto: "Para plumas, clips y notas, con las divisiones que quieras y tu nombre al frente.", claves: "organizador escritorio lapicero plumas clips oficina escuela nombre armable", maquinas: TABLERO },
+    { id: "porta-celular-cruzado", nombre: "Porta celular de dos piezas", texto: "Dos tablitas que se cruzan sin pegamento, con figura o liso y tu nombre.", claves: "porta celular soporte telefono tableta base figura gato perro nombre escritorio regalo", maquinas: TABLERO },
+    { id: "elevador-monitor", nombre: "Elevador de monitor", texto: "Sube la pantalla a tus ojos y deja lugar abajo para guardar el teclado.", claves: "elevador monitor pantalla base repisa teclado escritorio oficina", maquinas: TABLERO },
+    { id: "base-laptop", nombre: "Base inclinada para laptop", texto: "Cuatro piezas a media madera: se desarma, corre el aire y sube la pantalla.", claves: "base laptop computadora soporte inclinado ventilacion escritorio portatil", maquinas: TABLERO },
+    { id: "revistero-charolas", nombre: "Revistero y charolas para papeles", texto: "Revistero parado o charolas apiladas con su letrero, para carta u oficio.", claves: "revistero charola papeles documentos carta oficio archivo oficina entrada salida", maquinas: TABLERO },
+    { id: "soporte-diadema", nombre: "Soporte para audífonos armable", texto: "Tres arcos que cuidan la diadema sobre una columna en cruz, con tu nombre.", claves: "soporte audifonos diadema headset gamer escritorio base nombre", maquinas: TABLERO },
+  ]),
+  ...de("llaveros", [
+    { id: "llavero-figura-nombre", nombre: "Llaveros con figura y nombre en lote", texto: "Doce figuras, o tu logo, y una lista de nombres: sale un llavero por cada uno.", claves: "llavero figura nombre lote gato perro balon birrete graduacion fiesta recuerdo logo", maquinas: TODAS },
+    { id: "llavero-forma-nombre", nombre: "Llaveros con la forma del nombre", texto: "Escribes la lista y cada llavero se corta con el contorno de su nombre.", claves: "llavero nombre contorno letras lote mochila escuela personalizado", maquinas: TODAS },
+    { id: "llavero-pareja", nombre: "Llavero de pareja que embona", texto: "Corazón, círculo o rectángulo en dos mitades, cada una con su nombre.", claves: "llavero pareja rompecabezas corazon mitades amigos novios san valentin aniversario", maquinas: TODAS },
+    { id: "recuerdo-ciudad", nombre: "Recuerdo de tu ciudad con imán", texto: "Dos capas con montaña, pirámide, agave o tu figura; imán o llavero, en lote.", claves: "souvenir recuerdo iman refrigerador ciudad pueblo magico turista viaje negocio llavero", maquinas: TABLERO },
   ]),
   ...de("luz", [
     { id: "cruz-sombra", nombre: "Cruz con sombra de Jesús", texto: "Con una vela LED al centro, sus paredes proyectan la figura de Jesús, un ángel o la tuya.", claves: "cruz sombra jesus luz vela led proyecta navidad semana santa lampara angel religion", maquinas: TABLERO },

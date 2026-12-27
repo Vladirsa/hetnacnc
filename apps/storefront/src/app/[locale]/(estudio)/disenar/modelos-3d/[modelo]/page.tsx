@@ -90,7 +90,8 @@ export default async function PaginaModelo3D({ params }: Props) {
           <ul className="m-0 mt-1.5 list-disc pl-5 text-[14px] leading-relaxed">
             {m.params.map((p) => (
               <li key={p.k}>
-                <TS>{p.nombre}</TS><TS>: de</TS> {rango(p)} <TS>(de fábrica,</TS> <TS>{p.def}</TS><TS>{p.unidad ?? " mm"}</TS>)
+                <TS>{p.nombre}</TS>
+                {p.opciones ? <>: {p.opciones.map((o, i) => <span key={o}>{i ? ", " : ""}<TS>{o}</TS></span>)}</> : <><TS>: de</TS> {rango(p)} <TS>(de fábrica,</TS> <TS>{p.def}</TS><TS>{p.unidad ?? " mm"}</TS>)</>}
               </li>
             ))}
           </ul>

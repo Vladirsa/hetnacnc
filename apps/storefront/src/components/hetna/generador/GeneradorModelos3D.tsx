@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
-import { CATEGORIAS, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
+import { CATEGORIAS, LARGO_NOMBRE, MODELOS, consejoImpresion, construirMalla, limpiarValores, materialImpresion, modeloPorId, valorDicho, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
 import { DIBUJOS_NOMBRE, type DibujoNombre } from "@/lib/generador/dibujosNombre"
 import { FUENTES, cargarFuente, instalarFuentesVista } from "@/lib/generador/fuentes"
 import { type P, conPartes, mallaSTL, separarCuerpos, type Malla } from "@/lib/generador/vectores"
@@ -30,8 +30,6 @@ const DETALLE_MATERIAL = { PLA: "impreso en PLA", PETG: "impreso en PETG", TPU: 
 
 // Letras gruesas: las delgadas (Great Vibes, Sacramento) no salen impresas al tamaño de estas piezas
 const LETRAS = ["lobster", "pacifico", "kaushan-script", "montserrat", "righteous", "anton", "bungee"].flatMap((id) => FUENTES.filter((f) => f.id === id))
-const LARGO_NOMBRE = 14
-
 const NOMBRE_MINIMO = 6 // mm de alto: más chico, la boquilla de 0.4 se come los trazos
 const r1 = (x: number) => Math.round(x * 10) / 10
 
@@ -59,7 +57,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const [nombre, setNombre] = useState("")
   const [fuenteId, setFuenteId] = useState(LETRAS[0].id)
   const [figura, setFigura] = useState<DibujoNombre | "">("")
-  const texto = modelo.conNombre ? nombre.trim() : ""
+  const largo = modelo.largoNombre ?? LARGO_NOMBRE
+  // un nombre largo escrito en la placa se recorta al pasar a una pieza donde no cabe
+  const texto = modelo.conNombre ? nombre.slice(0, largo).trim() : ""
   const dibujo = modelo.conNombre ? figura : ""
   // La tipografía y su motor se bajan hasta que alguien escribe un nombre o elige un dibujo: los demás modelos no los usan
   const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string, dibujo: DibujoNombre | "") => P[][] } | null>(null)
@@ -101,7 +101,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     const q = new URLSearchParams(window.location.search)
     const m = modeloPorId(q.get("modelo") || "") || (inicial ? modeloPorId(inicial) : undefined)
     if (!m) return
-    if (q.get("nombre")) setNombre(q.get("nombre")!.slice(0, LARGO_NOMBRE))
+    if (q.get("nombre")) setNombre(q.get("nombre")!.slice(0, m.largoNombre ?? LARGO_NOMBRE))
     setFigura(DIBUJOS_NOMBRE.find((d) => d.id === q.get("dibujo"))?.id || "")
     const v = valoresIniciales(m)
     let cambia = !!q.get("modelo")
@@ -227,7 +227,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
       proceso: "Impresión 3D",
       material: materialImpresion(modelo) === "PLA" ? undefined : materialImpresion(modelo),
       cantidad: String(cantidad),
-      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(limpios[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${dibujo ? ` Con el dibujo «${DIBUJOS_NOMBRE.find((d) => d.id === dibujo)!.nombre.toLowerCase()}» en relieve.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
+      nota: [`Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${valorDicho(p, limpios[p.k]).toLowerCase()}`).join(", ")}.${texto ? ` Con el nombre «${texto}» en relieve, letra ${LETRAS.find((f) => f.id === fuenteId)!.nombre}.` : ""}${dibujo ? ` Con el dibujo «${DIBUJOS_NOMBRE.find((d) => d.id === dibujo)!.nombre.toLowerCase()}» en relieve.` : ""}${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`, pieza?.conMas && `El archivo trae ${pieza.piezas} piezas acomodadas en ${malla.medidas.map(r1).join(" × ")} mm.`, notaPrecio].filter(Boolean).join(" "),
     })
   }
 
@@ -297,9 +297,9 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#1B1B18]">
                     <T>{modelo.categoria === "mascotas" ? "Nombre de tu mascota" : "Nombre o texto"}</T>
                     <input
-                      value={nombre}
+                      value={nombre.slice(0, largo)}
                       onChange={(e) => setNombre(e.target.value)}
-                      maxLength={LARGO_NOMBRE}
+                      maxLength={largo}
                       placeholder={t(modelo.categoria === "mascotas" ? "Escribe su nombre" : "Escríbelo aquí")}
                       autoComplete="off"
                       className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-3 text-[15px] text-[#E6EBF2]"
@@ -320,6 +320,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                     </button>
                   ))}
                 </div>
+                {!!modelo.largoNombre && <span className="text-[12px] text-[#6B675C]"><T>Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente».</T></span>}
                 <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
                 {relieve && !letras && sinFuente === (letra || "dibujo") && (
                   <span role="alert" className="text-[13px] text-[#8A1C1C]">
@@ -333,6 +334,15 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
 
             {modelo.params.map((p) => {
               const v = valores[p.k]
+              if (p.opciones)
+                return (
+                  <label key={p.k} className="flex flex-col gap-1 text-[13px] text-[#1B1B18]">
+                    <T>{p.nombre}</T>
+                    <select value={v} onChange={(e) => setValores({ ...valores, [p.k]: Number(e.target.value) })} className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-2 text-[15px] text-[#E6EBF2]">
+                      {p.opciones.map((o, i) => <option key={o} value={i}>{t(o)}</option>)}
+                    </select>
+                  </label>
+                )
               const paso = p.paso ?? (p.max - p.min > 50 ? 1 : 0.5)
               return (
                 <label key={p.k} className="flex flex-col gap-1">
