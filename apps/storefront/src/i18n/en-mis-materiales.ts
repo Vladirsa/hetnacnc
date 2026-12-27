@@ -53,6 +53,10 @@ export const EN_MIS_MATERIALES: Record<string, string> = {
   "La marcada es tu hoja de compra: con esa se cuentan las hojas y se saca el costo.": "The selected one is the sheet you buy: sheets are counted and the cost is worked out with it.",
   "Si compras un tablero en otra medida, agrégala y márcala: todos tus proyectos se calculan con ella.": "If you buy a board in another size, add it and select it: all your projects are calculated with it.",
   "se compra en hoja de": "bought in sheets of",
+  // de vuelta al diseño después de comprar créditos
+  "← Volver a mi diseño": "← Back to my design",
+  "Volver a mi diseño y bajar los archivos": "Back to my design to download the files",
+  "Venías de tu diseño. Con tus créditos listos, regresa a bajar los archivos.": "You came from your design. Once your credits are ready, go back and download the files.",
   // cotizar manda al Cotizador (ya no hay PDF de presupuesto propio)
   "Cotizar al cliente": "Quote the customer",
   "Se crea en tu Cotizador con folio y liga para tu cliente.": "It is created in your Cotizador with a quote number and a link for your customer.",
