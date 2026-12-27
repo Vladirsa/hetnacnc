@@ -312,7 +312,7 @@ export default function TarjetaProducto({
           )}
 
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-[18px] font-extrabold tracking-[-0.01em] text-[#142033]">{desde && <span className="text-[13px] font-semibold text-[#6B6A63]"><TS>Desde</TS> </span>}{precio}</span>
+            <span className="text-[18px] font-extrabold tracking-[-0.01em] text-[#142033]">{desde && <span className="text-[13px] font-semibold text-[#6B6A63]"><TS>Desde</TS> </span>}{esGratis ? <TS>{precio}</TS> : precio}</span>
             {hayDescuento && (
               <span className="text-[12px] text-[#8A8780] line-through">
                 {convertToLocale({ amount: lista as number, currency_code: moneda })}
