@@ -274,6 +274,45 @@ export const monedaDe = (config): string => {
   return (MONEDAS as readonly string[]).includes(m) ? m : "MXN"
 }
 
+export type BancoTaller = { banco: string; titular: string; clabe: string; cuenta: string; tarjeta: string }
+
+/** Los datos para transferir que el taller puso en la app (Configuración →
+ *  Diseño de tu cotización), con la misma regla que el PDF: nada si apagó el
+ *  campo «Datos bancarios» o no llenó ninguno. Pura. */
+export function bancoDeDiseno(diseno: unknown): BancoTaller | null {
+  let d: any = diseno
+  if (typeof d === "string") {
+    try {
+      d = JSON.parse(d)
+    } catch {
+      return null
+    }
+  }
+  if (!d || typeof d !== "object" || d.campos?.banco === false) return null
+  const texto = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 120) : "")
+  const digitos = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\D/g, "").slice(0, max) : "")
+  const b = {
+    banco: texto(d.banco),
+    titular: texto(d.titular),
+    clabe: digitos(d.clabe, 18),
+    cuenta: digitos(d.cuenta, 20),
+    tarjeta: digitos(d.tarjeta, 19),
+  }
+  // Sin un número no hay a dónde depositar, aunque haya banco o titular
+  return b.clabe || b.cuenta || b.tarjeta ? b : null
+}
+
+/** Va aparte de configDe: si falta la columna (supabase/diseno_pdf.sql), la
+ *  liga sigue igual que antes y no pierde la moneda. */
+export async function bancoDe(negocioId: string): Promise<BancoTaller | null> {
+  try {
+    const filas = await supa<any[]>(`/rest/v1/configuracion_empresa?negocio_id=eq.${negocioId}&select=pdf_diseno&limit=1`)
+    return bancoDeDiseno(filas[0]?.pdf_diseno)
+  } catch {
+    return null
+  }
+}
+
 export async function paypalDelNegocio(negocioId: string) {
   try {
     const filas = await supa<any[]>(`/rest/v1/negocios_paypal?negocio_id=eq.${negocioId}&select=*&limit=1`)
@@ -379,7 +418,7 @@ async function ligaPdf(pdfUrl: string | null | undefined, negocioId: string): Pr
 
 export async function paginaPublica(token: string) {
   const c = await cotizacionPorToken(token)
-  const [negocio, config, cliente, items, pagos, mp, pp, ajustable] = await Promise.all([
+  const [negocio, config, cliente, items, pagos, mp, pp, ajustable, banco] = await Promise.all([
     negocioDe(c.negocio_id),
     configDe(c.negocio_id),
     clienteDe(c.cliente_id),
@@ -389,6 +428,7 @@ export async function paginaPublica(token: string) {
     paypalDelNegocio(c.negocio_id),
     // Si el taller la hizo ajustable: opciones, selección actual y versión
     vistaAjustable(c).catch(() => null),
+    bancoDe(c.negocio_id),
   ])
   const moneda = monedaDe(config)
   if (!c.liga_vista_en) {
@@ -474,6 +514,8 @@ export async function paginaPublica(token: string) {
         // Transferencia o depósito directo al taller: el cliente sube su
         // comprobante y el taller lo confirma (lib/cotizacion-comprobante.ts)
         acepta_comprobante: pendiente,
+        // A dónde depositar. Sólo mientras se deba el anticipo.
+        banco: pendiente ? banco : null,
         paypal_en_dolares: !PAYPAL_DIRECTO.has(moneda),
         metodos,
       }

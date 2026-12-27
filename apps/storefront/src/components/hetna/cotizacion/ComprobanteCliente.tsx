@@ -23,12 +23,15 @@ export function ComprobanteCliente({
   resta,
   comprobantes,
   dinero,
+  datos,
   alSubir,
 }: {
   token: string
   resta: number
   comprobantes: Comprobante[]
   dinero: (n: number) => string
+  /** A dónde depositar, si no se ve ya arriba */
+  datos?: React.ReactNode
   alSubir: () => void
 }) {
   const [abierto, setAbierto] = useState(false)
@@ -88,6 +91,7 @@ export function ComprobanteCliente({
         </button>
       ) : (
         <div className="flex flex-col gap-2.5">
+          {datos}
           <p className="m-0 text-[13.5px] text-[#40403A]">
             <T>Sube la foto o el PDF de tu transferencia o depósito. El taller revisa su cuenta y lo confirma; mientras, tu pago queda en revisión.</T>
           </p>
