@@ -21,7 +21,7 @@ function respaldo(c: Ctx, sil: P[][], borde: number): P[][] {
 }
 /** El ojo de la argolla: una oreja que entra en la pieza hasta (xa, ya), y su agujero. */
 function oreja(c: Ctx, x: number, y: number, xa: number, ya: number, d: number): { mas: P[][]; hoyo: P[]; r: number } {
-  const r = d / 2 + Math.max(2, 1.6 * c.m.minimo), l = Math.hypot(xa - x, ya - y) || 1, nx = (-(ya - y) / l) * r * 0.8, ny = ((xa - x) / l) * r * 0.8
+  const r = d / 2 + Math.max(2, 1.6 * c.m.minimo, Math.min(3.1, c.m.espesor + 0.1)), l = Math.hypot(xa - x, ya - y) || 1, nx = (-(ya - y) / l) * r * 0.8, ny = ((xa - x) / l) * r * 0.8
   return { mas: [circulo(x, y, r, 48), [[x + nx, y + ny], [xa + nx, ya + ny], [xa - nx, ya - ny], [x - nx, y - ny]]], hoyo: circulo(x, y, d / 2, 32), r }
 }
 /** Rellena las muescas que quedan donde se juntan dos partes. */
@@ -128,7 +128,8 @@ const ciudad: Diseno2D = {
   ],
   hacer: (c) => {
     const W = c.n("ancho"), min = c.m.minimo, b = Math.max(3, 1.6 * min, W * 0.035), frase = c.s("frase"), n = Math.round(c.n("piezas")), ht = W * (frase ? 0.33 : 0.24), f = fotoEn(c, c.s("figura") as Figura, 0, 0, W - 2 * b, W * 0.85)
-    const figura = entera(c, f.sil)
+    // los huecos de la figura se quedan lejos de la orilla: ahí el material se quiebra
+    const lleno = entera(c, f.sil).filter((p) => area(p) > 0), huecos = restarC(lleno, entera(c, f.sil)), adentro = desplazarC(lleno, -Math.min(3.1, c.e + 0.1)), figura = huecos.length ? restarC(lleno, desplazarC(desplazarC(restarC(huecos, restarC(huecos, adentro)), -min * 0.55), min * 0.55)) : lleno
     if (!figura.length) noSale("La figura queda muy chica para tu máquina: haz el recuerdo más grande.")
     const contorno = respaldo(c, f.sil, b), k = caja(contorno), y0 = k.y0 - ht + b, letrero = redondear([rect(-W / 2, y0, W / 2, k.y0 + b)], Math.min(5, ht * 0.25)), cuello = rect(-W * 0.16, k.y0, W * 0.16, k.y0 + (k.y1 - k.y0) * 0.25)
     const llavero = c.s("modelo") === "llavero", d = c.d(c.n("ojo")), o = llavero ? enLoAlto(c, contorno, d) : null, hoyos: P[][] = o ? [o.hoyo] : []

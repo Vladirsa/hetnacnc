@@ -27,7 +27,7 @@ const cruces: Diseno2D = {
     sec("Nombres", [lis("nombres", "Un nombre por renglón (vacío = sin nombre)", ["Mateo", "Valentina", "Santiago"], 1500), num("piezas", "Copias de cada una", 6, [1, 200], { sufijo: "" }), num("ojo", "Agujero para la argolla", 3, [1.5, 8])], "Para rosarios, dijes, centros de mesa y recuerdos de bautizo o primera comunión."),
   ],
   hacer: (c) => {
-    const H = c.n("alto"), t = Math.min(c.n("barra"), H * 0.25), min = c.m.minimo, d = c.d(c.n("ojo")), a = Math.max(1.6, 1.4 * min), { yc } = medidasCruz(H), nombres = c.l("nombres", 60), n = Math.round(c.n("piezas"))
+    const H = c.n("alto"), t = Math.min(c.n("barra"), H * 0.25), min = c.m.minimo, d = c.d(c.n("ojo")), a = Math.max(1.6, 1.4 * min, Math.min(3.1, c.m.espesor + 0.1, H * 0.07)), { yc } = medidasCruz(H), nombres = c.l("nombres", 60), n = Math.round(c.n("piezas"))
     if (t < 3.2 * min) noSale("La barra es muy angosta para tu máquina: hazla más ancha.")
     const yo = H + d / 2 + a * 0.4, estilo = c.s("estilo"), sil = sinHoyitos(entera(c, unirC([...cruz(estilo, H, t), circulo(0, yo, d / 2 + a, 48), rect(-Math.min(t / 2, d / 2 + a) * 0.9, H - t * 0.6, Math.min(t / 2, d / 2 + a) * 0.9, H + a * 0.6)])), t), hoyo = circulo(0, yo, d / 2, 32)
     const borde = Math.max(1.5 * min, t * 0.2), dentro = desplazarC(cruz(estilo, H, t), -borde).filter((p) => area(p) > 0 && desplazarC([p], -Math.max(min, c.m.fresa) * 0.55).length)
