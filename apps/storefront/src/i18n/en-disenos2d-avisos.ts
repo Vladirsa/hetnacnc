@@ -549,6 +549,8 @@ export const EN_DISENOS2D_AVISOS: Record<string, string> = {
   "Columna de frente": "Front column",
   "Columna de lado": "Side column",
   "Con ese ancho lleva un apoyo al centro para que la tapa no se pandee: el teclado cabe de un lado.": "At that width it has a center support so the top does not sag: the keyboard fits on one side.",
+  "La argolla no quedó unida al nombre: prueba con más borde o con otra letra.": "The ring did not stay attached to the name: try a wider border or another font.",
+  "Con ese material el gancho sale más de lo que pusiste, para que quepa el rosario.": "With that material the hook sticks out more than you set, so the rosary fits.",
   "Con la cruz calada no cabe el nombre: elige lisa o con filete para ponerlo.": "The name does not fit on the cut-out cross: choose plain or outlined to add it.",
   "Corta un par de prueba: si no embona, sube la holgura; si queda suelto, bájala. Prueba una mitad de cada color.": "Cut a test pair: if it does not fit, raise the clearance; if it is loose, lower it. Try one half in each color.",
   "Cruz para pegar": "Cross to glue on",

@@ -77,7 +77,7 @@ const GeneradorTrofeos3D = dynamic(() =>
 // Escritorio, religiosos y llaveros (27 dic 2026)
 const GeneradorEscritorio3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control y ordenador de cables. Ponles tu nombre o tu logo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control y ordenador de cables. Ponles tu nombre o un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
     return Escritorio3D
   }),
 )

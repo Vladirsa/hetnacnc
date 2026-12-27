@@ -91,8 +91,9 @@ const cruzPared: Diseno2D = {
     sec("Para colgar", [op("ganchos", [["1", "Un gancho"], ["3", "Tres ganchos"]], { columnas: 2 }), num("sale", "Lo que sale el gancho", 24, [14, 60]), num("tornillo", "Barreno para la pared", 5, [3, 10])], "Los ganchos entran a presión en la cruz: cuelga el rosario, un denario o una medalla."),
   ],
   hacer: (c) => {
-    const H = c.n("alto"), t = Math.min(c.n("barra"), H * 0.24), e = c.e, min = c.m.minimo, { yc, W } = medidasCruz(H), d = c.d(c.n("tornillo")), tres = c.s("ganchos") === "3", s = c.n("sale"), alto = Math.max(12, 4 * min), grosor = Math.max(6, 2.5 * min)
+    const H = c.n("alto"), t = Math.min(c.n("barra"), H * 0.24), e = c.e, min = c.m.minimo, { yc, W } = medidasCruz(H), d = c.d(c.n("tornillo")), tres = c.s("ganchos") === "3", alto = Math.max(12, 4 * min), grosor = Math.max(6, 2.5 * min), s = Math.max(c.n("sale"), 2 * grosor + Math.max(8, c.m.fresa + 2))
     if (t < 4 * min + e + 6) noSale("La barra es muy angosta para ese grueso: hazla más ancha.")
+    if (s > c.n("sale") + 0.05) c.avisa("Con ese material el gancho sale más de lo que pusiste, para que quepa el rosario.")
     // con tres, dos van en las puntas de los brazos; el del centro queda abajo del cruce
     const lugares: P[] = [[0, yc - t * 0.95 - alto], ...(tres ? [-1, 1].map((q): P => [q * (W / 2 - t * 0.62), yc - alto / 2]) : [])], xT = tres ? W / 2 - t * 0.62 - e - 8 : W / 2 - t * 0.55
     const hoyos: P[] = [[0, H - t * 0.6], [0, t * 0.75]], sil = sinHoyitos(entera(c, cruz(c.s("estilo"), H, t)), t)

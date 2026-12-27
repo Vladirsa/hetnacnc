@@ -1,6 +1,7 @@
 // Escritorio y oficina para imprimir (27 dic 2026, pedido de Vlado). Mismo contrato que modelos3d.ts:
 // todo sale apoyado en Z = 0 y sin soportes; el nombre va en relieve (kit.letras) y las figuras son
 // las de los diseños 2D (kit.figura).
+import type { Figura } from "./disenos2d/figuras"
 import type { Kit, Modelo3D } from "./modelos3d"
 import { deLista } from "./paramModelo"
 
@@ -10,7 +11,7 @@ type XY = [number, number]
 const RELIEVE = 1
 const RAD = Math.PI / 180
 /** Las figuras de esta página, ya en una pieza al darles respaldo. */
-const FIGURAS: [string, string][] = [["gato", "Gato"], ["perro", "Perro"], ["corazon", "Corazón"], ["estrella", "Estrella"], ["balon", "Balón de futbol"], ["huella", "Huella"], ["mariposa", "Mariposa"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["luna", "Luna"]]
+const FIGURAS: [Figura, string][] = [["gato", "Gato"], ["perro", "Perro"], ["corazon", "Corazón"], ["estrella", "Estrella"], ["balon", "Balón de futbol"], ["huella", "Huella"], ["mariposa", "Mariposa"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["luna", "Luna"]]
 /** Perfil (y, z) estirado a lo ancho, de x0 a x0 + W. */
 const deCostado = (k: Kit, perfil: XY[], W: number, x0: number): S => k.mover(k.girar(k.extruir(perfil, W), 90, 0, 90), x0, 0, 0)
 /** El nombre parado en una cara que mira al frente (y = 0), centrado en (x, z). */
@@ -27,7 +28,7 @@ function atril(k: Kit, o: { W: number; hueco: number; angulo: number; largo: num
   const { W, repisa: hs } = o, a = o.angulo * RAD, g = o.hueco / Math.sin(a) + 0.8, l = 4, ys = l + g, t = 5 / Math.sin(a), c = Math.cos(a), s = Math.sin(a), F = Math.max(ys + o.largo * c + t + 6, ys + 42), top: XY = [ys + o.largo * c, hs + o.largo * s]
   const lado = deCostado(k, [[0, 0], [F, 0], [F, 6], [top[0] + t, top[1]], top, [ys, hs], [l, hs], [l, hs + o.labio], [0, hs + o.labio]], W, 0), costilla = 6
   // lo que se quita de atrás, entre costillas, dejando un piso de 5 mm
-  const y5 = ys + t + (5 - hs) / Math.tan(a), hueco = deCostado(k, [[Math.max(y5, l + g + 4), 5], [F + 1, 5], [F + 1, top[1] + 9], [top[0] + t + 9 * c / s, top[1] + 9], [Math.max(y5, l + g + 4) + 0.01, Math.max(5.01, hs + (Math.max(y5, l + g + 4) - ys - t) * Math.tan(a))]], W - 2 * costilla, costilla)
+  const yp = Math.max(ys + t + (5 - hs) / Math.tan(a), l + g + 4), hueco = deCostado(k, [[yp, 5], [F + 1, 5], [F + 1, top[1] + 9], [top[0] + t + 9 * c / s, top[1] + 9], [yp + 0.01, Math.max(5.01, hs + (yp - ys - t) * Math.tan(a))]], W - 2 * costilla, costilla)
   if (!o.cable) return k.restar(lado, hueco)
   const q = Math.min(o.cable, W - 2 * costilla - 8), x = (W - q) / 2, techo = Math.min(hs - 4, 8 + q / 2), recto = Math.max(1, techo - q / 2)
   const canal = k.mover(k.girar(k.extruir([[x, -1], [x + q, -1], [x + q, recto], [x + q / 2, techo], [x, recto]], F - l + 1), 90, 0, 0), 0, F + 1, 0)
@@ -38,10 +39,10 @@ export const MODELOS_ESCRITORIO: Modelo3D[] = [
   {
     id: "porta-celular-nombre",
     nombre: "Porta celular con nombre",
-    texto: "Soporte inclinado con el nombre o el logo de tu negocio al frente. El cable baja por la repisa y sale por atrás.",
+    texto: "Soporte inclinado con tu nombre o el de tu negocio al frente. El cable baja por la repisa y sale por atrás.",
     categoria: "escritorio",
     conNombre: true,
-    claves: "porta celular soporte telefono base cargador escritorio nombre regalo oficina logo empresa tableta",
+    claves: "porta celular soporte telefono base cargador escritorio nombre regalo oficina empresa tableta",
     params: [
       { k: "ancho", nombre: "Ancho", def: 80, min: 60, max: 200 },
       { k: "grosor", nombre: "Grosor del equipo (con funda)", def: 12, min: 7, max: 25 },
@@ -84,11 +85,11 @@ export const MODELOS_ESCRITORIO: Modelo3D[] = [
   },
   {
     id: "lapicero-nombre",
-    nombre: "Lapicero con nombre o logo",
+    nombre: "Lapicero con nombre",
     texto: "Vaso redondo para plumas con el nombre rodeando la pared. Por dentro lo divides hasta en cuatro.",
     categoria: "escritorio",
     conNombre: true,
-    claves: "lapicero porta lapices plumas vaso escritorio nombre maestra regalo oficina logo brochas",
+    claves: "lapicero porta lapices plumas vaso escritorio nombre maestra regalo oficina brochas",
     params: [
       { k: "diametro", nombre: "Diámetro", def: 80, min: 50, max: 140 },
       { k: "alto", nombre: "Alto", def: 100, min: 60, max: 180 },
@@ -109,7 +110,7 @@ export const MODELOS_ESCRITORIO: Modelo3D[] = [
     texto: "Dos vasos para plumas, lugar para parar el celular y cajoncitos para clips y tarjetas, en una sola pieza con el nombre al frente.",
     categoria: "escritorio",
     conNombre: true,
-    claves: "organizador escritorio plumas celular clips tarjetas todo en uno oficina nombre logo",
+    claves: "organizador escritorio plumas celular clips tarjetas todo en uno oficina nombre",
     params: [
       { k: "ancho", nombre: "Ancho", def: 200, min: 190, max: 300 },
       { k: "fondo", nombre: "Fondo", def: 105, min: 95, max: 180 },

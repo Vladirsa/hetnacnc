@@ -112,7 +112,7 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
     ],
   },
   "escritorio-3d": {
-    que: "Ocho piezas para tu escritorio, a tu medida: porta celular, lapicero, organizador, placa, soporte para audífonos, base para control y ordenador de cables. Tu nombre, un dibujo o tu logo salen en relieve.",
+    que: "Ocho piezas para tu escritorio, a tu medida: porta celular, lapicero, organizador, placa, soporte para audífonos, base para control y ordenador de cables. Tu nombre o un dibujo salen en relieve.",
     pasos: ["Elige la pieza y escribe tu nombre", "Mide tu celular con funda, tu control o tus cables y ajusta", "Descarga el STL para imprimir"],
     ejemplos: [
       { titulo: "Porta celular con tu nombre", texto: "Con paso para el cable de carga.", href: `${ESCRITORIO}?modelo=porta-celular-nombre&nombre=Taller` },

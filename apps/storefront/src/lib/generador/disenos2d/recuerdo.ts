@@ -2,21 +2,12 @@
 import type { P } from "../geo2d"
 import { bez, caja, circulo, corazon, desplazarC, engrosar, estrella, moverC, rect, restarC, unirFiguras } from "../poligonos"
 import { barrenos, casita, enPared, entera, filete, firme, type Forma, fotoEn, opForma, placa } from "./comunes"
-import { type Figura, elipse, figura } from "./figuras"
+import { type Figura, elipse, figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, conPie, img, lis, noSale, num, op, r1, sec, sw, txt } from "./kit"
 import { RELIGIOSOS } from "./religiosos"
 import { deFrente } from "./solido"
 
-const SIMBOLOS: [string, string][] = [["cruz", "Cruz"], ["paloma", "Paloma"], ["caliz", "Cáliz"], ["corazon", "Corazón"], ["flor", "Flor"], ["estrella", "Estrella"]]
-/** Símbolo centrado en (cx, cy) dentro de w × h. */
-function simbolo(id: string, cx: number, cy: number, w: number, h: number): P[][] {
-  if (id === "caliz") {
-    const k = Math.min(w / 60, h / 100), m: P[] = [[24, 62], ...bez([22, 40], [18, 30], [8, 28], [4, 26], 10), [4, 14], ...bez([6, 9], [12, 7], [18, 6], [18, 0], 8)]
-    const copa: P[] = [...[...m].reverse(), ...m.map(([x, y]) => [-x, y] as P)]
-    return moverC([copa, circulo(0, 82, 15, 60)].map((p) => p.map(([x, y]) => [x * k, (y - 48) * k] as P)), cx, cy)
-  }
-  return figura(({ paloma: "pajaro" } as Record<string, Figura>)[id] ?? (id as Figura), cx, cy, w, h)
-}
+const SIMBOLOS = opcionesFigura(["cruz", "paloma", "caliz", "corazon", "flor", "estrella"])
 
 // ───────────────────────── Placa conmemorativa ─────────────────────────
 const conmemorativa: Diseno2D = {
@@ -29,7 +20,7 @@ const conmemorativa: Diseno2D = {
   hacer: (c) => {
     const W = c.n("ancho"), H = c.n("alto"), forma = c.s("forma") as Forma, d = c.n("tornillo") > 0 ? c.d(c.n("tornillo")) : 0, sil = placa(forma, W, H), M = W * (forma === "ovalada" ? 0.17 : 0.11) + d * 0.5, hoyos = d ? barrenos(c, forma, W, H, "4", d, Math.max(d * 1.3, Math.min(W, H) * 0.05 + d / 2)) : [], hay = c.s("simbolo") !== "ninguno"
     const y0 = H * (forma === "ovalada" ? 0.16 : 0.09), y1 = H * (forma === "ovalada" ? 0.86 : forma === "arco" ? 0.9 : 0.91), h = y1 - y0, z = (a: number, b: number, k = 0) => ({ x0: -W / 2 + M + k * W, x1: W / 2 - M - k * W, y0: y0 + h * a, y1: y0 + h * b }), t = hay ? 0.76 : 0.96
-    const tx = [c.opcional("La frase", c.t(c.s("frase"), z(0, t * 0.27, 0.05), 2)), c.opcional("Las fechas", c.t(c.s("fechas"), z(t * 0.34, t * 0.45, 0.06), 2)), c.t(c.s("nombre"), z(t * 0.5, t * 0.85)), c.opcional("El texto de arriba", c.t(c.s("arriba"), z(t * 0.9, t, 0.1), 2)), hay ? firme(c, simbolo(c.s("simbolo"), 0, y0 + h * 0.895, W * 0.3, h * 0.19)) : []]
+    const tx = [c.opcional("La frase", c.t(c.s("frase"), z(0, t * 0.27, 0.05), 2)), c.opcional("Las fechas", c.t(c.s("fechas"), z(t * 0.34, t * 0.45, 0.06), 2)), c.t(c.s("nombre"), z(t * 0.5, t * 0.85)), c.opcional("El texto de arriba", c.t(c.s("arriba"), z(t * 0.9, t, 0.1), 2)), hay ? firme(c, figura(c.s("simbolo") as Figura, 0, y0 + h * 0.895, W * 0.3, h * 0.19)) : []]
     return { piezas: [c.marca("Placa", restarC(sil, hoyos), tx, filete(c, sil, W * 0.025, hoyos))], avisos: ["A la intemperie usa acero inoxidable, granito compuesto o acrílico: la madera y el MDF se echan a perder."], datos: [["Placa", `${r1(W)} × ${r1(H)} mm`]] }
   },
 }
@@ -48,7 +39,7 @@ const nicho: Diseno2D = {
       X, Y: c.n("fondo"), Z, G, vuelo: Math.max(12, X * 0.1), pata: 0,
       frente: ({ sil, z0, Hw, W }) => {
         const alto = Math.min(A, Hw - z0 - pieH + w * 0.12), yA = z0 + pieH, rv = Math.min(w, alto) / 2, puerta = unirFiguras([rect(-w / 2, yA, w / 2, yA + alto - rv), elipse(0, yA + alto - rv, w / 2, rv)]), y2 = yA + alto, tam = (Hw + G - y2) * 0.4
-        return c.marca("Frente", restarC(sil, puerta), [c.t(c.s("texto"), { x0: -X * 0.42, x1: X * 0.42, y0: z0 + pieH * 0.14, y1: yA - pieH * 0.16 }), tam > 7 ? firme(c, simbolo(c.s("simbolo"), 0, y2 + (Hw + G - y2) * 0.36, W * 0.14, tam)) : []])
+        return c.marca("Frente", restarC(sil, puerta), [c.t(c.s("texto"), { x0: -X * 0.42, x1: X * 0.42, y0: z0 + pieH * 0.14, y1: yA - pieH * 0.16 }), tam > 7 ? firme(c, figura(c.s("simbolo") as Figura, 0, y2 + (Hw + G - y2) * 0.36, W * 0.14, tam)) : []])
       },
       atras: ({ sil, Hw }) => ({ nombre: "Atrás", corte: restarC(sil, c.b("aire") ? [circulo(0, Hw + G * 0.2, Math.max(6, c.m.fresa * 1.5), 40)] : []) }),
     })
@@ -66,7 +57,7 @@ const recuerdo: Diseno2D = {
   ],
   hacer: (c) => {
     const H = c.n("alto"), W = H * 0.72, n = Math.round(c.n("piezas")), pie = c.s("modelo") === "base", sil = placa("arco", W, H), d = c.d(4), a = Math.max(4, 2 * c.m.minimo), z = (p: number, q: number, k = 0.13) => ({ x0: -W / 2 + W * k, x1: W / 2 - W * k, y0: H * p, y1: H * q }), y1 = pie ? 0.92 : 1 - (d + 2 * a) / H
-    const tx = [c.t(c.s("fecha"), z(0.09, 0.15, 0.16), 2), c.t(c.s("nombre"), z(0.2, 0.36)), c.t(c.s("arriba"), z(0.4, 0.48), 2), firme(c, simbolo(c.s("simbolo"), 0, (H * (0.52 + y1)) / 2, W * 0.5, H * (y1 - 0.54)))], raya = filete(c, sil, W * 0.035, [], 0.5)
+    const tx = [c.t(c.s("fecha"), z(0.09, 0.15, 0.16), 2), c.t(c.s("nombre"), z(0.2, 0.36)), c.t(c.s("arriba"), z(0.4, 0.48), 2), firme(c, figura(c.s("simbolo") as Figura, 0, (H * (0.52 + y1)) / 2, W * 0.5, H * (y1 - 0.54)))], raya = filete(c, sil, W * 0.035, [], 0.5)
     if (!pie) return { piezas: [{ ...c.marca("Recuerdo", restarC(sil, [circulo(0, H - a - d / 2, d / 2, 32)]), tx), copias: n, en: [deFrente(0, 0, 0)], tono: "papel" }], datos: [["Recuerdo", `${r1(W)} × ${r1(H)} mm`], ["Total", String(n)]] }
     const p = conPie(c, sil, -W * 0.46, W * 0.46)
     return { piezas: [{ ...c.marca("Recuerdo", p.sil, tx, raya), copias: n, en: [p.lugar], tono: "papel" }, { ...p.base, copias: n }], datos: [["Recuerdo", `${r1(W)} × ${r1(H)} mm`], ["Total", String(n)]] }
@@ -95,7 +86,7 @@ const capas: Diseno2D = {
     }
     const R = W * 0.36, hT = c.s("texto") ? W * 0.16 : 0, H = W * 1.02 + hT, cy = hT + W * 0.51, n = Math.round(c.n("rayos")), sil = placa("arco", W, H)
     const picos = entera(c, [estrella(0, cy, R * 1.22, R * 0.86, n)]), ondas = unirFiguras([circulo(0, cy, R * 0.72, 120), ...Array.from({ length: 14 }, (_, i) => circulo(R * 0.72 * Math.cos((i * Math.PI) / 7), cy + R * 0.72 * Math.sin((i * Math.PI) / 7), R * 0.135, 40))])
-    const q = c.figura ? fotoEn(c, "corazon", 0, 0, R * 1.05, R * 1.1) : null, centro = entera(c, q ? moverC(q.sil, 0, cy - q.h / 2) : c.s("simbolo") === "corazon" ? moverC([corazon(0, 0, R * 1.0)], 0, cy - R * 0.02) : simbolo(c.s("simbolo"), 0, cy, R * 1.05, R * 1.1)).slice(0, 1)
+    const q = c.figura ? fotoEn(c, "corazon", 0, 0, R * 1.05, R * 1.1) : null, centro = entera(c, q ? moverC(q.sil, 0, cy - q.h / 2) : c.s("simbolo") === "corazon" ? moverC([corazon(0, 0, R * 1.0)], 0, cy - R * 0.02) : figura(c.s("simbolo") as Figura, 0, cy, R * 1.05, R * 1.1)).slice(0, 1)
     if (!centro.length) noSale("La figura quedó muy chica: haz más grande el cuadro.")
     // el corazón lleva su cruz y sus llamas en una capa más
     const k = caja(centro), llama = (x: number, h: number, w: number): P[] => [...bez([x - w, k.y1 - R * 0.17], [x - w * 1.5, k.y1 + h * 0.4], [x - w * 0.2, k.y1 + h * 0.5], [x, k.y1 + h], 12), ...bez([x, k.y1 + h], [x + w * 0.5, k.y1 + h * 0.4], [x + w * 1.4, k.y1 + h * 0.4], [x + w, k.y1 - R * 0.17], 12)]
