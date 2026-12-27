@@ -8,7 +8,7 @@ export type EstiloCruz = (typeof ESTILOS_CRUZ)[number][0]
 const barra = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 const disco = (x: number, y: number, r: number, n = 48): P[] => Array.from({ length: n }, (_, i): P => [x + r * Math.cos((2 * Math.PI * i) / n), y + r * Math.sin((2 * Math.PI * i) / n)])
 
-/** Lo que mide una cruz de `H` de alto con barras de `t`: medio brazo y altura donde se cruzan. */
+/** Lo que mide una cruz de `H` de alto con barras de `t`: ancho de punta a punta de los brazos y altura donde se cruzan. */
 export const medidasCruz = (H: number, W = H * 0.66) => ({ W, yc: H - W / 2 })
 /** Las partes de la cruz. `t`: ancho de sus barras. Todas miden justo H de alto. */
 export function partesCruz(estilo: EstiloCruz, H: number, t: number, ancho?: number): P[][] {

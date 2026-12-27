@@ -1,7 +1,7 @@
 // Diseños 2D › Llaveros y recuerdos: con figura, con la forma del nombre, de pareja y recuerdo de
 // ciudad con imán. Salen en lote. Puros (sin DOM), en mm.
-import { altoEnX, lugarArgolla } from "../argolla"
-import type { P } from "../geo2d"
+import { altoEnX, ladoArgolla, lugarArgolla } from "../argolla"
+import { type P, simplificar } from "../geo2d"
 import { area, caja, circulo, corazon, desplazarC, moverC, rect, restarC, unirFiguras } from "../poligonos"
 import { enPared, entera, figuraFirme, fotoEn } from "./comunes"
 import { type Figura, opcionesFigura } from "./figuras"
@@ -11,11 +11,14 @@ import { deFrente } from "./solido"
 const DE_LLAVERO: Figura[] = ["corazon", "estrella", "gato", "perro", "huella", "balon", "basquet", "mariposa", "flor", "ajolote", "calavera", "birrete"]
 const DE_VIAJE: Figura[] = ["montana", "piramide", "iglesia", "cactus", "agave", "sombrero", "ajolote", "calavera", "colibri"]
 export const ORILLA = "En MDF ponle barniz o sellador; en acrílico quita el papel hasta el final."
+/** Sin los puntos de más: a 0.03 mm no se nota en el corte y las cuentas salen mucho más rápido. */
+const ligero = (p: P[][]): P[][] => p.map((q) => simplificar(q, 0.03))
 /** Cierra los espacios del contorno y lo deja macizo y en una sola pieza, `borde` mm más grande. */
 function respaldo(c: Ctx, sil: P[][], borde: number): P[][] {
+  const lleno = ligero(sil.map((p) => (area(p) < 0 ? [...p].reverse() : p)))
   for (let r = borde + 0.5, i = 0; i < 16; i++, r *= 1.25) {
-    const q = desplazarC(desplazarC(sil.map((p) => (area(p) < 0 ? [...p].reverse() : p)), r), borde - r).filter((p) => area(p) > 0), firmes = desplazarC(q, -Math.max(1.1 * c.m.minimo, 1.2)).filter((p) => area(p) > 0)
-    if (q.length === 1 && firmes.length === 1) return entera(c, unirFiguras(q)).slice(0, 1)
+    const q = ligero(desplazarC(ligero(desplazarC(lleno, r)), borde - r).filter((p) => area(p) > 0)), firmes = desplazarC(q, -Math.max(1.1 * c.m.minimo, 1.2)).filter((p) => area(p) > 0)
+    if (q.length === 1 && firmes.length === 1) return q
   }
   return noSale("No se pudo unir en una sola pieza: prueba con más borde o con otra letra.")
 }
@@ -60,6 +63,21 @@ const conFigura: Diseno2D = {
 }
 
 // ───────────────────────── Con la forma del nombre ─────────────────────────
+type Hecho = { sil: P[][]; hoyo: P[] }
+/** Los ya hechos: en una lista larga sólo se calcula el nombre que cambió. */
+const HECHOS = new Map<string, Hecho>()
+function conArgolla(c: Ctx, letras: P[][], borde: number, d: number): Hecho {
+  const clave = [borde, d, c.m.minimo, c.m.fresa, c.m.espesor, ...letras.map((p) => p.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" "))].join("|"), ya = HECHOS.get(clave)
+  if (ya) return ya
+  const fondo = respaldo(c, letras, borde), { y, libre, pie } = ladoArgolla(fondo, oreja(c, 0, 0, -1, 0, d).r), o = oreja(c, libre - d / 2 - 1, y, pie + Math.max(d, 4), y, d)
+  const sil = entera(c, ligero(unirFiguras([...fondo, ...o.mas])))
+  // el agujero debe quedar dentro, con su pared completa
+  if (!sil.length || restarC([circulo(libre - d / 2 - 1, y, o.r - 0.3, 24)], sil).some((p) => area(p) > 0.2)) noSale("La argolla no quedó unida al nombre: prueba con más borde o con otra letra.")
+  if (HECHOS.size >= 300) HECHOS.clear()
+  const h = { sil, hoyo: o.hoyo }
+  HECHOS.set(clave, h)
+  return h
+}
 const delNombre: Diseno2D = {
   icono: "M4 12a2 2 0 1 0 0 .01M7 9h13v6H7zM10 11v2M13 11v2M16 11v2",
   letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }], inicioMaquina: { proceso: "co2", grueso: "3" }, plana: true, grueso: [0.7, 9],
@@ -72,10 +90,9 @@ const delNombre: Diseno2D = {
     if (!nombres.length) noSale("Escribe al menos un nombre.")
     let ancho = 0, alto = 0
     const hechos = nombres.map((x) => {
-      const t = c.t(x, { x0: 0, x1: L, y0: 0, y1: A }), fondo = respaldo(c, t, b), k = caja(fondo), my = (k.y0 + k.y1) / 2, o = oreja(c, k.x0 - d / 2 - 1, my, k.x0 + Math.min(A * 0.5, (k.x1 - k.x0) * 0.3), my, d)
-      const sil = entera(c, unirFiguras([...fondo, ...o.mas])), q = caja(sil)
+      const t = c.t(x, { x0: 0, x1: L, y0: 0, y1: A }), { sil, hoyo } = conArgolla(c, t, b, d), q = caja(sil)
       ancho = Math.max(ancho, q.x1 - q.x0); alto = Math.max(alto, q.y1 - q.y0)
-      return { x, t, sil: restarC(sil, [o.hoyo]), q }
+      return { x, t, sil: restarC(sil, [hoyo]), q }
     })
     return {
       piezas: hechos.map(({ x, t, sil, q }, i): Pieza2D => ({ ...c.marca(`Llavero: ${x}`, moverC(sil, -q.x0 - (q.x1 - q.x0) / 2, -q.y0), [moverC(t, -q.x0 - (q.x1 - q.x0) / 2, -q.y0)]), copias: Math.round(c.n("piezas")), en: enPared(i, hechos.length, ancho, alto), tono: "frente" })),

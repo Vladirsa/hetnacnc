@@ -11,3 +11,8 @@ export const DIBUJOS_NOMBRE: { id: DibujoNombre; nombre: string; simbolo: string
   { id: "luna", nombre: "Media luna", simbolo: "☾" },
   { id: "flor", nombre: "Flor", simbolo: "✿" },
 ]
+
+/** Los renglones de un nombre: la diagonal los separa, menos entre números (14/02/2027, 24/7). */
+export const renglonesDe = (texto: string): string[] => texto.replace(/(\d)\/(?=\d)/g, "$1\n").split("/").map((x) => x.replace(/\n/g, "/").trim()).filter(Boolean)
+/** Del alto de todo el texto, cuánto mide el renglón más chico (20 el primero; 5 de aire y 12 cada uno de los demás). */
+export const parteDelRenglon = (texto: string): number => { const n = renglonesDe(texto).length; return n > 1 ? 12 / (20 + 17 * (n - 1)) : 1 }

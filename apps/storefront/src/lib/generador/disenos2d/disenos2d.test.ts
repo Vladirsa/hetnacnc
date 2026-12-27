@@ -93,7 +93,8 @@ function* variantes(ficha: Ficha): Generator<{ v: Valores; nombre: string; extre
     if (c.tipo === "interruptor") yield { v: { ...ficha.inicio, [c.clave]: !ficha.inicio[c.clave] }, nombre: `${c.clave}=${!ficha.inicio[c.clave]}`, extremo: false }
     if (c.tipo === "numero") {
       assert.ok(c.rango, `${ficha.titulo}: ${c.clave} sin rango`)
-      for (const x of c.rango!) {
+      // donde 0 es «sin», también lo chiquito: al escribir «12» se pasa por «1»
+      for (const x of c.rango![0] === 0 && c.rango![1] > 5 ? [...c.rango!, 1, 5] : c.rango!) {
         // el campo puede depender de una opción: se prueba con la primera que lo muestra
         let v: Valores = { ...ficha.inicio, [c.clave]: String(x) }
         if (c.si && !c.si(v)) for (const q of campos) if (q.tipo === "opciones") for (const o of q.opciones) { const w = { ...v, [q.clave]: o.id, ...q.pone?.[o.id], [c.clave]: String(x) }; if (!c.si(v) && c.si(w)) v = w }

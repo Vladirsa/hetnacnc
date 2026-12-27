@@ -5,7 +5,7 @@ import { type P, poligonoRegular, simplificar } from "../geo2d"
 import { area, bez, caja, ccw, circulo, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "../poligonos"
 import { entera } from "./comunes"
 import { cruzSombra } from "./cruzSombra"
-import { FIGURAS, NOMBRE_FIGURA, type Figura, elipse, figura, fundir, parada, tira } from "./figuras"
+import { NOMBRE_FIGURA, type Figura, elipse, figura, fundir, parada, tira } from "./figuras"
 import { type Ajena, type Ctx, type Diseno2D, type Lugar, MOLDE, type Pieza2D, type Salida, aliviar, espigas, img, noSale, num, op, r1, redondear, sec, txt } from "./kit"
 import { NITIDA, SOLO_LED, TAPA_EL_PLATO, alcance, armarCaja, bajaDe, luzDe, pecho, pedestal, secLuz, sombraDelPlato, tupir, velaDe } from "./luz"
 import { acostada, deFrente, deLado } from "./solido"
@@ -37,15 +37,15 @@ function cajaDeSombra(c: Ctx, V: P[], cruda: P[][], nombre: string): Salida {
 /** Las figuras ya hechas, para no volver a buscarles el centro cada vez que cambia una medida. */
 const HECHAS = new Map<string, P[][]>()
 const cual = (c: Ctx): P[][] => {
-  const id = c.s("sombra"), q = c.figura?.silueta ?? HECHAS.get(id) ?? (id === "angel" ? FIGURAS.angel() : exteriores(figura(id as Figura, 0, 0, 100)))
+  const id = c.s("sombra"), q = c.figura?.silueta ?? HECHAS.get(id) ?? exteriores(figura(id as Figura, 0, 0, 100))
   if (!c.figura) HECHAS.set(id, q)
   return q
 }
 /** Una caja con sombra: qué figuras ofrece, qué base lleva y qué nombre. */
-const conSombra = (o: { icono: string; figuras: (Figura | "angel")[]; bases?: Base[]; base: Base; ancho: number; luz: number; dice?: string; foto: string; tamano?: number }): Diseno2D => ({
+const conSombra = (o: { icono: string; figuras: Figura[]; bases?: Base[]; base: Base; ancho: number; luz: number; dice?: string; foto: string; tamano?: number }): Diseno2D => ({
   icono: o.icono, letras: MOLDE("anton"), inicioMaquina: { proceso: "co2", grueso: "3" }, grueso: [2, 6.5],
   secciones: [
-    sec("Sombra", [op("sombra", o.figuras.map((f) => [f, f === "angel" ? "Ángel" : NOMBRE_FIGURA[f]] as [string, string]), { columnas: 3 }), img("foto", o.foto), num("tamano", "Tamaño de la sombra", o.tamano ?? 100, [70, 220], { sufijo: "%" })], "La luz dibuja sólo la orilla de la figura: escoge una silueta sencilla, sin huecos."),
+    sec("Sombra", [op("sombra", o.figuras.map((f) => [f, NOMBRE_FIGURA[f]] as [string, string]), { columnas: 3 }), img("foto", o.foto), num("tamano", "Tamaño de la sombra", o.tamano ?? 100, [70, 220], { sufijo: "%" })], "La luz dibuja sólo la orilla de la figura: escoge una silueta sencilla, sin huecos."),
     ...(o.dice === undefined ? [] : [sec("Texto", [txt("nombre", "Grabado al frente", o.dice, 24)])]),
     sec("Base", [...(o.bases ? [op("base", o.bases.map((b) => [b, NOMBRE_BASE[b]] as [string, string]), { ini: o.base, columnas: 3, pone: { estrella: { ancho: "190" }, corazon: { ancho: "190" } } })] : []), num("ancho", "Ancho de la base", o.ancho, [90, 500])]),
     secLuz(o.luz),
