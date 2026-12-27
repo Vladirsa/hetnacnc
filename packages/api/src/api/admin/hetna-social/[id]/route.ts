@@ -62,7 +62,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       const cfg = await leerConfig(knex)
       const cuando = b.programada_para ? new Date(b.programada_para) : dentroDeHorario(new Date(Date.now() + 2 * 60_000), cfg.horario, zonaDe(p.mercado))
       if (Number.isNaN(cuando.getTime())) return res.status(400).json({ message: "Fecha no válida." })
-      await knex(T_POST).where({ id: p.id }).whereNotIn("estado", ["publicando"]).update({ estado: "programada", programada_para: cuando, updated_at: knex.fn.now() })
+      await knex(T_POST).where({ id: p.id }).whereNotIn("estado", ["publicando"]).update({ estado: "programada", programada_para: cuando, aprobada: true, updated_at: knex.fn.now() })
       break
     }
     case "publicar": {
