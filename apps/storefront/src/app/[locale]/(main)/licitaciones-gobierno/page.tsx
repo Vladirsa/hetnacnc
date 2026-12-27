@@ -11,6 +11,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacnc.com/seller").replace(/\/$/, "")
 
 const metadataEs = {
+  alternates: { canonical: "https://hetnacnc.com/mx/licitaciones-gobierno" },
   title: "Licitaciones de gobierno para talleres CNC",
   description:
     "Licitaciones de gobierno abiertas para talleres en México, Estados Unidos, Colombia, Chile, Brasil y República Dominicana: corte CNC, láser y plasma, maquinado, herrería, señalética, mobiliario y acrílico. Lista gratis, actualizada todos los días.",

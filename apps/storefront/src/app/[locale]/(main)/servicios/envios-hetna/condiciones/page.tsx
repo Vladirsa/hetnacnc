@@ -6,6 +6,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { medioContacto } from "@/lib/hetna/empresa"
 
 const metadataEs: Metadata = {
+  alternates: { canonical: "https://hetnacnc.com/mx/servicios/envios-hetna/condiciones" },
   title: "Condiciones de Envíos HETNA",
   description: "Condiciones del servicio Envíos HETNA: medidas y peso, sobrepeso, evidencia fotográfica, protección del envío, artículos prohibidos y reclamos.",
 }

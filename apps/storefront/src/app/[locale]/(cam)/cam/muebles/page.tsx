@@ -1,4 +1,5 @@
 import { metaEnIdioma } from "@/i18n/servidor"
+import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 
@@ -11,7 +12,8 @@ const metadataEs: Metadata = {
 
 // Sin cuenta: diseñar, medir y cotizar es gratis; el diseño se guarda en el navegador.
 export default function Muebles() {
-  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
+  // El título de la página (sólo lo leen buscadores y lectores de pantalla): la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
+  return <h1 className="sr-only"><TS>Diseñador de cocinas, closets y muebles 3D gratis</TS></h1>
 }
 
 export async function generateMetadata() {

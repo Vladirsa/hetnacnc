@@ -1,6 +1,12 @@
 // Guía de G96/G97 del foro, talleres por municipio y guías por ciudad (26 dic 2026).
 // Sólo en el servidor (diccionario-servidor.ts).
 export const EN_S_SEO_DIC: Record<string, string> = {
+  // Índice de herramientas y encabezados del CAM (27 dic 2026)
+  "Todas las herramientas de diseño": "All design tools",
+  "Talleres CNC en México: directorio de maquinado y láser": "CNC shops in Mexico: machining and laser cutting directory",
+  "Encuentra un taller CNC cerca de ti: maquinado, corte láser, router y plasma, además de proveedores e instructores en todo México. Pide cotización gratis y compara propuestas.": "Find a CNC shop near you: machining, laser cutting, router and plasma, plus suppliers and instructors across Mexico. Request a free quote and compare proposals.",
+  "CAM Studio 3D: 3 y 4 ejes": "3D CAM Studio: 3 and 4 axis",
+  "Diseñador de vectores CNC gratis: dibuja, edita y manda a maquilar": "Free CNC vector designer: draw, edit and send to a shop",
   // Página Cotizar (los textos del asistente y del formulario van en en-asistente.ts)
   "Cotiza tu idea paso a paso": "Get your idea quoted, step by step",
   "Contesta unas preguntas sencillas con dibujos. No necesitas saber de máquinas, materiales ni medidas: nosotros armamos los datos para que los talleres te coticen.": "Answer a few simple questions with pictures. You don't need to know about machines, materials or measurements: we put together the details so shops can quote you.",
@@ -87,4 +93,8 @@ export const REGLAS_S_SEO_DIC: [RegExp, string][] = [
   [/^Cuéntanos qué necesitas, sube tu archivo \(o descríbelo si no tienes\) y los talleres de la red te mandan propuestas durante (\d+) días\. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA\.$/, "Tell us what you need, upload your file (or describe it if you don't have one) and shops in the network send you quotes for $1 days. You'll get a link by email to compare them, choose and pay inside HETNA."],
   [/^Cotiza con (.+)$/, "Get a quote from $1"],
   [/^Describe tu trabajo y (.+) te manda su propuesta\. Te llega una liga por correo para verla, elegir y pagar dentro de HETNA\.$/, "Describe your job and $1 sends you their quote. You'll get a link by email to view it, choose and pay inside HETNA."],
+  // Páginas 2, 3… de un listado
+  [/^Directorio de talleres CNC en México, página (\d+)$/, "Directory of CNC shops in Mexico, page $1"],
+  [/^Página (\d+) del directorio de talleres CNC, proveedores e instructores de México: servicios, ciudad y cotización gratis\.$/, "Page $1 of the directory of CNC shops, suppliers and instructors in Mexico: services, city and free quotes."],
+  [/^(.+) \(página (\d+)\)$/, "⟪$1⟫ (page $2)"],
 ]

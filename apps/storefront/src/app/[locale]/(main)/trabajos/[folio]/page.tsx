@@ -51,6 +51,7 @@ async function generateMetadataEs({
   if (!t) return { title: "Trabajo no encontrado", robots: { index: false } }
   const lugar = lugarTrabajo(t)
   return {
+    alternates: { canonical: `https://hetnacnc.com/mx/trabajos/${t.folio}` },
     title: `${tituloTrabajo(t)}${lugar ? ` en ${lugar}` : ""} · ${t.folio}`,
     description: (ideaPublica(partirDescripcion(sinMarcas(t.descripcion || "")).idea) || [t.servicio, t.material, t.ciudad || t.estado_mx].filter(Boolean).join(" · ")).replace(/\s+/g, " ").slice(0, 155),
     // Un trabajo cerrado ya no le sirve a nadie que llegue de Google: se
