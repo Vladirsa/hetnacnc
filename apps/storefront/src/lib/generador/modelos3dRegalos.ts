@@ -5,28 +5,17 @@
 import { ladoArgolla, lugarArgolla } from "./argolla"
 import { ESTILOS_CRUZ, medidasCruz, partesCruz } from "./cruces"
 import type { Figura } from "./disenos2d/figuras"
-import type { Kit, Modelo3D, ParamModelo } from "./modelos3d"
+import type { Kit, Modelo3D } from "./modelos3d"
+import { RELIEVE, type S, type XY, lote, ojo, piezas as piezasDe } from "./modelos3dApoyo"
 import { deLista } from "./paramModelo"
 
-type S = any // un sólido de manifold
-type XY = [number, number]
-
-const RELIEVE = 1
 const SANTAS: [Figura, string][] = [["virgen", "Virgen"], ["jesus", "Jesús"], ["angel", "Ángel"], ["paloma", "Paloma"], ["caliz", "Cáliz"], ["iglesia", "Iglesia"], ["cruz", "Cruz"]]
 const DE_LLAVERO: [Figura, string][] = [["corazon", "Corazón"], ["estrella", "Estrella"], ["gato", "Gato"], ["perro", "Perro"], ["huella", "Huella"], ["balon", "Balón de futbol"], ["basquet", "Balón de basquetbol"], ["mariposa", "Mariposa"], ["flor", "Flor"], ["cactus", "Cactus"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
 const DE_VIAJE: [Figura, string][] = [["montana", "Montaña"], ["piramide", "Pirámide"], ["iglesia", "Iglesia"], ["cactus", "Cactus"], ["agave", "Agave"], ["sombrero", "Sombrero charro"], ["ajolote", "Ajolote"], ["calavera", "Calavera"]]
 
 const estilo = deLista("estilo", "Estilo de la cruz", ESTILOS_CRUZ.map((x) => x[1]))
-const piezas = (def: number, max = 24): ParamModelo => ({ k: "piezas", nombre: "Piezas iguales", def, min: 1, max, paso: 1, unidad: "" })
+const piezas = (def: number, max = 24) => piezasDe(def, max)
 const cruz = (k: Kit, p: Record<string, number>, H: number, t: number, h: number, z0 = 0): S => k.plano(partesCruz(ESTILOS_CRUZ[p.estilo][0], H, t), h, z0)
-/** `n` copias acomodadas en la cama, a 4 mm una de otra; el nombre sigue pegado a cada una. */
-const lote = (k: Kit, s: S, n: number): S => {
-  if (n < 2) return s
-  const b = s.boundingBox(), w = b.max[0] - b.min[0] + 4, h = b.max[1] - b.min[1] + 4, cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * h) / w))))
-  return k.unir(...Array.from({ length: n }, (_, i) => k.mover(s, (i % cols) * w, -Math.floor(i / cols) * h, 0)))
-}
-/** Ojo para la argolla con el centro en (x, y), amarrado a la pieza hasta (xa, ya). */
-const ojo = (k: Kit, x: number, y: number, xa: number, ya: number, h: number, d = 4.4): { mas: S; hoyo: S } => ({ mas: k.envolver(k.cil(d + 4.4, h, x, y), k.cil(d + 1.6, h, xa, ya)), hoyo: k.barreno(d, h + 4, x, y) })
 /** Figura realzada sobre su respaldo, con letrero abajo si hay nombre. Centrada en x; regresa hasta dónde llega. */
 function conRespaldo(k: Kit, id: Figura, ancho: number, alto: number, borde: number, h: number, hn: number) {
   const f = k.figura(id, ancho - 2 * borde, alto - 2 * borde, h, borde), b = f.boundingBox(), y0 = b.min[1], y1 = b.max[1], W = Math.max(ancho, b.max[0] - b.min[0])

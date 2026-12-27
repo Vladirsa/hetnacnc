@@ -37,6 +37,7 @@ import { EN_BLOQUES, REGLAS_BLOQUES } from "./en-bloques"
 import { EN_MASCOTAS } from "./en-mascotas"
 import { EN_TROFEOS } from "./en-trofeos"
 import { EN_ESCRITORIO_REGALOS } from "./en-escritorio-regalos"
+import { EN_JUEGOS_AUTO_HOGAR_3D } from "./en-juegos-auto-hogar-3d"
 import { EN_LENTES_COCINA, REGLAS_LENTES_COCINA } from "./en-lentes-cocina"
 import { EN_CELULAR_DRON, REGLAS_CELULAR_DRON } from "./en-celular-dron"
 import { EN_DISENOS2D, REGLAS_DISENOS2D } from "./en-disenos2d"
@@ -48,6 +49,7 @@ export const EN: Record<string, string> = {
   ...EN_MASCOTAS,
   ...EN_TROFEOS,
   ...EN_ESCRITORIO_REGALOS,
+  ...EN_JUEGOS_AUTO_HOGAR_3D,
   ...EN_LENTES_COCINA,
   ...EN_DISENOS2D,
   ...EN_DISENOS2D_AVISOS,

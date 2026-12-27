@@ -55,14 +55,18 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
   const [error, setError] = useState("")
   // El nombre se queda al cambiar de pieza: el mismo para el plato, la pala y el perchero
   const [nombre, setNombre] = useState("")
-  const [fuenteId, setFuenteId] = useState(LETRAS[0].id)
+  const [fuenteElegida, setFuenteId] = useState(LETRAS[0].id)
   const [figura, setFigura] = useState<DibujoNombre | "">("")
   const largo = modelo.largoNombre ?? LARGO_NOMBRE
   // un nombre largo escrito en la placa se recorta al pasar a una pieza donde no cabe
   const texto = modelo.conNombre ? nombre.slice(0, largo).trim() : ""
-  const dibujo = modelo.conNombre ? figura : ""
+  // «dos nombres en uno» se arma letra por letra: ahí no caben dibujos
+  const dibujo = modelo.conNombre && !modelo.porLetra ? figura : ""
+  // y sólo con letra de molde: las cursivas se parten en pedazos al cruzar una letra con otra
+  const letrasDe = modelo.porLetra ? LETRAS.filter((f) => f.grupo === "Molde") : LETRAS
+  const fuenteId = letrasDe.some((f) => f.id === fuenteElegida) ? fuenteElegida : (letrasDe.find((f) => f.id === "anton") ?? letrasDe[0]).id
   // La tipografía y su motor se bajan hasta que alguien escribe un nombre o elige un dibujo: los demás modelos no los usan
-  const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string, dibujo: DibujoNombre | "") => P[][] } | null>(null)
+  const [tipografia, setTipografia] = useState<{ id: string; contornos: (nombre: string, dibujo: DibujoNombre | "") => P[][]; dos: (nombres: string) => P[][] } | null>(null)
   const [sinFuente, setSinFuente] = useState("") // la letra que no se pudo bajar
   const [intento, setIntento] = useState(0)
   const relieve = !!texto || !!dibujo
@@ -72,14 +76,14 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
     let vivo = true
     setSinFuente("")
     Promise.all([import("@/lib/generador/contornosTexto"), letra ? cargarFuente(FUENTES.find((f) => f.id === letra)!) : null])
-      .then(([m, fuente]) => vivo && setTipografia({ id: letra, contornos: (n, d) => m.contornosNombre(fuente, n, d) }))
+      .then(([m, fuente]) => vivo && setTipografia({ id: letra, contornos: (n, d) => m.contornosNombre(fuente, n, d), dos: (n) => m.contornosDosNombres(fuente, n) }))
       .catch(() => vivo && setSinFuente(letra || "dibujo"))
     return () => {
       vivo = false
     }
   }, [relieve, letra, tipografia, intento])
   // undefined = sin nombre o todavía cargando; vacío = trae símbolos que no se pueden imprimir
-  const letras = useMemo(() => (relieve && tipografia?.id === letra ? tipografia.contornos(texto, dibujo) : undefined), [relieve, texto, dibujo, tipografia, letra])
+  const letras = useMemo(() => (relieve && tipografia?.id === letra ? (modelo.porLetra ? tipografia.dos(texto) : tipografia.contornos(texto, dibujo)) : undefined), [relieve, texto, dibujo, tipografia, letra, modelo.porLetra])
   useEffect(() => { if (modelo.conNombre) instalarFuentesVista() }, [modelo])
   // Lo que se ve y con qué se armó: mientras no sea lo que está escrito, no se descarga ni se manda
   const [hecho, setHecho] = useState<{ malla: MallaModelo; valores: Record<string, number>; letras?: P[][] } | null>(null)
@@ -295,12 +299,12 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
               <div className="flex flex-col gap-1.5">
                 <div className="flex gap-2">
                   <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] text-[#1B1B18]">
-                    <T>{modelo.categoria === "mascotas" ? "Nombre de tu mascota" : "Nombre o texto"}</T>
+                    <T>{modelo.porLetra ? "Los dos nombres" : modelo.categoria === "mascotas" ? "Nombre de tu mascota" : "Nombre o texto"}</T>
                     <input
                       value={nombre.slice(0, largo)}
                       onChange={(e) => setNombre(e.target.value)}
                       maxLength={largo}
-                      placeholder={t(modelo.categoria === "mascotas" ? "Escribe su nombre" : "Escríbelo aquí")}
+                      placeholder={modelo.porLetra ? "Ana / Luis" : t(modelo.categoria === "mascotas" ? "Escribe su nombre" : "Escríbelo aquí")}
                       autoComplete="off"
                       className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-3 text-[15px] text-[#E6EBF2]"
                     />
@@ -308,20 +312,20 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                   <label className="flex w-[130px] flex-col gap-1 text-[13px] text-[#1B1B18]">
                     <T>Letra</T>
                     <select value={fuenteId} onChange={(e) => setFuenteId(e.target.value)} aria-label={t("Letra")} className="min-h-[40px] w-full rounded-[8px] border border-[#2B3648] bg-[#1C2431] px-2 text-[15px] text-[#E6EBF2]" style={{ fontFamily: `"hl-${fuenteId}", sans-serif` }}>
-                      {LETRAS.map((f) => <option key={f.id} value={f.id} style={{ fontFamily: `"hl-${f.id}", sans-serif` }}>{f.nombre}</option>)}
+                      {letrasDe.map((f) => <option key={f.id} value={f.id} style={{ fontFamily: `"hl-${f.id}", sans-serif` }}>{f.nombre}</option>)}
                     </select>
                   </label>
                 </div>
-                <div className="grid max-w-[330px] grid-cols-7 gap-1.5" role="group" aria-label={t("Dibujo")}>
+                {!modelo.porLetra && <div className="grid max-w-[330px] grid-cols-7 gap-1.5" role="group" aria-label={t("Dibujo")}>
                   <span className="col-span-7 text-[13px] text-[#1B1B18]"><T>Dibujo</T></span>
                   {DIBUJOS_NOMBRE.map((d) => (
                     <button key={d.id} type="button" aria-pressed={figura === d.id} aria-label={t(d.nombre)} title={t(d.nombre)} onClick={() => setFigura(figura === d.id ? "" : d.id)} className={`h-10 rounded-[8px] border text-[18px] ${figura === d.id ? "border-[#0EA5E9] bg-[#E0F2FE]" : "border-[#E7E4DC] bg-white hover:border-[#0EA5E9]"}`}>
                       {d.simbolo}
                     </button>
                   ))}
-                </div>
-                {modelo.conNombre && <span className="text-[12px] text-[#6B675C]"><T>Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente».</T></span>}
-                <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
+                </div>}
+                <span className="text-[12px] text-[#6B675C]"><T>{modelo.porLetra ? "Escribe los dos nombres con una diagonal en medio: «Ana / Luis», de hasta 10 letras cada uno. Si uno es más corto, se completa con corazones." : "Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente»."}</T></span>
+                <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : modelo.porLetra ? "Si no escribes nada, sale sólo la base." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
                 {relieve && !letras && sinFuente === (letra || "dibujo") && (
                   <span role="alert" className="text-[13px] text-[#8A1C1C]">
                     <T>No se pudo cargar la tipografía. Revisa tu conexión.</T> <button type="button" onClick={() => setIntento(intento + 1)} className="font-semibold underline"><T>Reintentar</T></button>

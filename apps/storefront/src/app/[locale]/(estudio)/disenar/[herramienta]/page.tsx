@@ -39,7 +39,7 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // "letreros" se pinta oscuro dentro de Letreros y placas (los tres modos)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
-const CLARAS = new Set(["plantillas-empaque", "partir-3d", "stl-a-bloques", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina", "mascotas-3d", "trofeos-3d", "escritorio-3d", "religiosos-3d", "llaveros-3d"])
+const CLARAS = new Set(["plantillas-empaque", "partir-3d", "stl-a-bloques", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina", "mascotas-3d", "trofeos-3d", "escritorio-3d", "religiosos-3d", "llaveros-3d", "juegos-3d", "auto-3d", "hogar-3d", "regalos-nombre-3d"])
 
 // Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
 // se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
@@ -119,6 +119,10 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
   "escritorio-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "religiosos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "llaveros-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "juegos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "auto-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "hogar-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "regalos-nombre-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
   "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],

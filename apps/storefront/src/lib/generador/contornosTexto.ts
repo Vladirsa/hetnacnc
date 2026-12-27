@@ -1,7 +1,7 @@
 // Texto → contornos cerrados en mm (mayúsculas de 20 mm), con las letras que se enciman ya
 // unidas: listos para extruir. Lo usan las fundas de celular y los modelos 3D con nombre.
 import { cajaDe, moverC } from "./contornos"
-import { type DibujoNombre, renglonesDe } from "./dibujosNombre"
+import { CELDA_LETRA, type DibujoNombre, letrasDeDosNombres, renglonesDe } from "./dibujosNombre"
 import { type Fuente, letrasQueFaltan, textoACurvas, visible } from "./letreros"
 import { aplanar } from "./llaveros"
 import { figura } from "./texturizador"
@@ -52,4 +52,20 @@ export function contornosNombre(fuente: Fuente | null, texto: string, dibujo: Di
   // tan alto como las letras, sin pasar de 24 mm (un nombre con «y» y tilde mide más) ni de 34 de largo
   const k = Math.min(Math.min(24, c.y1 - c.y0) / (b.y1 - b.y0), 34 / (b.x1 - b.x0))
   return [...moverC(d, c.x0 - 6 - b.x1 * k, (c.y0 + c.y1) / 2 - ((b.y0 + b.y1) / 2) * k, k), ...letras]
+}
+
+/**
+ * «Ana / Luis» letra por letra, para «Dos nombres en uno»: cada letra en su celda de CELDA_LETRA mm
+ * (su orilla izquierda en i × celda, su pie en renglón × celda), en mayúsculas de 20 mm.
+ * Vacío si trae letras que la tipografía no tiene.
+ */
+export function contornosDosNombres(fuente: Fuente | null, texto: string): P[][] {
+  if (!visible(texto)) return []
+  if (!fuente || letrasQueFaltan(fuente, texto.toLocaleUpperCase("es")).length) return []
+  return letrasDeDosNombres(texto).flatMap((letras, fila) =>
+    letras.flatMap((c, i) => {
+      const q = contornosTexto(fuente, c)
+      return q.length ? moverC(q, i * CELDA_LETRA - cajaDe(q).x0, fila * CELDA_LETRA, 1) : []
+    })
+  )
 }

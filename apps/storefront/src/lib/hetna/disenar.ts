@@ -821,6 +821,51 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
       "Cinco modelos para vender o regalar: llavero con la forma de tu nombre, llavero con doce figuras, llavero con moneda para el carrito del súper, llavero de pareja en dos mitades e imán de recuerdo con el nombre de tu ciudad. Ajusta las medidas, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
     meta: "Llaveros con nombre para impresión 3D: con figura, de pareja, con moneda para el carrito e imán de recuerdo de tu ciudad. STL gratis.",
   },
+  // juegos, auto, baño y refacciones, y regalos con nombre (27 dic 2026)
+  {
+    slug: "juegos-3d",
+    nombre: "Juegos de mesa y videojuegos en 3D",
+    texto: "Torre y bandeja de dados, porta barajas, atril de cartas, spinner, soporte para consola y repisa para tus juegos, con tu nombre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Torre de dados, porta barajas y soporte para consola en 3D: STL gratis con nombre",
+    descripcion:
+      "Nueve modelos para tu mesa de juego y tu rincón de videojuegos: torre de dados, bandeja para dados, porta barajas, atril para tu mano de cartas, spinner con balero, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control o los audífonos bajo el escritorio. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Torre y bandeja de dados, porta barajas, atril de cartas, spinner y soporte para consola portátil en 3D con tu nombre. STL gratis a tu medida.",
+  },
+  {
+    slug: "auto-3d",
+    nombre: "Accesorios para el auto en 3D",
+    texto: "Adaptador de portavasos para tu termo, gancho para la cabecera y soporte de celular para la rejilla del aire, a la medida de tu coche.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Adaptador de portavasos, gancho de cabecera y soporte de celular en 3D: STL gratis",
+    descripcion:
+      "Tres accesorios a la medida de tu coche: adaptador para que tu termo quepa en el portavasos, gancho para colgar bolsas en la cabecera y soporte de celular que se prende de la rejilla del aire. Mide, ajusta y descarga el STL, o pide que un taller te lo imprima en PETG, que aguanta el calor.",
+    meta: "Adaptador de portavasos para termo, gancho para la cabecera del asiento y soporte de celular para la rejilla del aire en 3D. STL gratis a tu medida.",
+  },
+  {
+    slug: "hogar-3d",
+    nombre: "Baño y refacciones para la casa en 3D",
+    texto: "Jabonera con drenaje, porta cepillos, perilla para electrodomésticos, tapones y regatones para tubo y niveladores de mueble.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Jabonera, porta cepillos, perillas y regatones en 3D: STL gratis a tu medida",
+    descripcion:
+      "Cinco piezas que se rompen o hacen falta en casa: jabonera con drenaje, porta cepillos de dientes, perilla para el ventilador o la lavadora, tapón o regatón para tubo redondo o cuadrado y nivelador de mueble con tornillo. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Jabonera con drenaje, porta cepillos, perilla para electrodomésticos, regatones para tubo y niveladores de mueble en 3D. STL gratis a tu medida.",
+  },
+  {
+    slug: "regalos-nombre-3d",
+    nombre: "Regalos con nombre en 3D",
+    texto: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo y dije con inicial.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Dos nombres en uno, luz de noche, anillo y dije con inicial en 3D: STL gratis",
+    descripcion:
+      "Cinco regalos con nombre: la pieza de dos nombres que se lee distinto de cada lado, base de exhibición con placa para tu figura o trofeo, luz de noche para vela LED, anillo con nombre y dije con inicial. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo con nombre y dije con inicial en 3D. STL gratis a tu medida.",
+  },
   {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
@@ -981,6 +1026,10 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "escritorio-3d", corto: "Escritorio" },
       { slug: "religiosos-3d", corto: "Cruces y religiosos" },
       { slug: "llaveros-3d", corto: "Llaveros con figura" },
+      { slug: "regalos-nombre-3d", corto: "Regalos con nombre" },
+      { slug: "juegos-3d", corto: "Juegos y videojuegos" },
+      { slug: "auto-3d", corto: "Auto" },
+      { slug: "hogar-3d", corto: "Baño y refacciones" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -1108,7 +1157,8 @@ export const MODULOS_3D: Modulo[] = [
   { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
   { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
   { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "escritorio-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
-  { id: "regalos", nombre: "Regalos y recuerdos", pestanas: ["llaveros-3d", "religiosos-3d"] }, // 27 dic 2026
+  { id: "regalos", nombre: "Regalos y recuerdos", pestanas: ["llaveros-3d", "regalos-nombre-3d", "religiosos-3d"] }, // 27 dic 2026
+  { id: "casa", nombre: "Casa, auto y juegos", pestanas: ["hogar-3d", "auto-3d", "juegos-3d"] }, // 27 dic 2026
   { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 
