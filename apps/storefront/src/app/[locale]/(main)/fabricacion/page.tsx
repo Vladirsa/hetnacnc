@@ -4,7 +4,8 @@ import type { Metadata } from "next"
 import Image from "@/lib/imagenes/Imagen"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { PREGUNTAS_FABRICACION } from "@/components/hetna/servicios/ServicioCategoria"
+import { preguntasFabricacion } from "@/components/hetna/servicios/ServicioCategoria"
+import { cobraSiempreHetna } from "@/lib/hetna/cobro-fabricacion"
 import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import { NECESIDADES } from "@/lib/fabricacion/opciones"
@@ -233,6 +234,7 @@ function Llamado({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 export default async function FabricacionPage() {
+  const preguntas = preguntasFabricacion(await cobraSiempreHetna())
   const [{ trabajos, total }, talleresTodos] = await Promise.all([
     trabajosAbiertos({ limit: 6 }),
     listarTalleres().catch(() => []),
@@ -693,7 +695,7 @@ export default async function FabricacionPage() {
       {/* Preguntas frecuentes */}
       <section className="mt-12 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
         <h2 className="mb-2 text-xl font-extrabold text-[#142033]"><TS>Preguntas frecuentes</TS></h2>
-        {PREGUNTAS_FABRICACION.map((q) => (
+        {preguntas.map((q) => (
           <details key={q.p} className="border-t border-[#E7E4DC] py-3 first:border-t-0">
             <summary className="cursor-pointer font-semibold text-[#142033]"><TS>{q.p}</TS></summary>
             <p className="mt-2 text-sm text-[#44433D]"><TS>{q.r}</TS></p>
@@ -705,7 +707,7 @@ export default async function FabricacionPage() {
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "FAQPage",
-              mainEntity: PREGUNTAS_FABRICACION.map((q) => ({
+              mainEntity: preguntas.map((q) => ({
                 "@type": "Question",
                 name: q.p,
                 acceptedAnswer: { "@type": "Answer", text: q.r },
