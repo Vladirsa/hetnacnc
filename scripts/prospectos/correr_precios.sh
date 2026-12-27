@@ -8,4 +8,5 @@ mkdir -p datos
 exec > >(tee -a "datos/precios.log") 2>&1
 echo "===== $(date '+%F %T') ====="
 [ -f "$AQUI/.env" ] && { set -a; source "$AQUI/.env"; set +a; }
+source "$AQUI/token_n8n.sh"
 "$AQUI/.venv/bin/python" precios_materiales.py --enviar "${N8N_PRECIOS_URL:-http://127.0.0.1:5678/webhook/hetna-precios}"

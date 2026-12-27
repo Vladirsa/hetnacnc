@@ -2,6 +2,7 @@ import { leerConfigPrecios } from "../../../lib/precios-config"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { SERVICIOS_SOPORTADOS, precioInstantaneo } from "../../../lib/precio-instantaneo"
+import { cabecerasN8n } from "../../../lib/n8n-cabeceras"
 import { sendEmail } from "../../../lib/resend"
 import { quoteLeadEmailHtml } from "../../../lib/email-templates"
 import { guardarEstimado } from "../../../lib/estimados"
@@ -106,7 +107,7 @@ export const POST = async (req: MedusaRequest<QuoteLeadBody>, res: MedusaRespons
     try {
       await fetch(n8nWebhook, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: cabecerasN8n(),
         body: JSON.stringify({
           servicio: servicioCfg.nombre,
           material: material || null,

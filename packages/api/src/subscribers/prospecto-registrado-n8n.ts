@@ -4,10 +4,12 @@
 //
 // Variables:
 //   N8N_PROSPECTOS_REGISTRO_URL  webhook del flujo "Prospectos · Registrado en HETNA"
+//   N8N_REDES_TOKEN              contraseña del webhook (header x-hetna-token)
 //   N8N_PROSPECTOS_SECRETO       (opcional) se manda en el header x-hetna-secreto
 import { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { cabecerasN8n } from "../lib/n8n-cabeceras"
 import { esCorreoDePrueba } from "../lib/taller-prueba"
 
 export default async function prospectoRegistradoN8n({ event, container }: SubscriberArgs<{ id: string }>) {
@@ -43,7 +45,7 @@ export default async function prospectoRegistradoN8n({ event, container }: Subsc
     await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        ...cabecerasN8n(),
         ...(process.env.N8N_PROSPECTOS_SECRETO ? { "x-hetna-secreto": process.env.N8N_PROSPECTOS_SECRETO } : {}),
       },
       body: JSON.stringify({
