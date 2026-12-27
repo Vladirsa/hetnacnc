@@ -2,8 +2,8 @@
 
 // Panel izquierdo, primera parte: de dónde sale el mueble (foto, catálogo, biblioteca, habitación, cocina o gabinete).
 // Todo el estado viene de useEditorMueble.
-import Link from "next/link"
 import { useState } from "react"
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { GRUPOS_MODELO } from "@/lib/generador/bibliotecaCocina"
 import { type Abertura, COCINA_INICIO, MODULOS, type TipoModulo, cocina, habitacion, proponerModulos } from "@/lib/generador/cocina"
@@ -41,8 +41,7 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
         {lectura && (
           <p className={`m-0 text-[12.5px] ${lectura.tipo === "ok" ? "text-[#9FE0B5]" : lectura.tipo === "aviso" ? "text-[#F6D58E]" : "text-[#F6B8AE]"}`}>
             {lectura.texto}{" "}
-            {lectura.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-            {lectura.creditos && <Link href={`/${locale}/user/creditos`} className="underline">Comprar créditos</Link>}
+            <LigasCuenta locale={locale} login={lectura.login} creditos={lectura.creditos} />
           </p>
         )}
         <span className="text-[11.5px] text-[#5B6880]">
