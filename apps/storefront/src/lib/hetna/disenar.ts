@@ -791,12 +791,12 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "escritorio-3d",
     nombre: "Cosas de escritorio para imprimir en 3D",
-    texto: "Porta celular, lapicero, organizador, placa con tu puesto y soporte para audífonos, con tu nombre.",
+    texto: "Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos y base vertical para laptop, con tu nombre.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Porta celular, lapicero y placas de escritorio en 3D: STL gratis con tu nombre",
     descripcion:
-      "Ocho piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos y ordenador de cables. A todas les pones tu nombre o un dibujo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+      "Nueve piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos, ordenador de cables y base vertical para laptop. A todas les pones tu nombre o un dibujo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
     meta: "Porta celular, lapicero, organizador, placa de escritorio y soporte para audífonos en 3D con tu nombre. STL gratis a tu medida.",
   },
   {
@@ -813,57 +813,57 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "llaveros-3d",
     nombre: "Llaveros y recuerdos para imprimir en 3D",
-    texto: "Llavero con tu nombre, con figura, de pareja y con moneda, e imán de recuerdo de tu ciudad.",
+    texto: "Llavero con tu nombre, con figura, de pareja y con moneda, imán de recuerdo, etiqueta de mochila y tirador de cierre.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Llaveros con nombre, de pareja e imanes de recuerdo en 3D: STL gratis",
     descripcion:
-      "Cinco modelos para vender o regalar: llavero con la forma de tu nombre, llavero con doce figuras, llavero con moneda para el carrito del súper, llavero de pareja en dos mitades e imán de recuerdo con el nombre de tu ciudad. Ajusta las medidas, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
+      "Siete modelos para vender o regalar: llavero con la forma de tu nombre, llavero con doce figuras, llavero con moneda para el carrito del súper, llavero de pareja en dos mitades, imán de recuerdo con el nombre de tu ciudad, etiqueta de mochila o maleta y tiradores de cierre con nombre. Ajusta las medidas, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
     meta: "Llaveros con nombre para impresión 3D: con figura, de pareja, con moneda para el carrito e imán de recuerdo de tu ciudad. STL gratis.",
   },
   // juegos, auto, baño y refacciones, y regalos con nombre (27 dic 2026)
   {
     slug: "juegos-3d",
     nombre: "Juegos de mesa y videojuegos en 3D",
-    texto: "Torre y bandeja de dados, porta barajas, atril de cartas, spinner, soporte para consola y repisa para tus juegos, con tu nombre.",
+    texto: "Torre y bandeja de dados, porta barajas, caja para mazo con contador, bases para miniaturas, spinner y soporte para consola, con tu nombre.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Torre de dados, porta barajas y soporte para consola en 3D: STL gratis con nombre",
     descripcion:
-      "Nueve modelos para tu mesa de juego y tu rincón de videojuegos: torre de dados, bandeja para dados, porta barajas, atril para tu mano de cartas, spinner con balero, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control o los audífonos bajo el escritorio. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+      "Doce modelos para tu mesa de juego y tu rincón de videojuegos: torre de dados, bandeja para dados, porta barajas, atril para tu mano de cartas, caja para mazo con contador de puntos, bases para miniaturas, losetas hexagonales de terreno, spinner con balero, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control o los audífonos bajo el escritorio. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
     meta: "Torre y bandeja de dados, porta barajas, atril de cartas, spinner y soporte para consola portátil en 3D con tu nombre. STL gratis a tu medida.",
   },
   {
     slug: "auto-3d",
     nombre: "Accesorios para el auto en 3D",
-    texto: "Adaptador de portavasos para tu termo, gancho para la cabecera y soporte de celular para la rejilla del aire, a la medida de tu coche.",
+    texto: "Adaptador de portavasos para tu termo, gancho para la cabecera, soporte de celular para la rejilla del aire y clip de lentes para la visera, a la medida de tu coche.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Adaptador de portavasos, gancho de cabecera y soporte de celular en 3D: STL gratis",
     descripcion:
-      "Tres accesorios a la medida de tu coche: adaptador para que tu termo quepa en el portavasos, gancho para colgar bolsas en la cabecera y soporte de celular que se prende de la rejilla del aire. Mide, ajusta y descarga el STL, o pide que un taller te lo imprima en PETG, que aguanta el calor.",
+      "Cuatro accesorios a la medida de tu coche: adaptador para que tu termo quepa en el portavasos, gancho para colgar bolsas en la cabecera, soporte de celular que se prende de la rejilla del aire y clip para guardar los lentes en la visera. Mide, ajusta y descarga el STL, o pide que un taller te lo imprima en PETG, que aguanta el calor.",
     meta: "Adaptador de portavasos para termo, gancho para la cabecera del asiento y soporte de celular para la rejilla del aire en 3D. STL gratis a tu medida.",
   },
   {
     slug: "hogar-3d",
-    nombre: "Baño y refacciones para la casa en 3D",
-    texto: "Jabonera con drenaje, porta cepillos, perilla para electrodomésticos, tapones y regatones para tubo y niveladores de mueble.",
+    nombre: "Casa en 3D: baño, macetas, ayudas y refacciones",
+    texto: "Jabonera, porta cepillos, macetas con autorriego o de pared, pastillero semanal, abridor de frascos, engranes, perillas y regatones.",
     icono: "generador",
     acceso: "gratis",
-    titulo: "Jabonera, porta cepillos, perillas y regatones en 3D: STL gratis a tu medida",
+    titulo: "Jabonera, macetas, pastillero, engranes y refacciones en 3D: STL gratis a tu medida",
     descripcion:
-      "Cinco piezas que se rompen o hacen falta en casa: jabonera con drenaje, porta cepillos de dientes, perilla para el ventilador o la lavadora, tapón o regatón para tubo redondo o cuadrado y nivelador de mueble con tornillo. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima.",
-    meta: "Jabonera con drenaje, porta cepillos, perilla para electrodomésticos, regatones para tubo y niveladores de mueble en 3D. STL gratis a tu medida.",
+      "Doce piezas que hacen falta o se rompen en casa: jabonera con drenaje, porta cepillos de dientes, maceta con autorriego, maceta de pared o colgante, pastillero semanal, abridor de frascos, engrosador de mango, asa para las bolsas del súper, engrane recto, perilla para el ventilador o la lavadora, tapón o regatón para tubo redondo o cuadrado y nivelador de mueble con tornillo. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Jabonera, macetas con autorriego, pastillero semanal, abridor de frascos, engranes, perillas, regatones y niveladores en 3D. STL gratis a tu medida.",
   },
   {
     slug: "regalos-nombre-3d",
     nombre: "Regalos con nombre en 3D",
-    texto: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo y dije con inicial.",
+    texto: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo, dije con inicial, serpiente articulada y silbato con nombre.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Dos nombres en uno, luz de noche, anillo y dije con inicial en 3D: STL gratis",
     descripcion:
-      "Cinco regalos con nombre: la pieza de dos nombres que se lee distinto de cada lado, base de exhibición con placa para tu figura o trofeo, luz de noche para vela LED, anillo con nombre y dije con inicial. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+      "Siete regalos con nombre: la pieza de dos nombres que se lee distinto de cada lado, base de exhibición con placa para tu figura o trofeo, luz de noche para vela LED, anillo con nombre, dije con inicial, serpiente articulada que sale armada de la impresora y silbato con nombre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
     meta: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo con nombre y dije con inicial en 3D. STL gratis a tu medida.",
   },
   {
@@ -1029,7 +1029,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "regalos-nombre-3d", corto: "Regalos con nombre" },
       { slug: "juegos-3d", corto: "Juegos y videojuegos" },
       { slug: "auto-3d", corto: "Auto" },
-      { slug: "hogar-3d", corto: "Baño y refacciones" },
+      { slug: "hogar-3d", corto: "Casa y refacciones" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero

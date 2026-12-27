@@ -3,7 +3,7 @@
 // (frenos, cinturones, sillas, volante, bolsas de aire) ni de gas. Nadie ha impreso estas piezas
 // todavía: las medidas de fábrica son un punto de partida. Lo nuevo de cada lista va al final.
 import type { Modelo3D } from "./modelos3d"
-import { RAD, RELIEVE, type S, type XY, alFrente, arco, cinta, circulo, cuadrado, deFrente, ex, lote, piezas } from "./modelos3dApoyo"
+import { RAD, RELIEVE, type S, type XY, alFrente, arco, cinta, circulo, cuadrado, deFrente, ex, gota, lote, piezas } from "./modelos3dApoyo"
 import { deLista } from "./paramModelo"
 
 /** Tornillos del nivelador: [nombre, cuerpo, entre caras de la cabeza, alto de la cabeza] en mm. */
@@ -164,9 +164,8 @@ const MODELOS_HOGAR: Modelo3D[] = [
         const zt = H - Math.max(4, hondo / 2), afuera = D / 2 - d / 2 - 6
         // hoyos acostados con el techo en punta (de gota), para que no pidan soportes
         // (`tope` le corta la punta: queda un techo plano y corto que la impresora cruza de puente)
-        const gota = (dd: number, largo: number, tope = (dd / 2) * Math.SQRT2) => { const m = Math.max(0.05, (dd / 2) * Math.SQRT2 - tope); return k.girar(k.envolver(k.cil(dd, largo, 0, 0, 0, 24), k.bloque(0.1, 2 * m, largo, -tope, -m, 0)), 0, 90, 0) }
-        cortes.push(k.mover(gota(2.7, D / 2 + 2), 0, 0, zt))
-        if (afuera > 1) cortes.push(k.mover(gota(6, afuera + 2, 3.1), d / 2 + 6, 0, zt))
+        cortes.push(k.mover(gota(k, 2.7, D / 2 + 2), 0, 0, zt))
+        if (afuera > 1) cortes.push(k.mover(gota(k, 6, afuera + 2, 3.1), d / 2 + 6, 0, zt))
       }
       return k.restar(cuerpo, ...cortes)
     },

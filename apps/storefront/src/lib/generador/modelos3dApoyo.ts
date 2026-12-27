@@ -1,4 +1,4 @@
-// Piezas de apoyo que comparten los modelos 3D de escritorio, regalos, juegos, auto y hogar
+// Piezas de apoyo que comparten los modelos 3D de escritorio, regalos, juegos, auto, hogar y ayudas
 // (27 dic 2026). Todo en mm; los perfiles se pueden dar en cualquier sentido: aquí se enderezan.
 import type { Kit, ParamModelo } from "./modelos3d"
 
@@ -51,6 +51,36 @@ export const lote = (k: Kit, s: S, n: number): S => {
 }
 /** Ojo para la argolla con el centro en (x, y), amarrado a la pieza hasta (xa, ya). */
 export const ojo = (k: Kit, x: number, y: number, xa: number, ya: number, h: number, d = 4.4): { mas: S; hoyo: S } => ({ mas: k.envolver(k.cil(d + 4.4, h, x, y), k.cil(d + 1.6, h, xa, ya)), hoyo: k.barreno(d, h + 4, x, y) })
+
+/** Hoyo acostado a lo largo de +X con el techo en punta (de gota), para que no pida soportes. `tope` le corta la punta: queda un techo plano y corto que la impresora cruza de puente. */
+export const gota = (k: Kit, d: number, largo: number, tope = (d / 2) * Math.SQRT2): S => { const m = Math.max(0.05, (d / 2) * Math.SQRT2 - tope); return k.girar(k.envolver(k.cil(d, largo, 0, 0, 0, 24), k.bloque(0.1, 2 * m, largo, -tope, -m, 0)), 0, 90, 0) }
+
+// Números y letras de palitos (0 a 9 y las de los días: L M J V S D), en una celda de 1 × 2
+const PALITOS: Record<string, XY[][]> = {
+  0: [[[0, 1], [0, 2], [1, 2], [1, 0], [0, 0], [0, 1.1]]], 1: [[[0.15, 1.5], [0.6, 2], [0.6, 0]]], 2: [[[0, 2], [1, 2], [1, 1], [0, 1], [0, 0], [1, 0]]], 3: [[[0, 2], [1, 2], [1, 0], [0, 0]], [[0.25, 1], [1, 1]]],
+  4: [[[0, 2], [0, 1], [1, 1]], [[1, 2], [1, 0]]], 5: [[[1, 2], [0, 2], [0, 1], [1, 1], [1, 0], [0, 0]]], 6: [[[1, 2], [0, 2], [0, 0], [1, 0], [1, 1], [0, 1]]], 7: [[[0, 2], [1, 2], [1, 0]]],
+  8: [[[0, 1], [0, 2], [1, 2], [1, 0], [0, 0], [0, 1.1]], [[0, 1], [1, 1]]], 9: [[[1, 1], [0, 1], [0, 2], [1, 2], [1, 0], [0, 0]]],
+  L: [[[0, 2], [0, 0], [1, 0]]], M: [[[0, 0], [0, 2], [0.5, 0.9], [1, 2], [1, 0]]], J: [[[1, 2], [1, 0], [0, 0], [0, 0.6]]], V: [[[0, 2], [0.5, 0], [1, 2]]], S: [[[1, 2], [0, 2], [0, 1], [1, 1], [1, 0], [0, 0]]],
+  D: [[[0, 1], [0, 2], [0.55, 2], [1, 1.55], [1, 0.45], [0.55, 0], [0, 0], [0, 1.1]]],
+}
+/** Un número o una letra de palitos (los de PALITOS), de `alto` mm, centrado en el origen y extruido `h` desde z0: para marcas chicas que no dependen de la tipografía. */
+export const palitos = (k: Kit, c: string | number, alto: number, h: number, z0 = 0): S => { const u = alto / 2.3, t = Math.max(0.7, 0.3 * u); return k.plano(PALITOS[c].map((q) => cinta(q.map(([x, y]): XY => [(x - 0.5) * u, (y - 1) * u]), t)), h, z0) }
+
+/**
+ * Tapa corrediza de cola de milano para una caja abierta por arriba: la caja mide por fuera
+ * (W + 2w) × (L + 2w) y su hueco W × L llega hasta `zc`; la tapa (de alto T) entra por el frente
+ * (y = 0) y queda al ras. Regresa el `canal` que se le quita a la caja, los `topes` que se le
+ * suman (un bordo que truena en cada muesca) y la `tapa` acostada en Z = 0, en su lugar de cerrada.
+ * `muescas`: cuánto se recorre la tapa en cada parada (0 = cerrada). Todo a 45°: sin soportes.
+ */
+export function corrediza(k: Kit, o: { W: number; L: number; zc: number; w: number; T: number; c?: number; muescas?: number[] }): { canal: S; topes: S; tapa: S } {
+  const { W, L, zc, w, T } = o, c = o.c ?? 0.3, b = T / 2, x0 = w - b, ancho = W + 2 * b, largo = w + L + b
+  const cuna = (x: number, y: number, a: number, l: number, z: number, alto: number, mas = 0): S => k.envolver(k.bloque(a, l, alto, x, y, z), k.bloque(a - 2 * (b + mas), l - (b + mas), 0.01, x + b + mas, y, z + alto + b + mas - 0.01))
+  const canal = cuna(x0, -1, ancho, largo + 1, zc, T - b, 1)
+  const tope = (x: number) => k.envolver(k.bloque(b + 2, 1.4, 0.01, x, w / 2 - 0.7, zc - 0.01), k.bloque(b + 2, 0.6, 0.01, x, w / 2 - 0.3, zc + 0.49))
+  const muesca = (d: number) => k.envolver(k.bloque(ancho, 1.8, 1, x0, w / 2 + d - 0.9, -1), k.bloque(ancho, 0.8, 0.01, x0, w / 2 + d - 0.4, 0.6))
+  return { canal, topes: k.unir(tope(x0), tope(x0 + ancho - b - 2)), tapa: k.restar(cuna(x0 + c, 0, ancho - 2 * c, largo - c, 0, T - b), ...(o.muescas ?? [0]).map(muesca)) }
+}
 
 /**
  * Atril de una pieza: repisa con labio, respaldo inclinado y dos costillas. El cable baja por la

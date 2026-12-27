@@ -15,7 +15,7 @@ import { DISENOS_2D, FAMILIAS } from "./catalogo"
 import { type V3, cruz } from "./solido"
 
 /** Diseños cuyas piezas no se tocan entre sí en la vista (juegos, letreros sueltos, sellos). */
-const SUELTOS = new Set(["sello", "abierto-cerrado", "letrero-colgante", "domino", "memorama", "ajedrez-damas", "plano-mesas", "caja-recuerdo", "sobre-etiqueta", "porta-llaves", "biombo", "cuadro-capas", "joyero"])
+const SUELTOS = new Set(["sello", "abierto-cerrado", "letrero-colgante", "domino", "memorama", "ajedrez-damas", "plano-mesas", "caja-recuerdo", "sobre-etiqueta", "porta-llaves", "biombo", "cuadro-capas", "joyero", "caja-te"])
 
 const b = readFileSync(process.env.FUENTE_TTF!)
 // eslint-disable-next-line @typescript-eslint/no-require-imports

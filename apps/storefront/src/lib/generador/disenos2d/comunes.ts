@@ -7,7 +7,7 @@ import { area, bez, caja, circulo, dentro, desplazarC, exteriores, moverC, rect,
 import { codigoQR } from "../qr"
 import { contornos } from "../trazado"
 import { type Figura, capsula, parada, proporcion } from "./figuras"
-import { type CampoIni, type Ctx, type Pieza2D, aliviar, cajon, espigas, noSale, num, op, ranurasX, ranurasY, tabla, txt } from "./kit"
+import { type CampoIni, type Ctx, type Pieza2D, aliviar, cajon, conPie, espigas, noSale, num, op, ranurasX, ranurasY, tabla, txt } from "./kit"
 import { type Lugar, acostada, deFrente, deLado } from "./solido"
 
 // ───────────────────────── QR ─────────────────────────
@@ -142,10 +142,10 @@ export function entera(c: Ctx, sil: P[][]): P[][] {
 
 // ───────────────────────── Caja con tapa ─────────────────────────
 /** Caja de medidas interiores X × Y × Z con tapa que se levanta: la tapa lleva pegada por abajo una guía. `abierta`: qué tan arriba se ve la tapa. */
-export function cajaTapa(c: Ctx, X: number, Y: number, Z: number, o: { tapa?: P[][][]; adorno?: P[][]; frente?: P[][][]; abierta?: number } = {}): { piezas: Pieza2D[]; z0: number; a: number; tapa: { x0: number; y0: number; x1: number; y1: number }; alto: number } {
+export function cajaTapa(c: Ctx, X: number, Y: number, Z: number, o: { tapa?: P[][][]; adorno?: P[][]; frente?: P[][][]; adornoFrente?: P[][]; abierta?: number } = {}): { piezas: Pieza2D[]; z0: number; a: number; tapa: { x0: number; y0: number; x1: number; y1: number }; alto: number } {
   const k = cajon(c, X, Y, Z), e = c.e, y0 = -e - k.a, L = Y + 2 * e + 2 * k.a, j = c.h + 0.6, z = k.z0 + Z + (o.abierta ?? 0)
   const tapa = c.marca("Tapa", redondear([rect(-e, y0, X + e, y0 + L)], 3), o.tapa ?? [], o.adorno ?? [])
-  const frente = o.frente ? { ...k.frente, ...c.marca("Frente", k.frente.corte, o.frente) } : k.frente
+  const frente = o.frente ? { ...k.frente, ...c.marca("Frente", k.frente.corte, o.frente, o.adornoFrente ?? []) } : k.frente
   return {
     piezas: [k.fondo, frente, k.espalda, k.costados, { ...tapa, en: [acostada(0, 0, z)], tono: "frente" }, { nombre: "Guía de la tapa", corte: [rect(j, j, X - j, Y - j)], en: [acostada(0, 0, z - e)], tono: "fondo" }],
     z0: k.z0, a: k.a, tapa: { x0: -e, y0, x1: X + e, y1: y0 + L }, alto: k.z0 + Z + e,
@@ -195,6 +195,33 @@ export function casita(c: Ctx, o: { X: number; Y: number; Z: number; G: number; 
     ],
     fuera: [W + 2 * vuelo * cs, D, Hr], z0: m.z0, Hw, W,
   }
+}
+
+// ───────────────────────── Placas de regalo ─────────────────────────
+/** Lo que queda de pared entre un agujero y la orilla. */
+export const pared = (c: Ctx) => Math.max(2, 1.5 * c.m.minimo)
+export const opMontaje = (): CampoIni => op("montaje", [["pie", "De pie, con base"], ["colgar", "Para colgar"], ["lisa", "Sin base ni barrenos"]], { columnas: 1 })
+/** Una placa (centrada en x = 0, de pie en y = 0) con su base, sus barrenos o lisa; `lugar` es donde queda puesta. */
+export function montada(c: Ctx, nombre: string, W: number, H: number, textos: P[][][], adorno: P[][], o: { montaje?: string; huecos?: P[][]; forma?: Forma } = {}): { piezas: Pieza2D[]; lugar: Lugar } {
+  const sil = restarC(placa(o.forma ?? "redondeada", W, H), o.huecos ?? []), montaje = o.montaje ?? c.s("montaje")
+  if (montaje === "pie") {
+    const p = conPie(c, sil, -W * 0.36, W * 0.36, { fondo: Math.max(50, Math.min(140, H * 0.4)) })
+    return { piezas: [{ ...c.marca(nombre, p.sil, textos, adorno), en: [p.lugar], tono: "frente" }, p.base], lugar: p.lugar }
+  }
+  const d = c.d(4), q = Math.max(9, d / 2 + pared(c) + 2), hoyos = montaje === "colgar" ? [-1, 1].map((s) => circulo(s * (W / 2 - q), H - q, d / 2, 32)) : [], lugar = deFrente(0, 0, 0)
+  // el adorno (un filete, una raya) rodea a los barrenos
+  return { piezas: [{ ...c.marca(nombre, restarC(sil, hoyos), textos, hoyos.length ? restarC(adorno, desplazarC(hoyos, 1.5)) : adorno), en: [lugar], tono: "frente" }], lugar }
+}
+
+// ───────────────────────── Divisiones cruzadas ─────────────────────────
+/** Divisiones que se cruzan a media madera dentro de una caja de X × Y: `xi` y `yj` son donde empieza cada una. */
+export function rejilla(c: Ctx, X: number, Y: number, hd: number, z0: number, xi: number[], yj: number[]): Pieza2D[] {
+  const j = 0.3, e = c.e
+  // las largas llevan la muesca arriba y las cortas abajo: así bajan unas sobre otras
+  return [
+    ...(yj.length ? [{ nombre: "División larga", corte: aliviar(c, restarC([rect(0, 0, X - 2 * j, hd)], xi.map((x) => muesca(c, x - j, hd / 2 - c.h, hd + 9)))), en: yj.map((y) => deFrente(j, y + e, z0)), tono: "fondo" } as Pieza2D] : []),
+    ...(xi.length ? [{ nombre: "División corta", corte: aliviar(c, restarC([rect(0, 0, Y - 2 * j, hd)], yj.map((y) => muesca(c, y - j, -9, hd / 2 + c.h)))), en: xi.map((x) => deLado(x, j, z0)), tono: "fondo" } as Pieza2D] : []),
+  ]
 }
 
 /** Avisa si la pieza no cabe en la hoja que se consigue. */

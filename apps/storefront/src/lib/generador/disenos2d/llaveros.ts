@@ -5,6 +5,7 @@ import { type P, simplificar } from "../geo2d"
 import { area, caja, circulo, corazon, desplazarC, moverC, rect, restarC, unirFiguras } from "../poligonos"
 import { enPared, entera, figuraFirme, fotoEn } from "./comunes"
 import { type Figura, opcionesFigura } from "./figuras"
+import { ETIQUETAS } from "./identificacion"
 import { type Ctx, DOS_LETRAS, type Diseno2D, MOLDE, type Pieza2D, img, lis, noSale, num, op, r1, redondear, sec, txt } from "./kit"
 import { deFrente } from "./solido"
 
@@ -168,4 +169,4 @@ const ciudad: Diseno2D = {
   },
 }
 
-export const LLAVEROS_2D: Record<string, Diseno2D> = { "llavero-figura-nombre": conFigura, "llavero-forma-nombre": delNombre, "llavero-pareja": pareja, "recuerdo-ciudad": ciudad }
+export const LLAVEROS_2D: Record<string, Diseno2D> = { "llavero-figura-nombre": conFigura, "llavero-forma-nombre": delNombre, "llavero-pareja": pareja, "recuerdo-ciudad": ciudad, ...ETIQUETAS }

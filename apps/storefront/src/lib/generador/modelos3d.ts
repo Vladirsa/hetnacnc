@@ -22,6 +22,8 @@ import { MODELOS_REGALOS } from "./modelos3dRegalos"
 import { MODELOS_JUEGOS } from "./modelos3dJuegos"
 import { MODELOS_AUTO_HOGAR } from "./modelos3dAutoHogar"
 import { MODELOS_DETALLES } from "./modelos3dDetalles"
+import { MODELOS_JUGUETES } from "./modelos3dJuguetes"
+import { MODELOS_UTILES } from "./modelos3dUtiles"
 import { cargarManifold } from "./partir3d"
 import type { P } from "./vectores"
 
@@ -137,7 +139,7 @@ export const CATEGORIAS: { id: CategoriaModelo; nombre: string; material?: "PETG
   // 27 dic 2026: juegos, auto, baño y refacciones, regalos con nombre
   { id: "juegos", nombre: "Juegos de mesa y videojuegos", consejo: "Imprímelo en PLA o PETG, con 3 perímetros y 15% de relleno, sin soportes." },
   { id: "auto", nombre: "Accesorios para el auto", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se deforma con el calor dentro del coche. Ponlo donde no estorbe la palanca, los pedales, tu vista ni las bolsas de aire." },
-  { id: "hogar", nombre: "Baño y refacciones", material: "PETG", consejo: "Imprímelo en PETG, con 4 perímetros: aguanta el agua y el jabón mejor que el PLA." },
+  { id: "hogar", nombre: "Casa y refacciones", material: "PETG", consejo: "Imprímelo en PETG, con 4 perímetros: aguanta el agua y el jabón mejor que el PLA." },
   { id: "detalles", nombre: "Regalos con nombre", consejo: "Imprímelo en PLA, con capas de 0.16 a 0.2 mm para que las letras salgan limpias." },
 ]
 
@@ -1118,6 +1120,8 @@ export const MODELOS: Modelo3D[] = [
   ...MODELOS_JUEGOS,
   ...MODELOS_AUTO_HOGAR,
   ...MODELOS_DETALLES,
+  ...MODELOS_JUGUETES,
+  ...MODELOS_UTILES,
   ...MODELOS_NAVIDAD,
 ]
 

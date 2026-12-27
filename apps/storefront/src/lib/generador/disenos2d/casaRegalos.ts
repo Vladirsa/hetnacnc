@@ -2,7 +2,7 @@
 // para botella. Puros (sin DOM), en mm; el frente mira hacia -y.
 import type { P } from "../geo2d"
 import { bez, caja, circulo, moverC, rect, restarC, unirFiguras } from "../poligonos"
-import { cajaTapa, entera, figuraFirme, fotoEn, muesca, parado, placa } from "./comunes"
+import { cajaTapa, entera, figuraFirme, fotoEn, muesca, parado, placa, rejilla } from "./comunes"
 import { A_PRESION } from "./escritorio"
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Ctx, type Diseno2D, DOS_LETRAS, MOLDE, type Pieza2D, aliviar, cajon, espigas, img, lis, noSale, num, op, r1, ranurasX, ranurasY, redondear, sec, sw, tabla, txt } from "./kit"
@@ -126,11 +126,8 @@ const joyero: Diseno2D = {
     const e = c.e, X = c.n("ancho"), Y = c.n("fondo"), Z = c.n("alto"), nx = Math.round(c.n("columnas")), ny = Math.round(c.n("filas")), frase = c.s("frase")
     if (X / nx - e < 22 || Y / ny - e < 22) noSale("Son muchas divisiones para esa caja: los espacios quedan de menos de 22 mm.")
     const k = cajaTapa(c, X, Y, Z, { abierta: Z * 0.9, tapa: [c.t(c.s("nombre"), { x0: X * 0.1, x1: X * 0.9, y0: Y * (frase ? 0.42 : 0.3), y1: Y * (frase ? 0.78 : 0.7) }), frase ? c.opcional("La frase", c.t(frase, { x0: X * 0.2, x1: X * 0.8, y0: Y * 0.2, y1: Y * 0.34 }, 2)) : []] })
-    const hd = Z - e - 1.5, j = 0.3, xi = Array.from({ length: nx - 1 }, (_, i) => (X * (i + 1)) / nx - e / 2), yj = Array.from({ length: ny - 1 }, (_, i) => (Y * (i + 1)) / ny - e / 2)
-    const piezas: Pieza2D[] = [...k.piezas]
-    // las largas llevan la muesca arriba y las cortas abajo: así bajan unas sobre otras
-    if (yj.length) piezas.push({ nombre: "División larga", corte: aliviar(c, restarC([rect(0, 0, X - 2 * j, hd)], xi.map((x) => muesca(c, x - j, hd / 2 - c.h, hd + 9)))), en: yj.map((y) => deFrente(j, y + e, k.z0)), tono: "fondo" })
-    if (xi.length) piezas.push({ nombre: "División corta", corte: aliviar(c, restarC([rect(0, 0, Y - 2 * j, hd)], yj.map((y) => muesca(c, y - j, -9, hd / 2 + c.h)))), en: xi.map((x) => deLado(x, j, k.z0)), tono: "fondo" })
+    const hd = Z - e - 1.5, xi = Array.from({ length: nx - 1 }, (_, i) => (X * (i + 1)) / nx - e / 2), yj = Array.from({ length: ny - 1 }, (_, i) => (Y * (i + 1)) / ny - e / 2)
+    const piezas: Pieza2D[] = [...k.piezas, ...rejilla(c, X, Y, hd, k.z0, xi, yj)]
     const avisos = [A_PRESION, "Fórrala por dentro con fieltro o terciopelo adhesivo para que no se rayen las joyas."]
     if (xi.length + yj.length && !(xi.length && yj.length)) avisos.push("Con divisiones en un solo sentido, pégalas con una gota de pegamento para que no se muevan.")
     return { piezas, avisos, datos: [["Por fuera", `${r1(X + 2 * e)} × ${r1(Y + 2 * e + 2 * k.a)} × ${r1(k.alto)} mm`], ["Espacios", `${nx * ny} de ${r1(X / nx - e)} × ${r1(Y / ny - e)} mm`]] }
