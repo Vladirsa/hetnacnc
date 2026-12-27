@@ -98,7 +98,8 @@ export async function esMensajeAutomatico(knex: any, numero: string, texto?: str
   if (inicios.some((i) => norm(t).startsWith(i))) return true
   if (t.length < 25) return false // «Dígame», «Hola buenas tardes»: eso lo escribe una persona
   const otros = await knex(T_MSG)
-    .where({ rol: "equipo", texto: t.slice(0, 2000) })
+    .where({ texto: t.slice(0, 2000) })
+    .whereIn("rol", ["equipo", "aviso"])
     .whereNot({ numero })
     .where("created_at", ">=", knex.raw("now() - interval '30 days'"))
     .countDistinct({ n: "numero" })
@@ -112,9 +113,11 @@ export async function pausarChat(knex: any, numeroCrudo: string, texto?: string)
   const numero = numeroChat(numeroCrudo)
   if (!numero) return
   await asegurar(knex)
-  // El saludo automático de WhatsApp Business no es una persona: no calla al agente
+  // El saludo automático de WhatsApp Business no es una persona: no calla al agente.
+  // Se guarda como aviso: entra segundos después del primer mensaje del cliente y,
+  // como «equipo», contestar() veía que ya habían respondido y no contestaba nada.
   if (await esMensajeAutomatico(knex, numero, texto)) {
-    if (texto) await guardarMsg(knex, numero, "equipo", texto).catch(() => null)
+    if (texto) await guardarMsg(knex, numero, "aviso", texto).catch(() => null)
     return
   }
   const hasta = new Date(Date.now() + PAUSA_HUMANO_H * 3_600_000)
