@@ -19,6 +19,10 @@ const TROFEOS = "/disenar/trofeos-3d"
 const ESCRITORIO = "/disenar/escritorio-3d"
 const RELIGIOSOS = "/disenar/religiosos-3d"
 const RECUERDOS = "/disenar/llaveros-3d"
+const JUEGOS = "/disenar/juegos-3d"
+const AUTO = "/disenar/auto-3d"
+const HOGAR = "/disenar/hogar-3d"
+const DETALLES = "/disenar/regalos-nombre-3d"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -138,6 +142,42 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
       { titulo: "Llaveros de madera o acrílico", texto: "Para láser o router: uno por cada nombre de tu lista.", href: "/disenar/disenos-2d/llavero-figura-nombre" },
     ],
   },
+  "juegos-3d": {
+    que: "Nueve modelos para la mesa de juego y el rincón de videojuegos: torre y bandeja de dados, porta barajas, atril de cartas, spinner, llavero giratorio, soporte para consola portátil, repisa y gancho. Casi todos llevan tu nombre en relieve.",
+    pasos: ["Elige el modelo y escribe el nombre", "Pon la medida de tus dados, cartas o consola", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Torre de dados", texto: "Una sola pieza, con rampas y tu nombre al frente.", href: `${JUEGOS}?modelo=torre-dados&nombre=Leo` },
+      { titulo: "Soporte para consola portátil", texto: "Inclinado, con paso para el cable de carga.", href: `${JUEGOS}?modelo=soporte-consola&nombre=Sof%C3%ADa` },
+      { titulo: "Spinner con tu nombre", texto: "Gira sobre un balero 608.", href: `${JUEGOS}?modelo=spinner-nombre&nombre=Max` },
+    ],
+  },
+  "auto-3d": {
+    que: "Tres accesorios a la medida de tu coche: adaptador de portavasos, gancho para la cabecera y soporte de celular para la rejilla del aire. Mide antes e imprímelos en PETG, que aguanta el calor.",
+    pasos: ["Elige el accesorio", "Mide tu coche y pon las medidas", "Descarga el STL para imprimir en PETG"],
+    ejemplos: [
+      { titulo: "Adaptador de portavasos", texto: "Para el termo que no cabe en el hueco.", href: `${AUTO}?modelo=adaptador-portavasos` },
+      { titulo: "Gancho para la cabecera", texto: "Cuelga la bolsa atrás del asiento.", href: `${AUTO}?modelo=gancho-cabecera` },
+      { titulo: "Soporte de celular", texto: "Se prende de la rejilla del aire.", href: `${AUTO}?modelo=soporte-celular-rejilla` },
+    ],
+  },
+  "hogar-3d": {
+    que: "Cinco piezas para el baño y para reponer lo que se rompe en casa: jabonera con drenaje, porta cepillos, perilla, tapón o regatón para tubo y nivelador de mueble. Mide con vernier y pon tus medidas.",
+    pasos: ["Elige la pieza", "Mide lo que vas a reponer y pon las medidas", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Jabonera con drenaje", texto: "El agua escurre por el pico hacia el lavabo.", href: `${HOGAR}?modelo=jabonera-drenaje&nombre=Casa` },
+      { titulo: "Regatones para tubo", texto: "Redondos o cuadrados, cuatro a la vez.", href: `${HOGAR}?modelo=tapon-regaton` },
+      { titulo: "Perilla de repuesto", texto: "Para eje en D o redondo con tornillo.", href: `${HOGAR}?modelo=perilla-electrodomestico` },
+    ],
+  },
+  "regalos-nombre-3d": {
+    que: "Cinco regalos que llevan nombre: dos nombres en una sola pieza, base de exhibición con placa, luz de noche para vela LED, anillo y dije con inicial.",
+    pasos: ["Elige el regalo y escribe el nombre", "Ajusta el tamaño y la letra", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Dos nombres en uno", texto: "De un lado se lee uno y del otro, el otro.", href: `${DETALLES}?modelo=dos-nombres&nombre=Ana%20%2F%20Luis` },
+      { titulo: "Luz de noche con nombre", texto: "Para vela LED de pilas.", href: `${DETALLES}?modelo=luz-noche-nombre&nombre=Emma` },
+      { titulo: "Dije con inicial", texto: "Redondo, de corazón o de hexágono.", href: `${DETALLES}?modelo=dije-inicial&nombre=A` },
+    ],
+  },
   "navidad-3d": {
     que: "Adornos navideños para imprimir en 3D a tu medida: esferas, árboles, estrella para la punta y casitas para vela LED. Ajusta el tamaño y descarga el STL, sin soportes.",
     pasos: ["Elige el adorno", "Ajusta medidas y detalles", "Descarga el STL para imprimir"],
@@ -208,6 +248,10 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   "escritorio-3d": { imagen: "/img/estudio/3d/escritorio-3d.webp", alt: "Porta celular inclinado con el nombre Taller al frente" },
   "religiosos-3d": { imagen: "/img/estudio/3d/religiosos-3d.webp", alt: "Cruz de mesa sobre su base con el nombre Mateo" },
   "llaveros-3d": { imagen: "/img/estudio/3d/llaveros-3d.webp", alt: "Llavero con figura de gato y el nombre Luna" },
+  "juegos-3d": { imagen: "/img/estudio/3d/juegos-3d.webp", alt: "Torre de dados con su puerta de salida y el nombre Leo al frente" },
+  "auto-3d": { imagen: "/img/estudio/3d/auto-3d.webp", alt: "Adaptador de portavasos para un termo grande" },
+  "hogar-3d": { imagen: "/img/estudio/3d/hogar-3d.webp", alt: "Jabonera con barras y pico de drenaje" },
+  "regalos-nombre-3d": { imagen: "/img/estudio/3d/regalos-nombre-3d.webp", alt: "Pieza de dos nombres: Ana de un lado y Luis del otro" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },

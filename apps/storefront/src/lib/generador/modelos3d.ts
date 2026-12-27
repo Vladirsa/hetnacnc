@@ -19,6 +19,9 @@ import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
 import { MODELOS_ESCRITORIO } from "./modelos3dEscritorio"
 import { MODELOS_PREMIOS } from "./modelos3dPremios"
 import { MODELOS_REGALOS } from "./modelos3dRegalos"
+import { MODELOS_JUEGOS } from "./modelos3dJuegos"
+import { MODELOS_AUTO_HOGAR } from "./modelos3dAutoHogar"
+import { MODELOS_DETALLES } from "./modelos3dDetalles"
 import { cargarManifold } from "./partir3d"
 import type { P } from "./vectores"
 
@@ -26,7 +29,7 @@ type Wasm = any
 type S = any // un sólido de manifold
 
 export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string; /** se elige de una lista: el valor es su lugar (0, 1, 2…) */ opciones?: string[] }
-export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron" | "lentes" | "cocina" | "mascotas" | "escritorio" | "religiosos" | "llaveros"
+export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron" | "lentes" | "cocina" | "mascotas" | "escritorio" | "religiosos" | "llaveros" | "juegos" | "auto" | "hogar" | "detalles"
 
 /** Herramientas para armar las piezas (todas en mm, ángulos en grados). */
 export type Kit = {
@@ -61,8 +64,14 @@ export type Kit = {
   letrasEnPared: (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => S | null
   /** Une el nombre a la pieza (si hay) y lo deja marcado, para pintarlo de otro color en la vista. */
   pegarNombre: (pieza: S, letras: S | null) => S
-  /** Partes planas que se enciman (una cruz), unidas y extruidas. */
-  plano: (partes: P[][], h: number, z0?: number) => S
+  /** Partes planas que se enciman (una cruz), unidas y extruidas. Con `letra`, los contornos de adentro son huecos. */
+  plano: (partes: P[][], h: number, z0?: number, letra?: boolean) => S
+  /** Lo que tienen en común dos sólidos. */
+  cruzar: (a: S, b: S) => S
+  /** Los cuerpos sueltos de un sólido, cada uno por su lado. */
+  cuerpos: (s: S) => S[]
+  /** Los contornos del nombre tal como llegaron: para los modelos `porLetra`, que arman letra por letra. */
+  contornos: () => P[][]
   /** Una figura de figuras3d.ts centrada, lo más grande que quepa. Con `borde`, su respaldo: el contorno crecido, sin huecos y de una pieza. */
   figura: (id: string, ancho: number, alto: number, h: number, borde?: number) => S
   /** El respaldo del nombre: su contorno crecido `borde` mm, sin huecos y de una pieza; null si no hay nombre. */
@@ -85,6 +94,8 @@ export type Modelo3D = {
   conNombre?: boolean
   /** Usa kit.figura: sus dibujos se bajan al armarlo */
   conFiguras?: boolean
+  /** Lleva dos nombres («Ana / Luis») y los arma letra por letra: la página manda cada letra en su celda (contornosDosNombres) */
+  porLetra?: boolean
   /** Cuántas letras acepta el nombre ("/" = otro renglón); 14 si no se dice */
   largoNombre?: number
   /** Consejo de impresión propio, cuando el de su categoría no le queda */
@@ -123,6 +134,11 @@ export const CATEGORIAS: { id: CategoriaModelo; nombre: string; material?: "PETG
   },
   { id: "dron", nombre: "Piezas para dron", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se ablanda al sol y con el calor de los motores." },
   { id: "eventos", nombre: "Trofeos y eventos" },
+  // 27 dic 2026: juegos, auto, baño y refacciones, regalos con nombre
+  { id: "juegos", nombre: "Juegos de mesa y videojuegos", consejo: "Imprímelo en PLA o PETG, con 3 perímetros y 15% de relleno, sin soportes." },
+  { id: "auto", nombre: "Accesorios para el auto", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se deforma con el calor dentro del coche. Ponlo donde no estorbe la palanca, los pedales, tu vista ni las bolsas de aire." },
+  { id: "hogar", nombre: "Baño y refacciones", material: "PETG", consejo: "Imprímelo en PETG, con 4 perímetros: aguanta el agua y el jabón mejor que el PLA." },
+  { id: "detalles", nombre: "Regalos con nombre", consejo: "Imprímelo en PLA, con capas de 0.16 a 0.2 mm para que las letras salgan limpias." },
 ]
 
 /** Material con el que se cotiza y se pide: las piezas que se doblan van en TPU; las que ven sol, calor o agua, en PETG. */
@@ -1099,6 +1115,9 @@ export const MODELOS: Modelo3D[] = [
   ...MODELOS_PREMIOS,
   ...MODELOS_ESCRITORIO,
   ...MODELOS_REGALOS,
+  ...MODELOS_JUEGOS,
+  ...MODELOS_AUTO_HOGAR,
+  ...MODELOS_DETALLES,
   ...MODELOS_NAVIDAD,
 ]
 
@@ -1179,7 +1198,10 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: Nombre
     puesto.ids.add(marcado.originalID())
     return unir(pieza, marcado)
   }
-  const plano = (partes: P[][], h: number, z0 = 0) => v(v(v(new w.CrossSection(partes, "NonZero")).extrude(h)).translate([0, 0, z0]))
+  const plano = (partes: P[][], h: number, z0 = 0, letra = false) => v(v(v(new w.CrossSection(partes, letra ? "EvenOdd" : "NonZero")).extrude(h)).translate([0, 0, z0]))
+  const cruzar = (a: S, b: S) => v(a.intersect(b))
+  const cuerpos = (s: S): S[] => (s.decompose() as S[]).map(v)
+  const contornos = () => nombre ?? []
   // crece el contorno y lo regresa: así se cierran los espacios entre partes hasta quedar en una sola pieza
   const respaldo = (cs: S, borde: number) => {
     const sinHuecos = (c: S) => v(new w.CrossSection((c.toPolygons() as P[][]).filter((q) => q.reduce((a, [x, y], i) => { const [z, t] = q[(i + 1) % q.length]; return a + x * t - y * z }, 0) > 0), "NonZero"))
@@ -1202,7 +1224,7 @@ function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: Nombre
     const cs = v(new w.CrossSection(nombre, "EvenOdd"))
     return cs.isEmpty() ? null : v(respaldo(ajustar(cs, ancho, alto), borde).extrude(h))
   }
-  return { plano, figura, letrasConBorde, bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
+  return { plano, cruzar, cuerpos, contornos, figura, letrasConBorde, bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
 }
 
 export type MallaModelo = { /** Los triángulos del nombre (`deNombre`) van al final */ tris: number[]; deNombre: number; /** Alto del nombre en mm (0 = sin nombre) */ altoNombre: number; medidas: [number, number, number]; cerrado: boolean }

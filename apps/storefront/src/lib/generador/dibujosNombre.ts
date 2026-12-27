@@ -16,3 +16,11 @@ export const DIBUJOS_NOMBRE: { id: DibujoNombre; nombre: string; simbolo: string
 export const renglonesDe = (texto: string): string[] => texto.replace(/(\d)\/(?=\d)/g, "$1\n").split("/").map((x) => x.replace(/\n/g, "/").trim()).filter(Boolean)
 /** Del alto de todo el texto, cuánto mide el renglón más chico (20 el primero; 5 de aire y 12 cada uno de los demás). */
 export const parteDelRenglon = (texto: string): number => { const n = renglonesDe(texto).length; return n > 1 ? 12 / (20 + 17 * (n - 1)) : 1 }
+
+/** «Dos nombres en uno»: cada letra viaja en su celda de este lado (mm); el primer nombre en el renglón 0 y el segundo en el 1. */
+export const CELDA_LETRA = 100
+/** Las letras de cada nombre de «Ana / Luis», en mayúsculas y sin espacios (hasta 10 por nombre). */
+export const letrasDeDosNombres = (texto: string): [string[], string[]] => {
+  const [a = "", b = ""] = renglonesDe(texto).map((x) => Array.from(x.toLocaleUpperCase("es").replace(/\s+/g, "")).slice(0, 10))
+  return [Array.from(a), Array.from(b)]
+}
