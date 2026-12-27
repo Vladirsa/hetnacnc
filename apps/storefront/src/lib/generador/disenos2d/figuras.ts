@@ -10,11 +10,13 @@ export type Figura =
   | "perro" | "gato" | "caballo" | "gallo" | "toro" | "venado" | "pez" | "mariposa" | "pajaro" | "conejo" | "colibri" | "vaca" | "borrego" | "chivo"
   | "arbol" | "pino" | "hoja" | "cactus" | "agave" | "sol" | "luna" | "casa" | "flor" | "corazon" | "estrella" | "huella" | "hueso" | "cruz" | "tuerca" | "calavera"
   | "corredor" | "ciclista" | "nadador" | "futbolista" | "karate" | "gimnasta" | "pesas" | "balon" | "basquet" | "montana"
+  | "paloma" | "angel" | "jesus" | "virgen" | "caliz" | "iglesia" | "piramide" | "sombrero" | "ajolote" | "birrete"
 export const NOMBRE_FIGURA: Record<Figura, string> = {
   hombre: "Hombre", mujer: "Mujer", silla: "Silla de ruedas", bebe: "Bebé", cigarro: "Cigarro", camara: "Cámara", corre: "Persona que sale", extintor: "Extintor", basura: "Bote de basura", celular: "Celular", casco: "Casco", taza: "Taza", wifi: "Wifi", flecha: "Flecha",
   perro: "Perro", gato: "Gato", caballo: "Caballo", gallo: "Gallo", toro: "Toro", venado: "Venado", pez: "Pez", mariposa: "Mariposa", pajaro: "Pájaro", conejo: "Conejo", colibri: "Colibrí", vaca: "Vaca", borrego: "Borrego", chivo: "Chivo",
   arbol: "Árbol", pino: "Pino", hoja: "Hoja", cactus: "Cactus", agave: "Agave", sol: "Sol", luna: "Luna", casa: "Casa", flor: "Flor", corazon: "Corazón", estrella: "Estrella", huella: "Huella", hueso: "Hueso", cruz: "Cruz", tuerca: "Tuerca", calavera: "Calavera",
   corredor: "Corredor", ciclista: "Ciclista", nadador: "Nadador", futbolista: "Futbolista", karate: "Artes marciales", gimnasta: "Gimnasta", pesas: "Pesas", balon: "Balón de futbol", basquet: "Balón de basquetbol", montana: "Montaña",
+  paloma: "Paloma", angel: "Ángel", jesus: "Jesús", virgen: "Virgen", caliz: "Cáliz", iglesia: "Iglesia", piramide: "Pirámide", sombrero: "Sombrero charro", ajolote: "Ajolote", birrete: "Birrete",
 }
 export const opcionesFigura = (ids: Figura[]): [string, string][] => ids.map((i) => [i, NOMBRE_FIGURA[i]])
 
@@ -32,6 +34,23 @@ const tira = (...q: [number, number, number][]): P[][] => q.slice(1).map((b, i) 
 const fundir = (p: P[][], r = 2.5): P[][] => exteriores(desplazarC(desplazarC(unirFiguras(p), r), -r))
 const redondo = (x0: number, y0: number, x1: number, y1: number, r = 3): P[] => unirFiguras([rect(x0 + r, y0, x1 - r, y1), rect(x0, y0 + r, x1, y1 - r), c(x0 + r, y0 + r, r), c(x1 - r, y0 + r, r), c(x0 + r, y1 - r, r), c(x1 - r, y1 - r, r)])[0]
 const espejo = (p: P[][], x = 50): P[][] => p.map((q) => q.map(([a, b]) => [2 * x - a, b] as P).reverse())
+
+const dosLados = (p: P[]): P[][] => [p, p.map(([x, y]) => [-x, y] as P)]
+/** Las figuras, dibujadas para una cruz de 280 mm: miden unos 425 de alto y rodean los cuatro brazos. */
+export const FIGURAS: Record<string, () => P[][]> = {
+  jesus: () => fundir([
+    elipse(0, 151, 41, 43), [[-36, 150], [-45, 98], [45, 98], [36, 150]],
+    ...dosLados([[0, 104], ...bez([26, 104], [58, 92], [88, 66], [146, 47], 14), ...bez([146, 47], [156, 10], [160, -30], [156, -68], 10), ...bez([156, -68], [120, -58], [84, -62], [50, -78], 10), [0, -78]]),
+    ...dosLados([[0, 60], [52, 40], ...bez([48, -60], [54, -130], [66, -180], [80, -226], 12), [0, -232]]),
+    ...dosLados(capsula(140, 10, 15, 172, 19, 12)), ...dosLados(capsula(180, 24, 15, 204, 35, 8.5)),
+    ...dosLados(elipse(20, -230, 15, 9)),
+  ], 2),
+  angel: () => fundir([
+    elipse(0, 151, 40, 41), [[-32, 145], [-40, 98], [40, 98], [32, 145]],
+    ...dosLados([[0, 100], ...bez([30, 96], [70, 130], [120, 190], [178, 196], 14), ...bez([178, 196], [196, 120], [194, 40], [176, -20], 14), ...bez([176, -20], [160, -70], [130, -104], [92, -122], 12), ...bez([92, -122], [70, -100], [54, -90], [40, -84], 8), [0, -84]]),
+    ...dosLados([[0, 80], [48, 60], ...bez([46, -40], [52, -120], [70, -180], [92, -228], 12), [0, -234]]),
+  ], 2),
+}
 
 const DIBUJOS: Record<Figura, () => P[][]> = {
   hombre: () => [c(50, 91, 9), ...unirFiguras([capsula(37, 73, 6, 63, 73, 6), rect(37, 45, 63, 73), capsula(33, 72, 4.5, 33, 46, 4.5), capsula(67, 72, 4.5, 67, 46, 4.5), capsula(43.5, 45, 6, 43.5, 6, 6), capsula(56.5, 45, 6, 56.5, 6, 6)])],
@@ -91,6 +110,28 @@ const DIBUJOS: Record<Figura, () => P[][]> = {
   balon: () => { const lados = Array.from({ length: 5 }, (_, i) => Math.PI / 2 + (i * 2 * Math.PI) / 5), p = (r: number, a: number): P => [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; return restarC([c(50, 50, 47)], restarC([c(50, 50, 41)], unirFiguras([lados.map((a) => p(15.5, a)), ...lados.flatMap((a) => [capsula(...p(14, a), 2.6, ...p(29, a), 2.6), capsula(...p(29, a), 2.6, ...p(33, a + 0.63), 2.6), capsula(...p(29, a), 2.6, ...p(33, a - 0.63), 2.6), [p(47, a + 0.3), p(47, a + 0.96), p(33, a + 0.63)]])]))) },
   basquet: () => restarC([c(50, 50, 47)], restarC(unirC([rect(0, 47.4, 100, 52.6), rect(47.4, 0, 52.6, 100), ...[-1, 1].flatMap((s) => restarC([c(50 + s * 56, 50, 38.6)], [c(50 + s * 56, 50, 33.4)]))]), restarC([c(50, 50, 60)], [c(50, 50, 42)]))),
   montana: () => restarC(unirFiguras([[[2, 12], [38, 82], [58, 44], [70, 62], [98, 12]]]), [[[38, 74], [48, 55], [43, 58], [38, 52], [33, 58], [29, 56]]]),
+  paloma: () => fundir([
+    // cuerpo de lado, un ala arriba, otra atrás y la cola en abanico
+    ...tira([30, 34, 7], [48, 42, 13], [66, 54, 10], [77, 65, 7.5]), [[82, 70], [96, 65], [82, 60]], ...tira([36, 36, 7], [14, 24, 6], [4, 16, 4]), ...tira([34, 34, 6], [16, 14, 5], [10, 6, 3.4]),
+    [...bez([64, 56], [62, 78], [48, 92], [26, 97], 14), ...bez([26, 97], [34, 88], [32, 84], [22, 82], 5), ...bez([22, 82], [31, 76], [30, 72], [22, 68], 5), ...bez([22, 68], [32, 64], [32, 60], [28, 54], 5), [38, 40]],
+  ], 1.6),
+  angel: () => FIGURAS.angel(), jesus: () => FIGURAS.jesus(),
+  virgen: () => {
+    // el manto dentro de su resplandor; se agarra por los pies
+    const rayos = Array.from({ length: 56 }, (_, i): P => { const a = (i * Math.PI) / 28, k = i % 2 ? 0.88 : 1; return [50 + 33 * k * Math.cos(a), 50 + 49 * k * Math.sin(a)] })
+    const manto: P[] = [...bez([50, 84], [59, 84], [60, 74], [60, 68], 10), ...bez([60, 68], [66, 60], [68, 44], [64, 28], 10), ...bez([64, 28], [62, 18], [60, 14], [58, 4], 6)], cuerpo = [...manto, ...[...manto].reverse().map(([x, y]): P => [100 - x, y])]
+    const cara = elipse(50, 73.5, 4.6, 6), manos: P[] = [[50, 60], [53.6, 49], [50, 46], [46.4, 49]]
+    return restarC([rayos], [...restarC([elipse(50, 51, 22, 38)], [cuerpo]), cara, manos])
+  },
+  caliz: () => {
+    const m: P[] = [...bez([24, 62], [22, 40], [18, 30], [8, 28], 10), ...bez([8, 28], [4, 26], [4, 16], [6, 12], 6), ...bez([6, 12], [9, 7], [18, 7], [18, 1], 8)]
+    return fundir([[...m.map(([x, y]): P => [50 + x, y]).reverse(), ...m.map(([x, y]): P => [50 - x, y])], c(50, 78, 16), rect(47, 58, 53, 70)], 0.8)
+  },
+  iglesia: () => restarC(unirFiguras([rect(8, 4, 92, 40), [[4, 40], [96, 40], [80, 56], [20, 56]], rect(34, 4, 66, 66), [[30, 66], [70, 66], [50, 86]], rect(48, 80, 52, 99), rect(43, 90, 57, 94)]), [unirFiguras([rect(43, 4, 57, 20), c(50, 20, 7)])[0], c(50, 48, 6), rect(16, 14, 24, 28), rect(76, 14, 84, 28)]),
+  piramide: () => restarC(unirFiguras([...Array.from({ length: 5 }, (_, i) => [[4 + i * 8, 4 + i * 13], [96 - i * 8, 4 + i * 13], [92 - i * 8, 17.4 + i * 13], [8 + i * 8, 17.4 + i * 13]] as P[]), rect(36, 66, 64, 86), rect(32, 84, 68, 90)]), [rect(46, 69, 54, 80), ...Array.from({ length: 4 }, (_, i) => rect(44, 8 + i * 13, 56, 13 + i * 13))]),
+  sombrero: () => fundir([elipse(50, 28, 47, 13), ...tira([9, 32, 5], [3, 42, 3]), ...tira([91, 32, 5], [97, 42, 3]), [...bez([28, 30], [32, 56], [36, 84], [50, 84], 12), ...bez([50, 84], [64, 84], [68, 56], [72, 30], 12).slice(1)]], 2),
+  ajolote: () => restarC(fundir([elipse(50, 62, 27, 21), ...[1, -1].flatMap((s) => { const x = (a: number) => 50 + s * a; return [...tira([x(22), 70, 5], [x(37), 88, 3.6]), ...tira([x(24), 63, 5], [x(44), 68, 3.6]), ...tira([x(22), 55, 5], [x(41), 47, 3.6]), ...tira([x(12), 34, 5.5], [x(26), 24, 4.4]), ...tira([x(9), 14, 5], [x(20), 6, 4.2])] }), capsula(50, 42, 14, 50, 14, 9), ...tira([50, 10, 7], [54, 2, 3.5])], 1.6), [c(36, 63, 3.4), c(64, 63, 3.4), ...engrosar([bez([42, 55], [46, 50], [54, 50], [58, 55])], 2.4)]),
+  birrete: () => fundir([[[50, 86], [97, 64], [50, 42], [3, 64]], [...bez([24, 58], [24, 40], [24, 34], [26, 30], 4), ...bez([26, 30], [38, 20], [62, 20], [74, 30], 10), [76, 58]], ...tira([88, 64, 2.4], [88, 36, 2.4]), capsula(88, 34, 4, 88, 22, 5)], 1),
 }
 
 const hechas = new Map<Figura, P[][]>()

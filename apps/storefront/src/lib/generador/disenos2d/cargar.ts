@@ -18,6 +18,8 @@ const MOTORES: Record<Familia, () => Promise<Record<string, Diseno2D>>> = {
   jardin: () => import("./jardin").then((m) => m.JARDIN),
   papel: () => import("./papel").then((m) => m.PAPEL),
   premios: () => import("./premios").then((m) => m.PREMIOS),
+  escritorio: () => import("./escritorio").then((m) => m.ESCRITORIO),
+  llaveros: () => import("./llaveros").then((m) => m.LLAVEROS_2D),
   luz: () => import("./sombras").then((m) => m.LUZ),
 }
 export async function cargarFicha(meta: MetaDiseno): Promise<Ficha> {

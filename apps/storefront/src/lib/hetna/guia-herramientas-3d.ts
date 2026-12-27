@@ -16,6 +16,9 @@ const LENTES = "/disenar/armazones-lentes"
 const COCINA = "/disenar/utensilios-cocina"
 const MASCOTAS = "/disenar/mascotas-3d"
 const TROFEOS = "/disenar/trofeos-3d"
+const ESCRITORIO = "/disenar/escritorio-3d"
+const RELIGIOSOS = "/disenar/religiosos-3d"
+const RECUERDOS = "/disenar/llaveros-3d"
 const PATRONES = "/disenar/patrones-3d"
 
 export const GUIAS_3D: Record<string, GuiaHerramienta> = {
@@ -108,6 +111,33 @@ export const GUIAS_3D: Record<string, GuiaHerramienta> = {
       { titulo: "Medallero de madera o acrílico", texto: "Para láser o router, con su deporte y sus barras.", href: "/disenar/disenos-2d/medallero-nombre" },
     ],
   },
+  "escritorio-3d": {
+    que: "Ocho piezas para tu escritorio, a tu medida: porta celular, lapicero, organizador, placa, soporte para audífonos, base para control y ordenador de cables. Tu nombre, un dibujo o tu logo salen en relieve.",
+    pasos: ["Elige la pieza y escribe tu nombre", "Mide tu celular con funda, tu control o tus cables y ajusta", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Porta celular con tu nombre", texto: "Con paso para el cable de carga.", href: `${ESCRITORIO}?modelo=porta-celular-nombre&nombre=Taller` },
+      { titulo: "Placa con nombre y puesto", texto: "Dos renglones, para la recepción o la oficina.", href: `${ESCRITORIO}?modelo=placa-escritorio&nombre=Ana%20Rivera%20%2F%20Gerente` },
+      { titulo: "Organizador de madera", texto: "Para láser o router, se arma a presión.", href: "/disenar/disenos-2d/organizador-armable" },
+    ],
+  },
+  "religiosos-3d": {
+    que: "Cinco modelos para bautizos, primeras comuniones y para la casa: cruz para rosario en seis estilos, denario, cruz de mesa, caja para rosario y medalla con figura. Escribe el nombre y elige cuántas quieres.",
+    pasos: ["Elige el modelo, el estilo y escribe el nombre", "Pon cuántas piezas iguales caben en tu cama", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Cruces para rosario", texto: "Seis iguales, con su ojo para la argolla.", href: `${RELIGIOSOS}?modelo=cruz-rosario&nombre=Mateo` },
+      { titulo: "Medalla con la virgen", texto: "En óvalo, con el nombre abajo.", href: `${RELIGIOSOS}?modelo=medalla-religiosa&nombre=Valentina` },
+      { titulo: "Cruces de madera en lote", texto: "Para láser o router, un nombre distinto en cada una.", href: "/disenar/disenos-2d/cruces-lote" },
+    ],
+  },
+  "llaveros-3d": {
+    que: "Cinco modelos para vender o regalar: con la forma de tu nombre, con figura, con moneda para el carrito, de pareja y un imán de recuerdo. Escribe el nombre y sale en relieve.",
+    pasos: ["Elige el modelo y escribe el nombre", "Escoge la figura, el tamaño y cuántas piezas", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Llavero con tu nombre", texto: "Toma la forma de las letras.", href: `${RECUERDOS}?modelo=llavero-nombre&nombre=Sof%C3%ADa` },
+      { titulo: "Imán de tu ciudad", texto: "Con montaña, pirámide, agave y más.", href: `${RECUERDOS}?modelo=iman-recuerdo&nombre=Oaxaca` },
+      { titulo: "Llaveros de madera o acrílico", texto: "Para láser o router: uno por cada nombre de tu lista.", href: "/disenar/disenos-2d/llavero-figura-nombre" },
+    ],
+  },
   "navidad-3d": {
     que: "Adornos navideños para imprimir en 3D a tu medida: esferas, árboles, estrella para la punta y casitas para vela LED. Ajusta el tamaño y descarga el STL, sin soportes.",
     pasos: ["Elige el adorno", "Ajusta medidas y detalles", "Descarga el STL para imprimir"],
@@ -175,6 +205,9 @@ export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
   "utensilios-cocina": { imagen: "/img/estudio/3d/utensilios-cocina.svg", alt: "Cuchara medidora con mango" },
   "mascotas-3d": { imagen: "/img/estudio/3d/mascotas-3d.svg", alt: "Base para plato de mascota con el nombre Luna en relieve" },
   "trofeos-3d": { imagen: "/img/estudio/3d/trofeos-3d.webp", alt: "Copa con dos asas y el nombre Campeones en la base" },
+  "escritorio-3d": { imagen: "/img/estudio/3d/escritorio-3d.webp", alt: "Porta celular inclinado con el nombre Taller al frente" },
+  "religiosos-3d": { imagen: "/img/estudio/3d/religiosos-3d.webp", alt: "Cruz de mesa sobre su base con el nombre Mateo" },
+  "llaveros-3d": { imagen: "/img/estudio/3d/llaveros-3d.webp", alt: "Llavero con figura de gato y el nombre Luna" },
   "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
   "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
   "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },
