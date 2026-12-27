@@ -38,6 +38,7 @@ import { cambiarEtapa } from "./seguimiento"
 import { sendEmail } from "./resend"
 import { paypal, paypalSeOfrece } from "./paypal-api"
 import { supa } from "./cotizador-suscripciones"
+import { cuentaParaTransferir } from "./cuenta-taller-banco"
 import { stripe, stripeListo } from "./stripe-api"
 import { mpCon, mpDelNegocio, paypalDelNegocio, tokenDelTaller } from "./cotizacion-liga"
 import { cobraSiempreHetna } from "./fase4"
@@ -603,6 +604,7 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
     fila(NOMBRE_TIPO[datos.tipo], pesos(datos.monto)) +
     fila("Pagado en total", `${pesos(pagado)} de ${pesos(total)}`) +
     `</table>`
+  const cuentaTransferir = adelanto > 0 ? await cuentaParaTransferir(knex, p?.seller_id) : ""
   const avisos = [
     process.env.HETNA_LEADS_EMAIL && {
       to: process.env.HETNA_LEADS_EMAIL,
@@ -611,7 +613,7 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
         "Pago confirmado",
         resumen +
           `<p style="color:#40403A">${esc(dondeLlega)}</p>` +
-          (adelanto > 0 ? `<p style="color:#40403A"><strong>Transferir al taller ahora: ${esc(pesos(adelanto))}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}. El resto se libera cuando el cliente confirme que recibió.</p>` : "")
+          (adelanto > 0 ? `<p style="color:#40403A"><strong>Transferir al taller ahora: ${esc(pesos(adelanto))}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}. El resto se libera cuando el cliente confirme que recibió.<br>${cuentaTransferir}</p>` : "")
       ),
     },
     p?.taller_email && {

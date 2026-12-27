@@ -16,6 +16,7 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { opcionesCuarto } from "@/lib/muebles/precioCuarto"
@@ -145,6 +146,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   }, [paneles])
   // el diseño se guarda solo en el navegador y se recupera al volver
   const [cargado, setCargado] = useState(false)
+  useEffect(() => marcarPaso("cuarto", paso), [paso])
   useEffect(() => {
     try {
       const g = leerDoc(JSON.parse(localStorage.getItem(GUARDADO) || "null"))
@@ -156,6 +158,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         if (n) setNombre(n.slice(0, 60))
         const pid = localStorage.getItem(`${GUARDADO}-proyecto`)
         if (pid && /^p[a-z0-9]{1,39}$/.test(pid)) setProyectoId(pid)
+        // de vuelta de entrar a la cuenta o de pagar: directo a bajar los archivos
+        if (pasoPedido("cuarto") === 2 && g.items.some((x) => !sinCaja(x.modelo))) {
+          setPaso(2)
+          setTimeout(() => document.getElementById("descargar-mueble")?.scrollIntoView({ block: "center" }), 1500)
+        }
       }
     } catch {
       // dañado: se queda la cocina de inicio

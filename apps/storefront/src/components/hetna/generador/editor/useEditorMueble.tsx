@@ -3,6 +3,7 @@
 // Estado y operaciones del editor de muebles pieza por pieza. La pantalla está en
 // PanelElegir, PanelEditar, PanelCorte y VisorEditor; las arma GeneradorTableros.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { vieneDeRegreso } from "@/lib/muebles/regreso"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { useParams } from "next/navigation"
 import { Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -776,20 +777,23 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   // borrador en el navegador: se guarda solo y se recupera al volver (p. ej. después de pagar créditos)
   // el Estudio de Muebles guarda aparte: su cocina no debe pisar el borrador de esta página
   const claveBorrador = `hetna-borrador-${sinBiblioteca ? "programa" : enfoque}`
+  // de qué mueble salió el borrador: sólo se recupera sobre ese mismo
+  const [baseBorrador] = useState(() => (inicial ? claveDiseno(JSON.stringify(inicial)) : ""))
   const guardarBorrador = () => {
     if (esEjemplo) return
     try {
-      localStorage.setItem(claveBorrador, JSON.stringify({ t: Date.now(), datos: datosDiseno() }))
+      localStorage.setItem(claveBorrador, JSON.stringify({ t: Date.now(), base: baseBorrador, datos: datosDiseno() }))
     } catch {
       // sin espacio: no pasa nada
     }
   }
   useEffect(() => {
-    // con un diseño dado (el del Estudio de Muebles) manda ése, no un borrador viejo
-    if (inicial) return
+    // con un diseño dado (el del Estudio de Muebles) manda ése, no un borrador viejo; salvo de vuelta de
+    // entrar a la cuenta o de pagar: ahí se recuperan los cambios de piezas hechos sobre ese mismo mueble
+    if (inicial && !vieneDeRegreso()) return
     try {
-      const b = JSON.parse(localStorage.getItem(claveBorrador) || "null") as { t: number; datos: Record<string, unknown> } | null
-      if (b && Date.now() - b.t < 14 * 24 * 3600 * 1000 && aplicarDatos(b.datos)) setLectura({ texto: "Recuperamos el diseño en el que estabas trabajando.", tipo: "ok" })
+      const b = JSON.parse(localStorage.getItem(claveBorrador) || "null") as { t: number; base?: string; datos: Record<string, unknown> } | null
+      if (b && (!inicial || b.base === baseBorrador) && Date.now() - b.t < 14 * 24 * 3600 * 1000 && aplicarDatos(b.datos)) setLectura({ texto: "Recuperamos el diseño en el que estabas trabajando.", tipo: "ok" })
     } catch {
       // borrador dañado
     }

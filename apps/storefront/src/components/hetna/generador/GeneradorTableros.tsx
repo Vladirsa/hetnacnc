@@ -7,7 +7,9 @@
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
 // sirve); ver, ajustar y medir es gratis; descargar los archivos, $50 cada diseño.
 import Link from "next/link"
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
+import { PRECIO_PLAN } from "@/lib/hetna/app-taller"
 import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
 import { claveDiseno } from "./GeneradorEnsamble"
 import { textoCreditos } from "@/lib/hetna/precios-diseno"
@@ -125,13 +127,15 @@ export function GeneradorTableros(p: PropsEditor) {
               {cobrando ? "Cobrando…" : incluidoPlan ? "Descargar archivos, planos y etiquetas · incluido en tu plan" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)} (${precioCreditosTexto(costoCreditos)})`}
             </button>
             {avisoCobro && (
-              <span className="text-[12px] text-[#F6B8AE]">
-                {avisoCobro.texto}{" "}
-                {avisoCobro.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-                {avisoCobro.creditos && <Link href={`/${locale}/user/creditos`} className="underline">Comprar créditos</Link>}
+              <span className="text-[12px] text-[#F6B8AE]" role="status" data-testid="aviso-cobro">
+                {avisoCobro.login ? "Para bajar los archivos entra a tu cuenta: crearla es gratis y tu diseño se queda guardado en este equipo." : avisoCobro.texto}
+                <LigasCuenta locale={locale} login={avisoCobro.login} creditos={avisoCobro.creditos} />
               </span>
             )}
-            <span className="text-[12px] text-[#8A97AB]">Ver el armado, las medidas y el material es gratis. Si no tienes máquina, Fabrícamelo es sin costo.</span>
+            <span className="text-[12px] text-[#8A97AB]">
+              Ver el armado, las medidas y el material es gratis. Con plan Taller ({PRECIO_PLAN.taller} al mes) los archivos van incluidos:{" "}
+              <Link href={`/${locale}/servicios/cotizador-cnc#planes`} className="underline">ver planes</Link>. Si no tienes máquina, Fabrícamelo es sin costo.
+            </span>
           </div>
         )
       }}
