@@ -27,7 +27,15 @@ const sinCuenta = porPagar.filter((t) => !t.cuenta);
 
 // Avisos del centro de control (rojo y ambar)
 const yaEnServicios = ['saldo_servicio', 'limite_servicio', 'vencimiento'];
-const avisos = (ayer.avisos || []).filter((a) => (a.nivel === 'rojo' || a.nivel === 'ambar') && yaEnServicios.indexOf(a.tipo) < 0);
+// Casos por atender (packages/api/src/lib/bandeja.ts). Lo que ya es caso no se repite en Pendientes.
+const bandeja = ayer.bandeja || null;
+const yaEsCaso = bandeja ? ['reclamo', 'devolucion', 'pedido_sin_enviar', 'entrega_digital', 'resena_mala'] : [];
+const avisos = (ayer.avisos || []).filter((a) => (a.nivel === 'rojo' || a.nivel === 'ambar') && yaEnServicios.indexOf(a.tipo) < 0 && yaEsCaso.indexOf(a.tipo) < 0);
+const bloqueCasos = !bandeja ? '' : bandeja.abiertos
+  ? '<b>📥 Casos por atender (' + bandeja.abiertos + (bandeja.vencidos ? ', ' + bandeja.vencidos + ' vencidos' : '') + ')</b>' + NL +
+    (bandeja.casos || []).slice(0, 8).map((c) => (c.vencido ? '⏰ ' : '• ') + c.folio + ' ' + esc(String(c.titulo || '').slice(0, 90)) + ' · hace ' + c.hace).join(NL) + NL +
+    '<a href="' + bandeja.url + '">Abrir los casos</a>'
+  : '✅ Sin casos por atender.' + (bandeja.espera ? ' ' + bandeja.espera + ' en espera de respuesta.' : '');
 const icono = { rojo: '🔴', ambar: '🟠' };
 
 // Servicios que se pagan (vigilancia: saldos y vencimientos)
@@ -50,6 +58,8 @@ const bloqueGasto = (conGasto.length || sinConfig.length)
 
 const partes = [
   '<b>💰 Contador HETNA · ' + hoy.toFormat('dd/MM/yyyy') + '</b>',
+  '',
+  bloqueCasos,
   '',
   '<b>Ayer</b>',
   'Ventas: <b>' + pesos(va.ingresos) + '</b>' + cambio(va.ingresos, va.ingresos_antes) + ' · Pedidos: <b>' + (va.pedidos || 0) + '</b>',

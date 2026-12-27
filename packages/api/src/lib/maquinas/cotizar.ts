@@ -7,6 +7,7 @@ import { randomBytes } from "crypto"
 
 import { sendEmail } from "../resend"
 import { STORE_URL, boton, esc, fila, marco } from "../licitacion"
+import { registrarCaso } from "../bandeja"
 import { cargarMaquinas } from "./datos"
 
 export const T_LEAD_MAQUINA = "hetna_maquina_lead"
@@ -97,7 +98,17 @@ export async function cotizarMaquina(scope: any, knex: any, logger: any, b: Entr
         <p style="color:#6B675C;font-size:12px">Si cierras la venta en línea dentro de HETNA, el cliente paga protegido y tú recibes tu pago con la comisión de tu plan.</p>`),
     }).catch((e) => logger.warn(`[maquinas] correo al vendedor falló: ${(e as Error).message}`))
   } else {
-    logger.warn(`[maquinas] el vendedor ${oferta.vendedor.id} no tiene correo; cotización ${id} sólo quedó guardada`)
+    logger.warn(`[maquinas] el vendedor ${oferta.vendedor.id} no tiene correo; cotización ${id} quedó en la bandeja de casos`)
+    await registrarCaso(knex, {
+      origen: "maquina",
+      clave: `maquina:${id}`,
+      titulo: `Cotización de ${m.titulo}: el vendedor no tiene correo`,
+      detalle: `Avísale tú a ${oferta.vendedor.nombre}. Precio publicado: ${precio}.${ciudad ? ` Ciudad: ${ciudad}.` : ""}${mensaje ? `\nMensaje: ${mensaje}` : ""}`,
+      contacto_nombre: nombre,
+      contacto_email: email,
+      contacto_tel: telefono,
+      url: liga,
+    }).catch((e) => logger.warn(`[bandeja] ${(e as Error).message}`))
   }
 
   // Confirmación al cliente

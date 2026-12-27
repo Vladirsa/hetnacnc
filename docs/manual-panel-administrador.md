@@ -30,6 +30,8 @@ Se escribió leyendo el código del panel, así que describe lo que de verdad ha
 5. Una vez por semana: **Resultados** y **Social Hub › Resultados**, para ver qué está vendiendo y qué publicación funcionó.
 
 ---
+**Casos por atender** (menú del panel) junta en una lista lo que alguien tiene que contestar o resolver: correos y WhatsApp que el agente no contestó, reclamos, devoluciones, pedidos atrasados, reseñas malas y solicitudes que nadie ha cotizado. Cada caso tiene folio, estado y fecha límite. **Resuelto** lo cierra; **Ya contesté, recuérdame en…** lo guarda y te lo regresa ese día. Los pedidos y las solicitudes se cierran solos cuando se arreglan. Si uno se vence, te llega un aviso por Telegram.
+
 # Capítulo 1 · Primeros pasos y secciones básicas del panel
 
 Este capítulo tiene dos partes:

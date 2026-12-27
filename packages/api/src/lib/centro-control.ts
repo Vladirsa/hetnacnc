@@ -359,6 +359,7 @@ export async function calcularCentroControl(container, { dias = 30 }: { dias?: n
         detalle: motivos || "Sin motivo capturado",
         url: pedidoUrl(r.order_id),
         cuando: r.created_at,
+        caso_clave: r.id, // un caso por devolución (lib/bandeja.ts)
       })
     }
   }, undefined, logger)
@@ -381,6 +382,7 @@ export async function calcularCentroControl(container, { dias = 30 }: { dias?: n
         detalle: motivos || "Sin detalle",
         url: pedidoUrl(c.order_id),
         cuando: c.created_at,
+        caso_clave: c.id, // un caso por reclamo (lib/bandeja.ts)
       })
     }
   }, undefined, logger)
