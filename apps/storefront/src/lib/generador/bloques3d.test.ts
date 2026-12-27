@@ -173,6 +173,13 @@ test("paredes rectas: las juntas no se alinean y todo queda unido aun sin contar
     revisar(a, n)
     assert.equal(a.sueltos, 0, `${n} ${placa}: ${a.sueltos} sueltos`)
     assert.equal(grupos(a.rejilla, a.bloques, false).cuantos, 1, `${n} largo ${largoMax}: sólo lo une la placa`)
+    // ni una junta que suba por todo el muro
+    const N = r.nx * r.ny, m = new Int32Array(r.cel.length).fill(-1)
+    a.bloques.forEach((b, i) => { for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) m[x + r.nx * (y + r.ny * b.z)] = i })
+    for (const d of [1, r.nx]) for (let c = 0; c < N; c++) {
+      if (d === 1 ? c % r.nx === r.nx - 1 : c + d >= N) continue
+      for (let i = c, k = 0; i < m.length; i += N) { k = m[i] >= 0 && m[i + d] >= 0 && m[i] !== m[i + d] ? k + 1 : 0; assert.ok(k <= 3, `${n} largo ${largoMax}: la junta se repite en ${k} capas`) }
+    }
   }
 })
 test("los avisos sólo recomiendan lo que todavía se puede hacer", () => {

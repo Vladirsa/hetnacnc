@@ -255,6 +255,17 @@ function cubrir(r: Rejilla, z: number, pend: Uint8Array, abajo: Int32Array | nul
     if (pend[i]) (abajo && abajo[i] < 0 ? aire : orden).push(i)
   }
   const vistos: number[] = []
+  // qué tanto de la orilla del bloque cae justo sobre una junta de la capa vecina: un muro así se parte
+  const enFila = (bx: number, by: number, a: number, b: number) => {
+    let suma = 0
+    for (const v of [abajo, arriba]) if (v) for (const [largo, dx, dy, i0, fuera, dentro] of [[b, 0, 1, bx + nx * by, bx > 0, -1], [b, 0, 1, bx + a - 1 + nx * by, bx + a < nx, 1], [a, 1, 0, bx + nx * by, by > 0, -nx], [a, 1, 0, bx + nx * (by + b - 1), by + b < ny, nx]] as [number, number, number, number, boolean, number][]) {
+      if (!fuera) continue
+      let n = 0
+      for (let k = 0; k < largo; k++) { const i = i0 + k * (dx + nx * dy), o = i + dentro; if (r.cel[base + o] && v[i] >= 0 && v[o] >= 0 && v[i] !== v[o]) n++ }
+      suma += n / largo
+    }
+    return Math.min(2, suma)
+  }
   for (const i of [...aire, ...orden]) {
     if (!pend[i]) continue
     const x = i % nx, y = (i - x) / nx
@@ -278,7 +289,7 @@ function cubrir(r: Rejilla, z: number, pend: Uint8Array, abajo: Int32Array | nul
         }
         if (!ok) continue
         // grande, que una grupos, a lo largo del sentido de la capa y nunca al aire
-        const p = a * b + Math.min(3, Math.max(0, vistos.length - 1)) * 5 + ((a > b) === alt && a !== b ? 0 : 0.6) - ((abajo || arriba) && !apoyo ? 12 : 0) + rnd() * 0.5
+        const p = a * b + Math.min(3, Math.max(0, vistos.length - 1)) * 5 + ((a > b) === alt && a !== b ? 0 : 0.6) - ((abajo || arriba) && !apoyo ? 12 : 0) - a * b * 0.9 * enFila(bx, by, a, b) + rnd() * 0.5
         if (!mejor || p > mejor.p) mejor = { p, x: bx, y: by, a, b, c: color }
       }
     }
@@ -321,8 +332,8 @@ function acomodar(r: Rejilla, tam: [number, number][]): Bloque[] {
   let abajo: Int32Array | null = null, gr = new Int32Array(0)
   for (let z = 0; z < nz; z++) {
     let mejor: Bloque[] = [], nota = -Infinity, grMejor = gr
-    // cuatro intentos por capa; gana el que amarra más y usa menos piezas
-    for (let k = 0; k < 4; k++) {
+    // seis intentos por capa; gana el que amarra más, repite menos juntas y usa menos piezas
+    for (let k = 0; k < 6; k++) {
       const pend = new Uint8Array(N)
       for (let i = 0; i < N; i++) pend[i] = r.cel[i + N * z] ? 1 : 0
       const gk = gr.slice(), q = cubrir(r, z, pend, abajo, null, gk, tam, (z + (k >> 1)) % 2 === 0, azar(z * 97 + k * 13 + 1))
@@ -330,7 +341,14 @@ function acomodar(r: Rejilla, tam: [number, number][]): Bloque[] {
       if (abajo) for (const b of q) { let hay = false; for (let y = b.y; !hay && y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) if (abajo[x + nx * y] >= 0) { hay = true; break } if (!hay) aire++ }
       let sueltos = 0
       for (let i = 0; i < gk.length; i++) if (gk[i] === i) sueltos++
-      const n = -q.length - aire * 6 - sueltos * 3 - (k > 1 ? q.length * 0.06 : 0)
+      // juntas que caen sobre una junta de la capa de abajo
+      let fila = 0
+      if (abajo) {
+        const de = new Int32Array(N).fill(-1)
+        q.forEach((b, i) => { for (let y = b.y; y < b.y + b.b; y++) for (let x = b.x; x < b.x + b.a; x++) de[x + nx * y] = i })
+        for (let i = 0; i < N; i++) for (const o of [(i + 1) % nx ? i + 1 : -1, i + nx < N ? i + nx : -1]) if (o >= 0 && de[i] >= 0 && de[o] >= 0 && de[i] !== de[o] && abajo[i] >= 0 && abajo[o] >= 0 && abajo[i] !== abajo[o]) fila++
+      }
+      const n = -q.length - fila - aire * 6 - sueltos * 3 - (k > 1 ? q.length * 0.06 : 0)
       if (n > nota) { nota = n; mejor = q; grMejor = gk }
     }
     const m = new Int32Array(N).fill(-1)
