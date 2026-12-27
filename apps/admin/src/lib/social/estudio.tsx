@@ -1152,7 +1152,7 @@ export function EstudioDiario() {
     <section style={caja}>
       <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>🎬 Estudio diario (clips reales)</h3>
       <p style={{ margin: "0 0 8px", color: C.tenue, fontSize: 13 }}>
-        Videos verticales para YouTube, Instagram, TikTok y Facebook, hechos con <b>tus clips reales</b> (máquinas cortando, piezas terminadas): el guionista escribe un gancho de 3 segundos, dos o tres golpes rápidos y la llamada a la acción; se pone la voz, subtítulos grandes y música, y se programa a la hora que mejor ha funcionado. Sin gasto en IA de video.
+        Videos verticales para todas tus redes (YouTube, Instagram y su historia, TikTok, Facebook, Telegram y Threads si está conectado; en LinkedIn, el texto con la liga del video), hechos con <b>tus clips reales</b> (máquinas cortando, piezas terminadas): el guionista escribe un gancho de 3 segundos, dos o tres golpes rápidos y la llamada a la acción; se pone la voz, subtítulos grandes y música, y se programa a la hora que mejor ha funcionado. Sin gasto en IA de video.
         Antes de guardarlo se revisa que dure 15 s o más, que tenga los clips, voz que se oiga y subtítulos; si no, queda en error con el motivo.
       </p>
       <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginBottom: 8 }}>
