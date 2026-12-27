@@ -1,4 +1,5 @@
-import { metaEnIdioma, traductor } from "@/i18n/servidor"
+import { idiomaServidor, metaEnIdioma, traductor } from "@/i18n/servidor"
+import { aIngles, alternativas, datosEnIdioma, herramientaEnIngles, traducido } from "@/lib/seo/paginas-en-ingles"
 import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaBeta"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -52,21 +53,23 @@ const TituloOculto = ({ h }: { h?: HerramientaDiseno }) =>
   h && SIN_H1.has(h.slug) ? <h1 className="sr-only"><TS>{h.titulo}</TS></h1> : null
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
-  const { herramienta } = await params
+  const { herramienta, locale } = await params
   const h = buscarHerramientaDiseno(herramienta)
   if (!h) return {}
-  const descripcion = h.meta || descripcionCorta(h.descripcion)
-  const url = `${SITIO}/mx/disenar/${h.slug}`
+  const corta = h.meta || descripcionCorta(h.descripcion)
+  // En inglés, si la descripción va recortada: se traduce el texto completo y luego se
+  // recorta (el recorte en español no está en el diccionario y salía sin traducir)
+  const descripcion = (await idiomaServidor()) === "en" && !traducido(corta) && traducido(h.descripcion) ? descripcionCorta(aIngles(h.descripcion)) : corta
+  // /mx y /us son cada una su página principal cuando la herramienta está en inglés (lib/seo/paginas-en-ingles.ts)
+  const alternates = alternativas(`/disenar/${h.slug}`, locale, herramientaEnIngles(h))
+  const url = alternates.canonical
   // Al compartir en WhatsApp/Facebook: el título y la descripción de la herramienta
   // (sin esto salían los genéricos de HETNA del layout)
   const imagen = h.imagen ? { url: h.imagen, alt: h.nombre } : { url: "/og-hetna.png", width: 1200, height: 630, alt: "HETNA CNC" }
   return {
     title: h.titulo,
     description: descripcion,
-    alternates: {
-      canonical: url,
-      languages: { "es-MX": url },
-    },
+    alternates,
     openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title: `${h.titulo} | HETNA CNC`, description: descripcion, url, images: [imagen] },
     twitter: { card: "summary_large_image", title: `${h.titulo} | HETNA CNC`, description: descripcion, images: [imagen.url] },
   }
@@ -74,9 +77,10 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 
 // Datos estructurados: qué es la herramienta (aplicación web gratis de HETNA) y
 // dónde está (migas). Sólo datos reales: nada de calificaciones ni reseñas.
-const datosHerramienta = (h: HerramientaDiseno) => {
+const datosHerramienta = (h: HerramientaDiseno, locale: string) => {
   const url = `${SITIO}/mx/disenar/${h.slug}`
-  return [
+  // en /us, si la herramienta está en inglés: los mismos datos traducidos y con ligas a /us
+  return datosEnIdioma([
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
@@ -102,7 +106,7 @@ const datosHerramienta = (h: HerramientaDiseno) => {
     ]),
     // Las preguntas que se ven abajo de la herramienta (lib/hetna/preguntas-herramientas.ts)
     ...[faqDeHerramienta(h.slug, url)].filter((x) => x !== null),
-  ]
+  ], locale, herramientaEnIngles(h))
 }
 
 // Guía con precio y talleres para mandar a fabricar lo que sale de la herramienta (lib/seo/guias.ts)
@@ -223,7 +227,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
     }
     return (
       <>
-        {hi && <JsonLd datos={datosHerramienta(hi)} />}
+        {hi && <JsonLd datos={datosHerramienta(hi, locale)} />}
         {conSesion && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
         <LandingImagen3D
           conSesion={!!conSesion}
@@ -253,7 +257,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   if (!cliente && h?.acceso === "gratis") {
     return (
       <>
-        <JsonLd datos={datosHerramienta(h)} />
+        <JsonLd datos={datosHerramienta(h, locale)} />
         {/* también se cuenta a quien la prueba sin cuenta (embudo de Resultados) */}
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
@@ -275,7 +279,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   if (!cliente) {
     return (
       <>
-        {h && <JsonLd datos={datosHerramienta(h)} />}
+        {h && <JsonLd datos={datosHerramienta(h, locale)} />}
         {herramienta === "imagen-a-3d" || herramienta === "muebles-desde-imagen" ? (
           <PruebaIaSinCuenta
             locale={locale}
@@ -301,7 +305,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   // demás se pintan con el tema oscuro común (.tema-estudio, globals.css).
   return (
     <>
-      {h && <JsonLd datos={datosHerramienta(h)} />}
+      {h && <JsonLd datos={datosHerramienta(h, locale)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
       <TituloOculto h={h ?? undefined} />
