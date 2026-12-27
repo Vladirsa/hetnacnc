@@ -6,6 +6,7 @@
 import Link from "next/link"
 import { useState } from "react"
 
+import { avisarUso } from "@/lib/generador/uso"
 import { mandarAlCotizador } from "@/lib/muebles/acciones"
 import type { PedidoCotizador } from "@/lib/muebles/precioCliente"
 import { ligaCuenta, rutaAqui } from "@/lib/muebles/regreso"
@@ -78,6 +79,7 @@ export function CotizarEnCotizador({ locale, armar, alFaltar }: Props) {
     setEnviando(false)
     if (!r.ok) return setFallo({ texto: r.mensaje, login: r.noAutenticado, vincular: r.sinVinculo })
     setRegistro({ folio: r.folio, liga: r.liga, whatsapp: r.whatsapp })
+    avisarUso("cotizar")
   }
   const CAMPO = "min-h-[44px] w-full rounded-[8px] border border-[#2A3546] bg-[#121923] px-2 text-[16px] text-white outline-none focus:border-[#F07A1A] lg:min-h-[36px] lg:text-[13px]"
   return (

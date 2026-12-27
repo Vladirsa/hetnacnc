@@ -6,6 +6,7 @@
 // Con `cotizar`, abajo va el botón que manda la cotización al Cotizador del taller.
 import { useMemo, useState, useSyncExternalStore } from "react"
 
+import { useAvisarPrecio } from "@/components/hetna/estudio/useAvisarPrecio"
 import { PRESUPUESTO_GUARDADO } from "@/lib/generador/presupuestoMueble"
 import { type AjustesVenta, guardarVenta, numeroEscrito, pedidoCotizador, precioCliente, ventaEnPdf, ventaValida } from "@/lib/muebles/precioCliente"
 
@@ -95,12 +96,14 @@ export function PrecioCliente({ material, faltan = 0, cotizar }: Props) {
   const p = precioCliente(material, venta)
   const poner = (a: Partial<AjustesVenta>) => setFallo(!cambiar(a))
   const fila = "flex items-baseline justify-between gap-2"
+  // Resultados: «vio el precio» cuando esta cifra de verdad estuvo en pantalla
+  const lineaPrecio = useAvisarPrecio<HTMLSpanElement>(true)
   return (
     <section className="flex flex-col gap-2 rounded-[10px] border border-[#1F2937] bg-[#0F141C] p-3" aria-label="Precio al cliente" data-testid="precio-cliente">
       <div className={fila}>
         <h3 className="m-0 text-[12px] font-bold uppercase tracking-wide text-[#C9D2E0]">{faltan > 0 ? "Precio sin terminar" : "Precio al cliente"}</h3>
         {/* con cosas sin precio es sólo un mínimo: lleva «+» y no va en el color del precio final */}
-        <span className={`font-mono text-[20px] font-black ${faltan > 0 ? "text-[#C9D2E0]" : "text-[#F07A1A]"}`} data-testid="precio-cliente-total">{pesosVenta(p.total)}{faltan > 0 ? "+" : ""}</span>
+        <span ref={lineaPrecio} className={`font-mono text-[20px] font-black ${faltan > 0 ? "text-[#C9D2E0]" : "text-[#F07A1A]"}`} data-testid="precio-cliente-total">{pesosVenta(p.total)}{faltan > 0 ? "+" : ""}</span>
       </div>
       {faltan > 0 && <p className="m-0 rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{faltan === 1 ? "Hay 1 cosa sin precio y no está sumada" : `Hay ${faltan} cosas sin precio y no están sumadas`}. Ponle{faltan === 1 ? "" : "s"} precio antes de cobrar: el total real es más alto.</p>}
       <div className="grid grid-cols-2 gap-2">

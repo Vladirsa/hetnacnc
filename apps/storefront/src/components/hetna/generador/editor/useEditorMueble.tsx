@@ -16,6 +16,7 @@ import { CAPAS_INICIO, type PlantillasCapas, capaFinal } from "@/lib/generador/c
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { hacerZip } from "@/lib/generador/zip"
 import { mandarArchivosAFabricar, mandarVariosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
+import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, partidasPresupuesto } from "@/lib/generador/planosTaller"
@@ -98,6 +99,11 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   const [ajustar, setAjustar] = useState(0)
   const [pasado, setPasado] = useState<TableroC[][]>([])
   const [futuro, setFuturo] = useState<TableroC[][]>([])
+  // Resultados: «diseñó» es que la persona ya cambió algo (hay qué deshacer)
+  const yaCambio = pasado.length > 0
+  useEffect(() => {
+    if (yaCambio) avisarUso("diseno")
+  }, [yaCambio])
   const [material, setMaterial] = useState(inicial?.material || "melamina-blanca")
   const [patas, setPatas] = useState("0")
   const [cantoPropio, setCantoG] = useState<number | null>(null)
@@ -652,6 +658,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     setEnviandoCotiz(false)
     if (!r.ok) return setAvisoRegistro({ texto: r.mensaje, login: r.noAutenticado, vincular: r.sinVinculo })
     setRegistro({ folio: r.folio, liga: r.liga, whatsapp: r.whatsapp })
+    avisarUso("cotizar")
   }
 
   const subirImagen = async (archivo?: File | null) => {
@@ -666,6 +673,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
       else if (r.lectura.tipo !== "tableros")
         setLectura({ texto: `${r.lectura.notas || "La imagen no parece un mueble de tablero."} ${r.cobrado === 0 ? "No se te cobró." : "No pudimos regresarte los créditos solos: escríbenos y te los devolvemos."}`, tipo: "aviso" })
       else {
+        avisarUso("diseno") // subió su foto y ya tiene su mueble
         setTableros(r.lectura.tableros)
         setVarios(false)
         setPasado([])

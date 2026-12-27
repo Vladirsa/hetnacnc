@@ -17,6 +17,7 @@
 import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import dynamic from "next/dynamic"
 import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
+import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
@@ -42,6 +43,7 @@ import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acc
 import { DISENOS } from "@/lib/muebles/disenos"
 import { ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
+import { avisarUso } from "@/lib/generador/uso"
 import { RevisorDiseno } from "./RevisorDiseno"
 import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspacio } from "./BarraPasos"
 import { SalidasMueble } from "./SalidasMueble"
@@ -120,7 +122,8 @@ const mm = (n: number) => `${Math.round(n)}`
 export function EstudioMuebles() {
   const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activaRef = useRef(true)
-  activaRef.current = useHerramientaActiva()
+  const activa = useHerramientaActiva()
+  activaRef.current = activa
   const t = useT()
   const params = useParams() as { locale?: string }
   const locale = params?.locale || "mx"
@@ -220,6 +223,7 @@ export function EstudioMuebles() {
   const confirmar = useCallback((etiqueta: string, tipo: Paso["tipo"] = "medida", e: EstadoMueble = vivo.current) => {
     const { pasos: l, pos: p } = refPasos.current
     if (JSON.stringify(l[p]?.estado) === JSON.stringify(e)) return
+    avisarUso("diseno") // Resultados: la persona ya cambió algo del mueble
     const nuevos = [...l.slice(0, p + 1), { estado: e, etiqueta, tipo }].slice(-60)
     setPasos(nuevos)
     setPos(nuevos.length - 1)
@@ -478,6 +482,7 @@ export function EstudioMuebles() {
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
       setPagados((p) => ({ ...p, [clave]: true }))
       trackHerramienta("descarga")
+      avisarUso("descarga")
     }
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
@@ -591,6 +596,8 @@ export function EstudioMuebles() {
 
   return (
     <>
+    {/* Resultados del panel: cuenta abrir, diseñar, ver el precio, descargar, cotizar y maquilar; sólo mientras Muebles es lo que se ve */}
+    {activa && <ContarUsoHerramienta herramienta={modo === "foto" ? "muebles-desde-imagen" : "despiece-muebles"} soloAvisos />}
     {cuarto}
     {otrosMontado && (
     <div className={`hs flex flex-col bg-[#0B0E13] text-[#E6ECF5] ${sinBarras ? "min-h-[100dvh] lg:h-[100dvh]" : "min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)]"} ${modo === "cuarto" ? "hidden" : ""}`}>

@@ -34,6 +34,7 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
@@ -125,6 +126,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [ajustar, setAjustar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
   const [paso, setPaso] = useState<1 | 2>(1)
+  // Resultados: «diseñó» es que la persona ya cambió algo del cuarto (hay qué deshacer)
+  const yaCambio = pasado.length > 0
+  useEffect(() => {
+    if (yaCambio) avisarUso("diseno")
+  }, [yaCambio])
   const [arrastrando, setArrastrando] = useState(false)
   const [paredActiva, setParedActiva] = useState<Pared>("A") // a dónde van los muebles nuevos
   const [paredFrente, setParedFrente] = useState<Pared>("A") // qué pared se ve en la vista de frente
