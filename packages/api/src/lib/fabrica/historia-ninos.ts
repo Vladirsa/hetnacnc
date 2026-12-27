@@ -1,23 +1,18 @@
 // @ts-nocheck
-// Modo niños (8 a 12 años) de las historias largas: 4 a 6 minutos, dibujo tipo
-// caricatura, siempre el mismo personaje, un reto con pausa para pensar y la
-// respuesta al final. Usa el motor de historia.ts con otro guion, estilo y cierre.
+// Modo niños (8 a 12 años) de las historias largas: 4 a 6 minutos de caricatura
+// animada (tuki.ts), con Tuki contando la historia, un reto con pausa para pensar
+// y la respuesta al final. Usa la cadena de historia.ts con otro guion y cierre.
 //
 // Es para un canal APARTE: no menciona HETNA, no vende y nunca entra al Social
 // Hub (ese canal publica todo como «no es para niños»). Se descarga y se sube a mano.
 import { S, limpio, obj, validarHistoria } from "./historia"
+import { ACCIONES, EFECTOS, LUGARES, OBJETOS, escenaTuki } from "./tuki"
 
 export const MIN_PALABRAS_NINOS = 600
 export const MINIMO_SEG_NINOS = 210
-export const RETO_SEG = 6
 
-// Personaje propio: la descripción va igual en cada imagen para que siempre se parezca
-export const PERSONAJE = {
-  nombre: "Tuki",
-  dibujo: "Tuki, a small friendly round robot with a matte turquoise body, one large orange hexagonal ring around its face, two big round white eyes, short arms and yellow boots",
-}
-export const ESTILO_NINOS =
-  "Bright colorful cartoon illustration for a kids educational show, clean thick outlines, simple shapes, cheerful daylight, friendly mood, original character design. No text, no letters, no logos, no watermarks."
+const NOMBRE = "Tuki"
+const E = (enum_: string[], description: string) => ({ type: "string", enum: enum_, description })
 
 export const ESQUEMA_NINOS = obj({
   tema: S("tema en 5 a 10 palabras"),
@@ -35,8 +30,14 @@ export const ESQUEMA_NINOS = obj({
         description: "de 7 a 10 escenas",
         items: obj({
           narracion: S("lo que dice la voz: 1 o 2 frases cortas, de 14 a 24 palabras en total"),
-          imagen: S("EN INGLÉS: lo que se ve mientras se dice esa frase (sujeto, acción, lugar). Si sale el robot, llámalo Tuki. Sin letras, sin niños ni personas reales"),
-          personaje: { type: "boolean", description: "true si Tuki aparece en la imagen" },
+          lugar: E(LUGARES, "dónde pasa la escena"),
+          accion: E(ACCIONES, "lo que hace Tuki. senala, lupa: mira el objeto. fuera: Tuki no sale y sólo se ven los objetos"),
+          objetos: {
+            type: "array",
+            description: "de 0 a 3 cosas que se ven, en el orden en que se nombran",
+            items: obj({ id: E(OBJETOS, "qué es"), efecto: E(EFECTOS, "cómo se mueve. hunde y flota lo dejan caer en una pecera con agua; cruza pasa de lado a lado") }),
+          },
+          letrero: S("1 a 3 palabras o un número grande, máximo 24 letras, sólo si ayuda a entender; si no, vacío"),
           reto: { type: "boolean", description: "true SÓLO en la escena que hace la pregunta del reto; una en todo el guion" },
         }),
       },
@@ -46,8 +47,12 @@ export const ESQUEMA_NINOS = obj({
 
 export const SISTEMA_NINOS =
   "Eres guionista de videos educativos de YouTube para niños de 8 a 12 años. Escribes en español de México, hablado, con frases cortas y palabras que un niño de 8 años entiende; si usas una palabra técnica, explícala enseguida con una comparación de su vida diaria. No los trates como bebés.\n" +
-  `PERSONAJE: ${PERSONAJE.nombre}, un robot pequeño y curioso que hace preguntas, prueba ideas y a veces se equivoca. Un narrador cuenta lo que hace y piensa. ${PERSONAJE.nombre} sale en cerca de la mitad de las escenas.\n` +
-  "TEMAS: cómo funcionan y cómo se hacen las cosas de todos los días, los inventos, las máquinas, los barcos, los puentes, los trenes.\n" +
+  `PERSONAJE: ${NOMBRE}, un robot pequeño y curioso que hace preguntas, prueba ideas y a veces se equivoca. Él cuenta el video en primera persona y le habla de tú al niño; no hay narrador ni otros personajes.\n` +
+  "ANIMACIÓN: es una caricatura y todo se mueve. En cada escena eliges lugar, acción y objetos del catálogo; no existe nada más, así que escoge un tema y ejemplos que se puedan contar con esos objetos y no describas en la voz algo que no se ve.\n" +
+  "- Muestra la idea con el movimiento: si algo se hunde, usa hunde; si pesa más, crece; si se rompe el equilibrio, tiembla.\n" +
+  "- Al menos 3 de cada 4 escenas llevan objetos. Cambia de acción en cada escena y de lugar en cada parte. Usa «fuera» en 1 de cada 5 escenas como máximo.\n" +
+  "- «sorpresa» y «celebra» sólo cuando de verdad pasa algo sorprendente o se logra algo.\n" +
+  "TEMAS: preguntas raras y divertidas sobre el espacio, los dinosaurios, el mar, el cuerpo, la comida, los juegos y las máquinas.\n" +
   "ESTRUCTURA:\n" +
   "- Las primeras 2 escenas plantean UN misterio con algo que el niño ya ha visto o tocado.\n" +
   "- Cada parte aclara una pieza y abre otra pregunta. Toda pregunta queda contestada.\n" +
@@ -67,15 +72,19 @@ export const SISTEMA_OPCIONES_NINOS =
   "Escribes títulos y miniaturas para videos educativos de YouTube para niños de 8 a 12 años, en español de México. " +
   "Entregas 3 opciones realmente distintas: «pregunta» plantea el misterio como lo diría un niño; «dato» adelanta lo más sorprendente sin dar la respuesta; «objeto» parte de algo que hay en su casa o en su escuela. " +
   "Todo lo que prometes tiene que aparecer en el guion. Nada de exageraciones, miedo, engaños, marcas ni MAYÚSCULAS completas en el título. " +
-  `En la imagen puede salir ${PERSONAJE.nombre}, el robot del video, reaccionando a la cosa del misterio.`
+  `En «imagen» escribe SÓLO una clave de esta lista, la del objeto principal del misterio: ${OBJETOS.join(", ")}. ${NOMBRE} sale solo junto a ella.`
 
-/** Descripción de una imagen con el personaje siempre igual. Pura. */
-export const conPersonaje = (imagen: string, sale = false) =>
-  sale || /\btuki\b/i.test(imagen) ? `${imagen}. The character is ${PERSONAJE.dibujo}` : imagen
+const MINI = [["sorpresa", "crece"], ["piensa", "quieto"], ["senala", "quieto"]]
+/** Escena de la miniatura número k: Tuki reaccionando al objeto, a la derecha; el texto va a la izquierda. Pura. */
+export function escenaMiniatura(g: any, imagen: string, k: number) {
+  const id = OBJETOS.find((x) => x === String(imagen).trim().toLowerCase()) || g.escenas.flatMap((e: any) => e.objetos || [])[0]?.id || "signo_pregunta"
+  const [accion, efecto] = MINI[k % 3]
+  return { lugar: g.escenas[0]?.lugar || "laboratorio", accion, objetos: [{ id, efecto }], miniatura: true }
+}
 
 /** Limpia el guion y pone el cierre sin ventas; deja un solo reto y nunca en la última escena. Pura. */
 export function validarNinos(crudo: any) {
-  const g: any = validarHistoria(crudo)
+  const g: any = validarHistoria(crudo, escenaTuki)
   const escenas = g.escenas.filter((e: any) => !e.cierre)
   let hay = false
   escenas.forEach((e: any, i: number) => {
@@ -85,9 +94,10 @@ export function validarNinos(crudo: any) {
   return {
     ...g,
     ninos: true,
+    animado: true,
     cierre: null,
-    descripcion: g.descripcion.replace(/\{\{liga\}\}/g, "").replace(/[ \t]+\n/g, "\n").trim(),
-    escenas: [...escenas, { capitulo: "Final", cierre: true, narracion: `¡Misterio resuelto! ${PERSONAJE.nombre} ya está buscando el siguiente.`, imagen: "", titulo: "¡Misterio resuelto!", sub: `${PERSONAJE.nombre} ya busca el siguiente` }],
+    descripcion: g.descripcion.replace(/\{\{liga\}\}/g, "").replace(/Imágenes ilustrativas[^\n]*/, "Guion y voz hechos con ayuda de inteligencia artificial.").replace(/[ \t]+\n/g, "\n").trim(),
+    escenas: [...escenas, { capitulo: "Final", cierre: true, narracion: `¡Misterio resuelto! Yo ya estoy buscando el siguiente. ¡Nos vemos!`, imagen: "", titulo: "¡Misterio resuelto!", sub: `${NOMBRE} ya busca el siguiente` }],
   }
 }
 
@@ -95,6 +105,8 @@ export function faltaNinos(g: any): string | null {
   if (g.recortada) return "trae demasiadas escenas"
   if (g.palabras < MIN_PALABRAS_NINOS) return `quedó corto: ${g.palabras} palabras`
   if (g.partes < 3) return `sólo trae ${g.partes} partes`
+  const con = g.escenas.filter((e: any) => !e.cierre)
+  if (con.filter((e: any) => e.objetos?.length).length < con.length / 2) return "casi no muestra objetos"
   if (!g.escenas.some((e: any) => e.reto)) return "no trae el reto"
   return null
 }

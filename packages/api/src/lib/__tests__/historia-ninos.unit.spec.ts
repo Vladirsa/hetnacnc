@@ -3,8 +3,10 @@ import os from "os"
 import path from "path"
 import { spawnSync } from "child_process"
 
-import { PERSONAJE, RETO_SEG, conPersonaje, descripcionNinos, faltaNinos, validarNinos } from "../fabrica/historia-ninos"
-import { assHistoria, avisosHistoria, producirHistoria } from "../fabrica/historia"
+import { descripcionNinos, escenaMiniatura, faltaNinos, validarNinos } from "../fabrica/historia-ninos"
+import { assHistoria, avisosHistoria } from "../fabrica/historia"
+import { ACCIONES, LUGARES, OBJETOS, RETO_SEG, abrirLienzo, bocaDe, efectosEscena, escenaTuki, producirTuki, variar } from "../fabrica/tuki"
+import { chromeBin } from "../fabrica/poster"
 import { borradorExplicativo } from "../fabrica/explicativo"
 import { cortosDeHistoria } from "../fabrica/historia-cortos"
 import { ffmpegDisponible } from "../fabrica/video"
@@ -12,7 +14,7 @@ import { ffmpegDisponible } from "../fabrica/video"
 const frase = Array.from({ length: 19 }, (_, i) => `palabra${i}`).join(" ") + "."
 const guion = (retos: number[] = [18], partes = 5): any => ({
   tema: "Barcos", titulo_seo: "¿Por qué flota un barco de acero?", miniatura: "¡No se hunde!", descripcion: "Tuki tiene un misterio. {{liga}}", hashtags: ["#ciencia"],
-  partes: Array.from({ length: partes }, (_, p) => ({ nombre: `Parte ${p + 1}`, escenas: Array.from({ length: 8 }, (_, e) => ({ narracion: frase, imagen: "a steel ship", personaje: e % 2 === 0, reto: retos.includes(p * 8 + e) })) })),
+  partes: Array.from({ length: partes }, (_, p) => ({ nombre: `Parte ${p + 1}`, escenas: Array.from({ length: 8 }, (_, e) => ({ narracion: frase, lugar: "puerto", accion: "habla", objetos: e % 2 ? [] : [{ id: "barco", efecto: "flota" }], letrero: "", reto: retos.includes(p * 8 + e) })) })),
 })
 
 describe("modo niños", () => {
@@ -32,10 +34,30 @@ describe("modo niños", () => {
     expect(faltaNinos(validarNinos(guion([39])))).toMatch(/reto/) // en la última no cabe la respuesta
     expect(faltaNinos(validarNinos(guion([3], 2)))).toMatch(/corto/)
   })
-  it("describe siempre igual al personaje, sólo cuando sale", () => {
-    expect(conPersonaje("a ship", true)).toContain(PERSONAJE.dibujo)
-    expect(conPersonaje("Tuki looks at a ship")).toContain(PERSONAJE.dibujo)
-    expect(conPersonaje("a ship")).toBe("a ship")
+  it("sólo deja pasar lo que se puede dibujar", () => {
+    expect(escenaTuki({ lugar: "marte", accion: "vuela", objetos: [{ id: "barco", efecto: "explota" }, { id: "barco", efecto: "flota" }, { id: "espada", efecto: "gira" }], letrero: "x".repeat(30) }))
+      .toEqual({ lugar: "laboratorio", accion: "habla", objetos: [{ id: "barco", efecto: "quieto" }] })
+    expect(escenaTuki({ accion: "fuera", objetos: [] }).accion).toBe("habla") // nunca una pantalla vacía
+    const g: any = validarNinos(guion())
+    expect(g.escenas[0]).toMatchObject({ lugar: "puerto", objetos: [{ id: "barco", efecto: "flota" }] })
+    expect(escenaMiniatura(g, "tornillo", 0).objetos[0].id).toBe("tornillo")
+    expect(escenaMiniatura(g, "a big ship", 1).objetos[0].id).toBe("barco")
+    expect(faltaNinos({ ...g, escenas: g.escenas.map((e: any) => ({ ...e, objetos: [] })) })).toMatch(/objetos/)
+  })
+  it("no repite la misma acción en dos escenas seguidas", () => {
+    const v = variar(Array.from({ length: 12 }, () => ({ accion: "habla", objetos: [] })))
+    v.forEach((e, i) => { if (i) expect(e.accion).not.toBe(v[i - 1].accion); expect(e.accion).not.toBe("senala") })
+  })
+  it("la boca se abre con la voz y se cierra en el silencio", () => {
+    const pcm = new Float32Array(48000 * 2)
+    for (let i = 0; i < 48000; i++) pcm[i] = Math.sin(i / 20) * 0.4
+    const b = bocaDe(pcm, 60)
+    expect(b[15]).toBeGreaterThan(0.8)
+    expect(b[50]).toBeLessThan(0.05)
+    expect(bocaDe(new Float32Array(4800), 3)).toEqual([0, 0, 0])
+    const fx = efectosEscena({ objetos: [{ id: "tornillo", efecto: "hunde" }], accion: "habla" }, 4, 3)
+    const fuerza = (a: number, z: number) => fx.slice(a * 48000, z * 48000).reduce((n, x) => n + Math.abs(x), 0)
+    expect(fuerza(1.45, 1.75)).toBeGreaterThan(fuerza(0.5, 0.8)) // la salpicadura suena cuando toca el agua
   })
   it("sin marca en pantalla, con cuenta regresiva en el reto y sin aviso de los 8 minutos", () => {
     const e = { narracion: "¿Qué crees?", capitulo: "A", reto: true }
@@ -54,21 +76,42 @@ describe("modo niños", () => {
   })
 })
 
-;(ffmpegDisponible() ? it : it.skip)("el reto deja segundos para pensar y el video sale completo", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "historia-ninos-prueba-"))
-  const ff = (a: string[]) => { const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", ...a]); if (r.status) throw new Error(String(r.stderr)) }
-  try {
-    const g: any = { ninos: true, escenas: [{ capitulo: "A", narracion: "Tuki ve un barco enorme." }, { capitulo: "A", narracion: "¿Flota por ligero, por hueco o por rápido?", reto: true }, { capitulo: "B", narracion: "¡Por hueco!" }, { capitulo: "Final", cierre: true, narracion: "¡Misterio resuelto!", titulo: "¡Misterio resuelto!", sub: "Tuki ya busca el siguiente" }] }
-    const imgs: string[] = [], voces: string[] = []
-    for (const i of g.escenas.keys()) {
-      const a = path.join(dir, `i${i}.jpg`), v = path.join(dir, `v${i}.mp3`)
-      ff(["-f", "lavfi", "-i", `gradients=s=2880x1620:c0=0x40c0d0:c1=0xffa040:n=2:seed=${i + 1}`, "-frames:v", "1", a])
-      ff(["-f", "lavfi", "-i", `sine=f=${300 + i * 90}:d=3`, v])
-      imgs.push(a); voces.push(v)
-    }
-    const r: any = await producirHistoria(g, imgs, voces, dir)
-    expect(r.inicios[2] - r.inicios[1] - (r.inicios[1] - r.inicios[0])).toBeCloseTo(RETO_SEG, 1)
-    expect(r.segundos).toBeLessThan(22)
-    if (process.env.HISTORIA_SALIDA) fs.copyFileSync(r.archivo, path.join(process.env.HISTORIA_SALIDA, "ninos.mp4"))
-  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
-}, 120_000)
+;(ffmpegDisponible() && chromeBin() ? describe : describe.skip)("animación con Chrome", () => {
+  it("el catálogo del guion es el mismo que sabe dibujar anim.js y nada truena", async () => {
+    const l = await abrirLienzo()
+    try {
+      const c = await l.corre("CATALOGO")
+      expect([...c.objetos].sort()).toEqual([...OBJETOS].sort())
+      expect([...c.lugares].sort()).toEqual([...LUGARES].sort())
+      const boca = Array(120).fill(0.5)
+      for (const [i, accion] of ACCIONES.entries()) {
+        await l.escena({ dur: 4, lugar: LUGARES[i % LUGARES.length], accion, objetos: [{ id: OBJETOS[i], efecto: "hunde" }, { id: OBJETOS[i + 13], efecto: "cruza" }], boca })
+        expect((await l.cuadro(1.7)).equals(await l.cuadro(2.3))).toBe(false) // siempre hay movimiento
+      }
+    } finally { l.cerrar() }
+  }, 60_000)
+
+  it("el reto deja segundos para pensar y el video sale completo", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "historia-ninos-prueba-"))
+    const ff = (a: string[]) => { const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", ...a]); if (r.status) throw new Error(String(r.stderr)) }
+    try {
+      const barco = [{ id: "barco", efecto: "flota" }]
+      const g: any = { ninos: true, escenas: [
+        { capitulo: "A", narracion: "Mira ese barco enorme.", lugar: "puerto", accion: "senala", objetos: barco },
+        { capitulo: "A", narracion: "¿Flota por ligero, por hueco o por rápido?", lugar: "puerto", accion: "piensa", objetos: barco, reto: true },
+        { capitulo: "B", narracion: "¡Por hueco!", lugar: "cocina", accion: "sorpresa", objetos: barco },
+        { capitulo: "Final", cierre: true, narracion: "¡Misterio resuelto!", titulo: "¡Misterio resuelto!", sub: "Tuki ya busca el siguiente" },
+      ] }
+      const voces: string[] = []
+      for (const i of g.escenas.keys()) { const v = path.join(dir, `v${i}.mp3`); ff(["-f", "lavfi", "-i", `sine=f=${300 + i * 90}:d=2`, v]); voces.push(v) }
+      const r: any = await producirTuki(g, voces, dir)
+      expect(r.inicios[2] - r.inicios[1] - (r.inicios[1] - r.inicios[0])).toBeCloseTo(RETO_SEG, 1)
+      const p = spawnSync("ffprobe", ["-v", "error", "-count_packets", "-show_entries", "stream=codec_type,width,height,nb_read_packets,duration", "-of", "json", r.archivo], { encoding: "utf8" })
+      const [v, a] = JSON.parse(p.stdout).streams
+      expect(v).toMatchObject({ width: 1920, height: 1080 })
+      expect(Number(v.nb_read_packets) / 30).toBeCloseTo(r.segundos, 1) // ningún cuadro perdido
+      expect(Math.abs(a.duration - r.segundos)).toBeLessThan(0.2)
+      if (process.env.HISTORIA_SALIDA) fs.copyFileSync(r.archivo, path.join(process.env.HISTORIA_SALIDA, "ninos.mp4"))
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  }, 180_000)
+})
