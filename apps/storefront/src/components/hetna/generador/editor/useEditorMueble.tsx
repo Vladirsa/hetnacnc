@@ -20,6 +20,7 @@ import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, partidasPresupuesto } from "@/lib/generador/planosTaller"
+import { metrosDe, partidasCobros, sumarCobros } from "@/lib/muebles/cobros"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import { CATALOGO, miniaturaSVG } from "@/lib/generador/catalogoMuebles"
 import { type Abertura, COCINA_INICIO, HABITACION_INICIO, type Modulo, type OpcionesHabitacion, proponerModulos } from "@/lib/generador/cocina"
@@ -634,7 +635,9 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
       ...costo.cantos.filter((c) => c.precio).map((c) => ({ concepto: `${c.nombre} (${c.metros} m)`, importe: c.total })),
       ...(costo.herr.length || costo.otras.some((o) => o.unit) ? [{ concepto: "Herrajes", importe: costo.herr.reduce((t, h) => t + h.total, 0) + costo.otras.reduce((t, o) => t + o.total, 0) }] : []),
   ]
-  const datosPresupuesto = (): DatosPresupuesto => ({ ...presu, cliente, nota: "", material: costo.total, partidas: partidasMateriales() })
+  // los mismos cobros que Cuarto completo y Un mueble (mano de obra por mueble o por metro, instalación y flete)
+  const cobros = sumarCobros(presu, { muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 })
+  const datosPresupuesto = (): DatosPresupuesto => ({ ...presu, manoObra: cobros.manoObra, cliente, nota: "", material: costo.total, partidas: partidasMateriales() })
   // Ya no hay PDF de presupuesto propio: la cotización se crea en el Cotizador y de ahí sale su PDF.
   // Registrar el presupuesto como cotización formal en el Cotizador (app) vinculado
   const [whatsCliente, setWhatsCliente] = useState("")
@@ -646,10 +649,12 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     setAvisoRegistro(null)
     setRegistro(null)
     if (!cliente.trim()) return setAvisoRegistro({ texto: "Escribe el nombre del cliente." })
+    const sinTarifa = cobros.lineas.filter((l) => l.falta).map((l) => l.nombre.toLowerCase())
+    if (sinTarifa.length) return setAvisoRegistro({ texto: `Pon tu precio de ${sinTarifa.join(", ")}, o apaga ese cobro.` })
     setEnviandoCotiz(true)
     const r = await mandarAlCotizador({
       cliente: { nombre: cliente.trim(), ...(whatsCliente.trim() ? { whatsapp: whatsCliente.trim() } : {}) },
-      partidas: partidasPresupuesto(nombre, datosPresupuesto()),
+      partidas: [...partidasPresupuesto(nombre, datosPresupuesto()), ...partidasCobros(cobros, presu.margen)],
       iva: presu.iva,
       anticipo_pct: presu.anticipo,
       vigencia_dias: Math.min(365, Math.max(1, Math.round(presu.vigencia || 15))),
@@ -870,6 +875,6 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enfoque])
 
-  return { medidaHojas, cantoCorte, setDescontar, pestanaCel, setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, vetaDe, vista, vistaInicial, whatsCliente }
+  return { cobros, medidaHojas, cantoCorte, setDescontar, pestanaCel, setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, abierto, abrir, abrirModelo, acomodar, acomodo, acomodoReal, agregarComp, agregarFresa, agregarTablero, ah, ajustar, alPagar, alivio, alturaAltos, anchoEspiga, aplicar, areaM2, avisoCobro, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, avisos, bajarLista, bajarZip, base, buscarBib, cabecera, cambiar, cambiarGrosor, campoGab, cantoG, capas, capasPropias, catalogo, centinela, clave, cliente, cobrando, conAltos, conColumna, conCubierta, conEscena, conVeta, controles, copias, costo, costoCreditos, cotizarMueble, d, datosDoc, deshacer, disenoFrente, editar, enHabitacion, enfoque, enviandoCotiz, esEjemplo, esHabitacion, esquinas, etiquetas, explotar, fondoEscrito, foto, fresaCorte, fresas, futuro, gab, grupoBib, hab, habTxt, habVista, herr, herrRanura, herrV, herraje, herrajes, herramienta, herramientaCobro, hoja, hojaId, hojaPropia, hojasEstimadas, hueco, incluidoPlan, interruptorMovibles, laser, lectura, leyendo, locale, m, marca3D, material, materialTexto, medModelo, medidasTxt, menuAgregar, modeloActual, modeloSel, modelos, modulos, moverSel, movibles, nombre, nombreUnion, numEspigas, numHab, opciones, pagadoEste, pagados, panelCuenta, pared, pasado, patas, pesos, piezas3D, precios, presu, punto, rayosX, registrarEnCotizador, registro, rehacer, renombrarCapa, sel, selT, sepAuto, setAb, setAbierto, setAcomodar, setAh, setAjustar, setAlivio, setAlturaAltos, setAnchoEspiga, setAvisoCobro, setBuscarBib, setCantoG, setCapas, setCliente, setCobrando, setConAltos, setConColumna, setConCubierta, setConVeta, setControles, setDisenoFrente, setEsquinas, setEtiquetas, setExplotar, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setHerr, setHerrRanura, setHerrV, setHerraje, setHojaId, setHojaPropia, setHueco, setLaser, setLectura, setMaterial, setMedModelo, setMenuAgregar, setModeloSel, setModulos, setNombre, setNumEspigas, setPagados, setPared, setPatas, setPrecios, setPresu, setPunto, setRayosX, setRecargaSaldo, setSel, setTableros, setTextos, setTirador, setUnion, setV, setVarios, setVerCotas, setVerHab, setVetas, setVista, setWhatsCliente, sinBiblioteca, subirImagen, sumaModulos, tableros, textos, tirador, traerPreciosCotizador, union, v, verCotas, verHab, vetaDe, vista, vistaInicial, whatsCliente }
 }
 export type EditorMueble = ReturnType<typeof useEditorMueble>

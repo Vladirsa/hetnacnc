@@ -25,6 +25,7 @@ import { TarjetasMaterial } from "./TarjetasMaterial"
 import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
 import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
+import { cubiertaDeMadera, metrosDe, metrosLineales } from "@/lib/muebles/cobros"
 
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
@@ -99,6 +100,12 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
   const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
+  // de qué tamaño es el cuarto, para cobrar por mueble y por metro (sin aparatos ni huecos)
+  const baseCobro = {
+    muebles: nMuebles,
+    metros: metrosLineales(doc.items.filter((x) => !sinCaja(x.modelo) || esRelleno(x.modelo)).flatMap((x) => escena.lugar[x.id] ?? [])),
+    metrosCubierta: metrosDe(escena.cubiertas.reduce((t, c) => t + c.s1 - c.s0, 0)),
+  }
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
   const idSel = sel?.id
@@ -520,7 +527,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
               <button type="button" onClick={() => abrirPreciosCuarto(m, locale)} data-testid="cuarto-costo-materiales" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white hover:border-[#FF6A1A]">Mis materiales: tableros, hojas y canto</button>
             </>
           )}
-          <PrecioCliente material={precio.total} faltan={precio.faltan} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true) }} />
+          <PrecioCliente material={precio.total} faltan={precio.faltan} base={baseCobro} madera={escena.cubiertas.length ? cubiertaDeMadera(m.piezas, precio) : undefined} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true) }} />
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>

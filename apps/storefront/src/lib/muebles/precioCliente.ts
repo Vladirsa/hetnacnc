@@ -28,16 +28,19 @@ export function ventaValida(x: unknown): AjustesVenta {
   }
 }
 
-export type PrecioCliente = { material: number; manoObra: number; costo: number; ganancia: number; subtotal: number; iva: number; total: number }
+/** Cobros además del material y la mano de obra: la cubierta lleva ganancia; instalación y flete se cobran tal cual. */
+export type CobrosAparte = { cubierta: number; instalacion: number; flete: number }
+export type PrecioCliente = CobrosAparte & { material: number; manoObra: number; costo: number; ganancia: number; subtotal: number; iva: number; total: number }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 
-export function precioCliente(material: number, a: AjustesVenta): PrecioCliente {
+export function precioCliente(material: number, a: AjustesVenta, x: CobrosAparte = { cubierta: 0, instalacion: 0, flete: 0 }): PrecioCliente {
   const mat = Math.max(0, material || 0)
-  const costo = mat + a.manoObra
-  const subtotal = costo * (1 + a.margen / 100)
+  const conGanancia = mat + a.manoObra + x.cubierta
+  const costo = conGanancia + x.instalacion + x.flete
+  const subtotal = conGanancia * (1 + a.margen / 100) + x.instalacion + x.flete
   const iva = a.iva ? subtotal * IVA : 0
-  return { material: r2(mat), manoObra: r2(a.manoObra), costo: r2(costo), ganancia: r2(subtotal - costo), subtotal: r2(subtotal), iva: r2(iva), total: r2(subtotal + iva) }
+  return { material: r2(mat), manoObra: r2(a.manoObra), cubierta: r2(x.cubierta), instalacion: r2(x.instalacion), flete: r2(x.flete), costo: r2(costo), ganancia: r2(subtotal - costo), subtotal: r2(subtotal), iva: r2(iva), total: r2(subtotal + iva) }
 }
 
 /**
@@ -85,22 +88,23 @@ export function ventaPdf(guardado: unknown, material: number): VentaPdf | undefi
 export type PedidoCotizador = { partidas: { concepto: string; cantidad: number; precio: number }[]; iva: boolean; anticipo_pct: number; vigencia_dias: number; notas: string; /** lo que paga el cliente, con IVA si lo lleva */ total: number }
 
 /**
- * La cotización de un mueble o de un cuarto para el Cotizador: una sola partida con el precio al
- * cliente antes de IVA (el cliente no ve el costo del material ni la ganancia), y el anticipo, la
+ * La cotización de un mueble o de un cuarto para el Cotizador: la fabricación en una partida y, si se
+ * cobran, la cubierta, la instalación y el flete en la suya; precios al cliente antes de IVA (el cliente no ve el costo del material ni la ganancia), y el anticipo, la
  * vigencia y la entrega que el taller ya tiene guardados. null si no hay material que cobrar.
  */
-export function pedidoCotizador(nombre: string, material: number, guardado: unknown, detalle = ""): PedidoCotizador | null {
+export function pedidoCotizador(nombre: string, material: number, guardado: unknown, detalle = "", cobros?: CobrosAparte & { manoObra: number; partidas: PedidoCotizador["partidas"] }): PedidoCotizador | null {
   if (!(material > 0)) return null
   const g = (guardado && typeof guardado === "object" && !Array.isArray(guardado) ? guardado : {}) as Record<string, unknown>
-  const a = ventaValida(g)
-  const p = precioCliente(material, a)
+  const a = { ...ventaValida(g), ...(cobros ? { manoObra: cobros.manoObra } : {}) }
+  const p = precioCliente(material, a, cobros)
+  const fabricacion = precioCliente(material, a).subtotal
   const dato = (x: unknown, inicio: number) => (x === undefined || x === null || x === "" ? inicio : numeroEscrito(x))
   const anticipo = Math.min(100, Math.max(0, Math.round(dato(g.anticipo, PRESUPUESTO_INICIO.anticipo))))
   const vigencia = Math.min(365, Math.max(1, Math.round(dato(g.vigencia, PRESUPUESTO_INICIO.vigencia)) || PRESUPUESTO_INICIO.vigencia))
   const entrega = g.entrega === undefined ? PRESUPUESTO_INICIO.entrega : corto(g.entrega, 40)
   const que = nombre.trim().slice(0, 120) || "mueble a la medida"
   return {
-    partidas: [{ concepto: `Fabricación de ${que}, con materiales y herrajes`, cantidad: 1, precio: p.subtotal }],
+    partidas: [{ concepto: `Fabricación de ${que}, con materiales y herrajes`, cantidad: 1, precio: fabricacion }, ...(cobros?.partidas ?? [])],
     iva: a.iva,
     anticipo_pct: anticipo,
     vigencia_dias: vigencia,

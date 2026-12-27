@@ -2,6 +2,8 @@
 
 // Panel izquierdo, segunda parte: editar en 3D, medidas, uniones, costo, planos y presupuesto.
 // Todo el estado viene de useEditorMueble.
+import { ListaCobros } from "@/components/hetna/cam/muebles/ListaCobros"
+import { precioCliente } from "@/lib/muebles/precioCliente"
 import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { type TipoUnion, UNIONES } from "@/lib/generador/tableros"
 import { HERRAJE_DE_UNION } from "@/lib/generador/herrajes"
@@ -18,7 +20,7 @@ import { BarraCelular, EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
-  const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
+  const { cobros, siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
   return (
     <>
       <EnCelular g={g} en="editar">
@@ -314,10 +316,6 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <input value={whatsCliente} onChange={(e) => setWhatsCliente(e.target.value.slice(0, 20))} inputMode="tel" placeholder="Opcional" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
-              Mano de obra $
-              <input value={presu.manoObraTxt} onChange={(e) => setPresu((x) => ({ ...x, manoObraTxt: e.target.value, manoObra: Math.max(0, numero(e.target.value) || 0) }))} inputMode="decimal" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-[12px] text-white" />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
               Utilidad %
               <input value={presu.margenTxt} onChange={(e) => setPresu((x) => ({ ...x, margenTxt: e.target.value, margen: Math.max(0, numero(e.target.value) || 0) }))} inputMode="decimal" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-[12px] text-white" />
             </label>
@@ -330,6 +328,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <input value={presu.entrega} onChange={(e) => setPresu((x) => ({ ...x, entrega: e.target.value.slice(0, 40) }))} className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
           </div>
+          <ListaCobros cobros={cobros} poner={(f) => setPresu((x) => f(x) as typeof x)} hayMadera={false} />
           <div className="flex flex-wrap gap-3 text-[12px] text-[#C9D2E0]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={presu.iva} onChange={(e) => setPresu((x) => ({ ...x, iva: e.target.checked }))} className="h-3.5 w-3.5 accent-[#C2560A]" />
@@ -341,8 +340,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
             </label>
           </div>
           {(() => {
-            const sub = (costo.total + presu.manoObra) * (1 + presu.margen / 100)
-            const total = sub * (presu.iva ? 1.16 : 1)
+            const { total } = precioCliente(costo.total, { manoObra: cobros.manoObra, margen: presu.margen, iva: presu.iva }, cobros)
             return (
               <div className="flex items-center justify-between text-[13px] text-white">
                 <span>Precio al cliente<span className={`block text-[11.5px] text-[#F6D58E] ${costo.faltan ? "" : "invisible"}`}>Incompleto: faltan precios en Costo del mueble</span></span>
