@@ -5,6 +5,7 @@
 // Las hojas son las del acomodo real, cada tablero en su hoja de compra (hojasFabricar.ts): la
 // misma cuenta que llevan el PDF, las etiquetas y los archivos de Mandar a maquilar.
 import { type PiezaMueble, materialDe } from "@/lib/generador/componentes"
+import { esDeFrentes } from "@/lib/generador/escenaMuebles"
 import { type CuentaHojas, type OpcionesAcomodo, cuentaDeHojas } from "@/lib/generador/hojasFabricar"
 import { HOJAS_DE_TABLERO, type HojaDeGrupo, type MuebleParaPrecio, type RenglonCosto, baseDeGrupo, claveHoja, hojasDeCompra, medidaHoja, medidasDeHoja, precioHojaReferencia, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 
@@ -133,4 +134,9 @@ export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, 
     noCaben: cuenta.noCaben,
     faltan: aparte.length + (cuenta.noCaben.length ? 1 : 0),
   }
+}
+
+/** Lo que costaría el mismo diseño con los frentes del material del cuerpo (para comparar; el diseño no cambia). */
+export function precioUnSoloMaterial(m: MuebleCuarto, material: string, precios: Record<string, unknown>, reglas: ReglasCorte = {}): PrecioCuarto {
+  return precioCuarto({ ...m, piezas: m.piezas.map((p) => (esDeFrentes(p) ? { ...p, material } : p)) }, precios, reglas)
 }

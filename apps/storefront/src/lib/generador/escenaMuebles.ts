@@ -102,7 +102,11 @@ export type OpcionesEscena = {
   cubierta: boolean
   gCubierta: number
   cuarto: Cuarto
+  materialFrentes?: string // puertas y frentes de cajón de todo el proyecto; sin dato: como el cuerpo
 }
+
+/** Si es de los frentes del proyecto: puertas, frentes de cajón, panel ciego y el frente de los rellenos (va al ras de las puertas). */
+export const esDeFrentes = (t: { nombre: string; rol?: string }) => t.rol === "puerta" || t.rol === "frente" || /^R\d+ [^:]+: Frente( \(|$)/.test(t.nombre)
 
 /** Altura de donde empieza una abertura: la puerta, desde el piso. */
 export const zAbertura = (a: Pick<Abertura, "tipo" | "sobrePiso">) => (a.tipo === "puerta" ? 0 : Math.max(0, a.sobrePiso))
@@ -565,7 +569,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         const pre = `R${++nR}`
         prefijo[it.id] = `${pre} `
         const nombre = `${pre} ${m.nombre}`
-        tableros.push({ nombre: `${nombre}: Frente${extra ? ` (+${extra} mm para rebajar en obra)` : ""}`, plano: "frontal", rol: "estructura", x0: r1(fx0), x1: r1(fx1), y0: r1(yF), y1: r1(yF + o.grosor), z0: r1(zF), z1: r1(zr + it.alto) })
+        tableros.push({ nombre: `${nombre}: Frente${extra ? ` (+${extra} mm para rebajar en obra)` : ""}`, plano: "frontal", rol: "estructura", ...(o.materialFrentes ? { material: o.materialFrentes } : {}), x0: r1(fx0), x1: r1(fx1), y0: r1(yF), y1: r1(yF + o.grosor), z0: r1(zF), z1: r1(zr + it.alto) })
         // zoclo del relleno: metido como el de los muebles de junto, para no cortar el hueco de los pies
         if (zocloR && zocloR.zoclo > 0)
           tableros.push({ nombre: `${nombre}: Zoclo`, plano: "frontal", rol: "estructura", x0: r1(fx0), x1: r1(fx1), y0: r1(yCaja + zocloR.zocloRemetido), y1: r1(yCaja + zocloR.zocloRemetido + o.grosor), z0: 0, z1: r1(zocloR.zoclo) })
@@ -628,7 +632,8 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         // piezas que se cambiaron a mano: material propio o quitada
         const aj = it.piezas?.[b0.nombre]
         if (aj?.quitar) continue
-        const mat = aj?.material || b0.material || it.material
+        // de lo más particular a lo general: la pieza, el mueble, los frentes del proyecto
+        const mat = aj?.material || b0.material || it.material || (esDeFrentes(b0) ? o.materialFrentes : undefined)
         const b = { ...b0, ...(mat ? { material: mat } : {}), ...(it.herraje ? { herraje: it.herraje } : {}), ...(aj?.canto ? { canto: aj.canto } : {}) }
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
       }
