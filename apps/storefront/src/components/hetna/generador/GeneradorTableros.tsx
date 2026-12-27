@@ -15,6 +15,7 @@ import { claveDiseno } from "./GeneradorEnsamble"
 import { textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { trackHerramienta } from "@/lib/analytics/events"
+import { avisarUso } from "@/lib/generador/uso"
 
 import { TABLERO } from "./editor/base"
 import { PestanasCelular, PestanasEscritorio } from "./editor/Celular"
@@ -120,6 +121,7 @@ export function GeneradorTableros(p: PropsEditor) {
                 setPagados((p) => ({ ...p, [claveCobro]: true }))
                 alPagar?.()
                 trackHerramienta("descarga")
+                avisarUso("descarga")
                 exportar("dxf")
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
