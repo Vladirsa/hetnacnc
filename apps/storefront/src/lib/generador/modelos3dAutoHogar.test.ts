@@ -132,9 +132,11 @@ test("perilla: el eje en D entra y no patina; el redondo entra y el tornillo lo 
       assert.ok(puesto(redondo) > 0.5, `${que}: el hoyo no tiene su lado plano`)
       assert.ok(puesto(eje.rotate([0, 0, 90])) > 0.5, `${que}: el eje en D patina`)
     } else {
-      const zt = H - Math.max(3.5, hondo / 2)
+      const zt = H - Math.max(4, hondo / 2), D = q("diametro")
       assert.ok(s.intersect(Manifold.cylinder(q("diametro"), 1.25, 1.25, 24).rotate([0, 90, 0]).translate([cx, cy, zt])).volume() < 0.01, `${que}: el tornillo no pasa`)
       assert.ok(zt > H - hondo + 1.3 && zt < H - 1.3, `${que}: el tornillo no cae en el eje (${zt})`)
+      // la caja de la cabeza del tornillo no rompe la cara de atrás
+      if (D / 2 - de / 2 - 6.5 > 3) { const techo = s.intersect(Manifold.cube([1, 1, 0.4], true).translate([cx + de / 2 + 8, cy, H - 0.3])).volume(); assert.ok(techo > 0.39, `${que}: la caja del tornillo rompe la cara (${techo})`) }
     }
   }
 })
@@ -158,11 +160,14 @@ test("tapón, regatón y nivelador: la pieza corresponde a la medida del tubo y 
   for (const [i, [cuerpo, caras, cabeza]] of TORNILLOS.entries())
     for (const c of [{}, { base: 25, alto: 12 }, { base: 80, alto: 50 }] as Record<string, number>[]) {
       const id = "nivelador-mueble", r = await arma(id, { ...c, tornillo: i, piezas: 1 }), s = await solido(r.tris), H = v(id, c, "alto"), que = `nivelador ${i} ${JSON.stringify(c)}`
-      const tornillo = Manifold.cylinder(cabeza, caras / 2 / Math.cos(Math.PI / 6), caras / 2 / Math.cos(Math.PI / 6), 6).translate([0, 0, H - cabeza - 1.45]).add(Manifold.cylinder(H, cuerpo / 2, cuerpo / 2, 48).translate([0, 0, -1]))
+      const tornillo = Manifold.cylinder(cabeza, caras / 2 / Math.cos(Math.PI / 6), caras / 2 / Math.cos(Math.PI / 6), 6).translate([0, 0, H - cabeza - 1.45]).add(Manifold.cylinder(30, cuerpo / 2, cuerpo / 2, 48).translate([0, 0, H - 2]))
       assert.ok(s.intersect(tornillo).volume() < 0.01, `${que}: el tornillo no entra (${s.intersect(tornillo).volume()})`)
       // la cabeza queda atrapada: no gira dentro de la pata ni se pasa de largo
       assert.ok(s.intersect(tornillo.rotate([0, 0, 30])).volume() > 0.5, `${que}: la cabeza gira dentro de la pata`)
       assert.ok(s.intersect(tornillo.translate([0, 0, -2])).volume() > 5, `${que}: la cabeza se pasa de largo`)
+      // bajo la cabeza queda plástico macizo (3 mm o más) hasta el piso: ése carga el peso
+      const piso = H - cabeza - 1.5, macizo = s.intersect(Manifold.cylinder(piso, cuerpo / 2, cuerpo / 2, 48)).volume()
+      assert.ok(piso >= 3 && macizo > 0.99 * Math.PI * (cuerpo / 2) ** 2 * piso * 0.99, `${que}: bajo la cabeza quedan ${piso} mm y ${macizo} mm³`)
       assert.ok(Math.abs(r.medidas[0] - v(id, c, "base")) < 0.05 && Math.abs(r.medidas[2] - H) < 0.01, `${que}: mide ${r.medidas}`)
     }
 })

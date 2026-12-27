@@ -55,7 +55,7 @@ const mesita: Diseno2D = {
     cabeEnHoja(c, T, Math.max(T, Hp))
     return {
       piezas: [
-        { ...c.marca("Cubierta", restarC(sil, ranuras), [nombre ? c.t(nombre, { x0: -T * 0.22, x1: T * 0.22, y0: -T * 0.34, y1: -T * 0.2 }) : []]), en: [acostada(0, 0, Hp)], tono: "frente" },
+        { ...c.marca("Cubierta", restarC(sil, ranuras), [nombre ? c.t(nombre, { x0: -T * 0.22, x1: T * 0.22, y0: -T * 0.4, y1: -(a + t) - 8 }) : []]), en: [acostada(0, 0, Hp)], tono: "frente" },
         { nombre: "Pata de frente", corte: pata(true), en: [deFrente(0, e / 2, 0)] },
         { nombre: "Pata de lado", corte: pata(false), en: [deLado(-e / 2, 0, 0)], tono: "fondo" },
       ],

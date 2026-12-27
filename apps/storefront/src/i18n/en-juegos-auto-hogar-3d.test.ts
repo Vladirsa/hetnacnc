@@ -13,7 +13,7 @@ import { traducirTexto } from "./traducir"
 test("juegos, auto, baño y refacciones, y regalos con nombre: nada se queda en español", () => {
   const x: string[] = []
   for (const m of [...MODELOS_JUEGOS, ...MODELOS_AUTO_HOGAR, ...MODELOS_DETALLES]) x.push(`${m.nombre}: modelo 3D a tu medida`, m.nombre, m.texto, consejoImpresion(m), ...m.params.flatMap((p) => [p.nombre, ...(p.opciones ?? [])]))
-  x.push("Los dos nombres", "Escribe los dos nombres con una diagonal en medio: «Ana / Luis». Si uno es más corto, se completa con corazones.", "Si no escribes nada, sale sólo la base.")
+  x.push("Los dos nombres", "Escribe los dos nombres con una diagonal en medio: «Ana / Luis», de hasta 10 letras cada uno. Si uno es más corto, se completa con corazones.", "Si no escribes nada, sale sólo la base.")
   const srv: string[] = []
   for (const s of ["juegos-3d", "auto-3d", "hogar-3d", "regalos-nombre-3d"]) {
     const h = HERRAMIENTAS_DISENO.find((y) => y.slug === s)!, g = GUIAS_3D[s]

@@ -1367,6 +1367,7 @@ export const REGLAS_DISENOS2D: [RegExp, string][] = [
   r("El aro quedó de # mm por fuera para que los tornillos no queden en la orilla\\.", "The ring is $1 mm outside so the screws are not at the edge."),
   r("Sólo se usan los primeros # renglones\\.", "Only the first $1 lines are used."),
   r("Púa: (.+)", "Pick: $1"),
+  r("Púa #", "Pick $1"),
   r("Parche: (.+)", "Patch: $1"),
   r("Franja: (.+)", "Band: $1"),
   r("unos #", "about $1"),

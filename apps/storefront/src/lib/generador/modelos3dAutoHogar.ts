@@ -161,11 +161,12 @@ const MODELOS_HOGAR: Modelo3D[] = [
         cortes.push(k.restar(k.cil(d, hondo + 1, 0, 0, z), k.bloque(d, d + 2, hondo + 3, plano, -d / 2 - 1, z - 1)))
       } else {
         cortes.push(k.cil(d, hondo + 1, 0, 0, z))
-        const zt = H - Math.max(3.5, hondo / 2), afuera = D / 2 - d / 2 - 6
+        const zt = H - Math.max(4, hondo / 2), afuera = D / 2 - d / 2 - 6
         // hoyos acostados con el techo en punta (de gota), para que no pidan soportes
-        const gota = (dd: number, largo: number) => k.girar(k.envolver(k.cil(dd, largo, 0, 0, 0, 24), k.bloque(0.1, 0.1, largo, -(dd / 2) * Math.SQRT2, -0.05, 0)), 0, 90, 0)
+        // (`tope` le corta la punta: queda un techo plano y corto que la impresora cruza de puente)
+        const gota = (dd: number, largo: number, tope = (dd / 2) * Math.SQRT2) => { const m = Math.max(0.05, (dd / 2) * Math.SQRT2 - tope); return k.girar(k.envolver(k.cil(dd, largo, 0, 0, 0, 24), k.bloque(0.1, 2 * m, largo, -tope, -m, 0)), 0, 90, 0) }
         cortes.push(k.mover(gota(2.7, D / 2 + 2), 0, 0, zt))
-        if (afuera > 1) cortes.push(k.mover(gota(6.2, afuera + 2), d / 2 + 6, 0, zt))
+        if (afuera > 1) cortes.push(k.mover(gota(6, afuera + 2, 3.1), d / 2 + 6, 0, zt))
       }
       return k.restar(cuerpo, ...cortes)
     },
@@ -207,7 +208,7 @@ const MODELOS_HOGAR: Modelo3D[] = [
   {
     id: "nivelador-mueble",
     nombre: "Nivelador de mueble para tornillo",
-    texto: "La cabeza de un tornillo hexagonal queda atrapada en la pata: al girarla, el tornillo sube o baja en la rosca del mueble y lo nivelas.",
+    texto: "La cabeza de un tornillo hexagonal encaja en la pata y descansa sobre plástico macizo: al girarla, el tornillo sube o baja en la rosca del mueble y lo nivelas.",
     categoria: "hogar",
     claves: "nivelador pata mueble mesa lavadora refrigerador tornillo hexagonal nivelar cojo refaccion repuesto",
     params: [
@@ -216,11 +217,12 @@ const MODELOS_HOGAR: Modelo3D[] = [
       { k: "alto", nombre: "Alto", def: 16, min: 12, max: 50 },
       piezas(4, 8),
     ],
-    consejo: "Se imprime de cabeza, como sale en la vista, en PETG con 4 perímetros y 40% de relleno, sin soportes. Mete el tornillo por el lado ancho y pégale un fieltro encima. Nadie lo ha probado con peso: no lo uses en muebles muy pesados sin revisarlo.",
+    consejo: "Imprímelo como sale en la vista, con la base ancha en la cama, en PETG con 4 perímetros y 40% de relleno, sin soportes. Mete la cabeza del tornillo en el hueco (si queda floja, ponle una gota de pegamento) y pega un fieltro abajo. Nadie lo ha probado con peso: no lo uses en muebles muy pesados sin revisarlo.",
     construir: (p, k) => {
-      const [, cuerpo, caras, cabeza] = TORNILLOS[p.tornillo], R = p.base / 2, H = p.alto, hk = cabeza + 1.5, rt = Math.min(R, Math.max(cuerpo / 2 + 5, R - Math.max(0, H - hk - 3)))
-      // lo que toca el mueble va en la cama; la base se abre a 45° hacia arriba
-      const pata = k.restar(k.revolver([[0, 0], [rt, 0], [R, R - rt], [R, H], [0, H]], 96), k.barreno(cuerpo + 0.5, H), k.cil((caras + 0.3) / Math.cos(Math.PI / 6), hk + 1, 0, 0, H - hk, 6))
+      const [, , caras, cabeza] = TORNILLOS[p.tornillo], R = p.base / 2, H = p.alto, hk = cabeza + 1.5, hex = (caras + 0.3) / Math.cos(Math.PI / 6), rt = Math.min(R, Math.max(hex / 2 + 3, R - Math.max(0, H - hk - 3)))
+      // la base ancha va al piso (y a la cama); el hueco de la cabeza abre hacia el mueble y abajo queda
+      // plástico macizo, que es el que carga el peso
+      const pata = k.restar(k.revolver([[0, 0], [R, 0], [R, H - (R - rt)], [rt, H], [0, H]], 96), k.cil(hex, hk + 1, 0, 0, H - hk, 6))
       return lote(k, pata, Math.round(p.piezas))
     },
   },

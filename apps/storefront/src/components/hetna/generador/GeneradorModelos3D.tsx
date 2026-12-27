@@ -324,7 +324,7 @@ export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?:
                     </button>
                   ))}
                 </div>}
-                <span className="text-[12px] text-[#6B675C]"><T>{modelo.porLetra ? "Escribe los dos nombres con una diagonal en medio: «Ana / Luis». Si uno es más corto, se completa con corazones." : "Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente»."}</T></span>
+                <span className="text-[12px] text-[#6B675C]"><T>{modelo.porLetra ? "Escribe los dos nombres con una diagonal en medio: «Ana / Luis», de hasta 10 letras cada uno. Si uno es más corto, se completa con corazones." : "Con una diagonal pasas al segundo renglón: «Ana Rivera / Gerente»."}</T></span>
                 <span className="text-[12px] text-[#6B675C]"><T>{relieve && !mc.vista ? "Se ve blanco para que se note; se imprime del mismo color que la pieza." : modelo.porLetra ? "Si no escribes nada, sale sólo la base." : "Sale en relieve sobre la pieza. Si no pones nombre ni dibujo, sale lisa."}</T></span>
                 {relieve && !letras && sinFuente === (letra || "dibujo") && (
                   <span role="alert" className="text-[13px] text-[#8A1C1C]">

@@ -6,6 +6,8 @@ import { aire, enPared, figuraFirme, filete, fotoEn, type Forma, opForma, placa 
 import { type Figura, opcionesFigura } from "./figuras"
 import { type Diseno2D, MOLDE, type Pieza2D, img, lis, noSale, num, op, r1, redondear, sec } from "./kit"
 
+/** Un renglón que sólo trae diagonales no es un nombre. */
+const conLetras = (x: string) => !!x.replace(/[\s/]/g, "")
 const DE_GORRA: Figura[] = ["caballo", "toro", "gallo", "venado", "agave", "cactus", "montana", "sombrero", "estrella", "pez", "tuerca", "calavera"]
 /** Puntos a cada `paso` mm sobre un contorno cerrado, repartidos parejo. */
 function alLargo(p: P[], paso: number): P[] {
@@ -29,7 +31,7 @@ const parche: Diseno2D = {
     sec("Parche", [opForma(["redondeada", "ovalada", "hexagonal", "redonda", "clasica"]), num("ancho", "Ancho", 70, [35, 120]), num("alto", "Alto", 50, [25, 100]), op("orilla", [["costura", "Agujeros para coser"], ["filete", "Filete grabado"], ["lisa", "Lisa"]])]),
   ],
   hacer: (c) => {
-    const W = c.n("ancho"), H = c.n("alto"), forma = c.s("forma") as Forma, orilla = c.s("orilla"), nombres = c.l("nombres", 100), lista = nombres.length ? nombres : [""], n = Math.round(c.n("piezas")), hay = c.s("figura") !== "ninguna" || !!c.figura
+    const W = c.n("ancho"), H = c.n("alto"), forma = c.s("forma") as Forma, orilla = c.s("orilla"), nombres = c.l("nombres", 100).filter(conLetras), lista = nombres.length ? nombres : [""], n = Math.round(c.n("piezas")), hay = c.s("figura") !== "ninguna" || !!c.figura
     if (!hay && !nombres.length) noSale("Escribe un texto o elige una figura.")
     const sil = placa(forma, W, H), q = orilla === "lisa" ? 0 : orilla === "costura" ? 5 : 3.5, [ax, ay] = aire(forma, W, H).map((x) => x + q), adentro = desplazarC(sil, -3)
     if (!adentro.length || W - 2 * ax < 12 || H - 2 * ay < 8) noSale("El parche queda muy chico para esa orilla: hazlo más grande.")
@@ -55,7 +57,7 @@ const rodillo: Diseno2D = {
     sec("Dibujo", [lis("nombres", "Un vaso por renglón (/ = otro renglón)", ["Sofía", "Mateo", "Abuela / Carmen"], 1500), op("figura", [["ninguna", "Sin figura"], ...opcionesFigura(DE_VASO)], { ini: "mariposa", columnas: 3 }), img("foto", "O tu dibujo o logo (fondo liso)")], "Sale una franja por renglón, todas con la misma letra, lista para mandarla al rodillo."),
   ],
   hacer: (c) => {
-    const D = c.n("diametro"), h = c.n("alto"), v = c.n("vuelta") / 100, contorno = Math.PI * D, W = contorno * v, nombres = c.l("nombres", 100), lista = nombres.length ? nombres : [""], hay = c.s("figura") !== "ninguna" || !!c.figura, m = Math.max(3, Math.min(W, h) * 0.06)
+    const D = c.n("diametro"), h = c.n("alto"), v = c.n("vuelta") / 100, contorno = Math.PI * D, W = contorno * v, nombres = c.l("nombres", 100).filter(conLetras), lista = nombres.length ? nombres : [""], hay = c.s("figura") !== "ninguna" || !!c.figura, m = Math.max(3, Math.min(W, h) * 0.06)
     if (!hay && !nombres.length) noSale("Escribe un texto o elige una figura.")
     const sil = [rect(-W / 2, 0, W / 2, h)], f = hay ? fotoEn(c, c.s("figura") === "ninguna" ? "corazon" : (c.s("figura") as Figura), 0, nombres.length ? h * 0.46 : m, W - 4 * m, nombres.length ? h * 0.54 - m : h - 2 * m) : null
     const marca = f ? figuraFirme(c, c.figura && f.lineas.length ? restarC(f.sil, f.lineas) : f.sil) : []

@@ -176,7 +176,7 @@ export const MODELOS_JUEGOS: Modelo3D[] = [
       { k: "fondo", nombre: "Fondo", def: 100, min: 60, max: 160 },
       { k: "alto", nombre: "Alto de las divisiones", def: 35, min: 25, max: 60 },
     ],
-    consejo: "Mide el lomo de tus cajas: cambia de una consola a otra. Imprímela como sale en la vista, con 3 perímetros y sin soportes.",
+    consejo: "Mide el lomo de tus cajas: cambia de una consola a otra. Si no caben todas en 30 cm de ancho, sale con menos ranuras. Imprímela como sale en la vista, con 3 perímetros y sin soportes.",
     construir: (p, k) => {
       const g = p.grosor + 0.8, w = 3, n = Math.max(1, Math.min(Math.round(p.cajas), Math.floor((300 - w) / (g + w)))), W = n * g + (n + 1) * w, F = p.fondo, hf = p.alto
       const cuerpo = deCostado(k, [[0, 0], [F, 0], [F, hf], [3 + hf - 14, hf], [3, 14], [0, 14]], W, 0)
