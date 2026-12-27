@@ -130,6 +130,8 @@ export const EN_US_HERRAMIENTAS: Record<string, string> = {
   "Enter para un segundo renglón (por ejemplo, el teléfono en la placa de mascota).": "Press Enter for a second line (for example, the phone number on a pet tag).",
   "Va a la izquierda del texto.": "It goes to the left of the text.",
   "PNG, JPG o SVG, de preferencia oscuro sobre fondo claro. Queda en relieve (3D) o grabado (láser), a la izquierda del texto.": "PNG, JPG or SVG, preferably dark on a light background. It comes out raised (3D) or engraved (laser), to the left of the text.",
+  "Naranja: corte de la placa y agujero · Café oscuro: letras para grabar.": "Orange: tag outline and hole (cut) · Dark brown: letters to engrave.",
+  "talleres CNC en la red": "CNC shops in the network",
   // Modelos 3D (/disenar/modelos-3d): nombres, textos y medidas que faltaban
   "NEMA (17 o 23)": "NEMA size (17 or 23)",
   "Lados (0 = redondo, 6 = hexagonal)": "Sides (0 = round, 6 = hexagonal)",
