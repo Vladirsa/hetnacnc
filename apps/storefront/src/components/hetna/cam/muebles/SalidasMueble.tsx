@@ -3,9 +3,9 @@
 // Salidas del mueble (Un mueble → paso 4, «Corte y cotizar»): mandar a maquilar, archivos
 // de corte, CAM, presupuesto, planos, etiquetas y el paso al Cuarto completo.
 // Salió tal cual de EstudioMuebles.tsx; los cobros y descargas siguen viviendo allá.
-import Link from "next/link"
 import { useState } from "react"
 
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { NOTA_EQUIVALENCIA, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
@@ -74,8 +74,7 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
       {aviso && (
         <p role="status" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">
           <T>{aviso.texto}</T>{" "}
-          {aviso.login && <Link href={`/${locale}/login?volver=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname + window.location.search : `/${locale}/cam/muebles`)}`} className="underline"><T>Iniciar sesión</T></Link>}
-          {aviso.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
+          <LigasCuenta locale={locale} login={aviso.login} creditos={aviso.creditos} />
         </p>
       )}
       {tieneEquivalenteEnCuarto(plantilla) && (
