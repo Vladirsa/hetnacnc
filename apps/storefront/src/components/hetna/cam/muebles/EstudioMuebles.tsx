@@ -20,6 +20,7 @@ import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activ
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
+import { marcarModo, marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -177,6 +178,9 @@ export function EstudioMuebles() {
     else setOtrosAbiertos(true)
   }, [modo])
   const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
+  // para que entrar a la cuenta o comprar créditos regrese a esta misma pantalla
+  useEffect(() => marcarModo(modo), [modo])
+  useEffect(() => marcarPaso("guiado", paso), [paso])
   useEffect(() => {
     if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
@@ -271,6 +275,8 @@ export function EstudioMuebles() {
 
   // guardado en el navegador
   const cargado = useRef(false)
+  // «pieza por pieza» espera a esto: con el mueble de fábrica, su borrador pisaría el del usuario
+  const [yaCargo, setYaCargo] = useState(false)
   useEffect(() => {
     try {
       const e = estadoValido(JSON.parse(localStorage.getItem(LLAVE) || "null"))
@@ -284,7 +290,10 @@ export function EstudioMuebles() {
     } catch {
       // sin almacenamiento o dato viejo: se empieza con el ropero
     }
+    const vuelve = pasoPedido("guiado")
+    if (vuelve) irAPaso(vuelve as PasoMueble)
     cargado.current = true
+    setYaCargo(true)
   }, [])
   useEffect(() => {
     if (!cargado.current) return
@@ -660,12 +669,12 @@ export function EstudioMuebles() {
               <T>Editando pieza por pieza: aquí ajustas costos, mano de obra y los datos de tu taller para el presupuesto. Los cambios de piezas no regresan al mueble.</T>
             </span>
           </div>
-          <GeneradorTableros
+          {yaCargo && <GeneradorTableros
             key={vueltaAvanzado}
             gruesoCanto={taller.reglas.gruesoCanto}
             enfoque="cocina"
             inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: grosorDe(estado), union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
-          />
+          />}
         </div>
       ) : (
       // en el celular: arriba el 3D (fijo mientras se diseña), abajo el catálogo o las medidas

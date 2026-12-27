@@ -8,6 +8,7 @@ import { useState } from "react"
 
 import { mandarAlCotizador } from "@/lib/muebles/acciones"
 import type { PedidoCotizador } from "@/lib/muebles/precioCliente"
+import { ligaCuenta, rutaAqui } from "@/lib/muebles/regreso"
 
 export type RegistroCotizador = { folio: string | null; liga: string; whatsapp: string | null }
 export type FalloCotizador = { texto: string; login?: boolean; vincular?: boolean }
@@ -18,7 +19,7 @@ const LIGA = "font-bold underline underline-offset-2"
 /** Lo que pasó al mandarla: quedó (con su folio y sus ligas) o qué falta para que quede. */
 export function AvisoCotizador({ locale, registro, fallo }: { locale: string; registro: RegistroCotizador | null; fallo: FalloCotizador | null }) {
   // al volver de entrar a la cuenta se regresa a esta misma pantalla
-  const aqui = typeof window === "undefined" ? `/${locale}/cam/muebles` : window.location.pathname + window.location.search
+  const aqui = rutaAqui()
   return (
     <>
       {registro && (
@@ -33,9 +34,9 @@ export function AvisoCotizador({ locale, registro, fallo }: { locale: string; re
           {fallo.login ? "Entra a tu cuenta para cotizar: crearla es gratis." : fallo.vincular ? "Para cotizar, conecta tu Cotizador: si no lo tienes, se activa ahí mismo con 14 días de prueba. Luego vuelve a tocar «Cotizar en mi Cotizador»." : fallo.texto}{" "}
           {fallo.login && (
             <>
-              <Link href={`/${locale}/register?volver=${encodeURIComponent(aqui)}`} className={LIGA} data-testid="cotizar-crear-cuenta">Crear cuenta gratis</Link>
+              <Link href={ligaCuenta(locale, "register", aqui)} className={LIGA} data-testid="cotizar-crear-cuenta">Crear cuenta gratis</Link>
               {" · "}
-              <Link href={`/${locale}/login?volver=${encodeURIComponent(aqui)}`} className="underline underline-offset-2" data-testid="cotizar-entrar">Ya tengo cuenta</Link>
+              <Link href={ligaCuenta(locale, "login", aqui)} className="underline underline-offset-2" data-testid="cotizar-entrar">Ya tengo cuenta</Link>
             </>
           )}
           {fallo.vincular && <a href="/api/app/entrar-cotizador" target="_blank" rel="noopener noreferrer" className={LIGA} data-testid="cotizar-conectar">Conectar mi Cotizador</a>}
