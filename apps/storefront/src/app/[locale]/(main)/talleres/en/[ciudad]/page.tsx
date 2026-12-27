@@ -10,7 +10,7 @@ import { notFound, redirect } from "next/navigation"
 
 import { JsonLd } from "@/components/hetna/JsonLd"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { NOMBRE_TIPO } from "@/lib/hetna/directorio"
+import { NOMBRE_TIPO, exigirDirectorio } from "@/lib/hetna/directorio"
 import { migas } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
 import { MIN_EMPRESAS, SERVICIOS_ESTADO, TITULOS_ESTADO, contarTalleres, talleresPorMunicipio, slugEstado, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo, tituloQueCabe } from "@/lib/seo/estados"
@@ -61,6 +61,7 @@ export default async function TalleresEnEstado({ params }: Props) {
   const { ciudad, locale } = await params
   const c = ciudadPorEstadoSlug(ciudad)
   if (!c) notFound()
+  await exigirDirectorio()
   const [d, indexables] = await Promise.all([datosEstado(c), estadosIndexables()])
   // Sin empresas en el estado no hay página: a la red completa
   if (!d.total) redirect(`/${locale}/talleres`)

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation"
 
 import { QuitarPerfil, SolicitudDirectorio } from "@/components/hetna/taller/SolicitudDirectorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { NOMBRE_TIPO, empresaPorSlug, nombreVisible, slugCanonico } from "@/lib/hetna/directorio"
+import { NOMBRE_TIPO, empresaPorSlug, exigirDirectorio, nombreVisible, slugCanonico } from "@/lib/hetna/directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { CIUDADES, guiaPorSlug, h1EnCiudad } from "@/lib/seo/guias"
 import { PAGINAS_SERVICIO, SERVICIOS_ESTADO, lugarSeo, rutaEstado, rutaServicioEstado } from "@/lib/seo/estados"
@@ -91,7 +91,10 @@ function paginasDeEstado(estado: string | undefined, texto: string, esTaller: bo
 export default async function PerfilDirectorioPage({ params }: Props) {
   const { slug } = await params
   const e = await empresaPorSlug(slug)
-  if (!e) notFound()
+  if (!e) {
+    await exigirDirectorio()
+    notFound()
+  }
   const donde = [e.ciudad, e.estado].filter(Boolean).join(", ")
   const calculadora = calculadoraDe(`${e.empresa} ${e.servicios || ""} ${e.segmento || ""}`)
   const guiaCiudad = guiaDeCiudad(e.estado, `${e.empresa} ${e.servicios || ""} ${e.segmento || ""}`)
