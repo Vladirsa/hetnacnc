@@ -49,14 +49,18 @@ async function meshUnpack(t){
 }
 
 /* ---- estado <-> proyecto ---- */
+// todo menos la malla (el borrador del navegador la guarda aparte, sin comprimir)
+function projEstado(mesh=null,exact=true){
+  const rt=S.strat.roughTool?S.tools.find(t=>t.id===S.strat.roughTool):null;
+  return{version:1,partName:S.partName,sample:S.sampleKey||null,mesh,exact,units:S.units,scale:S.scale,scl:S.scl,rotSeq:S.rotSeq,margin:+$('#stk_margin').value||0,top:+$('#stk_top').value||0,
+    stk:S.stk,sup:S.sup,zero:S.zero,presetKey:S.presetKey,machine:S.machine,tool:tool(),roughTool:rt||null,feeds:S.feeds,strat:S.strat,post:S.post};
+}
 async function projGet(){
   if(!S.rawPos)return'Sube una pieza o elige una de muestra antes de guardar.';
   if(S.busy)return'Espera a que termine el cálculo para guardar.';
   let mesh=null,exact=true;
   if(!S.sampleKey){const m=await meshPack(S.rawPos);if(!m)return`La pieza es demasiado pesada para guardarla en la cuenta (${(S.rawPos.length/9|0).toLocaleString('es-MX')} triángulos). Simplifica la malla en tu programa de diseño y vuelve a subirla.`;mesh=m.t;exact=m.exact;}
-  const rt=S.strat.roughTool?S.tools.find(t=>t.id===S.strat.roughTool):null;
-  return{version:1,partName:S.partName,sample:S.sampleKey||null,mesh,exact,units:S.units,scale:S.scale,scl:S.scl,rotSeq:S.rotSeq,margin:+$('#stk_margin').value||0,top:+$('#stk_top').value||0,
-    stk:S.stk,sup:S.sup,zero:S.zero,presetKey:S.presetKey,machine:S.machine,tool:tool(),roughTool:rt||null,feeds:S.feeds,strat:S.strat,post:S.post};
+  return projEstado(mesh,exact);
 }
 // copia de `src` solo lo que tiene el mismo tipo que en `def` (los textos, cortos y sin símbolos)
 function projMerge(def,src){
@@ -76,10 +80,11 @@ function projTool(t){
   c.id=Math.max(0,...S.tools.map(x=>x.id))+1;if(S.tools.some(x=>x.num===c.num))c.num=Math.max(0,...S.tools.map(x=>x.num))+1;
   S.tools.push(c);return c.id;
 }
-async function projApply(d){
+async function projApply(d,malla){ // `malla`: los triángulos ya listos (borrador); si no, vienen comprimidos en el proyecto
   if(!d||typeof d!=='object'||d.version!==1)return false;
   let pos;
   if(d.sample&&SAMPLES[d.sample])pos=SAMPLES[d.sample].fn();
+  else if(malla)pos=malla;
   else{try{pos=await meshUnpack(d.mesh);}catch(e){return false;}}
   const mach=cleanMachine(d.machine),post=cleanPost(d.post);if(!mach||!post)return false;
   const KINDS=['top3','rot4','idx4','top5','rot5','pos5'];if(!d.strat||!KINDS.includes(d.strat.kind))return false;
@@ -136,7 +141,7 @@ async function projSave(asNew){
   const r=await projApi('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:asNew?null:PROY.current,herramienta:'3d',nombre:$('#pj_name').value.trim()||S.partName||'Proyecto sin nombre',datos})});
   PROY.busy=false;
   if(!r||!r.ok){if(r&&r.codigo==='sesion'){PROY.session=false;projRender();}projMsg((r&&r.mensaje)||'No se pudo guardar.');return;}
-  trabajoASalvo(q);PROY.current=r.proyecto.id;projMsg(datos.exact?'Guardado en tu cuenta.':'Guardado en tu cuenta. La malla era pesada y se guardó con un redondeo de milésimas.');projLoadList();
+  trabajoASalvo(q);borradorListo();PROY.current=r.proyecto.id;projMsg(datos.exact?'Guardado en tu cuenta.':'Guardado en tu cuenta. La malla era pesada y se guardó con un redondeo de milésimas.');projLoadList();
 }
 function projLink(id){let path=PAIS_LAB+'/cam/lab';try{if(window.parent!==window)path=window.parent.location.pathname;}catch(e){/* otro origen: se usa la ruta normal */}return location.origin+path+'?proyecto='+encodeURIComponent(id);}
 async function projAct(id,act){
