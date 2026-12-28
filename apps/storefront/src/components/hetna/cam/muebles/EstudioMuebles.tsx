@@ -60,6 +60,7 @@ import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
 import { hojasParaCam, piezaParaCam } from "@/lib/muebles/hojasCam"
 import { fresaDeSeparacion } from "@/lib/muebles/trabajoCam"
 import { CatalogoMuebles } from "./CatalogoMuebles"
+import { irADondeCotizar } from "./QueFalta"
 import { CostoMueble, pesos, sinPrecio, totalCosto, usePrecios } from "./CostoMueble"
 import { ControlesVista } from "./ControlesVista"
 import { CADA_TABLERO, NotaHoja, SelectorHoja } from "./HojaDeCorte"
@@ -511,7 +512,7 @@ export function EstudioMuebles() {
   // desde «Precio al cliente» (CotizarEnCotizador), que está en el costo del material.
   const irACotizar = () => {
     setAviso(null)
-    setTimeout(() => document.querySelector("[data-testid=cotizar-en-cotizador]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 80)
+    setTimeout(() => irADondeCotizar(document.querySelector("[data-testid=costo-mueble]")), 80)
   }
   // «Un mueble» y «Cuarto completo» son el mismo mueble: se mete al cuarto y se sigue editando ahí
   const [entrada, setEntrada] = useState<EntradaMueble | null>(null)
