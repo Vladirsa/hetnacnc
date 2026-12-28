@@ -85,7 +85,7 @@ type Props = {
   /** Cosas sin precio que no entraron en `material`: el precio al cliente sale corto. */
   faltan?: number
   /** Con esto sale el botón «Cotizar en mi Cotizador»: qué se cotiza y, si el diseño aún no está listo, por qué. */
-  cotizar?: { locale: string; nombre: string; detalle: string; pendiente?: string; alFaltar?: () => void }
+  cotizar?: { locale: string; nombre: string; detalle: string; pendiente?: string; alFaltar?: () => void; alQuedar?: () => void }
   /** De qué tamaño es: con esto se cobra por mueble y por metro. */
   base: BaseCobro
   /** Lo que la cubierta de madera del diseño suma al material: no se compra si se cobra una de otro material. */
@@ -158,6 +158,7 @@ export function PrecioCliente({ material: materialTotal, faltan: faltanPrecios =
         <CotizarEnCotizador
           locale={cotizar.locale}
           alFaltar={cotizar.alFaltar}
+          alQuedar={cotizar.alQuedar}
           armar={() =>
             cotizar.pendiente ||
             (sinPrecio > 0 ? "Faltan precios: ponlos y vuelve a cotizar, para no mandar un precio corto." : null) ||
