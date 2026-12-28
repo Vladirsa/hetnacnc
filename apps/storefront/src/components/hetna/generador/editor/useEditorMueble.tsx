@@ -546,12 +546,12 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
       return { k: r.k, nombre: r.nombre, hojas: r.cantidad, exacto: !!acomodoReal, precio: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined, m2: (h.largo * h.ancho) / 1e6 }
     })
     // el canto: un renglón general y, si el taller le puso precio al canto de un tablero, el suyo aparte
-    const cantos = rs.filter((r) => r.unidad === "m").map((r) => ({ k: r.k, nombre: r.nombre, metros: r.cantidad, precio: r.precio, total: r.importe }))
+    const cantos = rs.filter((r) => r.unidad === "m").map((r) => ({ k: r.k, nombre: r.nombre, metros: r.cantidad, precio: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined }))
     const piezas = rs.filter((r) => r.unidad === "pieza")
     const herr = piezas.filter((r) => r.origen === "herraje").map((r) => ({ nombre: r.nombre, cantidad: r.cantidad, total: r.importe }))
     // Ronda 7 (Héctor): bisagras, jaladeras y demás compras sin precio quedaban fuera del costo.
     // Ahora cada una lleva su precio unitario editable; sin precio cuenta como "falta precio".
-    const otras = piezas.filter((r) => r.origen !== "herraje").map((r) => ({ k: r.k, nombre: r.nombre, cantidad: r.cantidad, unit: r.precio, total: r.importe }))
+    const otras = piezas.filter((r) => r.origen !== "herraje").map((r) => ({ k: r.k, nombre: r.nombre, cantidad: r.cantidad, unit: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined }))
     const total = rs.reduce((t, r) => t + r.importe, 0)
     const faltan = rs.some((r) => r.origen === "falta")
     return { filas, cantos, herr, otras, total, faltan, veces }
