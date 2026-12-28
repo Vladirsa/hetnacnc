@@ -53,6 +53,7 @@ export type Barreno = { u: number; v: number; d: number; prof: number; cara: 0 |
 export type BarrenoCanto = { u: number; v: number; du: number; dv: number; d: number; prof: number; tipo: string; capa?: string }
 
 export type OpcionesTableros = {
+  enSuLugar?: boolean // deja el mueble donde estaba, en vez de llevar su esquina a 0 (sólo sin medidas totales)
   union?: TipoUnion
   ancho?: number // medidas totales deseadas (sin dato = las de la lectura)
   fondo?: number
@@ -317,14 +318,15 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     const m = meta[i]
     return m && Number.isFinite(m) ? acotar(m, 100, 3000) / ext : 1
   })
-  const mapa = (i: number, t: number) => (t - mn2[i]) * esc[i]
+  const base = o0.enSuLugar && !meta.some((v) => v && Number.isFinite(v)) ? mn2 : [0, 0, 0]
+  const mapa = (i: number, t: number) => base[i] + (t - mn2[i]) * esc[i]
   const unida = new Map<string, Union>()
   for (const u of uniones) unida.set(`${u.q}:${u.A}:${u.s}`, u)
   const fin: Caja[] = cajas.map((c) => {
     const lo = [0, 0, 0], hi = [0, 0, 0]
     const k = c.k
     let l: number
-    if (Math.abs(c.lo[k] - mn2[k]) <= tol) l = 0
+    if (Math.abs(c.lo[k] - mn2[k]) <= tol) l = base[k]
     else if (Math.abs(c.hi[k] - mx2[k]) <= tol) l = mapa(k, mx2[k]) - e
     else l = mapa(k, (c.lo[k] + c.hi[k]) / 2) - e / 2
     lo[k] = r1(l)
