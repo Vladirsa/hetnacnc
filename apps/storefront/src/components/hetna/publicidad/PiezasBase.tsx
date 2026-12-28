@@ -98,14 +98,22 @@ export const EtiquetaPublicidad = () => (
 )
 
 // Texto sobre la imagen (solo si el anuncio tiene título, subtítulo o botón).
-export function TextoPieza({ p }: { p: Pieza }) {
+// `franja`: espacios anchos y bajos (4:1). En celular miden unos 90 px de alto y
+// el botón empujaba el título fuera de la imagen; ahí no se dibuja (toda la
+// franja ya es el enlace), salvo que el botón sea lo único que trae.
+export function TextoPieza({ p, franja = false }: { p: Pieza; franja?: boolean }) {
   if (!p.titulo && !p.subtitulo && !p.boton) return null
+  const sinBotonEnCelular = franja && !!(p.titulo || p.subtitulo)
   return (
-    <div className="absolute inset-x-0 bottom-0 z-[1] flex flex-col gap-1.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 text-white md:p-5">
+    <div
+      className={`absolute inset-x-0 bottom-0 z-[1] flex flex-col bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white md:gap-1.5 md:p-5 ${
+        franja ? "gap-0.5 px-4 pb-2.5 pt-3" : "gap-1.5 p-4"
+      }`}
+    >
       {p.titulo && <strong className="text-[15px] leading-tight md:text-lg"><TS>{p.titulo}</TS></strong>}
       {p.subtitulo && <span className="text-[12.5px] leading-snug text-white/85 md:text-[13.5px]"><TS>{p.subtitulo}</TS></span>}
       {p.boton && (
-        <span className="mt-1 inline-block w-fit rounded-lg bg-[#C2560A] px-3.5 py-1.5 text-[13px] font-bold text-white">
+        <span className={`mt-1 w-fit rounded-lg bg-[#C2560A] px-3.5 py-1.5 text-[13px] font-bold text-white ${sinBotonEnCelular ? "hidden md:inline-block" : "inline-block"}`}>
           <TS>{p.boton}</TS>
         </span>
       )}
