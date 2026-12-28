@@ -341,6 +341,35 @@ function raycast(M,ox,oy,oz,dx,dy,dz,tmax){
   }
   if(best===Infinity)return false;HIT.t=best;return true;
 }
+/* Distancia de un punto a la superficie de la pieza (la cara más cercana). Busca por casillas de la malla, de la del punto
+   hacia afuera, y se detiene cuando ya nada más lejano puede quedar más cerca. `tope`: no interesa nada más lejos que eso. */
+function distanciaAPieza(M,x,y,z,tope){
+  const g=M.grid,cs=g.cs,P=M.pos,mark=M.mark;if(++M.stamp>4e9){M.mark.fill(0);M.stamp=1;}const st=M.stamp;
+  const ci=clamp(Math.floor((x-g.min[0])/cs),0,g.nx-1),cj=clamp(Math.floor((y-g.min[1])/cs),0,g.ny-1),ck=clamp(Math.floor((z-g.min[2])/cs),0,g.nz-1);let best=tope*tope;
+  const lado=Math.max(g.nx,g.ny,g.nz);
+  for(let r=0;r<=lado;r++){if(r>1&&best<=(r-1)*(r-1)*cs*cs)break;
+    const k0=Math.max(0,ck-r),k1=Math.min(g.nz-1,ck+r),j0=Math.max(0,cj-r),j1=Math.min(g.ny-1,cj+r),i0=Math.max(0,ci-r),i1=Math.min(g.nx-1,ci+r);
+    for(let k=k0;k<=k1;k++)for(let j=j0;j<=j1;j++){const cara=k===ck-r||k===ck+r||j===cj-r||j===cj+r;
+      for(let i=i0;i<=i1;i++){if(!cara&&i!==ci-r&&i!==ci+r)continue; // sólo la capa de afuera: lo de adentro ya se vio
+        const cell=i+g.nx*(j+g.ny*k);
+        for(let q=g.start[cell],e=g.start[cell+1];q<e;q++){const t=g.items[q];if(mark[t]===st)continue;mark[t]=st;const d=d2Triangulo(P,t*9,x,y,z);if(d<best)best=d;}}}}
+  return Math.sqrt(best);
+}
+// distancia² de un punto a un triángulo (por zonas: vértice, arista o cara)
+function d2Triangulo(P,b,x,y,z){
+  const ax=P[b],ay=P[b+1],az=P[b+2],ux=P[b+3]-ax,uy=P[b+4]-ay,uz=P[b+5]-az,vx=P[b+6]-ax,vy=P[b+7]-ay,vz=P[b+8]-az,wx=x-ax,wy=y-ay,wz=z-az;
+  const d1=ux*wx+uy*wy+uz*wz,d2=vx*wx+vy*wy+vz*wz;let s=0,t=0;
+  if(d1<=0&&d2<=0){s=0;t=0;}
+  else{const uu=ux*ux+uy*uy+uz*uz,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz,d3=d1-uu,d4=d2-uv,d5=d1-uv,d6=d2-vv;
+    if(d3>=0&&d4<=d3){s=1;t=0;}
+    else if(d6>=0&&d5<=d6){s=0;t=1;}
+    else{const vc=d1*d4-d3*d2,vb=d5*d2-d1*d6,va=d3*d6-d5*d4;
+      if(vc<=0&&d1>=0&&d3<=0){s=d1/(d1-d3);t=0;}
+      else if(vb<=0&&d2>=0&&d6<=0){s=0;t=d2/(d2-d6);}
+      else if(va<=0&&d4-d3>=0&&d5-d6>=0){t=(d4-d3)/((d4-d3)+(d5-d6));s=1-t;}
+      else{const q=va+vb+vc;if(Math.abs(q)<1e-30){s=0;t=0;}else{s=vb/q;t=vc/q;}}}}
+  const ex=wx-ux*s-vx*t,ey=wy-uy*s-vy*t,ez=wz-uz*s-vz*t;return ex*ex+ey*ey+ez*ez;
+}
 function hitNormal(M,dx,dy,dz){
   const t=HIT.tri,u=HIT.u,v=HIT.v,w=1-u-v,c=M.cn,b=t*9;
   let nx=c[b]*w+c[b+3]*u+c[b+6]*v,ny=c[b+1]*w+c[b+4]*u+c[b+7]*v,nz=c[b+2]*w+c[b+5]*u+c[b+8]*v;
