@@ -5,6 +5,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { DIAS_VIGENCIA_PROPUESTA } from "@/lib/hetna/promesas"
 import { useEffect, useState } from "react"
 
+import { anticipoYSaldo } from "@/lib/cotizador/anticipo-liga"
 import { baseGravable } from "@/lib/cotizador/base-gravable"
 import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
@@ -111,12 +112,9 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
   const moneda = c.moneda || "MXN"
   // Lo que pagó IVA, y si ese IVA ya incluye el envío
   const totales = baseGravable(c, moneda)
-  const resta = Math.max(0, c.anticipo.monto - c.anticipo.pagado)
-  // Lo que queda después del anticipo (lo mismo que dice el PDF): total − lo
-  // que ya pagó o, si aún no paga, total − el anticipo pactado
-  const conAnticipo = c.anticipo.estado !== "sin_anticipo" && c.anticipo.monto > 0 && c.anticipo.monto < c.total
-  const factor = moneda === "COP" || moneda === "CLP" ? 1 : 100 // pesos colombianos/chilenos sin centavos
-  const saldo = Math.max(0, Math.round((c.total - Math.max(c.anticipo.monto, c.anticipo.pagado)) * factor) / factor)
+  const resta = Math.max(0, Math.round((c.anticipo.monto - c.anticipo.pagado) * 100) / 100)
+  // Anticipo y lo que queda después (lo mismo que dice el PDF): lo que ya pagó o, si aún no paga, lo pactado
+  const reparto = anticipoYSaldo(c.anticipo, c.total, moneda)
   const aceptada = Boolean(c.aceptada) || c.estado === "Aprobada" || c.estado === "Pedido"
   const rechazada = c.estado === "Rechazada"
   const tel = (c.taller.telefono || "").replace(/\D/g, "")
@@ -210,13 +208,12 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
             <dt><T>Total</T></dt>
             <dd className="m-0">{mxn(c.total)} <Tr>{moneda}</Tr></dd>
           </div>
-          {conAnticipo ? (
+          {reparto ? (
             <>
-              {/* Mientras no paga, el anticipo es lo que SE PIDE para iniciar (no algo ya recibido) */}
-              <Fila k={c.anticipo.estado === "pagado" ? "Anticipo pagado ✓" : c.anticipo.pagado > 0 ? "Anticipo (pago parcial)" : "Anticipo para iniciar (pendiente de pago)"} v={mxn(Math.max(c.anticipo.monto, c.anticipo.pagado))} />
+              <Fila k={reparto.renglon} v={mxn(reparto.anticipo)} />
               <div className="flex justify-between text-[16px] font-semibold text-[#142033]">
                 <dt><T>{c.anticipo.pagado > 0 ? "Resta por pagar" : "Saldo al entregar"}</T></dt>
-                <dd className="m-0">{mxn(saldo)} <Tr>{moneda}</Tr></dd>
+                <dd className="m-0">{mxn(reparto.saldo)} <Tr>{moneda}</Tr></dd>
               </div>
             </>
           ) : null}

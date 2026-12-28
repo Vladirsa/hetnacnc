@@ -371,10 +371,13 @@ export function vencida(c): boolean {
   return Date.now() > creada.getTime() + dias * 86_400_000
 }
 
-/** Cuánto se pide de anticipo: lo que fijó la app o, si no, el % del método de pago. */
+/** Cuánto se pide de anticipo: lo que fijó la app o, si no, el % del método de pago.
+ *  Nunca más que el total: con $600 fijos en una cotización de $464 se cobraban los
+ *  $600 (auditoría del 26 dic 2026). */
 export function anticipoDe(c): number {
-  if (c.anticipo_monto != null && Number(c.anticipo_monto) > 0) return Math.round(Number(c.anticipo_monto) * 100) / 100
   const total = num(c.total)
+  const fijo = num(c.anticipo_monto)
+  if (fijo > 0) return Math.round((total > 0 ? Math.min(fijo, total) : fijo) * 100) / 100
   const m = String(c.metodo_pago || "")
   // Pago total por adelantado ("Pago total anticipado", "100 % anticipado"): el anticipo es el total
   if (/(pago\s+(total|completo|de\s+contado)|100\s*%)\s*(anticipad|por\s+adelantado|adelantad|antes\s+de)/i.test(m)) return Math.round(total * 100) / 100
@@ -388,6 +391,25 @@ export function anticipoDe(c): number {
   const monto = m.match(/anticipo\s+de\s+\$?\s*([\d,]+(?:\.\d+)?)/i)
   if (monto) return Math.min(total, Number(monto[1].replace(/,/g, "")))
   return 0
+}
+
+/** El método de pago que lee el cliente dice lo mismo que se le cobra: "Anticipo de $600" en
+ *  una cotización de $464 es pago total por adelantado, y un "50% anticipo" con $600 fijos es
+ *  "Anticipo de $600". Si el texto no habla del anticipo ("Transferencia bancaria") se queda.
+ *  Es la misma regla de la app (anticipoReal en lib/services/anticipo_pactado.dart); la tabla
+ *  __tests__/casos-anticipo.json revisa que las dos digan lo mismo. */
+export function metodoPagoReal(c, moneda = "MXN"): string | null {
+  const m = String(c.metodo_pago || "")
+  const total = num(c.total)
+  // Aquí también el sol peruano: la app escribe "Anticipo de S/ 600.00, el resto a la entrega"
+  const escrito = m.match(/anticipo\s+de\s+(?:S\/|\$)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d.,]*\s*%)/i)
+  const enTexto = escrito ? Number(escrito[1].replace(/,/g, "")) : 0
+  const segunTexto = anticipoDe({ total, metodo_pago: m }) || Math.min(enTexto, total)
+  const fijo = num(c.anticipo_monto) || enTexto
+  const hablaDelAnticipo = segunTexto > 0 || /contra\s*entrega|al\s+entregar|sin\s+anticipo/i.test(m)
+  if (!(fijo > 0) || !(total > 0) || !hablaDelAnticipo) return c.metodo_pago ?? null
+  if (fijo >= total) return "Pago total anticipado"
+  return Math.abs(segunTexto - fijo) < 0.011 ? m : `Anticipo de ${dinero(fijo, moneda)}, el resto a la entrega`
 }
 
 /** Lo que ve la página pública. Marca la primera vista. */
@@ -490,7 +512,7 @@ export async function paginaPublica(token: string) {
     iva: num(c.iva_monto),
     envio: num(c.costo_envio),
     total: num(c.total),
-    metodo_pago: c.metodo_pago,
+    metodo_pago: metodoPagoReal(c, moneda),
     condicion_entrega: c.condicion_entrega,
     fecha_entrega: c.fecha_entrega,
     dias_habiles: c.dias_habiles,
@@ -548,19 +570,21 @@ export async function aceptar(token: string, nombre: string) {
     estado: c.estado === "Pedido" ? "Pedido" : "Aprobada",
   })
   if (primera) {
-    const anticipo = anticipoDe(c)
+    // Si ya pagó una parte, se dice lo que falta (antes, el anticipo completo)
+    const falta = Math.round((anticipoDe(c) - num(c.anticipo_pagado)) * 100) / 100
     const moneda = monedaDe(await configDe(c.negocio_id).catch(() => null))
+    const que = num(c.anticipo_pagado) > 0 ? `el resto del anticipo (${dinero(falta, moneda)})` : `el anticipo de ${dinero(falta, moneda)}`
     await avisarTaller({
       negocioId: c.negocio_id,
       tipo: "cotizacion_aceptada",
       titulo: `✅ ${quien} aceptó la cotización ${c.folio}`,
       cuerpo:
         `Total ${dinero(num(c.total), moneda)}.` +
-        (anticipo > 0 && c.anticipo_estado !== "pagado" ? ` Falta el anticipo de ${dinero(anticipo, moneda)}; puede pagarlo desde la misma liga.` : ""),
+        (falta > 0 && c.anticipo_estado !== "pagado" ? ` Falta ${que}; puede pagarlo desde la misma liga.` : ""),
       cotizacionId: c.id,
       clienteId: c.cliente_id,
       mensajeCliente: `¡Gracias, ${quien}! Recibimos tu aceptación de la cotización ${c.folio}.` +
-        (anticipo > 0 ? ` En cuanto se acredite el anticipo de ${dinero(anticipo, moneda)} arrancamos. Puedes pagarlo aquí: ${ligaDe(c)}` : " Te avisamos cuando empecemos."),
+        (falta > 0 && c.anticipo_estado !== "pagado" ? ` En cuanto se acredite ${que} arrancamos. Puedes pagarlo aquí: ${ligaDe(c)}` : " Te avisamos cuando empecemos."),
       liga: ligaDe(c),
     })
   }
