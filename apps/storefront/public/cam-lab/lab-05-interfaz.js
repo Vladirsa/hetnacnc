@@ -306,7 +306,7 @@ async function deliverOutput(copy){
     text=d.texto;
   }
   if(copy){try{await navigator.clipboard.writeText(text);toast('Copiado al portapapeles');}catch(err){toast('Tu navegador no dejó copiar: usa Descargar');}return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);trabajoASalvo(q);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);borradorGuarda();trabajoASalvo(q);
   if(k==='gcode')askVerify();
 }
 function syncPostUI(){
@@ -497,7 +497,7 @@ async function sendOrder(){
     const body=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(body.message||('Error '+r.status));
     const job=body.job;
-    trabajoASalvo(); // la pieza ya está en el servidor
+    trabajoASalvo();borradorListo(); // la pieza ya está en el servidor
     if(HETNA.embedded){window.parent.postMessage({type:'hetna-cam:job-created',job_id:job.id,access_token:job.access_token,review:payload.review},location.origin);orderStatus('Pieza recibida. Agregando al carrito…');}
     else{orderStatus('Pieza recibida. Folio '+job.id+'. Guarda este número para dar seguimiento.');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
   }catch(e){orderStatus('No se pudo enviar: '+e.message,'warn');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
