@@ -862,8 +862,9 @@ function stockTrackerCyl(stock){
   if(!stock||stock.type!=='cyl'||!(stock.r>0)||!(stock.x1>stock.x0))return null;
   const w=stock.x1-stock.x0,per=2*Math.PI*stock.r;const cell=Math.max(0.4,Math.sqrt(w*per/360000));
   const nx=Math.max(1,Math.ceil(w/cell)),nt=Math.max(8,Math.ceil(per/cell)),dT=2*Math.PI/nt;
-  const H=new Float32Array(nx*nt);
-  for(let j=0;j<nt;j++){const th=j*dT;const r=stock.sq?stock.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):stock.r;for(let i=0;i<nx;i++)H[j*nx+i]=r;}
+  const H=new Float32Array(nx*nt);let ap=null; // ap: casillas donde lo cortado es aproximado (fresa más delgada que la casilla)
+  const h0T=new Float32Array(nt); // el material antes de cortar, por ángulo
+  for(let j=0;j<nt;j++){const th=j*dT,r=h0T[j]=stock.sq?stock.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):stock.r;for(let i=0;i<nx;i++)H[j*nx+i]=r;}
   /* Las casillas bajo la fresa con la punta en (px, py, pz). modo 0: corta (baja la superficie); 1: cuánto se mete la fresa
      en material; 2: el radio más chico al que puede estar la punta. Es el ciclo que más se repite en un trabajo de 4 ejes
      (cientos de millones de casillas entre las tres revisiones), así que va sin funciones intermedias y con el perfil de
@@ -905,19 +906,20 @@ function stockTrackerCyl(stock){
         if(modo===0){if(ro<Hc)H[c]=ro;} // corta: baja la superficie
         else{const m=Hc-ro;if(m>res)res=m;}}} // cuánto se mete la fresa en material
     if(!alguna&&ci>=0&&ci<nx){let j=cj%nt;if(j<0)j+=nt;const c=j*nx+ci; // fresa más delgada que una casilla
-      if(modo===0){if(rt<H[c])H[c]=rt;}else if(modo===1)res=Math.max(0,H[c]-rt);else res=H[c];}
+      if(modo===0){if(rt<H[c]){H[c]=rt;(ap||(ap=new Uint8Array(nx*nt)))[c]=1;}}else if(modo===1)res=Math.max(0,H[c]-rt);else res=H[c];}
     return res;};
   const T={cell,
     cut(p,tl){pasa(p[0],p[1],p[2],tl,0);},
-    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2))),ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
-      for(let q=1;q<=n;q++){const t=q/n;pasa(a[0]+ux*t,a[1]+uy*t,a[2]+uz*t,tl,0);}},
+    // entre dos puntos la máquina mueve X, giro y altura a la vez: la punta va en arco, no por la cuerda (que pasa más adentro)
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2))),ra=Math.hypot(a[1],a[2]),ur=Math.hypot(b[1],b[2])-ra,ta=Math.atan2(a[1],a[2]);let ut=Math.atan2(b[1],b[2])-ta;if(ut>Math.PI)ut-=2*Math.PI;else if(ut<-Math.PI)ut+=2*Math.PI;
+      for(let q=1;q<=n;q++){const t=q/n,r=ra+ur*t,th=ta+ut*t;pasa(a[0]+(b[0]-a[0])*t,r*Math.sin(th),r*Math.cos(th),tl,0);}},
     depth(p,tl){return pasa(p[0],p[1],p[2],tl,1);},
     floor(p,tl){return pasa(p[0],p[1],p[2],tl,2);},
     // ¿la fresa apunta al eje de giro en ese punto? (si no, este modelo no sirve)
     aligned(p,a){const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;},
     // el mismo punto, llevado al radio dado
     atHeight(p,z){const r=Math.hypot(p[1],p[2])||1;return[p[0],p[1]/r*z,p[2]/r*z];},height(p){return Math.hypot(p[1],p[2]);},
-    grid(){return{H,nx,nt,cell,dT,x0:stock.x0};}};
+    grid(){return{H,nx,nt,cell,dT,x0:stock.x0,ap,h0:h0T};}};
   return T;
 }
 /* Corte con la fresa en cualquier dirección (4.º eje indexado, 3+2 y 5 ejes) sobre el mismo mapa de alturas o de radios.
@@ -962,29 +964,32 @@ function stockTracker(stock){
   if(!stock||stock.type!=='box')return null;
   const x0=stock.min[0],y0=stock.min[1],w=stock.max[0]-x0,h=stock.max[1]-y0;if(!(w>0&&h>0))return null;
   const cell=Math.max(0.4,Math.sqrt(w*h/360000));const nx=Math.max(1,Math.ceil(w/cell)),ny=Math.max(1,Math.ceil(h/cell));
-  const H=new Float32Array(nx*ny).fill(stock.max[2]);const forms={};
+  const H=new Float32Array(nx*ny).fill(stock.max[2]);const forms={};let ap=null; // ap: casillas donde lo cortado es aproximado
   const form=tl=>{let f=forms[tl.id];if(f)return f;const R=tl.D/2,n=Math.max(1,Math.ceil(R/cell))+1;let k=[];
     // casillas bajo la fresa y a qué altura sobre la punta está su superficie ahí
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if(Math.hypot(i,j)*cell<=R+cell*0.75)k.push(i,j);k=Int32Array.from(k);
-    const hh=perfilFresa(tl),tab=new Float32Array(4097);for(let q=0;q<=4096;q++)tab[q]=hh(R*Math.sqrt(q/4096)); // altura del filo según distancia²: sin raíces en cada casilla
-    return forms[tl.id]=f={k,R2:R*R,e:4096/(R*R),tab,chica:R<cell,step:Math.max(cell*0.7,0.2)};};
+    // altura del filo según la distancia al centro, interpolada: por distancia² y sin interpolar, cerca de la punta de una V salía hasta 0.08 mm más abajo
+    const hh=perfilFresa(tl),tab=new Float32Array(4098);for(let q=0;q<=4097;q++)tab[q]=hh(R*Math.min(1,q/4096));
+    return forms[tl.id]=f={k,R2:R*R,e:4096/R,tab,chica:R<cell,step:Math.max(cell*0.7,0.2)};};
+  // (grid() lleva sólo datos, nada de funciones: en dos caras viaja del hilo de cálculo a la página)
   // la distancia se mide del centro REAL de la fresa al centro de cada casilla: con la fresa redondeada a una casilla, el
   // material se veía cortado hasta 0.6 mm más ancho y junto a una pared salía «Cortó de más» sin ser cierto
   const each=(p,tl,fn)=>{const f=form(tl),k=f.k,ci=Math.floor((p[0]-x0)/cell),cj=Math.floor((p[1]-y0)/cell),ex=x0+(ci+0.5)*cell-p[0],ey=y0+(cj+0.5)*cell-p[1];
     for(let q=0;q<k.length;q+=2){const i=ci+k[q],j=cj+k[q+1];if(i<0||j<0||i>=nx||j>=ny)continue;const dx=ex+k[q]*cell,dy=ey+k[q+1]*cell,d2=dx*dx+dy*dy;
-      if(d2<=f.R2)fn(j*nx+i,p[2]+f.tab[d2*f.e|0]);else if(f.chica&&k[q]===0&&k[q+1]===0)fn(j*nx+i,p[2]);}};
+      if(d2<=f.R2){const u=Math.sqrt(d2)*f.e,w=u|0;fn(j*nx+i,p[2]+f.tab[w]+(f.tab[w+1]-f.tab[w])*(u-w));}else if(f.chica&&k[q]===0&&k[q+1]===0)fn(j*nx+i,p[2]);}};
   const T={cell,
     cut(p,tl){ // lo mismo que each, escrito en línea: se llama millones de veces
       const f=form(tl),k=f.k,tab=f.tab,e=f.e,R2=f.R2,ci=Math.floor((p[0]-x0)/cell),cj=Math.floor((p[1]-y0)/cell),ex=x0+(ci+0.5)*cell-p[0],ey=y0+(cj+0.5)*cell-p[1],z0=p[2];
       for(let q=0;q<k.length;q+=2){const a=k[q],b=k[q+1],dx=ex+a*cell,dy=ey+b*cell,d2=dx*dx+dy*dy;if(d2>R2&&!(f.chica&&a===0&&b===0))continue;
-        const i=ci+a,j=cj+b;if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i,z=d2>R2?z0:z0+tab[d2*e|0];if(z<H[c])H[c]=z;}},
+        const i=ci+a,j=cj+b;if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i;if(d2>R2){if(z0<H[c]){H[c]=z0;(ap||(ap=new Uint8Array(nx*ny)))[c]=1;}continue;} // fresa más delgada que la casilla: aproximado
+        const u=Math.sqrt(d2)*e,w=u|0,z=z0+tab[w]+(tab[w+1]-tab[w])*(u-w);if(z<H[c])H[c]=z;}},
     cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/form(tl).step));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
     // cuánto se mete la fresa en material sin cortar si su punta está en p (0 = libre)
     depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
     // la altura más baja a la que puede estar la punta en ese XY sin tocar material
     floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;},
     aligned(p,a){return a[2]>0.9995;},atHeight(p,z){return[p[0],p[1],z];},height(p){return p[2];},
-    grid(){return{H,nx,ny,cell,x0,y0};}};
+    grid(){return{H,nx,ny,cell,x0,y0,ap,h0:stock.max[2]};}};
   return T;
 }
 function buildMoves(res,st){
@@ -1145,7 +1150,28 @@ function holderStockCheck(moves){
      gouge  = el programa cortó MÁS ABAJO que la pieza (se la comió): es lo grave.
      excess = material que quedó ARRIBA de la pieza (sobrante: crestas, rincones donde la fresa no cabe).
    Para no dar falsas alarmas en paredes inclinadas, cada casilla se compara con la pieza en ella y en sus
-   vecinas: sólo cuenta si se sale del rango de todas. */
+   vecinas: sólo cuenta si se sale del rango de todas. Eso deja pasar mordidas chicas en pendientes (en una de 45° hasta
+   más de 1 mm en piezas grandes), así que además se hace la medición fina de aquí abajo. */
+/* Medición fina de «cortó de más»: en TODAS las casillas cortadas, qué tan adentro de la pieza quedó el corte, medido a la
+   cara más cercana. Se puede porque el simulador corta con la forma real de la fresa y nunca marca material que la fresa
+   no tocó. Un trabajo bien calculado da 0.02 mm o menos (medido en piezas reales), de ahí el umbral de 0.05 mm. No cuentan
+   las casillas donde la fresa es más delgada que la casilla (lo cortado ahí es aproximado) ni las que no se tocaron.
+   Va por renglones (j0 a j1) para poder repartir la espera; guarda lo peor de cada cuadro de k × k casillas. */
+const MORDIDA_MIN=0.05;
+function mideMordidas(F,j0,j1){
+  const{G,k,gx,P,fino}=F,M=S.M,H=G.H,nx=G.nx,cyl=G.nt!==undefined,cell=G.cell,Ro=S.stock.r+5,zTop=M.bmax[2]+5;
+  for(let j=j0;j<j1;j++){const th=cyl?j*G.dT:0,sy=Math.sin(th),cz=Math.cos(th),y=cyl?0:G.y0+(j+0.5)*cell,h0=(cyl?G.h0[j]:G.h0)-1e-4,fj=j%k===0,rj=Math.floor(j/k)*gx;
+    for(let i=0;i<nx;i++){const c=j*nx+i,h=H[c],fila=fj&&i%k===0,ver=h<h0&&!(G.ap&&G.ap[c]);if(!fila&&!ver)continue;
+      const x=G.x0+(i+0.5)*cell,p=cyl?(raycast(M,x,Ro*sy,Ro*cz,0,-sy,-cz,Ro)?Ro-HIT.t:NaN):(raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN),g=rj+Math.floor(i/k);
+      if(fila)P[g]=p;const L=p-h;if(!ver||!(L>MORDIDA_MIN)||L<=fino[g])continue; // hacia la cara más cercana siempre hay lo mismo o menos que hacia arriba
+      // si el corte atravesó la pieza de lado a lado, lo más adentro está en medio: se miran tres alturas
+      const q=p-1e-4,hondo=(cyl?raycast(M,x,q*sy,q*cz,0,-sy,-cz,q):raycast(M,x,y,q,0,0,-1,1e6))?Math.min(L,HIT.t+1e-4):L;
+      for(let u=hondo===L?1:3;u>0;u--){const r=p-hondo*(hondo===L?1:u/4),d=cyl?distanciaAPieza(M,x,r*sy,r*cz,L):distanciaAPieza(M,x,y,r,L);if(d>fino[g])fino[g]=d;}}}
+}
+function preparaMordidas(G){
+  const nx=G.nx,nv=G.nt!==undefined?G.nt:G.ny,k=Math.max(1,Math.ceil(Math.sqrt(nx*nv/60000))),gx=Math.floor((nx-1)/k)+1,gy=Math.floor((nv-1)/k)+1;
+  return{G,k,gx,gy,nv,P:new Float32Array(gx*gy).fill(NaN),fino:new Float32Array(gx*gy)};
+}
 /* Repite el programa sobre el material, del movimiento `from` al `to`. Devuelve cuántos tramos fueron con la fresa inclinada. */
 function cutReplay(B,moves,from,to){
   const cyl=S.stock.type==='cyl';let tilted=0;
@@ -1164,29 +1190,25 @@ function cutCompare(moves,pre){
   const cyl=S.stock.type==='cyl';if(!cutCompareReady())return out;
   const B=pre?pre.B:stockTracker(S.stock);if(!B)return out;
   const tilted=pre?pre.tilted:cutReplay(B,moves,1,moves.length);
-  const M=S.M,G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
-  const k=Math.max(1,Math.ceil(Math.sqrt(nx*nv/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((nv-1)/k)+1;
+  const G=B.grid(),H=G.H,nx=G.nx,cell=G.cell;
   // la pieza en la misma cuadrícula (NaN = ahí no hay pieza): vista desde arriba, o su radio visto desde afuera hacia el eje
-  const P=new Float32Array(gx*gy);
-  if(cyl){const Ro=S.stock.r+5;
-    for(let j=0;j<gy;j++){const th=(j*k)*G.dT,sy=Math.sin(th),cz=Math.cos(th);for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell;P[j*gx+i]=raycast(M,x,Ro*sy,Ro*cz,0,-sy,-cz,Ro)?Ro-HIT.t:NaN;}}
-  }else{const zTop=M.bmax[2]+5;
-    for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell,y=G.y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}}
+  let F=pre&&pre.F;if(!F){F=preparaMordidas(G);mideMordidas(F,0,F.nv);}
+  const{k,gx,gy,P,fino}=F;
   const tol=0.2;let n=0,ok=0,gougeMax=0,gougeN=0,excessMax=0;const ex=[];let gougeAt=null;
   const dev=new Float32Array(gx*gy).fill(NaN),alt=new Float32Array(gx*gy); // desviación por casilla (+ sobra, − cortó de más) y altura cortada
   for(let j=0;j<gy;j++)for(let i=0;i<gx;i++)alt[j*gx+i]=H[(j*k)*nx+i*k];
   // en el cilindro el ángulo da la vuelta: la última fila es vecina de la primera
-  const j0=cyl?0:1,j1=cyl?gy:gy-1;
-  for(let j=j0;j<j1;j++)for(let i=1;i<gx-1;i++){
-    const zp=P[j*gx+i];if(Number.isNaN(zp))continue;
-    let lo=zp,hi=zp,edge=false;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const jj=cyl?((j+b)%gy+gy)%gy:j+b;const v=P[jj*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
-    if(edge)continue; // orilla de la pieza: al lado no hay nada con qué comparar
-    const h=H[(j*k)*nx+i*k];n++;
-    const g=lo-h,e=h-hi; // cuánto más adentro que la pieza / cuánto por fuera de ella
-    if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=cyl?[G.x0+(i*k+0.5)*cell,(j*k)*G.dT*RAD]:[G.x0+(i*k+0.5)*cell,G.y0+(j*k+0.5)*cell];}}
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){
+    const zp=P[j*gx+i],m=fino[j*gx+i]>MORDIDA_MIN?fino[j*gx+i]:0,orilla=i===0||i===gx-1||(!cyl&&(j===0||j===gy-1));
+    if((orilla||Number.isNaN(zp))&&!m)continue;
+    let lo=zp,hi=zp,edge=orilla||Number.isNaN(zp);if(!edge)for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const jj=cyl?((j+b)%gy+gy)%gy:j+b;const v=P[jj*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(edge&&!m)continue; // orilla de la pieza: al lado no hay nada con qué comparar, y ahí sólo cuenta la medición fina
+    const h=H[(j*k)*nx+i*k];
+    n++;const g=Math.max(edge?0:lo-h>tol?lo-h:0,m),e=edge?0:h-hi; // cuánto más adentro que la pieza / cuánto por fuera de ella
+    if(g>0){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=cyl?[G.x0+(i*k+0.5)*cell,(j*k)*G.dT*RAD]:[G.x0+(i*k+0.5)*cell,G.y0+(j*k+0.5)*cell];}}
     if(e>0){ex.push(e);if(e>excessMax)excessMax=e;}else ex.push(0);
-    if(g<=tol&&e<=tol)ok++;
-    dev[j*gx+i]=g>tol?-g:e>tol?e:0;
+    if(!g&&e<=tol)ok++;
+    dev[j*gx+i]=g?-g:e>tol?e:0;
   }
   if(!n)return out;
   ex.sort((a,b)=>a-b);
@@ -1311,7 +1333,8 @@ async function armarTrabajo(){
   // por tandas: con la fresa inclinada y muchos movimientos tarda, y así se ve el avance y se puede cancelar
   const B=cutCompareReady()?stockTracker(S.stock):null;let tilted=0,t1=now();
   if(B)for(let q=1;q<moves.length;q+=1500){tilted+=cutReplay(B,moves,q,q+1500);if(now()-t1>120){await pausa('Comparando lo cortado contra la pieza…',0.98+0.015*q/moves.length);t1=now();}}
-  const cmp=cutCompare(moves,B?{B,tilted}:undefined);
+  let F=null;if(B){F=preparaMordidas(B.grid());for(let j=0;j<F.nv;j+=8){mideMordidas(F,j,Math.min(F.nv,j+8));if(now()-t1>120){await pausa('Midiendo si algo se cortó de más…',0.985+0.008*j/F.nv);t1=now();}}}
+  const cmp=cutCompare(moves,B?{B,tilted,F}:undefined);
   await pausa('Revisando el portaherramienta contra el material…',0.995);const hold=holderStockCheck(moves);
   // resumen de la estrategia: lo que usa el informe. Las pasadas ya están en `moves`; aquí sólo cuántos puntos chocan
   const resumen={unreachedPct:res.unreachedPct,maxDepth:res.maxDepth,cierres:res.cierres||0,stats5:res.stats5||null,choques:res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0)};

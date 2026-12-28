@@ -29,6 +29,7 @@ const PREPARA = `(function(X,Y,Z,extra){
   Object.assign(S,{M,frame:'top',stock:{type:'box',min:[-X/2-3,-Y/2-3,-Z],max:[X/2+3,Y/2+3,0]},fixtures:[],machine:JSON.parse(JSON.stringify(MACHINES.r3)),toolId:2});
   const sp=surfacePoints(M);S.cloudF=buildPointGrid(sp.pts,Math.max(sp.spacing*3,1.2));S.cloudC=buildPointGrid(sp.pts,Math.max(6,M.diag/18));S.cloudSpacing=sp.spacing;S.cloudN=sp.pts.length/3|0;
   Object.assign(S.strat,{kind:'top3',rough:true,stepover:2},extra||{});
+  if(S.strat.dos&&S.strat.dos.on)S.dosInfo={zPlane:-Z/2,box:[-X/2-3,X/2+3,-Y/2-3,Y/2+3],c:[0,0],top:-1}; // en la página lo arma el montaje de la pieza
   return {id:7,datos:datosDelCalculo(),pieza:piezaDelCalculo()};})`
 
 async function calcula(x: number, y: number, z: number, extra = "null", antes = "") {
@@ -55,6 +56,15 @@ test("calcula una placa completa y el resultado se puede copiar a la página", a
   assert.equal(r.mapa.dev.length, r.mapa.gx * r.mapa.gy, "lleva el mapa de «Comparar»")
   assert.equal(r.res.choques, 0)
   assert.ok(r.moves.every((m: any) => m.pm.every(Number.isFinite)))
+})
+test("dos caras: el material que dejó la cara también se puede copiar a la página", async () => {
+  // en dos caras viaja además la rejilla del material (para armar la pieza completa): sólo puede llevar datos
+  const { fin, error } = await calcula(60, 40, 8, JSON.stringify({ dos: { on: true, lado: "A", eje: "x", plano: 50, pasa: 1, n: 4, pa: 6, pg: 3, calle: 10, marco: 12, reg: false, rd: 6, rt: 0, rp: 3 } }))
+  assert.equal(error, undefined, error?.mensaje)
+  const G = fin!.r.rejilla
+  assert.ok(G, "lleva la rejilla")
+  assert.equal(G.H.length, G.nx * G.ny)
+  assert.equal(fin!.r.cmp.gougeMax, 0)
 })
 test("un trabajo que pide demasiados puntos se explica en vez de llenar la memoria", async () => {
   const { fin, error } = await calcula(600, 600, 600, "null", "TOPE_PUNTOS=2e5") // tope chico: la prueba no necesita gastar toda esa memoria
