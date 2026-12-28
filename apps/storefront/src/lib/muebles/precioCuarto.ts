@@ -7,7 +7,7 @@
 import { type PiezaMueble, materialDe } from "@/lib/generador/componentes"
 import { esDeFrentes } from "@/lib/generador/escenaMuebles"
 import { type CuentaHojas, type OpcionesAcomodo, cuentaDeHojas } from "@/lib/generador/hojasFabricar"
-import { HOJAS_DE_TABLERO, type HojaDeGrupo, type MuebleParaPrecio, type RenglonCosto, baseDeGrupo, claveHoja, hojasDeCompra, medidaHoja, medidasDeHoja, precioHojaReferencia, renglonesCosto } from "@/lib/generador/presupuestoMueble"
+import { HOJAS_DE_TABLERO, type HojaDeGrupo, type MuebleParaPrecio, type RenglonCosto, baseDeGrupo, claveGrupo, claveHoja, hojasDeCompra, medidaHoja, medidasDeHoja, precioHojaReferencia, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 
 // el precio de referencia vive en presupuestoMueble.ts (uno solo para todas las pantallas)
 export { precioHojaReferencia }
@@ -35,6 +35,8 @@ type MuebleCuarto = {
 
 /** Lo que el taller fija para cortar: mm que descuenta en cada orilla con canto y separación entre piezas en la hoja. */
 export type ReglasCorte = { gruesoCanto?: number; separacion?: number }
+/** Con qué se cuenta el costo. `sinCubierta`: el taller cobra una cubierta de otro material (granito, cuarzo…) y la de madera del diseño no se compra. */
+export type ReglasCosto = ReglasCorte & { sinCubierta?: boolean }
 /**
  * Cómo se acomoda Cuarto completo: cada tablero en su hoja de compra (la que marcó el taller en Mis
  * materiales), con veta donde el tablero la trae y con las reglas de corte del taller. El costo, el
@@ -64,6 +66,8 @@ export type TableroCuarto = {
   precio: number
   importe: number
   origen: RenglonCosto["origen"]
+  /** es la cubierta de madera y se cobra otra: sigue en las hojas (los archivos la cortan), pero ni suma ni le falta precio */
+  sinSumar?: true
 }
 
 /**
@@ -89,6 +93,7 @@ export type PrecioCuarto = {
   hojas: number
   /** nombres de lo que no tiene precio y no está sumado */
   aparte: string[]
+  /** lo que suma en el total */
   renglones: RenglonCosto[]
   /** cada tablero con su hoja de compra y sus hojas */
   porTablero: TableroCuarto[]
@@ -98,11 +103,11 @@ export type PrecioCuarto = {
   faltan: number
 }
 
-export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, o: ReglasCorte & { /** el acomodo ya hecho con opcionesCuarto (para no repetirlo) */ cuenta?: CuentaHojas } = {}): PrecioCuarto {
+export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, o: ReglasCosto & { /** el acomodo ya hecho con opcionesCuarto (para no repetirlo) */ cuenta?: CuentaHojas } = {}): PrecioCuarto {
   const compra = hojasDeCompra(precios)
   const cuenta = o.cuenta ?? cuentaDeHojas(m.piezas, opcionesCuarto(precios, o))
   const hojas = Object.fromEntries(cuenta.tableros.map((t) => [t.nombre, t.hojas]))
-  const renglones = renglonesConReferencia(m, hojas, m.cantoMetros, precios, compra.deGrupo)
+  const todos = renglonesConReferencia(m, hojas, m.cantoMetros, precios, compra.deGrupo)
   // un tablero propio puede venir en dos grupos (su grosor y el de las cajas de cajón): es un solo tablero
   const porBase = new Map<string, TableroCuarto>()
   for (const t of cuenta.tableros) {
@@ -115,10 +120,22 @@ export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, 
       continue
     }
     const hoja = t.hoja.id ?? medidasDeHoja(compra.deGrupo(t.clave)).id
-    const r = renglones.find((x) => x.unidad === "hoja" && x.k === claveHoja(base, hoja))
+    const r = todos.find((x) => x.unidad === "hoja" && x.k === claveHoja(base, hoja))
     porBase.set(base, { base, nombre: t.nombre, hoja, medida: medidaHoja(hoja), hojas: t.hojas, piezas: t.piezas, noCaben: [...t.noCaben], k: claveHoja(base, hoja), precio: r?.precio ?? 0, importe: r?.importe ?? 0, origen: r?.origen ?? "falta" })
   }
   for (const t of porBase.values()) if (t.noCaben.length) t.sugerida = hojaDondeCaben(t.noCaben, t.hoja)
+  // se cobra otra cubierta: el tablero que es todo cubierta no se compra
+  const sinComprar = new Set<string>()
+  if (o.sinCubierta)
+    for (const t of porBase.values()) {
+      const suyas = m.piezas.filter((x) => baseDeGrupo(claveGrupo(x.material, x.grosor)) === t.base)
+      if (!suyas.length || suyas.some((x) => x.rol !== "cubierta")) continue
+      sinComprar.add(t.k)
+      t.sinSumar = true
+      t.importe = 0
+    }
+  const renglones = todos.filter((r) => r.unidad !== "hoja" || !sinComprar.has(r.k))
+  const noCaben = sinComprar.size ? [...porBase.values()].flatMap((t) => (t.sinSumar ? [] : t.noCaben)) : cuenta.noCaben
   const suma = (u: RenglonCosto["unidad"]) => renglones.reduce((t, r) => (r.unidad === u ? t + r.importe : t), 0)
   const tableros = suma("hoja"), canto = suma("m"), herrajes = suma("pieza")
   const aparte = renglones.filter((r) => r.origen === "falta").map((r) => r.nombre)
@@ -131,12 +148,12 @@ export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, 
     aparte,
     renglones,
     porTablero: [...porBase.values()],
-    noCaben: cuenta.noCaben,
-    faltan: aparte.length + (cuenta.noCaben.length ? 1 : 0),
+    noCaben,
+    faltan: aparte.length + (noCaben.length ? 1 : 0),
   }
 }
 
 /** Lo que costaría el mismo diseño con los frentes del material del cuerpo (para comparar; el diseño no cambia). */
-export function precioUnSoloMaterial(m: MuebleCuarto, material: string, precios: Record<string, unknown>, reglas: ReglasCorte = {}): PrecioCuarto {
+export function precioUnSoloMaterial(m: MuebleCuarto, material: string, precios: Record<string, unknown>, reglas: ReglasCosto = {}): PrecioCuarto {
   return precioCuarto({ ...m, piezas: m.piezas.map((p) => (esDeFrentes(p) ? { ...p, material } : p)) }, precios, reglas)
 }

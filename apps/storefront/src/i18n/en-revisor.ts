@@ -19,6 +19,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Ver y cambiar precios": "See and change prices",
   "Ocultar precios": "Hide prices",
   "sin precio": "no price",
+  "no se suma": "not added",
   "Usar referencia": "Use reference",
   "Precio de": "Price of",
   "Cambiar de mueble": "Change furniture",

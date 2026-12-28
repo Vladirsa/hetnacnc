@@ -13,7 +13,7 @@ import type { MuebleCompleto } from "@/lib/generador/componentes"
 import { cuentaDeHojas } from "@/lib/generador/hojasFabricar"
 import { HOJAS_DE_TABLERO, hojaEnUso, marcasDeHoja, medidaHoja } from "@/lib/generador/presupuestoMueble"
 import { precioEscrito } from "@/lib/muebles/misMateriales"
-import { type PrecioCuarto, type ReglasCorte, type TableroCuarto, opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
+import { type PrecioCuarto, type ReglasCosto, type TableroCuarto, opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { CAMPO, SUBTITULO } from "./controles"
 
@@ -28,8 +28,8 @@ export type CostoCuarto = {
   alDia: () => PrecioCuarto
 }
 
-export function usePrecioCuarto(m: MuebleCompleto, precios: Record<string, unknown>, reglas: ReglasCorte): CostoCuarto {
-  const { gruesoCanto, separacion } = reglas
+export function usePrecioCuarto(m: MuebleCompleto, precios: Record<string, unknown>, reglas: ReglasCosto): CostoCuarto {
+  const { gruesoCanto, separacion, sinCubierta } = reglas
   const [quieto, setQuieto] = useState(m)
   useEffect(() => {
     if (quieto === m) return
@@ -40,8 +40,8 @@ export function usePrecioCuarto(m: MuebleCompleto, precios: Record<string, unkno
   const marcas = marcasDeHoja(precios)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- de `precios` sólo cuentan las marcas de hoja
   const cuenta = useMemo(() => cuentaDeHojas(quieto.piezas, opcionesCuarto(precios, { gruesoCanto, separacion })), [quieto, marcas, gruesoCanto, separacion])
-  const precio = useMemo(() => precioCuarto(quieto, precios, { gruesoCanto, separacion, cuenta }), [quieto, precios, cuenta, gruesoCanto, separacion])
-  return { precio, calculando: quieto !== m, alDia: () => (quieto === m ? precio : precioCuarto(m, precios, { gruesoCanto, separacion })) }
+  const precio = useMemo(() => precioCuarto(quieto, precios, { gruesoCanto, separacion, sinCubierta, cuenta }), [quieto, precios, cuenta, gruesoCanto, separacion, sinCubierta])
+  return { precio, calculando: quieto !== m, alDia: () => (quieto === m ? precio : precioCuarto(m, precios, { gruesoCanto, separacion, sinCubierta })) }
 }
 
 /** El precio por hoja de un tablero: se guarda al salir de la casilla o con Enter (el mismo precio de Mis materiales). */
@@ -62,7 +62,7 @@ function PrecioHoja({ t, poner }: { t: TableroCuarto; poner: (k: string, v: stri
         inputMode="decimal"
         placeholder="Precio"
         aria-label={`Precio por hoja de ${t.nombre}, hoja de ${t.medida}`}
-        className={`min-h-[36px] w-[88px] rounded-[8px] border bg-[#0B0F15] px-2 text-right font-mono text-[16px] text-white outline-none placeholder:font-sans placeholder:text-[12px] focus:border-[#FF6A1A] max-lg:min-h-[44px] lg:text-[13px] ${t.origen === "falta" ? "border-dashed border-[#F25C54]" : "border-[#2A3546]"}`}
+        className={`min-h-[36px] w-[88px] rounded-[8px] border bg-[#0B0F15] px-2 text-right font-mono text-[16px] text-white outline-none placeholder:font-sans placeholder:text-[12px] focus:border-[#FF6A1A] max-lg:min-h-[44px] lg:text-[13px] ${t.origen === "falta" && !t.sinSumar ? "border-dashed border-[#F25C54]" : "border-[#2A3546]"}`}
       />
     </label>
   )
@@ -82,7 +82,7 @@ export function HojasPorTablero({ precio, precios, calculando, poner }: { precio
           <li key={t.base} data-base={t.base} className="border-t border-[#1F2937] py-2 first:border-t-0 first:pt-0">
             <div className="flex items-baseline justify-between gap-2 text-[13px]">
               <span className="min-w-0 text-[#C9D2E0]">{t.nombre}</span>
-              <b className={`shrink-0 font-semibold ${t.origen === "falta" ? "text-[#FFCF9E]" : "text-white"}`} data-testid="importe-tablero">{t.origen === "falta" ? "sin precio" : pesos(t.importe)}</b>
+              <b className={`shrink-0 font-semibold ${t.sinSumar ? "text-[#8A97AB]" : t.origen === "falta" ? "text-[#FFCF9E]" : "text-white"}`} data-testid="importe-tablero">{t.sinSumar ? "no se suma" : t.origen === "falta" ? "sin precio" : pesos(t.importe)}</b>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#8A97AB]">
               <span data-testid="hojas-tablero"><b className="font-semibold text-white">{t.hojas}</b> {t.hojas === 1 ? "hoja" : "hojas"} ×</span>
@@ -95,7 +95,7 @@ export function HojasPorTablero({ precio, precios, calculando, poner }: { precio
                 <option key={h.id} value={h.id}>Hoja de {medidaHoja(h.id)}</option>
               ))}
             </select>
-            {t.noCaben.length > 0 && (
+            {t.noCaben.length > 0 && !t.sinSumar && (
               <p className="m-0 mt-1 rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]" data-testid="no-caben-tablero">
                 {t.noCaben.length === 1 ? "No cabe" : "No caben"} en esa hoja y {t.noCaben.length === 1 ? "no está contada" : "no están contadas"}: {t.noCaben.slice(0, 3).join(", ")}{t.noCaben.length > 3 ? ` y ${t.noCaben.length - 3} más` : ""}.{" "}
                 {t.sugerida ? (

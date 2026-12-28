@@ -65,7 +65,7 @@ export const PROGRAMAS: Programa[] = [
     incluye: [
       "Lista de corte con medidas finales y canto por orilla",
       "Acomodo en hojas con veta y separación de la fresa",
-      "Barrenos de minifix, confirmat, taquete, bisagras y correderas",
+      "Barrenos de minifix, confirmat, taquete y bisagras",
       "Repisas movibles con barrenos del sistema 32",
       "Planos de taller y etiquetas con QR por pieza",
       "Costo de material con tus precios por hoja y por metro de canto",

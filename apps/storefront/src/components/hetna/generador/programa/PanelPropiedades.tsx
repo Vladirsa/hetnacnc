@@ -25,7 +25,7 @@ import { TarjetasMaterial } from "./TarjetasMaterial"
 import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
 import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
-import { cubiertaDeMadera, metrosDe, metrosLineales } from "@/lib/muebles/cobros"
+import { metrosDeCubierta, metrosLineales } from "@/lib/muebles/cobros"
 
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
@@ -37,6 +37,8 @@ type Props = {
   gruesoCanto: number
   /** mm entre piezas en la hoja (regla del taller) */
   separacion?: number
+  /** se cobra una cubierta de otro material: `precio` ya viene sin la de madera */
+  sinCubierta: boolean
   precio: PrecioCuarto
   /** los precios guardados (de ahí sale la hoja de compra de cada tablero) */
   precios: Record<string, unknown>
@@ -96,7 +98,7 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto, separacion, alCotizar }: Props) {
+export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto, separacion, sinCubierta, alCotizar }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
   // el cuerpo y los frentes pueden ir de distinto material: basta uno con canto o con veta
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
@@ -106,7 +108,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
   const baseCobro = {
     muebles: nMuebles,
     metros: metrosLineales(doc.items.filter((x) => !sinCaja(x.modelo) || esRelleno(x.modelo)).flatMap((x) => escena.lugar[x.id] ?? [])),
-    metrosCubierta: metrosDe(escena.cubiertas.reduce((t, c) => t + c.s1 - c.s0, 0)),
+    metrosCubierta: metrosDeCubierta(escena.cubiertas),
   }
   const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
@@ -464,7 +466,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
       <HojaPestana id="material" activa={pestana}>
       <section className="space-y-3" aria-label="Todo el proyecto">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
-        <TarjetasMaterial {...{ m, material, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto }} materialFrentes={doc.materialFrentes} conCambios={doc.items.some((it) => it.material || Object.values(it.piezas || {}).some((x) => x.material))} aviso={avisosGrosor.find((x) => x.startsWith("Frentes:"))} separacion={separacion} />
+        <TarjetasMaterial {...{ m, material, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto }} materialFrentes={doc.materialFrentes} conCambios={doc.items.some((it) => it.material || Object.values(it.piezas || {}).some((x) => x.material))} aviso={avisosGrosor.find((x) => x.startsWith("Frentes:"))} separacion={separacion} sinCubierta={sinCubierta} />
         {(conCanto || conVeta) && (
           <div className="space-y-1 rounded-[8px] border border-[#2A3546] p-2 text-[11.5px] leading-snug text-[#8A97AB]" data-testid="corte-cuarto">
             <span className={SUBTITULO}>Al cortar</span>
@@ -529,7 +531,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
               <button type="button" onClick={() => abrirPreciosCuarto(m, locale)} data-testid="cuarto-costo-materiales" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white hover:border-[#FF6A1A]">Mis materiales: tableros, hojas y canto</button>
             </>
           )}
-          <PrecioCliente material={precio.total} faltan={precio.faltan} base={baseCobro} madera={escena.cubiertas.length ? cubiertaDeMadera(m.piezas, precio) : undefined} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true), alQuedar: alCotizar }} />
+          <PrecioCliente material={precio.total} faltan={precio.faltan} base={baseCobro} hayMadera={escena.cubiertas.length > 0} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true), alQuedar: alCotizar }} />
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>

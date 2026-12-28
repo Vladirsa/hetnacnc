@@ -16,12 +16,14 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { metrosDeCubierta } from "@/lib/muebles/cobros"
 import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
+import { useCubiertaAparte } from "@/components/hetna/cam/muebles/PrecioCliente"
 import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -258,13 +260,15 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
   // los precios del taller (los mismos de Un mueble); se releen al volver del paso 2, que también los cambia
   const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
-  // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
-  const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
+  // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller; si cobra otra cubierta, sin la de madera
+  const otraCubierta = useCubiertaAparte()
+  const sinCubierta = otraCubierta && metrosDeCubierta(escena.cubiertas) > 0
+  const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte, sinCubierta }
   const { precio, calculando, alDia: precioAlDia } = usePrecioCuarto(m, precios, corte)
   // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
   const costoDe = (its: ItemEscena[], cu: Cuarto) => {
     const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
-    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, corte)
+    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, { ...corte, sinCubierta: otraCubierta && metrosDeCubierta(e.cubiertas) > 0 })
     return { muebles: its.filter((i) => !sinCaja(i.modelo)).length, hojas: x.hojas, total: x.total, faltan: x.faltan }
   }
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
@@ -977,7 +981,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} sinCubierta={sinCubierta} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}

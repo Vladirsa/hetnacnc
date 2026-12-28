@@ -51,7 +51,7 @@ function Tarjeta({ id, titulo, nota, color, material, abierta, abrir, children }
   )
 }
 
-export function TarjetasMaterial({ m, material, materialFrentes, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto, separacion, conCambios, aviso }: {
+export function TarjetasMaterial({ m, material, materialFrentes, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto, separacion, sinCubierta, conCambios, aviso }: {
   m: MuebleCompleto
   material: string
   materialFrentes?: string
@@ -64,6 +64,8 @@ export function TarjetasMaterial({ m, material, materialFrentes, grosor, grosore
   calculando: boolean
   gruesoCanto: number
   separacion?: number
+  /** se cobra otra cubierta: la de madera no se cuenta en la comparación */
+  sinCubierta?: boolean
   /** hay muebles o piezas con su propio color: la comparación con un solo material no saldría pareja */
   conCambios: boolean
   /** el material de los frentes no viene en el grosor del proyecto */
@@ -90,9 +92,9 @@ export function TarjetasMaterial({ m, material, materialFrentes, grosor, grosore
   useEffect(() => {
     setUnSolo(null)
     if (!comparable || calculando) return
-    const t = setTimeout(() => setUnSolo(precioUnSoloMaterial(m, material, precios, { gruesoCanto, separacion })), 60)
+    const t = setTimeout(() => setUnSolo(precioUnSoloMaterial(m, material, precios, { gruesoCanto, separacion, sinCubierta })), 60)
     return () => clearTimeout(t)
-  }, [comparable, calculando, m, material, precios, gruesoCanto, separacion])
+  }, [comparable, calculando, m, material, precios, gruesoCanto, separacion, sinCubierta])
   const menosHojas = unSolo ? precio.hojas - unSolo.hojas : 0
 
   return (

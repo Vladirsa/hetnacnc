@@ -5,6 +5,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { DIAS_VIGENCIA_PROPUESTA } from "@/lib/hetna/promesas"
 import { useEffect, useState } from "react"
 
+import { baseGravable } from "@/lib/cotizador/base-gravable"
 import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
 import { ComprobanteCliente } from "./ComprobanteCliente"
@@ -108,13 +109,8 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
   // Páginas viejas (sin `metodos`) sólo tenían Mercado Pago
   const metodos = c.anticipo.metodos || { mercadopago: c.anticipo.se_puede_pagar }
   const moneda = c.moneda || "MXN"
-  // Base gravable que de verdad pagó IVA; si coincide con subtotal − descuento + envío, el IVA ya incluye el envío
-  const totales = (() => {
-    const desc = (c.descuento_pct ? (c.subtotal * c.descuento_pct) / 100 : 0) + (c.descuento_fijo || 0)
-    const base = c.iva && c.iva_pct ? Math.round((c.iva / (c.iva_pct / 100)) * 100) / 100 : 0
-    const conEnvio = c.subtotal - desc + (c.envio || 0)
-    return { base, ivaConEnvio: !c.iva || !c.envio || Math.abs(base - conEnvio) < Math.abs(base - (conEnvio - c.envio)) }
-  })()
+  // Lo que pagó IVA, y si ese IVA ya incluye el envío
+  const totales = baseGravable(c, moneda)
   const resta = Math.max(0, c.anticipo.monto - c.anticipo.pagado)
   // Lo que queda después del anticipo (lo mismo que dice el PDF): total − lo
   // que ya pagó o, si aún no paga, total − el anticipo pactado

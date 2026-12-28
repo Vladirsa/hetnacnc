@@ -186,7 +186,7 @@ export const EN_S_CONTENIDO_E: Record<string, string> = {
   "Lista de corte con canto, acomodo en hojas, planos con barrenos y etiquetas para cada pieza.": "Cut list with edge banding, sheet nesting, drawings with drilling holes, and labels for each piece.",
   "Lista de corte con medidas finales y canto por orilla": "Cut list with final dimensions and edge banding per edge",
   "Acomodo en hojas con veta y separación de la fresa": "Sheet nesting with grain direction and bit kerf spacing",
-  "Barrenos de minifix, confirmat, taquete, bisagras y correderas": "Drilling for minifix, confirmat, dowel, hinges, and drawer slides",
+  "Barrenos de minifix, confirmat, taquete y bisagras": "Drilling for minifix, confirmat, dowel, and hinges",
   "Repisas movibles con barrenos del sistema 32": "Adjustable shelves with System 32 drilling",
   "Planos de taller y etiquetas con QR por pieza": "Shop drawings and QR labels for each piece",
   "Costo de material con tus precios por hoja y por metro de canto": "Material cost using your prices per sheet and per meter of edge banding",
