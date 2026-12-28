@@ -4,6 +4,7 @@
 // los tres modos. Lo que no tenga precio no se suma (el PDF lo dice como "falta").
 import { MATERIALES as MATERIALES_REF } from "@/lib/cotizador/estimador"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
+import { CANTO_METRO, precioHerrajeReferencia } from "@/lib/cotizador/referencias-herrajes"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { esIdPropio, largoOrilla, materialDe } from "@/lib/generador/componentes"
 import type { DatosPresupuesto } from "@/lib/generador/planosTaller"
@@ -107,6 +108,17 @@ export function precioInicialHoja(k: string): string | undefined {
   return p ? String(p) : undefined
 }
 
+/**
+ * El precio de una compra que no es tablero (el canto o un herraje) y de dónde sale: el que puso el
+ * taller; si no ha puesto ninguno, el de referencia (referencias-herrajes.ts). Con un 0 escrito,
+ * igual que en los tableros, no hay precio.
+ */
+function precioODeInicio(guardado: unknown, referencia: number): { precio: number; inicio: boolean } {
+  const suyo = numero(guardado)
+  const inicio = !suyo && referencia > 0 && (guardado === undefined || guardado === null || String(guardado).trim() === "")
+  return { precio: inicio ? referencia : suyo, inicio }
+}
+
 /** La clave del grupo de hoja: material y grosor de la pieza, en décimas. */
 export const claveGrupo = (material: string, grosor: number) => `${material}|${Math.round(grosor * 10) / 10}`
 /** Grupo de hoja de una pieza: la misma clave y nombre que el panel de costos y el acomodo. */
@@ -141,8 +153,8 @@ function clavesDeGrupo(k: string, grosorNominal: number | undefined, hoja: strin
  * propio precio de canto van aparte; el resto se cobra con el precio general. Sin precios por
  * tablero queda un solo renglón, como siempre.
  */
-function repartoCanto(m: MuebleParaPrecio, metros: number, precios: Record<string, unknown>): { k: string; nombre: string; metros: number; precio: number }[] {
-  const general = { k: "canto", nombre: "Canto", metros, precio: numero(precios.canto) }
+function repartoCanto(m: MuebleParaPrecio, metros: number, precios: Record<string, unknown>): { k: string; nombre: string; metros: number; precio: number; inicio?: boolean }[] {
+  const general = { k: "canto", nombre: "Canto", metros, ...precioODeInicio(precios.canto, CANTO_METRO) }
   const porTablero = new Map<string, number>()
   for (const p of m.piezas) {
     if (!p.contorno || !p.cantoLados?.length || !numero(precios[claveCanto(p.material)])) continue
@@ -151,7 +163,7 @@ function repartoCanto(m: MuebleParaPrecio, metros: number, precios: Record<strin
   if (!porTablero.size) return metros > 0 ? [general] : []
   let total = 0
   for (const p of m.piezas) if (p.contorno && p.cantoLados?.length) total += p.cantoLados.reduce((t, l) => t + largoOrilla({ contorno: p.contorno! }, l), 0)
-  const lista: { k: string; nombre: string; metros: number; precio: number }[] = []
+  const lista: { k: string; nombre: string; metros: number; precio: number; inicio?: boolean }[] = []
   let resto = metros
   for (const [id, mm] of porTablero) {
     const parte = Math.min(resto, Math.round(((metros * mm) / total) * 10) / 10)
@@ -212,7 +224,7 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
   let herr = 0
   for (const c of m.compras) {
     if (/^Canto/.test(c.nombre)) continue
-    const unit = c.precio || numero(precios[`h:${c.nombre}`])
+    const unit = c.precio || precioODeInicio(precios[`h:${c.nombre}`], precioHerrajeReferencia(c.nombre)).precio
     if (!unit) faltan = true
     herr += c.cantidad * unit
   }
@@ -271,12 +283,16 @@ export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number
     porClave.set(clave, { fila: lista[lista.length - 1], mayor: n })
   }
   const metros = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad ?? metrosCanto
-  for (const c of repartoCanto(m, metros, precios)) poner(c.k, c.nombre, c.metros, "m", c.precio, 0, "inicio")
+  for (const c of repartoCanto(m, metros, precios)) poner(c.k, c.nombre, c.metros, "m", c.inicio ? 0 : c.precio, c.inicio ? c.precio : 0, "inicio")
   for (const c of m.compras) {
     if (/^Canto/.test(c.nombre)) continue
     const k = `h:${c.nombre}`
     // el precio que trae el herraje manda, igual que en el presupuesto
-    poner(k, c.nombre, c.cantidad, "pieza", c.precio ? 0 : numero(precios[k]), c.precio || 0, "herraje")
+    if (c.precio) poner(k, c.nombre, c.cantidad, "pieza", 0, c.precio, "herraje")
+    else {
+      const x = precioODeInicio(precios[k], precioHerrajeReferencia(c.nombre))
+      poner(k, c.nombre, c.cantidad, "pieza", x.inicio ? 0 : x.precio, x.inicio ? x.precio : 0, "inicio")
+    }
   }
   return lista
 }

@@ -90,6 +90,7 @@ function Renglon({ r, poner }: { r: RenglonCosto; poner: (k: string, v: string) 
             />
           </label>
         )}
+        {r.origen === "inicio" && <span className="text-[#FFD98A]"><T>de referencia</T></span>}
         {ref > 0 && (
           <button type="button" onClick={() => poner(r.k, String(ref))} className="min-h-[36px] font-semibold text-[#F7A45C] underline underline-offset-2 lg:min-h-0">
             <T>Usar referencia</T> {pesos(ref)}
@@ -128,6 +129,9 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, co
       </div>
       {faltan > 0 && (
         <p className="m-0 text-[12px] leading-snug text-[#F6B8AE]"><T>{`${faltan} ${faltan === 1 ? "cosa no tiene precio y no está sumada" : "cosas no tienen precio y no están sumadas"}.`}</T></p>
+      )}
+      {renglones.some((r) => r.origen === "inicio") && (
+        <p className="m-0 text-[12px] leading-snug text-[#FFD98A]" data-testid="aviso-referencia"><T>Lleva precios de referencia: revísalos y pon los de tu proveedor antes de cobrar.</T></p>
       )}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">

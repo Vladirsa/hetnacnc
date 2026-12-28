@@ -51,7 +51,7 @@ const PREGUNTAS = [
   { p: "¿Necesito una router CNC?", r: "No. Puedes cortar con sierra usando la lista de corte, o mandar el diseño a un taller de HETNA para que te lo corte." },
   { p: "¿Cuánto cuesta?", r: "Diseñar y ver el costo es gratis. Mandar la cotización usa tu Cotizador: el plan Gratis trae 5 al mes. Bajar los archivos cuesta $50 por diseño, o va incluido desde el plan Taller. Al abrir tu cuenta recibes créditos para el primero." },
   { p: "¿Mi cliente ve cuánto gano?", r: "No. En la cotización ve el precio de la fabricación y, si los cobras, la cubierta, la instalación y el flete. No ve lo que te cuesta el material ni tu ganancia." },
-  { p: "¿De dónde salen los precios del material?", r: "Los tableros empiezan con precios de referencia y los cambias por los de tu proveedor. El canto y los herrajes los pones tú una vez y sirven para todos tus muebles. Si algo no tiene precio, el programa te avisa y no deja mandar un precio corto." },
+  { p: "¿De dónde salen los precios del material?", r: "Los tableros, el canto y los herrajes más usados empiezan con precios de referencia. Los cambias una vez por los de tu proveedor y sirven para todos tus muebles. Si algo no tiene precio, el programa te avisa y no deja mandar un precio corto." },
   { p: "¿Qué no hace?", r: "Es para muebles de tablero a escuadra: melamina, MDF y triplay. No hace piezas curvas ni torneadas en este módulo." },
   { p: "¿Puedo cortar directo la primera vez?", r: "Te recomendamos cortar primero un mueble chico: mide tu tablero, revisa la simulación y ajusta las holguras a tus herrajes." },
 ]

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { HOJA_MELAMINA_16 } from "@/lib/cotizador/referencias-dueno"
+import { CANTO_METRO } from "@/lib/cotizador/referencias-herrajes"
 import { type MuebleCompleto, type PiezaMueble, materialDe, muebleCompleto, registrarMaterialesPropios } from "@/lib/generador/componentes"
 import { CUARTO_INICIO, ESCENA_INICIO, PLANTILLAS, type Plantilla, armarEscena, plantilla } from "@/lib/generador/escenaMuebles"
 import { herrajeDe } from "@/lib/generador/herrajes"
@@ -37,13 +38,12 @@ describe("precio de Cuarto completo", () => {
     // tres tablas de 1 × 1 m: dos caben en la primera hoja de 1.22 × 2.44 y la tercera abre otra
     expect(p.tableros).toBe(2 * HOJA_MELAMINA_16)
     expect(p.herrajes).toBe(80)
-    expect(p.canto).toBe(0)
-    expect(p.total).toBe(2 * HOJA_MELAMINA_16 + 80)
+    expect(p.canto).toBe(11 * CANTO_METRO)
+    expect(p.total).toBe(2 * HOJA_MELAMINA_16 + 80 + 11 * CANTO_METRO)
     expect(p.hojas).toBe(3)
-    expect(p.aparte).toHaveLength(3)
-    expect(p.aparte).toContain("Canto")
+    expect(p.aparte).toHaveLength(2)
     expect(p.aparte).toContain("Tirador raro")
-    expect(p.faltan).toBe(3)
+    expect(p.faltan).toBe(2)
     expect(p.noCaben).toEqual([])
   })
 

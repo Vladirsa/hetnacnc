@@ -57,7 +57,7 @@ describe("presupuesto de Un mueble", () => {
 
   test("sin precio se marca como faltante y no suma", () => {
     const mdf = grupoHoja(m.piezas[2]).nombre
-    const c = costoMaterial(m, { [mdf]: 1 }, 12, {})
+    const c = costoMaterial(m, { [mdf]: 1 }, 12, { canto: "0" })
     expect(c.faltan).toBe(true)
     expect(c.partidas.some((p) => p.concepto.startsWith("Canto"))).toBe(false)
   })

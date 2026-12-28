@@ -24,8 +24,8 @@ const cuarto = (cual: Plantilla, alto?: number) => {
 /** Las hojas como las acomoda el editor: un grupo por tablero (material|grosor). */
 const acomodoDe = (m: MuebleCompleto) => (m.errores.length ? null : { grupos: cuentaDeHojas(m.piezas, opcionesCuarto({})).tableros.map((t) => ({ k: `${t.material}|${t.grosor}`, r: { hojas: Array(t.hojas).fill(0), noCaben: t.noCaben } })) })
 
-/** Todo con precio, para que se pueda cotizar. */
-const conPrecios = (m: MuebleCompleto) => ({ "encino|28": "2500", ...Object.fromEntries(precioCuarto(m, {}).renglones.filter((r) => r.origen === "falta").map((r) => [r.k, r.unidad === "hoja" ? "2500" : "12.35"])) })
+/** Todo con precio del taller, también lo que ya trae uno de referencia. */
+const conPrecios = (m: MuebleCompleto) => ({ "encino|28": "2500", ...Object.fromEntries(precioCuarto(m, {}).renglones.filter((r) => r.origen === "falta" || r.unidad !== "hoja").map((r) => [r.k, r.unidad === "hoja" ? "2500" : "12.35"])) })
 const GUARDADO = {
   ...PRESUPUESTO_INICIO,
   margen: 35,
@@ -65,6 +65,18 @@ describe("el paso 2 de Cuarto completo cobra igual que «Diseñar»", () => {
       if (c.base.metrosCubierta > 0) conCubierta++
     }
     expect(conCubierta).toBe(6) // las otras dos son closets
+  })
+
+  test("sin precios del taller, los dos pasos usan los mismos de referencia y lo dicen", () => {
+    for (const id of cual) {
+      const { uno, dos, paso1, paso2 } = cotizar(cuarto(id), GUARDADO, {})
+      expect([id, centavos(dos.total), dos.faltan]).toEqual([id, centavos(uno.total), false])
+      expect(paso2).toEqual(paso1!)
+      expect(dos.cantos.length + dos.otras.length).toBeGreaterThan(0)
+      expect(dos.cantos.every((c) => c.inicio === String(c.precio))).toBe(true)
+      expect(dos.otras.every((o) => o.inicio === String(o.unit))).toBe(true)
+      expect([...dos.filas.filter((f) => !f.sinSumar), ...dos.cantos, ...dos.otras].filter((x) => x.inicio).length).toBe(uno.renglones.filter((r) => r.origen === "inicio").length)
+    }
   })
 
   test("la madera de la cubierta sigue en la lista, pero ni suma ni le falta precio", () => {

@@ -242,7 +242,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <span className="min-w-0 flex-1">{c.metros} m de {c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}</span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/metro
-                <input value={precios[c.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [c.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por metro de ${c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}`} />
+                <input value={precios[c.k] ?? ""} placeholder={c.inicio} title={c.inicio ? "Precio de referencia: escribe el tuyo" : undefined} onChange={(e) => setPrecios((x) => ({ ...x, [c.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white placeholder:text-[#8A97AB]" aria-label={`Precio por metro de ${c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}`} />
               </label>
               <span className="w-20 text-right text-white">{c.precio ? pesos(c.total) : "—"}</span>
             </div>
@@ -262,7 +262,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               </span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/pza
-                <input value={precios[o.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [o.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por pieza de ${o.nombre}`} />
+                <input value={precios[o.k] ?? ""} placeholder={o.inicio} title={o.inicio ? "Precio de referencia: escribe el tuyo" : undefined} onChange={(e) => setPrecios((x) => ({ ...x, [o.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white placeholder:text-[#8A97AB]" aria-label={`Precio por pieza de ${o.nombre}`} />
               </label>
               <span className={`w-20 text-right ${o.unit ? "text-white" : "text-[#F6D58E]"}`}>{o.unit ? pesos(o.total) : "falta precio"}</span>
             </div>

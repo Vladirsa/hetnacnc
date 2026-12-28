@@ -39,12 +39,12 @@ export function costoEditor(m: MuebleParaPrecio & { piezas: PiezaMueble[] }, pre
     return { k: r.k, nombre: r.nombre, hojas: r.cantidad, exacto: !!acomodo, precio: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined, m2: (h.largo * h.ancho) / 1e6, /** la cubierta de madera cuando se cobra otra: sigue en las hojas, no en el costo */ sinSumar: r.sinSumar }
   })
   // el canto: un renglón general y, si el taller le puso precio al canto de un tablero, el suyo aparte
-  const cantos = rs.filter((r) => r.unidad === "m").map((r) => ({ k: r.k, nombre: r.nombre, metros: r.cantidad, precio: r.precio, total: r.importe }))
+  const cantos = rs.filter((r) => r.unidad === "m").map((r) => ({ k: r.k, nombre: r.nombre, metros: r.cantidad, precio: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined }))
   const piezas = rs.filter((r) => r.unidad === "pieza")
   const herr = piezas.filter((r) => r.origen === "herraje").map((r) => ({ nombre: r.nombre, cantidad: r.cantidad, total: r.importe }))
   // Ronda 7 (Héctor): bisagras, jaladeras y demás compras sin precio quedaban fuera del costo.
   // Ahora cada una lleva su precio unitario editable; sin precio cuenta como "falta precio".
-  const otras = piezas.filter((r) => r.origen !== "herraje").map((r) => ({ k: r.k, nombre: r.nombre, cantidad: r.cantidad, unit: r.precio, total: r.importe }))
+  const otras = piezas.filter((r) => r.origen !== "herraje").map((r) => ({ k: r.k, nombre: r.nombre, cantidad: r.cantidad, unit: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined }))
   // sumado en el mismo orden que precioCuarto.ts: así no difieren ni un centavo al redondear
   const suma = (u: (typeof rs)[number]["unidad"]) => rs.reduce((t, r) => (r.unidad === u ? t + r.importe : t), 0)
   const total = suma("hoja") + suma("m") + suma("pieza")
