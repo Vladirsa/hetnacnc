@@ -1,31 +1,29 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { idiomaServidor, metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
-import { DESTACADOS, TEXTO_GRUPOS, listarCajas, rutaArchivo } from "@/lib/hetna/cajas"
+import { DESTACADOS, TEXTO_GRUPOS, rutaArchivo } from "@/lib/hetna/cajas"
+import { listarCajas } from "@/lib/hetna/cajas-datos"
+import { cajaEnIngles } from "@/lib/hetna/cajas-en-ingles"
+import { alternativas } from "@/lib/seo/paginas-en-ingles"
 
 // Catálogo de cajas de madera y acrílico (motor Boxes.py, ver infra/cajas),
 // dentro del 2D Studio oscuro. Cada tarjeta abre /disenar/cajas/<Id>, también
 // en el estudio. Misma URL que antes.
-const SITIO = "https://hetnacnc.com"
-
 const metadataEs: Metadata = {
   title: "Generador de cajas gratis para láser y router CNC",
   description:
     "Más de 170 cajas y objetos gratis para láser y router CNC: juntas de dedo, bisagras, cajoneras, organizadores y más. Pon tus medidas y descarga DXF o SVG.",
-  alternates: {
-    canonical: `${SITIO}/mx/disenar/cajas`,
-    languages: { "es-MX": `${SITIO}/mx/disenar/cajas` },
-  },
 }
 
 export const revalidate = 3600
 
 export default async function CatalogoCajas({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  const { grupos, generadores } = await listarCajas()
+  const [{ grupos, generadores: enEspanol }, idioma] = await Promise.all([listarCajas(), idiomaServidor()])
+  const generadores = idioma === "en" ? enEspanol.map(cajaEnIngles) : enEspanol
   const porGrupo = new Map(grupos.map((g) => [g.id, generadores.filter((x) => x.grupo === g.id)]))
   const destacados = DESTACADOS.map((id) => generadores.find((g) => g.id === id)).filter(Boolean) as typeof generadores
 
@@ -36,7 +34,7 @@ export default async function CatalogoCajas({ params }: { params: Promise<{ loca
     >
       <div className="relative h-[130px] overflow-hidden" style={{ background: color }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={rutaArchivo(locale, "miniatura", g.id)} alt={`${g.nombre}: caja para corte láser y router CNC`} loading="lazy" className="h-full w-full object-cover mix-blend-luminosity opacity-90 group-hover:mix-blend-normal group-hover:opacity-100" />
+        <img src={rutaArchivo(locale, "miniatura", g.id)} alt={idioma === "en" ? `${g.nombre} for laser cutting and CNC routers` : `${g.nombre}: caja para corte láser y router CNC`} loading="lazy" className="h-full w-full object-cover mix-blend-luminosity opacity-90 group-hover:mix-blend-normal group-hover:opacity-100" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3.5">
         <span className="text-[15px] font-bold text-[#E6EBF2] group-hover:text-[#F28A3C]"><TS>{g.nombre}</TS></span>
@@ -138,6 +136,7 @@ export default async function CatalogoCajas({ params }: { params: Promise<{ loca
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
-export async function generateMetadata() {
-  return metaEnIdioma(metadataEs)
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  // /mx y /us son cada una su página principal (lib/seo/paginas-en-ingles.ts)
+  return metaEnIdioma({ ...metadataEs, alternates: alternativas("/disenar/cajas", (await params).locale, true) })
 }

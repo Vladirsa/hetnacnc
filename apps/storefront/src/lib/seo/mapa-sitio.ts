@@ -16,6 +16,7 @@ import { SERVICIOS } from "@/components/hetna/servicios-datos"
 import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
 import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { MODELOS } from "@/lib/generador/modelos3d"
+import { CAJAS_DEL_MAPA } from "@/lib/seo/cajas"
 import { disenarEnIngles, disenoEnIngles, entradasConIngles, herramientaEnIngles, modeloEnIngles } from "@/lib/seo/paginas-en-ingles"
 import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
 import { sdk } from "@/lib/client"
@@ -88,7 +89,6 @@ const FIJAS: [string, Frecuencia, number][] = [
   // páginas para buscadores de las herramientas de diseño y CAM (lib/seo/programas.ts)
   ...PROGRAMAS.map((x) => [`/programas/${x.slug}`, "weekly", 0.8] as [string, Frecuencia, number]),
   ["/disenar", "weekly", 0.9],
-  ["/disenar/cajas", "weekly", 0.9],
   ["/cam/disenar", "weekly", 0.6],
   ["/cam/muebles", "weekly", 0.8],
   ["/cam/accesorios", "weekly", 0.7],
@@ -223,6 +223,9 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         ...(await todosLosPlanos()).map((p) => pagina(`/planos/${p.slug}`, "monthly", 0.6)),
         // Una página por diseño 2D (DXF gratis a la medida)
         ...DISENOS_2D.flatMap((d) => paginaConIngles(`/disenar/disenos-2d/${d.id}`, disenoEnIngles(d), "monthly", 0.7)),
+        // El catálogo de cajas y una página por caja (DXF y SVG gratis a la medida)
+        ...paginaConIngles("/disenar/cajas", true, "weekly", 0.9),
+        ...CAJAS_DEL_MAPA.flatMap((id) => paginaConIngles(`/disenar/cajas/${id}`, true, "monthly", 0.7)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
         ...MODELOS.flatMap((m) => paginaConIngles(`/disenar/modelos-3d/${m.id}`, modeloEnIngles(m), "monthly", 0.7)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
