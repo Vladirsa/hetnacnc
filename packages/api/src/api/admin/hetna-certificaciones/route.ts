@@ -1,11 +1,11 @@
-// GET /admin/hetna-certificaciones?estado=pendiente
+// GET /admin/hetna-certificaciones?estado=pendiente|aprobada|rechazada
 // Certificaciones que suben los talleres, para que HETNA las revise
 // (Licitaciones 3.0, Fase 3). Cada una trae una liga firmada al archivo.
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { getSignedDownloadUrls } from "../../../lib/backblaze"
-import { T_CERT, TIPOS_CERT, asegurarCertificaciones } from "../../../lib/confianza"
+import { CERT_CON_VIGENCIA, T_CERT, TIPOS_CERT, asegurarCertificaciones, certVigente } from "../../../lib/confianza"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
@@ -14,7 +14,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const filas = await knex(`${T_CERT} as c`)
     .join("seller as v", "v.id", "c.seller_id")
     .where("c.estado", estado)
-    .orderBy("c.created_at", "asc")
+    .orderBy(estado === "pendiente" ? "c.created_at" : "c.revisado_en", estado === "pendiente" ? "asc" : "desc")
     .limit(200)
     .select("c.*", "v.name as taller", "v.handle")
   const ligas = await getSignedDownloadUrls(filas.map((f: any) => f.archivo_clave).filter(Boolean), 3600).catch(() => new Map<string, string>())
@@ -24,6 +24,8 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       taller: c.taller,
       handle: c.handle,
       tipo: TIPOS_CERT[c.tipo] || c.tipo,
+      pide_vigencia: CERT_CON_VIGENCIA.includes(c.tipo),
+      vencida: c.estado === "aprobada" && !certVigente(c),
       nombre: c.nombre,
       emisor: c.emisor,
       numero: c.numero,

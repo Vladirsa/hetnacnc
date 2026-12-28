@@ -586,6 +586,21 @@ export async function calcularCentroControl(container, { dias = 30 }: { dias?: n
     }
   }, undefined, logger)
 
+  // Certificados (ISO, soldadura, distribuidor…) que subieron los talleres
+  await seguro(async () => {
+    if (!(await knex.schema.hasTable("hetna_certificacion"))) return
+    const filas = await knex("hetna_certificacion").where({ estado: "pendiente" }).orderBy("created_at", "asc").select("seller_id")
+    if (filas.length) {
+      avisos.push({
+        nivel: "azul",
+        tipo: "verificacion",
+        titulo: `${filas.length} certificado(s) de talleres esperan tu revisión`,
+        detalle: `${[...new Set(filas.map((f) => nombreTaller.get(f.seller_id) || "taller"))].slice(0, 5).join(", ")}. No salen en su perfil hasta que los apruebes.`,
+        url: `${ADMIN}/verificaciones#certificados`,
+      })
+    }
+  }, undefined, logger)
+
   // Cotizador: pruebas que se terminan y planes cancelados
   await seguro(async () => {
     const { panelVentas } = require("./cotizador-crm")

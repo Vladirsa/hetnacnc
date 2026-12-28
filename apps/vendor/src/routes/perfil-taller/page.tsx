@@ -830,6 +830,10 @@ export default function PerfilTallerPage() {
           <button type="button" style={chip(f.tecnica.urgentes)} onClick={() => setT("urgentes", !f.tecnica.urgentes)}><T>Acepto trabajos urgentes</T></button>
           <button type="button" style={chip(f.tecnica.confidencialidad)} onClick={() => setT("confidencialidad", !f.tecnica.confidencialidad)}><T>Firmo acuerdo de confidencialidad (NDA)</T></button>
         </div>
+        <p style={{ fontSize: 13, color: "#6B675C", margin: "14px 0 0" }}>
+          <T>¿Tienes ISO 9001, soldadura AWS o carta de distribuidor? Súbelas y HETNA las revisa para mostrarlas en tu página.</T>{" "}
+          <Link to="/verificacion" style={{ color: "#C2560A", fontWeight: 700 }}><T>Subir un certificado</T></Link>
+        </p>
       </section>
 
       <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>

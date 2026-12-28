@@ -4,6 +4,7 @@
 // archivos chicos para poder subirlos y revisarlos sin tocar el grande.
 // Lo cargan el servidor (i18n/servidor.ts), <T>/useT y el Traductor del navegador.
 import { EN_CASOS } from "./en-casos"
+import { EN_CERTIFICADOS } from "./en-certificados"
 import { EN as EN_BASE, REGLAS as REGLAS_BASE } from "./en"
 import { EN_FASE1, REGLAS_FASE1 } from "./en-fase1"
 import { EN_US_HERRAMIENTAS, REGLAS_US_HERRAMIENTAS } from "./en-us-herramientas"
@@ -67,6 +68,7 @@ export const EN: Record<string, string> = {
   ...EN_FASE2_E,
   ...EN_FASE3,
   ...EN_CASOS,
+  ...EN_CERTIFICADOS,
   ...EN_FASE4_A,
   ...EN_FASE4_B,
   ...EN_FASE4_C,
