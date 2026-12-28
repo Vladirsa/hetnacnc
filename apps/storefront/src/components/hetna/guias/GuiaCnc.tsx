@@ -2,6 +2,7 @@
 // búsqueda concreta más datos vivos de la red (talleres de ese servicio y
 // trabajos abiertos) y enlaces internos a cotizadores, herramientas y tienda.
 // Con `ciudad`, la misma guía enfocada en esa ciudad: primero sus talleres.
+import CasosReales from "@/components/hetna/CasosReales"
 import { TS } from "@/i18n/TS"
 import { ImagenSegura as Image } from "@/components/hetna/ImagenSegura"
 import { JsonLd } from "@/components/hetna/JsonLd"
@@ -230,6 +231,8 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
               </div>
             </section>
           )}
+
+          <CasosReales compacto servicios={g.coincide} />
 
           <section>
             <h2 className="text-xl font-extrabold text-[#142033]"><TS>Preguntas frecuentes</TS></h2>

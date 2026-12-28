@@ -26,6 +26,7 @@ import { directorioMexico, exigirDirectorio, nombreVisible } from "@/lib/hetna/d
 import { sinAcentos } from "@/lib/hetna/estados-mx"
 import { esSlugDirectorio } from "@/lib/hetna/slug-directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
+import { casosReales } from "@/lib/hetna/casos-reales"
 import { estadosIndexables, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
 import { listLearningArticles } from "@/lib/data/learning-articles"
 import { todosLosPlanos } from "@/lib/planos/fuente"
@@ -232,6 +233,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
         // servicio en su estado (las demás llevan noindex: cnc/[guia]/[ciudad])
         pagina("/cnc", "weekly", 0.8),
+        // Galería de trabajos reales: sin ninguno publicado lleva noindex
+        ...((await casosReales()).length ? [pagina("/trabajos-reales", "weekly", 0.6)] : []),
         ...GUIAS.map((g) => pagina(`/cnc/${g.slug}`, "weekly", 0.8)),
         ...(await ciudadesIndexables()).map((r) => pagina(r, "weekly", 0.7)),
       ]

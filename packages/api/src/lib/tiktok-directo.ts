@@ -3,7 +3,7 @@
 //
 //   - Una persona revisa cada video y acepta antes de enviarlo. Aquí NO hay
 //     publicación automática: lo automático de HETNA sigue llegando como borrador
-//     (lib/social-hub.ts › borradorTikTok).
+//     (borradorDelHub; si llegó o no se revisa en lib/social-tiktok.ts).
 //   - Quién lo ve, comentarios, dúos, «pegar» y contenido comercial los elige la
 //     persona; el servidor vuelve a preguntar a TikTok qué permite la cuenta y
 //     valida todo otra vez, aunque la pantalla ya lo haya hecho.
@@ -399,6 +399,33 @@ export async function mandarBorrador(knex: any, dueno: string, id: string, alEmp
   })().catch(() => {}) // si ni el estado se pudo guardar, se queda "enviando" y luego pasa a "dudoso"
   alEmpezar?.(tarea)
   return { ya: false, publicacion: paraPanel(await propia(knex, dueno, id)) }
+}
+
+/**
+ * Social Hub: manda un video como borrador, espera la subida y deja apuntado el envío
+ * para preguntarle después a TikTok si llegó (lib/social-tiktok.ts).
+ */
+export async function borradorDelHub(knex: any, url: string, titulo = "", dueno: string = HETNA) {
+  await asegurarPublicaciones(knex)
+  const archivo = archivoDelSitio(url)
+  const p = { id: nuevoId(), dueno }
+  await knex(T_PUB).insert({ ...p, nombre: String(titulo || archivo || "Video").slice(0, 120), video: String(url).split(/[?#]/)[0], archivo, con_logo: !SIN_LOGO.test(archivo || ""), estado: "enviando", modo: "borrador", enviado_en: knex.fn.now() })
+  const r: any = await borradorTikTok(knex, url, dueno)
+  if (!r.ok) {
+    await cambiar(knex, p, falla(r.codigo || "borrador", { es: r.error, en: r.en || "The draft could not be sent to TikTok. Try again." }, !!r.dudoso))
+    return { ok: false, error: r.dudoso ? DUDOSO.es : r.error, envio: p.id }
+  }
+  await cambiar(knex, p, r.id ? { estado: "procesando", publish_id: String(r.id) } : { estado: "bandeja" })
+  return { ok: true, id: r.id, borrador: true, envio: p.id, entrega: "procesando" }
+}
+
+/** TikTok deja tener 5 borradores sin publicar en 24 horas. */
+export const MAX_BORRADORES = 5
+/** Borradores de las últimas 24 h que, hasta donde sabemos, siguen sin publicarse. */
+export async function borradoresPendientes(knex: any, dueno: string = HETNA) {
+  await asegurarPublicaciones(knex)
+  const filas = await knex(T_PUB).where({ dueno, modo: "borrador" }).whereIn("estado", ["procesando", "bandeja"]).whereRaw(`enviado_en > now() - interval '24 hours'`).select("id")
+  return filas.length
 }
 
 // ---------------------------------------------------------------- estado

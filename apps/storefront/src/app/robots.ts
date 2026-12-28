@@ -2,6 +2,10 @@ import { MetadataRoute } from "next"
 
 import { PRIVADAS } from "@/lib/seo/robots-reglas"
 
+// Fotos de trabajos reales y de reseñas ya publicadas: están en /api/, que va
+// cerrado, y sin esto Google Imágenes no las puede ver.
+const FOTOS = "/api/resena-foto/"
+
 // Buscadores con IA (ChatGPT, Claude, Perplexity, Gemini, Copilot, Apple,
 // Meta). Se nombran uno por uno con permiso explícito: varios hosting y
 // Cloudflare los bloquean por defecto, y algunos sólo leen la regla con su
@@ -33,8 +37,8 @@ export default function robots(): MetadataRoute.Robots {
   const base = (process.env.NEXT_PUBLIC_BASE_URL || "https://hetnacnc.com").replace(/\/$/, "")
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: PRIVADAS },
-      { userAgent: BUSCADORES_IA, allow: ["/", "/llms.txt"], disallow: PRIVADAS },
+      { userAgent: "*", allow: ["/", FOTOS], disallow: PRIVADAS },
+      { userAgent: BUSCADORES_IA, allow: ["/", "/llms.txt", FOTOS], disallow: PRIVADAS },
     ],
     sitemap: `${base}/sitemap.xml`,
     host: base,
