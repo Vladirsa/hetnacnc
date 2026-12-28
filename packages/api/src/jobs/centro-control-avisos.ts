@@ -32,6 +32,7 @@ import { pushACliente } from "../lib/push"
 import { sendEmail } from "../lib/resend"
 import { mandarPrivado } from "../lib/social-telegram"
 import { calcularResumenDiario } from "../lib/resumen-diario"
+import { sincronizarVentas } from "../lib/ventas-casos"
 
 const pesos = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
 const fila = (k, v) => `<tr><td style="padding:6px 0;border-bottom:1px solid #eee;color:#555;font-size:13px">${k}</td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right;font-weight:700;font-size:14px">${v}</td></tr>`
@@ -93,6 +94,7 @@ export default async function centroControlAvisos(container) {
     const d = await calcularCentroControl(container, { dias: 1 })
     // Bandeja de casos (lib/bandeja.ts): abre los nuevos y cierra los que ya se arreglaron
     await sincronizarBandeja(knex, d.avisos, logger).catch((e) => logger.warn(`[bandeja] ${e?.message || e}`))
+    await sincronizarVentas(knex, logger).catch((e) => logger.warn(`[ventas] ${e?.message || e}`))
     const urgentes = d.avisos.filter((a) => a.nivel === "rojo")
     // También cuenta como enviado lo anotado con la clave anterior (título exacto), para no repetir todo al cambiar de formato
     // La clave anterior sólo vale para los avisos sin clave propia: con ella, todas las

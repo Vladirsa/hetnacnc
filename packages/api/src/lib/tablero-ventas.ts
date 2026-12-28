@@ -9,6 +9,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { nombreHerramienta } from "./herramienta-correo"
 import { type FilaUso, resumenUso } from "./herramienta-uso"
 import { ventasPorPublicacion } from "./social-estadisticas"
+import { resumenVentas } from "./ventas-casos"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
 
 const DIA = 864e5
@@ -20,6 +21,7 @@ export type Tablero = {
   creditos: { compras: number; vendidos: number; gastados: number; antes_compras: number } | null
   disenos: { total: number; antes: number; por_herramienta: { herramienta: string; n: number }[] } | null
   herramientas?: FilaUso[] | null
+  porCerrar?: { nuevas: number; abiertas: number; avanzaron: number } | null
   publicaciones: { clics: number; pagos: number; ingresos: number; top: { titulo: string; clics: number; pagos: number; ingresos: number }[] } | null
 }
 
@@ -81,7 +83,9 @@ export async function calcularTablero(scope: any, logger?: any, ahora = Date.now
 
   const herramientas = await intento(() => resumenUso(knex, ini, logger), logger)
 
-  return { desde: ini.toISOString().slice(0, 10), ventas, creditos, disenos, herramientas, publicaciones }
+  const porCerrar = await intento(() => resumenVentas(knex, ini), logger)
+
+  return { desde: ini.toISOString().slice(0, 10), ventas, creditos, disenos, herramientas, porCerrar, publicaciones }
 }
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
@@ -93,6 +97,8 @@ const nombre = (h: string) => NOMBRES[h] || h
 export function textoTablero(t: Tablero) {
   const l: string[] = [`📊 Tablero de la semana (desde ${t.desde})`, ""]
   if (t.ventas) l.push(`🛒 Tienda: ${t.ventas.pedidos} pedidos pagados · ${pesos(t.ventas.ingresos)} (${cambio(t.ventas.pedidos, t.ventas.antes_pedidos)} vs semana pasada)`)
+  if (t.porCerrar && (t.porCerrar.nuevas || t.porCerrar.abiertas || t.porCerrar.avanzaron))
+    l.push(`🤝 Ventas por cerrar: ${t.porCerrar.nuevas} nuevas · ${t.porCerrar.avanzaron} avanzaron · ${t.porCerrar.abiertas} abiertas`)
   if (t.creditos) l.push(`🎟 Créditos: ${t.creditos.compras} compras · ${t.creditos.vendidos} vendidos · ${t.creditos.gastados} usados (${cambio(t.creditos.compras, t.creditos.antes_compras)} compras)`)
   if (t.disenos) {
     l.push(`📐 Diseños guardados: ${t.disenos.total} (${cambio(t.disenos.total, t.disenos.antes)})`)
