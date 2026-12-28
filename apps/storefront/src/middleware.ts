@@ -2,6 +2,7 @@ import { HttpTypes } from '@medusajs/types';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { PROTECTED_ROUTES } from './lib/constants';
+import { pedirTokenNuevo, tocaRenovar } from './lib/helpers/renovar-sesion';
 import { isTokenExpired } from './lib/helpers/token';
 import { slugDirectorio } from './lib/hetna/slug-directorio';
 
@@ -218,6 +219,24 @@ function redirigirContenidoAMexico(request: NextRequest): NextResponse | null {
 }
 
 export async function middleware(request: NextRequest) {
+  const respuesta = await atender(request);
+  const token = request.cookies.get('_medusa_jwt')?.value;
+  // Sólo al abrir una página completa y si esa respuesta no tocó ya la sesión
+  if (esCargaCompleta(request) && !respuesta.cookies.has('_medusa_jwt') && tocaRenovar(token)) {
+    const nuevo = await pedirTokenNuevo(token!, BACKEND_URL);
+    if (nuevo) {
+      respuesta.cookies.set('_medusa_jwt', nuevo, {
+        maxAge: 60 * 60 * 24 * 7,
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production'
+      });
+    }
+  }
+  return respuesta;
+}
+
+async function atender(request: NextRequest): Promise<NextResponse> {
   if (request.nextUrl.pathname.includes('.')) {
     return NextResponse.next();
   }

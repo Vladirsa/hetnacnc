@@ -41,6 +41,8 @@ export default async function AnunciosEspacio({
 
   const cfg = ESPACIOS[espacio]
   const ratio = cfg.ratio
+  const [ancho, alto] = ratio.split("/").map(Number)
+  const franja = ancho / alto > 3 // 4:1 y 970:250: muy bajas en celular
   const contenedor = columnas ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-3"
 
   // Banner que invita a anunciarse (pedido de Vlado, 22 nov 2026): antes era
@@ -106,7 +108,7 @@ export default async function AnunciosEspacio({
           >
             <div className="relative w-full" style={{ aspectRatio: ratio }}>
               <ImagenPieza p={p} sizes={columnas ? "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" : undefined} />
-              <TextoPieza p={p} />
+              <TextoPieza p={p} franja={franja} />
             </div>
             {p.es_publicidad && <EtiquetaPublicidad />}
           </EnlacePub>
