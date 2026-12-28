@@ -1,3 +1,4 @@
+import { ComunidadWhatsapp } from "@/components/hetna/taller/ComunidadWhatsapp"
 import { Suspense } from "react"
 import { RecordarTrabajos } from "@/components/hetna/trabajos/VolverTrabajos"
 import { metaEnIdioma } from "@/i18n/servidor"
@@ -194,6 +195,9 @@ export default async function TrabajosPage({
           )}
         </div>
       )}
+      <Suspense fallback={null}>
+        <ComunidadWhatsapp />
+      </Suspense>
       {/* Las de gobierno también se ven aquí (completas en /licitaciones-gobierno) */}
       <Suspense fallback={null}>
         <GobiernoEnTrabajos />

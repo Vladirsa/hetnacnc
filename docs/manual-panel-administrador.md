@@ -745,9 +745,15 @@ De arriba hacia abajo:
    - Si está vinculado: "✓ Tu Telegram está vinculado.", **Mandarme los borradores ahora** y **Desvincular**.
    - **Mándame los borradores del día a las N h (centro de México)**. Al inicio 8.
 
-6. **Guardar**: guarda todo lo de esta pestaña (menos Telegram, TikTok, Pinterest y WhatsApp, que se guardan con sus propios botones).
+6. **Guardar**: guarda todo lo de esta pestaña (menos Telegram, TikTok, Pinterest, WhatsApp y el grupo y canal, que se guardan con sus propios botones).
 
 7. Al final, el letrero de n8n.
+
+**Tarjeta 👥 Grupo y canal de WhatsApp**:
+- **Liga del grupo** y **Liga del canal**: salen como botones en «Únete a la red» y en «Trabajos» de la tienda. Si dejas una vacía, no se muestra. Aprieta **Guardar grupo y canal**.
+- **Mandarme los mensajes listos por Telegram a las 10:30 de la mañana**: para el grupo, hasta 2 solicitudes abiertas al día, un video los martes, jueves y sábados, y una oferta los viernes; para el canal, los mismos videos y ofertas. Cada uno llega una sola vez, con su liga medida.
+- **Mandarme los pendientes ahora**: no espera al día que toca.
+- Nada se publica solo en WhatsApp: tú tocas la liga y eliges el grupo, o copias el texto y lo pegas en el canal.
 
 **Tarjeta 💬 WhatsApp** (no publica en redes; manda avisos a quien verificó su número):
 - Estado: **Conectado**, **Desconectado (…)** o **Faltan las llaves en el servidor**. Cuántos números verificados, talleres, clientes y bajas.

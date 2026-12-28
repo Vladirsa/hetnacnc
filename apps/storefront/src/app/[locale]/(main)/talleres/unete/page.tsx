@@ -10,6 +10,7 @@ import {
   PreguntasTaller,
   RegistroTaller,
 } from "@/components/hetna/taller/ParaTalleres"
+import { ComunidadWhatsapp } from "@/components/hetna/taller/ComunidadWhatsapp"
 import { AvisoReclamarPerfil } from "@/components/hetna/taller/AvisoReclamarPerfil"
 import { GuardarInvitacion } from "@/components/hetna/taller/GuardarInvitacion"
 import { AvisoTrabajo } from "@/components/hetna/taller/AvisoTrabajo"
@@ -179,6 +180,8 @@ export default async function UneteTallerPage() {
             </div>
           </section>
         )}
+
+        <ComunidadWhatsapp />
 
         {/* Confianza */}
         <section className="mt-12 rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
