@@ -766,6 +766,8 @@ function renderReport(){
   k.push({l:'Líneas G-code',v:S.gcode?S.gcode.total.toLocaleString('es-MX'):'…'});
   if(js.rapid)k.push({l:'Rápidos contra pieza',v:js.rapid.hits?String(js.rapid.hits):'Libre',c:js.rapid.hits?'bad':'ok'});
   if(res.rest){const r=res.rest;k.push({l:'Restos repasados',v:r.cells?`${nf(r.pct,1)} % · hasta ${nf(r.maxLeft,1)} mm`:'No había',c:'ok'});}
+  // vueltas extra que la fresa da al pie de cada hombro para no dejar la cuña pegada a la pared (4.º eje continuo)
+  if(res.cierres)k.push({l:'Cierre al pie de hombros',v:`${res.cierres} ${res.cierres===1?'anillo':'anillos'}`,c:'ok'});
   const cmp=S.cmp;
   if(cmp&&cmp.checked){k.push({l:'Cortó de más',v:cmp.gougeMax>0?`${nf(cmp.gougeMax,1)} mm`:'No',c:cmp.gougeMax>0?'bad':'ok'});k.push({l:'Sobrante (95 %)',v:`${nf(cmp.excessP95,2)} mm`,c:cmp.excessP95>Math.max(0.5,(st.allow||0)+0.5)?'warn':'ok'});}
   if(S.hold&&S.hold.checked)k.push({l:'Porta contra material',v:S.hold.hits?String(S.hold.hits):'Libre',c:S.hold.hits?'bad':'ok'});
