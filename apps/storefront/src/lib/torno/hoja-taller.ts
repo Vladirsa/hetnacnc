@@ -55,10 +55,10 @@ export function ajustesDeControl(control: ControlTorno, radioMax: number, radioM
   const comun = `Velocidad máxima del eje A que pide el programa: ${gradosMax.toLocaleString("es-MX")} °/min. Revisa que tu eje A la alcance; si no, la máquina irá más lento y el trabajo tardará más de lo estimado.`
   if (control === "mach3" && radioMach3 > 0)
     return [
-      `«Use Radius for Feedrate»: ENCENDIDO, con «Rotation Radius» del eje A = ${radioMach3} mm (Config → Toolpath). El programa se calculó con ese radio exacto: si en Mach3 hay otro número, el avance sale más rápido o más lento.`,
+      `«Use Radius for Feedrate»: ENCENDIDO (Config → Toolpath), con «Rotation Radius» del eje A = ${radioMach3} (pantalla Settings, arriba a la derecha). Mach3 le suma la Z para saber a qué radio corta: si ahí hay otro número, el avance sale más rápido o más lento.`,
       `Radio de la pieza terminada: de ${radioMin.toFixed(2)} a ${radioMax.toFixed(2)} mm.`,
       comun,
-      "Toma el tiempo de la primera pasada: si tarda muy distinto a lo estimado, revisa que el radio en Mach3 sea el mismo de esta hoja.",
+      "Toma el tiempo de la primera pasada: si tarda muy distinto a lo estimado, revisa que el «Rotation Radius» de Mach3 sea el mismo de esta hoja.",
     ]
   if (control === "mach3")
     return [

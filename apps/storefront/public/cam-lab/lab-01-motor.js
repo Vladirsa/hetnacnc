@@ -663,6 +663,16 @@ function tipFromContact(P,n,a,tl){
    (10 800 y 5 400) y el tiempo que se mostraba no era el del programa. */
 const GIRO_PEDIDO=10800;
 function giroPedido(m){const v=m?+m.rotVel:0;return v>0?clamp(v,360,720000):GIRO_PEDIDO;}
+/* Mach3 con «Use Radius for Feedrate» encendido mide el giro en mm de arco, no en grados. El radio de ese arco es su
+   «Rotation Radius» MÁS la Z de ese momento: Rotation Radius es la distancia entre el cero de Z y el centro del giro. Aquí el
+   cero de Z siempre va en el centro del giro, así que en Mach3 debe ir casi cero (0.001; con 0 exacto Mach3 apaga la función).
+   Devuelve el Rotation Radius con el que se calcula el programa, o 0 si no aplica (otro control, o apagado). Igual que en el
+   Torno viene encendido: si el programa y Mach3 no coinciden, este lado sale lento y no rápido. */
+const RADIO_MACH3=0.001;
+function radioMach3(){
+  const m=S.machine;if(S.post.ctrl!=='mach3'||m.kin!=='xyza'||m.radOn===false)return 0;
+  const r=+m.radMach>0?+m.radMach:RADIO_MACH3;return Math.round(clamp(r,RADIO_MACH3,2000)*1000)/1000;
+}
 const toolById=id=>S.tools.find(t=>t.id===id)||tool();
 // Con otra fresa (la de desbaste) se conserva la velocidad de corte y la carga de viruta
 // se escala con el diámetro: una fresa más gruesa admite más avance por filo.

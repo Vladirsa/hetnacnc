@@ -110,39 +110,47 @@ describe("controles del torno: G94 y tiempo inverso (G93)", () => {
 describe("Mach3 con «Use Radius for Feedrate» encendido", () => {
   const bloques = (g: string) => {
     let y = 0, z = 0, a = 0
-    const sal: { dl: number; dz: number; da: number; f: number }[] = []
+    const sal: { dl: number; dz: number; da: number; f: number; zm: number }[] = []
     for (const l of codigo(g)) {
       if (/^G92 A0/.test(l)) a = 0
       const m = /^G[01] (?:Y(-?[\d.]+))? ?(?:Z(-?[\d.]+))? ?(?:A(-?[\d.]+))? ?(?:F([\d.]+))?/.exec(l)
       if (!m) continue
       const ny = m[1] !== undefined ? Number(m[1]) : y, nz = m[2] !== undefined ? Number(m[2]) : z, na = m[3] !== undefined ? Number(m[3]) : a
-      if (l.startsWith("G1") && m[3] !== undefined && m[4] !== undefined) sal.push({ dl: ny - y, dz: nz - z, da: na - a, f: Number(m[4]) })
+      if (l.startsWith("G1") && m[3] !== undefined && m[4] !== undefined) sal.push({ dl: ny - y, dz: nz - z, da: na - a, f: Number(m[4]), zm: (nz + z) / 2 })
       y = ny; z = nz; a = na
     }
     return sal
   }
   test("cada bloque dura lo mismo que con el ajuste apagado: sólo cambia la F", () => {
     const apagado = bloques(generar({ control: "mach3" }).gcode)
-    const R = 25
+    const R = 7
     const encendido = bloques(generar({ control: "mach3", radioMach3: R }).gcode)
     expect(encendido.length).toBe(apagado.length)
     expect(encendido.length).toBeGreaterThan(50)
     let revisados = 0
     for (let i = 0; i < apagado.length; i++) {
       const a = apagado[i], e = encendido[i]
-      // minutos según cada forma de medir de Mach3
+      // minutos según cada forma de medir de Mach3: encendido suma su Rotation Radius y la Z
       const tApagado = Math.hypot(a.dl, a.dz, a.da) / a.f
-      const tEncendido = Math.hypot(e.dl, e.dz, (R * e.da * Math.PI) / 180) / e.f
+      const tEncendido = Math.hypot(e.dl, e.dz, ((R + e.zm) * e.da * Math.PI) / 180) / e.f
       if (a.f >= 200) { expect(Math.abs(tEncendido / tApagado - 1)).toBeLessThan(0.01); revisados++ } // F entera chica redondea más
     }
     expect(revisados).toBeGreaterThan(30)
   })
-  test("la velocidad en la superficie de la pieza es la F cuando el radio de Mach3 es el de la pieza", () => {
-    // cilindro de radio 25 girando a 60 rpm: la superficie corre a 2π·25·60 ≈ 9,425 mm/min
-    const g = generar({ control: "mach3", radioMach3: 25, segmentos: [{ id: "a", tipo: "cilindro", inicioY: 0, finY: 100, radioInicio: 25, radioFin: 25 }], maquina: { stockWidthMm: 50, startOffsetMm: 10, endOffsetMm: 10, safeZClearanceMm: 20 } }).gcode
-    const fs = bloques(g).map((b) => b.f)
-    expect(Math.max(...fs)).toBeLessThan(2 * Math.PI * 25 * 60 * 1.02)
-    expect(g).toContain("Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = 25 mm")
+  test("con Rotation Radius casi cero la F es la velocidad en la superficie de la pieza, a cualquier diámetro", () => {
+    // girando a 60 rpm la superficie de un cilindro de radio r corre a 2π·r·60 mm/min
+    for (const r of [8, 25]) {
+      const g = generar({ control: "mach3", radioMach3: 0.001, segmentos: [{ id: "a", tipo: "cilindro", inicioY: 0, finY: 100, radioInicio: r, radioFin: r }], maquina: { stockWidthMm: 50, startOffsetMm: 10, endOffsetMm: 10, safeZClearanceMm: 20 } }).gcode
+      const enLaPieza = bloques(g).filter((x) => Math.abs(x.zm - r) < 0.01 && Math.abs(x.da) > 1)
+      expect(enLaPieza.length).toBeGreaterThan(5)
+      for (const x of enLaPieza) expect(x.f).toBeLessThan(2 * Math.PI * r * 60 * 1.02)
+      // con hipot(mm, arco): lo que recorre la punta por minuto es exactamente la F
+      for (const x of enLaPieza) {
+        const vueltas = Math.abs(x.da) / 360, t = Math.hypot(x.dl, x.dz, 2 * Math.PI * r * vueltas) / x.f
+        expect(vueltas / t).toBeLessThanOrEqual(60.7)
+      }
+      expect(g).toContain("Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = 0.001 ***)")
+    }
   })
   test("sin radio (o con otro control) no cambia nada; un radio absurdo se rechaza", () => {
     expect(generar({ control: "mach3", radioMach3: 0 }).gcode).toBe(generar({ control: "mach3" }).gcode)
