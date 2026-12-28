@@ -8,6 +8,7 @@
 //     que nadie ha cotizado.
 //   - De n8n (POST /hooks/bandeja): correos y WhatsApp que el agente no contestó.
 //   - Del Agente de WhatsApp (lib/whatsapp-bot.ts) cuando te pasa a un cliente.
+//   - Ventas que se quedaron a medias (lib/ventas-casos.ts), también cada 2 horas.
 //   - Del catálogo de maquinaria: cotizaciones a un vendedor sin correo.
 //   - A mano, desde el dashboard › Casos.
 //
@@ -33,6 +34,7 @@ export const ORIGENES = {
   devolucion: { nombre: "Devolución", horas: 48 },
   pedido: { nombre: "Pedido atrasado", horas: 24 },
   resena: { nombre: "Reseña mala", horas: 48 },
+  venta: { nombre: "Venta por cerrar", horas: 24 },
   otro: { nombre: "Otro", horas: 48 },
 } as const
 export type Origen = keyof typeof ORIGENES
@@ -223,7 +225,7 @@ export async function moverCaso(knex: any, id: string, b: { accion?: unknown; di
 async function casosDeWhatsapp(knex: any, numero: string, estados: string[]) {
   await asegurarBandeja(knex)
   return knex(T_BANDEJA)
-    .where({ origen: "whatsapp" })
+    .whereIn("origen", ["whatsapp", "venta"])
     .whereIn("estado", estados)
     // Del bot de talleres pueden venir como 521… y aquí como 52…
     .whereRaw("right(regexp_replace(coalesce(contacto_tel, ''), '\\D', '', 'g'), 10) = ?", [numero.replace(/\D/g, "").slice(-10)])
@@ -245,7 +247,7 @@ export async function escribioWhatsapp(knex: any, numero: string, mensaje: strin
   for (const c of await casosDeWhatsapp(knex, numero, ["espera"])) await sumarMensaje(knex, c, { origen: "whatsapp", clave: c.clave, titulo: c.titulo, detalle: mensaje })
 }
 
-const resolverSolos = (knex: any, ids: string[], que: string) =>
+export const resolverSolos = (knex: any, ids: string[], que: string) =>
   ids.length
     ? knex(T_BANDEJA)
         .whereIn("id", ids)

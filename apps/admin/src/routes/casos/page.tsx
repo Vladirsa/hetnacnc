@@ -116,13 +116,13 @@ function Tarjeta({ c, alCambiar }: { c: Caso; alCambiar: () => void }) {
       {c.detalle && <div style={S.caja}>{c.detalle}</div>}
       {c.borrador && (
         <details style={{ marginTop: 10 }}>
-          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Respuesta sugerida</summary>
+          <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>{c.origen === "venta" ? "Mensaje sugerido" : "Respuesta sugerida"}</summary>
           <div style={S.caja}>{c.borrador}</div>
-          <button type="button" style={{ ...S.btn2, marginTop: 8 }} onClick={copiar}>{copiado ? "Copiada" : "Copiar respuesta"}</button>
+          <button type="button" style={{ ...S.btn2, marginTop: 8 }} onClick={copiar}>{copiado ? "Copiado" : "Copiar mensaje"}</button>
         </details>
       )}
       <div style={S.fila}>
-        {c.contacto_tel && <a style={S.btn2} href={`https://wa.me/${numeroWa(c.contacto_tel)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+        {c.contacto_tel && <a style={S.btn2} href={`https://wa.me/${numeroWa(c.contacto_tel)}${c.origen === "venta" && c.borrador ? `?text=${encodeURIComponent(c.borrador)}` : ""}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
         {c.contacto_email && <a style={S.btn2} href={`mailto:${c.contacto_email}`}>Escribir correo</a>}
         {c.url && <a style={S.btn2} href={c.url} target="_blank" rel="noreferrer">Ver en HETNA</a>}
       </div>
@@ -194,6 +194,7 @@ function Nuevo({ alCrear }: { alCrear: () => void }) {
 export default function Casos() {
   const [ver, setVer] = useState<"abiertos" | "resueltos">("abiertos")
   const [casos, setCasos] = useState<Caso[] | null>(null)
+  const [soloVentas, setSoloVentas] = useState(false)
   const [error, setError] = useState("")
   const cargar = useCallback(async () => {
     setError("")
@@ -207,24 +208,26 @@ export default function Casos() {
     setCasos(null)
     cargar()
   }, [cargar])
-  const vencidos = (casos || []).filter((c) => c.vencido).length
+  const visibles = casos && soloVentas ? casos.filter((c) => c.origen === "venta") : casos
+  const vencidos = (visibles || []).filter((c) => c.vencido).length
   return (
     <div style={S.page}>
       <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0 }}>Casos por atender</h1>
-      <p style={S.meta}>Correos, WhatsApp, reclamos, pedidos atrasados y solicitudes sin cotizar, en una sola lista. Lo más urgente va primero.</p>
+      <p style={S.meta}>Correos, WhatsApp, reclamos, pedidos atrasados, solicitudes sin cotizar y ventas por cerrar, en una sola lista. Lo más urgente va primero.</p>
       <div style={{ ...S.fila, marginBottom: 14 }}>
         {(["abiertos", "resueltos"] as const).map((v) => (
           <button key={v} type="button" aria-pressed={ver === v} onClick={() => setVer(v)} style={{ ...S.btn2, borderRadius: 999, ...(ver === v ? { background: "#142033", color: "#fff" } : {}) }}>
             {v === "abiertos" ? "Abiertos" : "Resueltos"}
           </button>
         ))}
-        {ver === "abiertos" && casos && <b style={{ fontSize: 14 }}>{casos.length} abierto(s){vencidos ? ` · ${vencidos} vencido(s)` : ""}</b>}
+        <button type="button" aria-pressed={soloVentas} onClick={() => setSoloVentas(!soloVentas)} style={{ ...S.btn2, borderRadius: 999, ...(soloVentas ? { background: "#142033", color: "#fff" } : {}) }}>Sólo ventas</button>
+        {ver === "abiertos" && visibles && <b style={{ fontSize: 14 }}>{visibles.length} abierto(s){vencidos ? ` · ${vencidos} vencido(s)` : ""}</b>}
       </div>
       {ver === "abiertos" && <Nuevo alCrear={cargar} />}
       {error && <p role="alert" style={{ color: "#B3261E" }}>{error}</p>}
       {!casos && !error && <p style={S.meta}>Cargando…</p>}
-      {casos && !casos.length && <div style={S.card}>{ver === "abiertos" ? "Todo atendido: no hay casos abiertos." : "Todavía no hay casos resueltos."}</div>}
-      {(casos || []).map((c) => <Tarjeta key={c.id} c={c} alCambiar={cargar} />)}
+      {visibles && !visibles.length && <div style={S.card}>{soloVentas ? "No hay ventas en esta lista." : ver === "abiertos" ? "Todo atendido: no hay casos abiertos." : "Todavía no hay casos resueltos."}</div>}
+      {(visibles || []).map((c) => <Tarjeta key={c.id} c={c} alCambiar={cargar} />)}
     </div>
   )
 }

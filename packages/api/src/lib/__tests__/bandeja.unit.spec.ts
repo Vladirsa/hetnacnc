@@ -21,7 +21,7 @@ describe("bandeja de casos", () => {
 
 const conBase = process.env.PRUEBA_PG ? describe : describe.skip
 conBase("bandeja con Postgres", () => {
-  const knex = require(process.env.PRUEBA_KNEX || "knex")({ client: "pg", connection: process.env.PRUEBA_PG })
+  const knex = process.env.PRUEBA_PG && require(process.env.PRUEBA_KNEX || "knex")({ client: "pg", connection: process.env.PRUEBA_PG })
   const T = "hetna_bandeja"
   beforeAll(async () => {
     for (const t of [T, "hetna_solicitud", "hetna_propuesta", "hetna_reclamo_pedido"]) await knex.raw(`drop table if exists ${t} cascade`)
