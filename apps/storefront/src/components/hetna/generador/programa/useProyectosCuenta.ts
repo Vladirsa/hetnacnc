@@ -5,7 +5,7 @@
 // al volver. Sin sesión no manda nada: queda el guardado del navegador, como siempre.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { abrirMiDiseno, borrarMiDiseno, guardarMiDiseno, listarMisDisenos } from "@/lib/muebles/acciones"
+import { abrirProyectoDeCuenta, borrarProyectoDeCuenta, guardarProyectoEnCuenta, listarProyectos } from "@/lib/muebles/accionesProyectos"
 
 import { DOC_INICIO, escribirProyectos, firma, guardarProyecto, huella, idProyecto, leerDoc, leerProyectos, limpiarNombre, NOMBRE_NUEVO, type Doc, type Ficha, type Proyecto } from "./docEstudio"
 import { conciliar, type EnLista, idLocalDe, juntar, type Remoto, remotoValido, sinSubir } from "./nube"
@@ -68,11 +68,10 @@ export function useProyectosCuenta(o: Opciones) {
     if (!p || !de || (p.nube && p.nube.cuenta !== de)) return false
     const h = huella(p.nombre, p.doc)
     const muebles = p.doc.items.length
-    const r = await guardarMiDiseno({
+    const r = await guardarProyectoEnCuenta({
       ...(p.nube ? { id: p.nube.id, version: p.nube.version } : { clave: p.id }),
       cuenta: de,
       ...(previo ? { sin_aviso: true } : {}),
-      herramienta: "cuarto",
       nombre: p.nombre,
       resumen: `${muebles} ${muebles === 1 ? "mueble" : "muebles"}`,
       datos: { doc: p.doc, ...(p.ficha ? { ficha: p.ficha } : {}) } as Record<string, unknown>,
@@ -147,7 +146,7 @@ export function useProyectosCuenta(o: Opciones) {
 
   /** Baja un proyecto de la cuenta y lo deja en este navegador. */
   const bajar = useCallback(async (remotoId: string): Promise<Proyecto | string> => {
-    const r = await abrirMiDiseno(remotoId).catch(() => null)
+    const r = await abrirProyectoDeCuenta(remotoId).catch(() => null)
     if (!r?.ok) return r?.mensaje || "No se pudo abrir: revisa tu internet."
     const doc = leerDoc(r.diseno.datos?.doc)
     const rem = remotoValido({ ...r.diseno, ficha: r.diseno.datos?.ficha })
@@ -171,7 +170,7 @@ export function useProyectosCuenta(o: Opciones) {
   /** Lee la cuenta y pone al día los dos lados. */
   const sincronizar = useCallback(async () => {
     ultima.current = Date.now()
-    const r = await listarMisDisenos("cuarto").catch(() => null)
+    const r = await listarProyectos().catch(() => null)
     if (!r?.ok) {
       if (r?.noAutenticado) cuenta.current = null
       releer()
@@ -268,7 +267,7 @@ export function useProyectosCuenta(o: Opciones) {
   const quitar = async (x: EnLista) => {
     setAviso("")
     if (x.remoto && conCuenta) {
-      const r = await enFila(() => borrarMiDiseno(x.remoto!.id).catch(() => null))
+      const r = await enFila(() => borrarProyectoDeCuenta(x.remoto!.id).catch(() => null))
       if (!r?.ok) return void setAviso(r?.mensaje || "No se pudo borrar: revisa tu internet.")
       ponerRemotos(remotosRef.current.filter((r2) => r2.id !== x.remoto!.id))
     }
