@@ -2,7 +2,7 @@
 
 // Panel derecho de Cuarto completo: el mueble elegido, el cuarto (forma, ventanas y puertas)
 // y todo el proyecto (tablero, grosor, herrajes). Se separó de ProgramaMuebles.tsx.
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react"
 
 import { COLORES_ACC, esAccesorio, hexValido } from "@/lib/generador/accesorios"
 import { type ModeloCocina, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -24,7 +24,8 @@ import { ReglasCuarto } from "./ReglasCuarto"
 import { TarjetasMaterial } from "./TarjetasMaterial"
 import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
-import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
+import { type PrecioCuarto, tablerosDeCubierta } from "@/lib/muebles/precioCuarto"
+import { QueFalta, irADondeCotizar } from "@/components/hetna/cam/muebles/QueFalta"
 import type { BaseCobro } from "@/lib/muebles/cobros"
 
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
@@ -108,13 +109,10 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
   const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
-  const deReferencia = precio.renglones.filter((r) => r.origen === "inicio").length
-  const irAPrecioFaltante = () => {
-    // si lo que falta es un tablero, su casilla está arriba en «Hojas por tablero»: se lleva ahí
-    const t = precio.porTablero.find((x) => x.origen === "falta" && !x.sinSumar)
-    if (t) document.querySelector<HTMLInputElement>(`[data-testid="hojas-por-tablero"] li[data-base="${t.base}"] input`)?.focus()
-    if (otros.some((r) => r.origen === "falta")) setVerPrecios(true)
-  }
+  const cajaPanel = useRef<HTMLElement>(null)
+  const irA = (cual: string) => setTimeout(() => cajaPanel.current?.querySelector(cual)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60)
+  // con algo sin precio, «Cotizar» lleva a la primera casilla vacía de «¿Qué falta?»
+  const irAPrecioFaltante = () => cajaPanel.current?.querySelector<HTMLInputElement>("[data-testid=que-falta] [data-falta] input")?.focus()
   const [pestanaPc, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   const pestana = pestanaCel || pestanaPc
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
@@ -126,11 +124,11 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
   useEffect(() => {
     if (!irACotizar || Date.now() - irACotizar > 1500) return
     setPestana("costo")
-    const t = setTimeout(() => document.querySelector("[data-panel-propiedades] [data-testid=cotizar-en-cotizador]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 150)
+    const t = setTimeout(() => irADondeCotizar(cajaPanel.current), 150)
     return () => clearTimeout(t)
   }, [irACotizar])
   return (
-    <aside className={`relative order-4 border-[#1F2937] bg-[#0F141C] max-lg:min-h-0 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[flex:var(--hoja)_1_0px] ${pestanaCel ? "" : "max-lg:hidden"} lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades>
+    <aside className={`relative order-4 border-[#1F2937] bg-[#0F141C] max-lg:min-h-0 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[flex:var(--hoja)_1_0px] ${pestanaCel ? "" : "max-lg:hidden"} lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades ref={cajaPanel}>
       <div
         role="separator"
         aria-orientation="vertical"
@@ -518,6 +516,27 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
       </HojaPestana>
       <HojaPestana id="costo" activa={pestana}>
         <section className="space-y-3" aria-label="Costo" data-testid="costo-cuarto">
+          {nMuebles > 0 && (
+            <QueFalta
+              renglones={precio.renglones}
+              material={precio.total}
+              poner={ponerPrecio}
+              base={baseCobro}
+              cubiertas={tablerosDeCubierta(m.piezas)}
+              problemas={[
+                ...(m.errores.length ? [{ nombre: m.errores.length === 1 ? "1 aviso por corregir" : `${m.errores.length} avisos por corregir`, detalle: m.errores[0], ir: () => irA("[data-testid=avisos-proyecto]") }] : []),
+                ...(precio.noCaben.length ? [{ nombre: precio.noCaben.length === 1 ? "1 pieza no cabe en su hoja" : `${precio.noCaben.length} piezas no caben en su hoja`, detalle: "Cambia la medida de la hoja o divide la pieza", ir: () => irA("[data-testid=no-caben-tablero]") }] : []),
+              ]}
+              bien={[
+                ...(m.errores.length ? [] : [{ nombre: "Medidas y piezas", detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas` }]),
+                ...(precio.noCaben.length ? [] : [{ nombre: "Todo cabe en las hojas", detalle: `${precio.hojas} ${precio.hojas === 1 ? "hoja" : "hojas"}` }]),
+              ]}
+              revisar={() => {
+                setVerPrecios(true)
+                irA("[data-testid=hojas-por-tablero]")
+              }}
+            />
+          )}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Material: tableros, canto y herrajes, aprox.</p>
             <p className={`text-[26px] font-black leading-tight text-white ${calculando ? "opacity-60" : ""}`} data-testid="cuarto-material" aria-busy={calculando}>{pesos(precio.total)}{precio.faltan > 0 ? "+" : ""}</p>
@@ -530,8 +549,6 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
             <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
           </dl>
           <HojasPorTablero precio={precio} precios={precios} calculando={calculando} poner={ponerPrecio} />
-          {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio y sin sumar: {precio.aparte.join(", ")}.</p>}
-          {deReferencia > 0 && <p className="text-[12px] leading-snug text-[#FFD98A]" data-testid="aviso-referencia">{deReferencia === 1 ? "1 precio es" : `${deReferencia} precios son`} de referencia: revísalos y pon los de tu proveedor antes de cobrar.</p>}
           {precio.renglones.length > 0 && (
             <>
               {/* los tableros ya están arriba, cada uno con su hoja y su precio: aquí quedan el canto y los herrajes */}
@@ -545,7 +562,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
         </section>
       </HojaPestana>
       {(escena.avisos.length > 0 || m.errores.length > 0 || avisosGrosor.length > 0) && (
-        <section className="mt-4 space-y-1.5 border-t border-[#1F2937] pt-3" aria-label="Avisos">
+        <section className="mt-4 space-y-1.5 border-t border-[#1F2937] pt-3" aria-label="Avisos" data-testid="avisos-proyecto">
           {[...m.errores, ...avisosGrosor, ...escena.avisos].map((a, i) => (
             <p key={i} className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{a}</p>
           ))}
