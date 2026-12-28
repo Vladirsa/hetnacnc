@@ -14,6 +14,7 @@ import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/genera
 
 import { Titulo } from "./PiezasUi"
 import { PrecioCliente } from "./PrecioCliente"
+import { QueFalta } from "./QueFalta"
 import { abrirMisMateriales } from "./useMisMateriales"
 import { alCambiarPrecios, preciosCambiadosAqui, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
@@ -121,18 +122,14 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, co
   const { locale } = useParams<{ locale: string }>()
   if (!renglones.length) return null
   const faltan = sinPrecio(renglones)
+  const base = { muebles: 1, metros, metrosCubierta: 0 }
   return (
     <section id="costo-material" className="flex scroll-mt-28 flex-col gap-1.5" data-testid="costo-mueble">
+      <QueFalta renglones={renglones} material={totalCosto(renglones)} poner={poner} base={base} problemas={cotizar?.pendiente ? [{ nombre: "Avisos del mueble", detalle: cotizar.pendiente }] : []} bien={cotizar?.pendiente ? [] : [{ nombre: "Medidas y piezas", detalle: cotizar?.detalle }]} revisar={() => alAbrir(true)} />
       <div className="flex items-baseline justify-between gap-3 [&>h2]:mb-0">
         <Titulo>Costo del material</Titulo>
         <span className="font-mono text-[16px] font-bold text-[#F07A1A]">{pesos(totalCosto(renglones))}</span>
       </div>
-      {faltan > 0 && (
-        <p className="m-0 text-[12px] leading-snug text-[#F6B8AE]"><T>{`${faltan} ${faltan === 1 ? "cosa no tiene precio y no está sumada" : "cosas no tienen precio y no están sumadas"}.`}</T></p>
-      )}
-      {renglones.some((r) => r.origen === "inicio") && (
-        <p className="m-0 text-[12px] leading-snug text-[#FFD98A]" data-testid="aviso-referencia"><T>Lleva precios de referencia: revísalos y pon los de tu proveedor antes de cobrar.</T></p>
-      )}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">
           <T>{abierto ? "Ocultar precios" : "Ver y cambiar precios"}</T> {abierto ? "▴" : "▾"}
@@ -151,7 +148,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, co
           <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
-      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} base={{ muebles: 1, metros, metrosCubierta: 0 }} cotizar={cotizar && { ...cotizar, locale, alFaltar: () => alAbrir(true) }} />
+      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} base={base} cotizar={cotizar && { ...cotizar, locale, alFaltar: () => document.querySelector<HTMLInputElement>("[data-testid=costo-mueble] [data-testid=que-falta] [data-falta] input")?.focus() }} />
     </section>
   )
 }
