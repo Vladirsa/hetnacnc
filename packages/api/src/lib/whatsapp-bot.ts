@@ -13,12 +13,14 @@
 //   medidas y cantidad; el rango lo calcula lib/whatsapp-estimado.ts con el mismo
 //   estimador de la página y el texto con el precio lo arma el código.
 // - Cliente caliente, queja, pago, factura o negociación: te avisa por Telegram
-//   con el resumen del cliente para que cierres tú.
+//   con el resumen del cliente para que cierres tú. Si necesita a una persona,
+//   además abre un caso (lib/bandeja.ts), que avanza cuando le contestas.
 // - Espera unos segundos por si el cliente manda varios mensajes seguidos y
 //   contesta todo junto. Si alguien del equipo escribe en el chat desde el
 //   celular, se calla 12 horas en ese chat.
 import Anthropic from "@anthropic-ai/sdk"
 
+import { contestasteWhatsapp, escribioWhatsapp, folioCaso, registrarCaso } from "./bandeja"
 import { STORE_URL } from "./licitacion"
 import { T_CONFIG_S, asegurarSocial, iaSocial, motivoSinIa } from "./social-hub"
 import { DATOS_HETNA } from "./social-comentarios"
@@ -123,6 +125,7 @@ export async function pausarChat(knex: any, numeroCrudo: string, texto?: string)
   const hasta = new Date(Date.now() + PAUSA_HUMANO_H * 3_600_000)
   await knex.raw(`insert into ?? (numero, pausa_hasta, created_at, updated_at) values (?, ?, now(), now()) on conflict (numero) do update set pausa_hasta = excluded.pausa_hasta, updated_at = now()`, [T_CHAT, numero, hasta])
   if (texto) await guardarMsg(knex, numero, "equipo", texto).catch(() => null)
+  await contestasteWhatsapp(knex, numero).catch(() => null)
 }
 
 const VACIAS = new Set("hola buenas buenos dias tardes noches tienen tienes tiene quiero quisiera busco necesito precio precios cuanto cuesta cuestan como para donde favor gracias ustedes hacen venden puedo pueden informacion info saber este esta esto unos unas algun alguna".split(" "))
@@ -265,7 +268,9 @@ const GUION_TALLER =
   "- Si pregunta por comisiones: registrarse y cotizar es gratis; a partir del 13 de diciembre de 2026, en las licitaciones HETNA cobra 1% sobre lo que el cliente paga dentro de la plataforma, más la comisión del procesador de pago (Mercado Pago o Stripe). El cliente no paga comisión.\n" +
   "- Si dice que no le interesa, agradece y no insistas.\n\n"
 
-const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }[], perfil: any, pedidos: PedidoAnterior[] = [], cuenta = "") =>
+// Lo que es igual para todos los clientes: se guarda en caché unos minutos, así que
+// los mensajes seguidos cuestan menos. Aquí no va nada que cambie por cliente.
+const SISTEMA_FIJO = (catalogo: string[]) =>
   "Eres el asesor comercial del WhatsApp de HETNA CNC, marketplace mexicano de fabricación CNC: clientes que necesitan piezas o herramienta, talleres que fabrican, proveedores que surten y una tienda de productos y herramientas para talleres. " +
   "Tu meta en cada plática es UN resultado concreto: una venta en la tienda, una solicitud de cotización registrada, un taller o proveedor registrado, una prueba del Cotizador o un plan contratado. Una plática que termina sin siguiente paso es una venta perdida.\n\n" +
   "Método (asesor consultivo, no vendedor insistente):\n" +
@@ -303,14 +308,18 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
   "\n" +
   REGLAS_ESTIMADO + catalogoEstimado() + "\n\n" +
   "Datos de HETNA (lo único que puedes afirmar):\n- " + catalogo.join("\n- ") +
-  "\n\nProductos de la tienda que coinciden con la conversación (con número para elegir):\n" + require("./whatsapp-tienda").textoProductosChat(productos as any) +
+  NOTA_AUDIO + NOTA_ARCHIVOS + NOTA_LLAMADAS_IDIOMA()
+
+const SISTEMA_CLIENTE = (productos: { nombre: string; liga: string }[], perfil: any, pedidos: PedidoAnterior[] = [], cuenta = "") =>
+  "Productos de la tienda que coinciden con la conversación (con número para elegir):\n" + require("./whatsapp-tienda").textoProductosChat(productos as any) +
   "\nCarrito: si el cliente quiere comprar productos de esta lista, pon en carrito los números y cantidades (sólo de esta lista y que no estén AGOTADOS); el sistema arma el carrito y agrega abajo el resumen con precios y la liga para pagar, así que no escribas precios ni ligas de carrito. Si pide una cotización formal o un PDF para su empresa, pon además carrito.pdf = true y el sistema le manda el PDF. " +
   "Si quiere algo que está AGOTADO, ofrécele avisarle por aquí cuando vuelva a haber y, si acepta, pon su número de la lista en avisar_existencia." +
   (perfil ? `\n\nLo que ya sabemos de este cliente: ${JSON.stringify(perfil)}` : "") +
   (pedidos.length
     ? textoPedidos(pedidos) +
       "\nRepetir un pedido: si pide volver a pedir algo («otras 200 como la vez pasada», «lo mismo que en octubre», «repetir»), pon en repetir_folio el folio de la lista que corresponde y en respuesta dile que abajo va su pedido ya lleno para que confirme la cantidad y lo mande (no escribas ninguna liga: la pone el sistema). Si no está claro cuál, pregúntale cuál de los de la lista (por su descripción) y deja repetir_folio en null. Nunca inventes folios ni pedidos que no estén en la lista. Un cliente que repite es caliente."
-    : "")
+    : "") +
+  cuenta
 
 // Audios (lib/whatsapp-voz): llegan transcritos con 🎤 y, cuando conviene, la
 // respuesta también se manda como nota de voz.
@@ -346,7 +355,10 @@ export async function redactar(historia: { rol: string; texto: string }[], produ
     ...modeloIA(IA_MODELO_WHATSAPP()),
     max_tokens: 1200,
     output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
-    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO + NOTA_ARCHIVOS + NOTA_LLAMADAS_IDIOMA(),
+    system: [
+      { type: "text", text: SISTEMA_FIJO(catalogoVentas()), cache_control: { type: "ephemeral" } },
+      { type: "text", text: SISTEMA_CLIENTE(productos, perfil, pedidos, cuenta) },
+    ],
     messages: turnos,
   } as any)
   if (resp.stop_reason === "refusal") return { tipo: "pasar_a_persona", respuesta: "", perfil: null, temperatura: "tibio", avisar_equipo: true, resumen_para_equipo: "La IA no pudo contestar este mensaje." }
@@ -402,7 +414,10 @@ export async function intentarResponder(knex: any, m: { numero: string; texto?: 
   await asegurar(knex)
   const f = await knex(T_CHAT).where({ numero }).first()
   if (f?.pausa_hasta && new Date(f.pausa_hasta).getTime() > Date.now()) {
-    if (texto) await guardarMsg(knex, numero, "cliente", texto) // para que el agente tenga el contexto al volver
+    if (texto) {
+      await guardarMsg(knex, numero, "cliente", texto) // para que el agente tenga el contexto al volver
+      await escribioWhatsapp(knex, numero, texto).catch((e: Error) => logger?.warn?.(`[whatsapp-agente] caso: ${e.message}`))
+    }
     return false
   }
   const hoy = new Date().toISOString().slice(0, 10)
@@ -606,10 +621,22 @@ async function contestar(knex: any, numero: string, logger?: any) {
       if (r.tipo === "pasar_a_persona") await knex(T_CHAT).where({ numero }).increment("pasados", 1)
       await knex(T_CHAT).where({ numero }).update({ avisado_en: new Date() })
       const p = r.perfil || {}
+      // Con folio y fecha límite, para que no se pierda en Telegram
+      const caso =
+        r.tipo === "pasar_a_persona"
+          ? await registrarCaso(knex, {
+              origen: "whatsapp",
+              clave: `whatsapp:${numero}`,
+              titulo: `WhatsApp de ${p.nombre || `+${numero}`}`,
+              detalle: `${r.resumen_para_equipo || p.necesidad || ""}\n\nÚltimo mensaje: «${platica[platica.length - 1].texto.slice(0, 1000)}»`.trim(),
+              contacto_nombre: p.nombre,
+              contacto_tel: numero,
+            }).catch((e: Error) => void logger?.warn?.(`[whatsapp-agente] no se abrió el caso: ${e.message}`))
+          : null
       const icono = r.tipo === "pasar_a_persona" ? "🙋" : "🔥"
       await mandarPrivado(knex, {
         texto:
-          `${icono} WhatsApp: ${r.tipo === "pasar_a_persona" ? "necesita a una persona" : "cliente caliente"}\n` +
+          `${icono} WhatsApp: ${r.tipo === "pasar_a_persona" ? "necesita a una persona" : "cliente caliente"}${caso?.caso ? ` · ${folioCaso(caso.caso.folio)}` : ""}\n` +
           `+${numero}${p.nombre ? ` · ${p.nombre}` : ""}${p.ciudad ? ` · ${p.ciudad}` : ""}\n` +
           `${r.resumen_para_equipo || p.necesidad || ""}\n\n` +
           `Último mensaje: «${platica[platica.length - 1].texto.slice(0, 400)}»\n` +
