@@ -34,7 +34,7 @@ describe("páginas que se indexan también en inglés", () => {
   test("todos los modelos 3D están en inglés: nombre, texto, medidas y consejo", () => {
     expect(MODELOS.filter((m) => !modeloEnIngles(m)).map((m) => m.id)).toEqual([])
     // iguales en los dos idiomas
-    const iguales = new Set(["Cactus", "Cables", "Agave"])
+    const iguales = new Set(["Cactus", "Cables", "Agave", "Hexagonal"])
     const sin = MODELOS.flatMap((m) => [consejoImpresion(m), ...m.params.flatMap((p) => [p.nombre, ...(p.opciones || [])])]).filter((x) => /[a-z]{3}/i.test(x) && !iguales.has(x) && aIngles(x) === x)
     expect([...new Set(sin)]).toEqual([])
   })
