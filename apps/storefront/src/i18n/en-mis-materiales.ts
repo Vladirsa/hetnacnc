@@ -27,6 +27,8 @@ export const EN_MIS_MATERIALES: Record<string, string> = {
   "tablero": "board",
   "tableros": "boards",
   "tu tablero": "your board",
+  "de referencia": "reference",
+  "Lleva precios de referencia: revísalos y pon los de tu proveedor antes de cobrar.": "It uses reference prices: check them and enter your supplier's before you charge.",
   "con precio de referencia": "with reference price",
   "Precio de referencia": "Reference price",
   "pon el tuyo o": "enter yours or",
