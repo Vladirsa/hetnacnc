@@ -14,8 +14,8 @@ import { listarTalleres, ubicacion, type Taller } from "@/lib/hetna/talleres"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
 import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, tallerDeGuia, type Ciudad, type Guia } from "@/lib/seo/guias"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
-import { rutaEstado } from "@/lib/seo/estados"
-import { directorioDeGuia } from "@/lib/seo/directorio-guia"
+import { limpiarServicios, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
+import { directorioDeGuia, directorioNacional } from "@/lib/seo/directorio-guia"
 
 const SITIO = "https://hetnacnc.com"
 
@@ -29,11 +29,14 @@ export async function talleresDeGuia(g: Guia): Promise<Taller[]> {
 }
 
 export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad }) {
-  const [talleres, trabajos, directorio] = await Promise.all([
+  const [talleres, trabajos, directorio, enMexico, porEstado] = await Promise.all([
     talleresDeGuia(g),
     trabajosAbiertos({ servicio: g.servicio, limit: 4 }).catch(() => ({ trabajos: [] as never[] })),
     ciudad ? directorioDeGuia(g, ciudad) : Promise.resolve([]),
+    ciudad ? Promise.resolve([]) : directorioNacional(g),
+    !ciudad && g.enMexico === "estados" ? serviciosEstadoIndexables().catch(() => []) : Promise.resolve([]),
   ])
+  const estados = porEstado.filter((x) => x.clave === "maquinado").sort((a, b) => b.total - a.total)
   const locales = ciudad ? talleres.filter((t) => enCiudad(ciudad, t.perfil.estado, t.perfil.ciudad)) : []
   const mostrar = (ciudad ? [...locales, ...talleres.filter((t) => !locales.includes(t))] : talleres).slice(0, 6)
   const ruta = `/mx/cnc/${g.slug}${ciudad ? `/${ciudad.slug}` : ""}`
@@ -184,6 +187,40 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
               )}
             </section>
           ))}
+
+          {estados.length > 0 && (
+            <section data-testid="guia-estados">
+              <h2 className="text-xl font-extrabold text-[#142033]"><TS>{g.tipo}</TS> <TS>por estado</TS></h2>
+              <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
+                {estados.map((x) => (
+                  <li key={x.ciudad.slug}>
+                    <LocalizedClientLink href={rutaServicioEstado(x.ciudad, x.clave)} className="inline-block rounded-full border border-[#E7E4DC] bg-white px-3 py-1.5 text-sm text-[#142033] hover:border-[#C2560A]">
+                      <TS>{`${g.tipo} en ${x.ciudad.nombre}`}</TS> <span className="text-[#6B675C]">({x.total})</span>
+                    </LocalizedClientLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {enMexico.length > 0 && (
+            <section data-testid="guia-empresas">
+              <h2 className="text-xl font-extrabold text-[#142033]"><TS>Empresas que lo hacen en México</TS></h2>
+              <p className="mt-1 text-sm text-[#6B675C]">
+                <TS>Empresas que todavía no forman parte de HETNA, con datos públicos de su sitio web. Si pides cotización desde su perfil, tu solicitud llega a la red de talleres y además invitamos a esa empresa a responderte.</TS>
+              </p>
+              <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+                {enMexico.slice(0, 16).map((e) => (
+                  <li key={e.slug} className="min-w-0 rounded-2xl border border-[#E7E4DC] bg-white p-4">
+                    <LocalizedClientLink href={`/talleres/directorio/${e.slug}`} className="font-bold text-[#142033] hover:text-[#C2560A]">{e.empresa}</LocalizedClientLink>
+                    {(e.ciudad || e.estado) && <p className="mt-0.5 text-[13px] text-[#6B675C]">{[...new Set([e.ciudad, e.estado].filter(Boolean))].join(", ")}</p>}
+                    {e.servicios && <p className="mt-2 line-clamp-2 text-sm text-[#40403A]"><TS>{limpiarServicios(e.servicios)}</TS></p>}
+                    <span className="mt-2 inline-block text-[11px] font-semibold text-[#6B675C]"><TS>Perfil no reclamado</TS></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {trabajos.trabajos.length > 0 && (
             <section>

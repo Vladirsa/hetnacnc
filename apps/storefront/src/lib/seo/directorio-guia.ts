@@ -23,6 +23,13 @@ const CLAVES: Record<string, RegExp> = {
   "impresion-3d": /impresion 3d|impresora 3d|impresiones 3d|3d print|filamento/,
 }
 
+// Guías nacionales (lib/seo/guias-industriales.ts): qué dicen de sí mismas las que lo hacen
+const CLAVES_MEXICO: Record<string, RegExp> = {
+  "paileria-industrial": /pailer|estructuras? metalica/,
+  "fabricacion-de-engranes": /engran/,
+  "moldes-y-troqueles": /troquel|matricer|moldes? (de|para) inyeccion|moldes y dados/,
+}
+
 const simple = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
 export async function directorioDeGuia(g: Guia, c: Ciudad): Promise<EmpresaDirectorio[]> {
@@ -35,3 +42,13 @@ export async function directorioDeGuia(g: Guia, c: Ciudad): Promise<EmpresaDirec
     // Primero las que dicen la ciudad (no sólo el estado)
     .sort((a, b) => Number(enCiudad(c, "", b.ciudad)) - Number(enCiudad(c, "", a.ciudad)) || a.empresa.localeCompare(b.empresa))
 }
+
+/** Empresas de todo el país para una guía nacional: primero las que dicen dónde están. */
+export function empresasDeGuia(slug: string, todas: EmpresaDirectorio[]): EmpresaDirectorio[] {
+  const clave = CLAVES_MEXICO[slug]
+  if (!clave) return []
+  return todas
+    .filter((e) => e.tipo === "taller" && clave.test(simple(`${e.empresa} ${e.servicios || ""}`)))
+    .sort((a, b) => Number(!!b.estado) - Number(!!a.estado) || a.empresa.localeCompare(b.empresa))
+}
+export const directorioNacional = async (g: Guia) => (g.enMexico === "empresas" ? empresasDeGuia(g.slug, await directorioMexico().catch(() => [])) : [])
