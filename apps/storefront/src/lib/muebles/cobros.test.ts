@@ -5,7 +5,7 @@ import { muebleCompleto } from "@/lib/generador/componentes"
 import { ESCENA_INICIO, armarEscena } from "@/lib/generador/escenaMuebles"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
-import { cobrosGuardados, cubiertaDeMadera, guardarCobro, metrosDe, metrosLineales, partidasCobros, sumarCobros } from "./cobros"
+import { cobraCubierta, cobrosGuardados, guardarCobro, metrosDe, metrosLineales, partidasCobros, sumarCobros } from "./cobros"
 import { pedidoCotizador, precioCliente, ventaValida } from "./precioCliente"
 import { precioCuarto } from "./precioCuarto"
 import { diferencia } from "./preciosCuenta"
@@ -80,13 +80,22 @@ describe("cobros de la cotización", () => {
     expect(metrosLineales([{ pared: "A", s0: 0, s1: 600 }, { pared: "A", s0: 600, s1: 2200 }, { pared: "A", s0: 0, s1: 2200 }, { pared: "izq", s0: 100, s1: 900 }])).toBe(3)
     expect(metrosLineales([])).toBe(0)
   })
+  test("se sabe si se cobra otra cubierta, tenga o no tarifa", () => {
+    expect([cobraCubierta(null), cobraCubierta({ cobros: { "cub.granito": "1100" } })]).toEqual([false, false])
+    expect(cobraCubierta(completo())).toBe(true)
+    expect(cobraCubierta(guardarCobro(completo(), "cub", { si: false }, "granito"))).toBe(false)
+    expect(cobraCubierta(guardarCobro({}, "cub", { si: true }, "granito"))).toBe(true)
+  })
   test("cocina de inicio: 2.2 m, y la tabla de madera se puede descontar sin tocar lo demás", () => {
     const D = DOC_INICIO()
     const e = armarEscena(D.items, { ...ESCENA_INICIO, cuarto: D.cuarto })
     const m = muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeDe("confirmat"), herrajes: [], grosor: 16, varios: true, material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso" } as Parameters<typeof muebleCompleto>[1])
     expect(metrosLineales(Object.values(e.lugar))).toBe(2.2)
     expect(metrosDe(e.cubiertas.reduce((t, c) => t + c.s1 - c.s0, 0))).toBe(2.2)
-    expect(cubiertaDeMadera(m.piezas, precioCuarto(m, {}))).toEqual({ importe: 0, faltan: 1 })
-    expect(cubiertaDeMadera(m.piezas, precioCuarto(m, { "encino|28": "2000" }))).toEqual({ importe: 2000, faltan: 0 })
+    for (const [precios, importe, faltan] of [[{}, 0, 1], [{ "encino|28": "2000" }, 2000, 0]] as const) {
+      const con = precioCuarto(m, precios), sin = precioCuarto(m, precios, { sinCubierta: true })
+      expect([con.total - sin.total, con.faltan - sin.faltan]).toEqual([importe, faltan])
+      expect([sin.hojas, sin.canto, sin.herrajes]).toEqual([con.hojas, con.canto, con.herrajes])
+    }
   })
 })

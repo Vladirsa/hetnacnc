@@ -12,7 +12,7 @@ import { type AjustesVenta, guardarVenta, numeroEscrito, pedidoCotizador, precio
 
 import { CotizarEnCotizador } from "./CotizarEnCotizador"
 import { ListaCobros } from "./ListaCobros"
-import { type BaseCobro, partidasCobros, sumarCobros } from "@/lib/muebles/cobros"
+import { type BaseCobro, cobraCubierta, partidasCobros, sumarCobros } from "@/lib/muebles/cobros"
 import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
@@ -67,6 +67,9 @@ export function useVenta(): { venta: AjustesVenta; enPdf: boolean; cambiar: (a: 
   return { venta, enPdf, cambiar, ponerEnPdf, guardado: useMemo(() => deTexto(crudo), [crudo]), guardar }
 }
 
+/** ¿Se cobra una cubierta de otro material? Sólo avisa cuando se prende o se apaga, no con cada tecla. */
+export const useCubiertaAparte = () => useSyncExternalStore(oir, () => cobraCubierta(deTexto(leer())), () => false)
+
 export const pesosVenta = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: n >= 1000 ? 0 : 2 })}`
 
 const CAMPO = "min-h-[44px] w-full rounded-[8px] border border-[#2A3546] bg-[#121923] px-2 text-right font-mono text-[16px] text-white outline-none focus:border-[#F07A1A] lg:min-h-[36px] lg:text-[13px]"
@@ -80,7 +83,7 @@ const NOTA: Record<EstadoCuenta, string> = {
 }
 
 type Props = {
-  /** Costo del material ya sumado (tableros, canto y herrajes). */
+  /** Costo del material ya sumado (tableros, canto y herrajes); si se cobra otra cubierta, sin la de madera (`sinCubierta`). */
   material: number
   /** Cosas sin precio que no entraron en `material`: el precio al cliente sale corto. */
   faltan?: number
@@ -88,18 +91,14 @@ type Props = {
   cotizar?: { locale: string; nombre: string; detalle: string; pendiente?: string; alFaltar?: () => void; alQuedar?: () => void }
   /** De qué tamaño es: con esto se cobra por mueble y por metro. */
   base: BaseCobro
-  /** Lo que la cubierta de madera del diseño suma al material: no se compra si se cobra una de otro material. */
-  madera?: { importe: number; faltan: number }
+  /** El diseño lleva cubierta de madera: al cobrar una de otro material se dice que no se suma. */
+  hayMadera?: boolean
 }
 
-export function PrecioCliente({ material: materialTotal, faltan: faltanPrecios = 0, cotizar, base, madera }: Props) {
+export function PrecioCliente({ material, faltan: sinPrecio = 0, cotizar, base, hayMadera = false }: Props) {
   const { venta: ajustes, cambiar, guardado, guardar } = useVenta()
   const cobros = sumarCobros(guardado, base)
   const venta = { ...ajustes, manoObra: cobros.manoObra }
-  // con cubierta de piedra, la tabla de madera del diseño no se compra
-  const sinMadera = cobros.lineas.some((l) => l.id === "cub" && l.si) && madera ? madera : { importe: 0, faltan: 0 }
-  const material = materialTotal - sinMadera.importe
-  const sinPrecio = faltanPrecios - sinMadera.faltan
   const faltan = sinPrecio + cobros.faltan
   const cuenta = useCuentaPrecios()
   // lo que se está tecleando, tal cual; null: se enseña lo guardado
@@ -114,7 +113,7 @@ export function PrecioCliente({ material: materialTotal, faltan: faltanPrecios =
   const lineaPrecio = useAvisarPrecio<HTMLSpanElement>(true)
   return (
     <section className="flex flex-col gap-2 rounded-[10px] border border-[#1F2937] bg-[#0F141C] p-3" aria-label="Precio al cliente" data-testid="precio-cliente">
-      <ListaCobros cobros={cobros} poner={(f) => setFallo(!guardar(f))} hayMadera={!!madera} />
+      <ListaCobros cobros={cobros} poner={(f) => setFallo(!guardar(f))} hayMadera={hayMadera} />
       <div className={fila}>
         <h3 className="m-0 text-[12px] font-bold uppercase tracking-wide text-[#C9D2E0]">{faltan > 0 ? "Precio sin terminar" : "Precio al cliente"}</h3>
         {/* con cosas sin precio es sólo un mínimo: lleva «+» y no va en el color del precio final */}

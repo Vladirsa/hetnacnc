@@ -5,11 +5,13 @@ import { type MuebleCompleto, type PiezaMueble, materialDe, muebleCompleto, regi
 import { CUARTO_INICIO, ESCENA_INICIO, PLANTILLAS, type Plantilla, armarEscena, plantilla } from "@/lib/generador/escenaMuebles"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { cuentaDeHojas, hojasParaFabricar } from "@/lib/generador/hojasFabricar"
-import { claveHojaEnUso } from "@/lib/generador/presupuestoMueble"
+import { baseDeGrupo, claveGrupo, claveHojaEnUso } from "@/lib/generador/presupuestoMueble"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 
+import { type SumaCobros, guardarCobro, metrosDeCubierta, partidasCobros, sumarCobros } from "./cobros"
 import { aMateriales, usarHoja } from "./misMateriales"
-import { hojaDondeCaben, opcionesCuarto, precioCuarto } from "./precioCuarto"
+import { pedidoCotizador, ventaValida } from "./precioCliente"
+import { type PrecioCuarto, hojaDondeCaben, opcionesCuarto, precioCuarto, precioUnSoloMaterial } from "./precioCuarto"
 
 /** Una tabla suelta de w × h (mm), como la deja el motor: sin huecos ni barrenos. */
 const tabla = (material: string, grosor: number, w = 1000, h = 1000, nombre = `Tabla ${w}x${h}`): PiezaMueble => ({ nombre, plano: "frontal", contorno: [[0, 0], [w, 0], [w, h], [0, h]], huecos: [], desfase: 0, grosor, origen: 0, indice: 0, barrenos: [], cantos: [], rol: "estructura", material, ranuras: [] })
@@ -18,10 +20,13 @@ const cocina = {
   compras: [{ nombre: "Canto de PVC 1 mm", cantidad: 11 }, { nombre: "Bisagra", cantidad: 4, precio: 20 }, { nombre: "Tirador raro", cantidad: 2 }],
   cantoMetros: 10,
 }
+const escenaDe = (cual: Plantilla) => {
+  const pl = plantilla(cual)
+  return armarEscena(pl.items, { ...ESCENA_INICIO, cuarto: { ...CUARTO_INICIO, ...pl.cuarto } })
+}
 /** El cuarto de una plantilla, armado igual que en la pantalla (ProgramaMuebles.tsx). */
 const cuarto = (cual: Plantilla, material = "melamina-blanca"): MuebleCompleto => {
-  const pl = plantilla(cual)
-  const e = armarEscena(pl.items, { ...ESCENA_INICIO, cuarto: { ...CUARTO_INICIO, ...pl.cuarto } })
+  const e = escenaDe(cual)
   return muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeDe("confirmat"), herrajes: [], grosor: 16, varios: true, material, tirador: "jaladera", disenoFrente: "liso" } as Parameters<typeof muebleCompleto>[1])
 }
 const HOJA_183 = "2440x1830"
@@ -171,5 +176,90 @@ describe("una sola cuenta: las hojas del costo son las del acomodo real", () => 
     expect(materialDe("melamina-nogal").veta).toBe(true)
     // y el costo acepta la cuenta ya hecha (para no acomodar dos veces)
     expect(precioCuarto(m, {}, { cuenta }).hojas).toBe(cuenta.hojas)
+  })
+})
+
+describe("cubierta de otro material: la de madera del diseño no se compra", () => {
+  const cubierta = (w = 2000): PiezaMueble => ({ ...tabla("encino", 28, w, 600, "Cubierta"), rol: "cubierta" })
+  const bajo = { piezas: [tabla("melamina-blanca", 18), cubierta()], compras: [], cantoMetros: 0 }
+
+  test("ya no pide precio de la madera ni pone el «+»", () => {
+    const con = precioCuarto(bajo, {}), sin = precioCuarto(bajo, {}, { sinCubierta: true })
+    expect([con.aparte, con.faltan]).toEqual([["Madera de encino 28 mm"], 1])
+    expect([sin.aparte, sin.faltan]).toEqual([[], 0])
+    // las hojas son las mismas: los archivos de corte la siguen sacando de madera
+    expect([sin.total, sin.hojas]).toEqual([con.total, con.hojas])
+    expect(sin.porTablero.map((t) => [t.nombre, t.hojas, !!t.sinSumar])).toEqual([["Melamina blanca 18 mm", 1, false], ["Madera de encino 28 mm", 1, true]])
+  })
+  test("si la madera ya tenía precio, sale del total y los renglones siguen sumando", () => {
+    const precios = { "melamina-blanca|18": "900", "encino|28": "3000" }
+    const con = precioCuarto(bajo, precios), sin = precioCuarto(bajo, precios, { sinCubierta: true })
+    expect([con.total, sin.total]).toEqual([3900, 900])
+    expect(sin.porTablero.reduce((t, x) => t + x.importe, 0)).toBe(sin.tableros)
+    expect(sin.renglones.reduce((t, x) => t + x.importe, 0)).toBe(sin.total)
+    // el precio que puso el taller no se pierde: vuelve al apagar el cobro
+    expect(sin.porTablero[1]).toMatchObject({ precio: 3000, importe: 0, sinSumar: true })
+  })
+  test("lo demás que falta se sigue diciendo", () => {
+    const m = { ...bajo, compras: [{ nombre: "Tirador raro", cantidad: 2 }] }
+    expect(precioCuarto(m, {}, { sinCubierta: true })).toMatchObject({ aparte: ["Tirador raro"], faltan: 1 })
+  })
+  test("una cubierta que no cabe en la hoja deja de estorbar; otra pieza que no cabe, no", () => {
+    const larga = { ...bajo, piezas: [tabla("melamina-blanca", 18), cubierta(2440)] }
+    expect(precioCuarto(larga, {}).faltan).toBe(2)
+    expect(precioCuarto(larga, {}, { sinCubierta: true })).toMatchObject({ noCaben: [], faltan: 0 })
+    const dos = { ...bajo, piezas: [tabla("melamina-blanca", 18, 2600, 580, "Costado alto"), cubierta(2440)] }
+    expect(precioCuarto(dos, {}, { sinCubierta: true })).toMatchObject({ noCaben: ["Costado alto (2600 × 580 mm)"], faltan: 1 })
+  })
+  test("si de esa madera también salen otras piezas, el tablero se compra", () => {
+    const m = { ...bajo, piezas: [...bajo.piezas, { ...tabla("encino", 28, 500, 400, "Entrepaño"), rol: "repisa" as const }] }
+    expect(precioCuarto(m, {}, { sinCubierta: true })).toEqual(precioCuarto(m, {}))
+  })
+  test("sin cubierta en el diseño, o sin cobrar otra, nada cambia", () => {
+    const m = cuarto("L"), precios = { "encino|28": "2500", canto: "12" }
+    expect(precioCuarto(m, precios, { sinCubierta: false })).toEqual(precioCuarto(m, precios))
+    const pelon = { ...m, piezas: m.piezas.filter((p) => p.rol !== "cubierta") }
+    expect(precioCuarto(pelon, precios, { sinCubierta: true })).toEqual(precioCuarto(pelon, precios))
+  })
+  test("la comparación con un solo material tampoco la cuenta", () => {
+    const m = cuarto("recta", "melamina-nogal")
+    expect(precioUnSoloMaterial(m, "melamina-nogal", {}, { sinCubierta: true })).toEqual(precioCuarto(m, {}, { sinCubierta: true }))
+  })
+
+  // Lo que se manda al Cotizador no puede moverse: así se descontaba la madera antes, en la pantalla del precio al cliente
+  const comoAntes = (m: MuebleCompleto, p: PrecioCuarto, s: SumaCobros) => {
+    const r = { material: p.total, faltan: p.faltan }
+    if (!s.lineas.some((l) => l.id === "cub" && l.si)) return r
+    let noCaben = 0
+    for (const t of p.porTablero) {
+      const suyas = m.piezas.filter((x) => baseDeGrupo(claveGrupo(x.material, x.grosor)) === t.base)
+      if (!suyas.length || suyas.some((x) => x.rol !== "cubierta")) continue
+      r.material -= t.importe
+      if (t.origen === "falta") r.faltan--
+      noCaben += t.noCaben.length
+    }
+    if (noCaben && noCaben === p.noCaben.length) r.faltan--
+    return r
+  }
+  test("la cotización sale igual que antes, peso por peso", () => {
+    const conCubierta = new Set<string>()
+    let vistas = 0
+    for (const [id] of PLANTILLAS)
+      for (const precios of [{}, { "encino|28": "2489.90", canto: "12" }, { "encino|28": "3150", [claveHojaEnUso("encino|28")]: HOJA_183, [`encino|28|${HOJA_183}`]: "4100.55" }] as Record<string, unknown>[])
+        for (const cobra of [true, false]) {
+          const m = cuarto(id)
+          const g = guardarCobro(guardarCobro({ margen: 35, iva: true, anticipo: 50 }, "mo", { si: true, forma: "mueble", tarifa: 1200 }, "mueble"), "cub", { si: cobra, forma: "granito", tarifa: 1590 }, "granito")
+          const metrosCubierta = metrosDeCubierta(escenaDe(id).cubiertas)
+          if (metrosCubierta > 0) conCubierta.add(id)
+          const s = sumarCobros(g, { muebles: 5, metros: 2.9, metrosCubierta })
+          const pedido = (material: number) => pedidoCotizador("Cocina", material, g, "", { ...s, partidas: partidasCobros(s, ventaValida(g).margen) })
+          const antes = comoAntes(m, precioCuarto(m, precios), s), hoy = precioCuarto(m, precios, { sinCubierta: cobra && metrosCubierta > 0 })
+          expect(hoy.faltan).toBe(antes.faltan)
+          expect(pedido(hoy.total)).toEqual(pedido(antes.material))
+          vistas++
+        }
+    expect(vistas).toBe(PLANTILLAS.length * 6)
+    // cocinas, baño y escritorio la llevan; los closets no
+    expect([...conCubierta]).toEqual(["recta", "L", "U", "isla", "bano", "oficina"])
   })
 })

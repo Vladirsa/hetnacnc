@@ -5,8 +5,6 @@
 // Se guardan en «hetna-presupuesto» → `cobros`, como texto por clave («inst.metro»: "850"), para que
 // viajen a la cuenta igual que los precios (ventaCuenta.ts). La mano de obra fija es la de siempre
 // (`manoObra`), la misma que usa el editor pieza por pieza. Sin pantalla ni navegador.
-import { baseDeGrupo, claveGrupo } from "@/lib/generador/presupuestoMueble"
-
 import { numeroEscrito } from "./precioCliente"
 
 export type IdCobro = "mo" | "cub" | "inst" | "flete"
@@ -38,12 +36,17 @@ const objeto = (x: unknown): Record<string, unknown> => (x && typeof x === "obje
 const r2 = (n: number) => Math.round(n * 100) / 100
 /** Metros con un decimal, como se dicen: 2.2 m. */
 export const metrosDe = (mm: number) => Math.round(mm / 100) / 10
+/** Metros de cubierta corrida del cuarto (los tramos de `escena.cubiertas`). */
+export const metrosDeCubierta = (cubiertas: readonly { s0: number; s1: number }[]) => metrosDe(cubiertas.reduce((t, c) => t + c.s1 - c.s0, 0))
 
 /** Lo guardado en `cobros`: sólo texto corto con las claves conocidas. */
 export function cobrosGuardados(presupuesto: unknown): Record<string, string> {
   const c = objeto(objeto(presupuesto).cobros)
   return Object.fromEntries(Object.entries(c).filter((e): e is [string, string] => /^(mo|cub|inst|flete)\.[a-z]{2,12}$/.test(e[0]) && typeof e[1] === "string" && e[1].length <= 20))
 }
+
+/** ¿Está prendido el cobro de la cubierta? Entonces la de madera del diseño no se compra (precioCuarto.ts, `sinCubierta`). */
+export const cobraCubierta = (presupuesto: unknown) => cobrosGuardados(presupuesto)["cub.si"] === "1"
 
 /** Los renglones con su cuenta. Sin nada guardado sólo va prendida la mano de obra. */
 export function sumarCobros(presupuesto: unknown, base: BaseCobro): SumaCobros {
@@ -96,22 +99,4 @@ export function metrosLineales(lugares: { pared: string; s0: number; s1: number 
     }
   }
   return metrosDe(total)
-}
-
-/**
- * Lo que la cubierta de madera del diseño pesa en el costo: cuando se cobra una de piedra, esa tabla
- * no se compra. Sólo cuenta el tablero que es todo cubierta.
- */
-export function cubiertaDeMadera(piezas: { nombre: string; material: string; grosor: number; rol?: string }[], p: { porTablero: { base: string; importe: number; origen: string; noCaben: string[] }[]; noCaben: string[] }): { importe: number; faltan: number } {
-  const r = { importe: 0, faltan: 0 }
-  let noCaben = 0
-  for (const t of p.porTablero) {
-    const suyas = piezas.filter((x) => baseDeGrupo(claveGrupo(x.material, x.grosor)) === t.base)
-    if (!suyas.length || suyas.some((x) => x.rol !== "cubierta")) continue
-    r.importe += t.importe
-    if (t.origen === "falta") r.faltan++
-    noCaben += t.noCaben.length
-  }
-  if (noCaben && noCaben === p.noCaben.length) r.faltan++
-  return r
 }
