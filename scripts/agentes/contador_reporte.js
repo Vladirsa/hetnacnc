@@ -91,5 +91,8 @@ const partes = [
   '',
   '<a href="https://hetnacnc.com/dashboard/control">Abrir el centro de control</a>',
 ];
-const texto = partes.filter((x) => x !== '' && x != null).join(NL).split(NL + '<b>').join(NL + NL + '<b>').slice(0, 4000);
+const lineas = partes.filter((x) => x !== '' && x != null).join(NL).split(NL + '<b>').join(NL + NL + '<b>').split(NL);
+// Telegram acepta 4096: se quitan renglones completos (nunca una etiqueta a la mitad) y se deja la liga final
+while (lineas.length > 2 && lineas.join(NL).length > 4000) lineas.splice(lineas.length - 2, 1);
+const texto = lineas.join(NL);
 return [{ json: { texto } }];

@@ -141,7 +141,7 @@ export function MisDisenos({
       setLista([])
       return
     }
-    setLista(tipos ? r.disenos.filter((d) => tipos.includes(d.herramienta)) : r.disenos)
+    setLista(r.disenos.filter((d) => (d.herramienta as string) !== "cuarto" && (!tipos || tipos.includes(d.herramienta))))
     setMaximo(r.maximo)
   }, [tipos?.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

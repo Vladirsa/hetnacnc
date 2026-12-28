@@ -9,6 +9,8 @@
 //
 // No se inventan precios: para eso están los cotizadores.
 
+import { GUIAS_INDUSTRIALES } from "./guias-industriales"
+
 export type Seccion = { titulo: string; parrafos?: string[]; lista?: string[] }
 export type Enlace = { href: string; texto: string; detalle?: string }
 export type Guia = {
@@ -33,6 +35,9 @@ export type Guia = {
   maquina?: string
   // Calculadora de precio dentro de la página (la misma de /cotizar/<servicio>)
   calculadora?: Calculadora
+  // En la guía nacional: «empresas» lista las del directorio que lo hacen;
+  // «estados» enlaza las páginas de maquinado por estado con su número de talleres
+  enMexico?: "empresas" | "estados"
 }
 
 export type Calculadora = {
@@ -1033,6 +1038,7 @@ export const GUIAS: Guia[] = [
       { href: "/cnc/preparar-archivo-corte-laser", texto: "Preparar archivo para láser", detalle: "Revisión gratis" },
     ],
   },
+  ...GUIAS_INDUSTRIALES,
 ]
 
 /** H1 de la guía en una ciudad: "Taller de router CNC en México" → "Taller de router CNC en Puebla". */

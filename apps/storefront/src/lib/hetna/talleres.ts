@@ -5,6 +5,7 @@ import { type AcabadoTaller, leerAcabados } from "@/lib/hetna/acabados"
 import { capacidadVigente, type CapacidadLibre } from "@/lib/hetna/capacidad-libre"
 import { urlPropia } from "@/lib/hetna/ficha-tecnica"
 import { leerFichaTecnica, type FichaTecnica } from "@/lib/hetna/taller-tecnico"
+import { type Certificado, certificadosVigentes } from "./certificados"
 import { handleDeRuta } from "./handle-ruta"
 import { leerOficios } from "./oficios"
 
@@ -135,7 +136,7 @@ export type Taller = {
   verificado: boolean
   // Fase 3: constancia fiscal revisada por HETNA y certificaciones acreditadas vigentes
   empresaVerificada: boolean
-  certificaciones: { tipo: string; nombre: string; emisor: string | null; vigencia: string | null }[]
+  certificaciones: Certificado[]
   // Estrategia 3.4: avisó que tiene máquina libre (vence sola)
   capacidadLibre: CapacidadLibre | null
   perfil: Perfil
@@ -257,9 +258,7 @@ export const aTaller = (s: SellerCrudo): Taller => ({
   verificado: s.metadata?.verificado === true,
   capacidadLibre: capacidadVigente(s.metadata?.capacidad_libre),
   empresaVerificada: s.metadata?.empresa_verificada === true,
-  certificaciones: (Array.isArray(s.metadata?.certificaciones) ? s.metadata.certificaciones : []).filter(
-    (c: any) => c && c.nombre && (!c.vigencia || new Date(c.vigencia).getTime() >= Date.now() - 86_400_000)
-  ),
+  certificaciones: certificadosVigentes(s.metadata?.certificaciones),
   perfil: leerPerfil(s.metadata),
   paquetes: leerPaquetes(s.metadata?.paquetes),
 })

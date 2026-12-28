@@ -1,9 +1,11 @@
 // Pantalla "Trabajos reales" del dashboard (auditoría de mejoras, tareas 5 y 6).
 //
 //   - Trabajos reales: foto de la pieza terminada, ciudad, material, tipo de
-//     trabajo y tiempo de entrega. Salen en el inicio y en Cotizar sólo si
-//     están publicados Y tienen permiso del cliente. Sin ninguno, la sección
+//     trabajo y tiempo de entrega. Salen en el inicio, en Cotizar y en /trabajos-reales sólo
+//     si están publicados Y tienen permiso del cliente. Sin ninguno, la sección
 //     no aparece en el sitio.
+//   - Por revisar: las fotos que mandó un cliente al recibir su pedido, con su
+//     permiso guardado. No salen en el sitio hasta que se publican aquí.
 //   - Ejemplo de cotización: un trabajo respondido, sin datos del cliente,
 //     para la página Cotizar.
 //
@@ -22,10 +24,18 @@ type Caso = {
   permiso_cliente: boolean
   publicado: boolean
   orden: number
+  /** Los que mandó el cliente desde su pedido */
+  solicitud_id?: string | null
+  folio?: string | null
+  taller?: string | null
+  permiso_en?: string | null
+  permiso_texto?: string | null
+  fotos?: { id: string; vista: string }[]
 }
 type Ejemplo = { pieza: string; material: string; cantidad: string; precio: string; tiempo: string; propuestas: string }
 
 const VACIO = { titulo: "", foto_url: "", ciudad: "", material: "", tipo_trabajo: "", tiempo_entrega: "", permiso_cliente: false, publicado: false, orden: 0 }
+type Form = typeof VACIO & { id?: string; portada?: string; delCliente?: Caso }
 const EJ_VACIO: Ejemplo = { pieza: "", material: "", cantidad: "", precio: "", tiempo: "", propuestas: "" }
 
 const token = (): string | null => {
@@ -67,9 +77,11 @@ const S: Record<string, CSSProperties> = {
   ok: { color: "#17633A", fontSize: 14 },
 }
 
+const fecha = (x?: string | null) => (x ? new Date(x).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" }) : "")
+
 export default function TrabajosReales() {
   const [casos, setCasos] = useState<Caso[]>([])
-  const [form, setForm] = useState<typeof VACIO & { id?: string }>(VACIO)
+  const [form, setForm] = useState<Form>(VACIO)
   const [ej, setEj] = useState<Ejemplo>(EJ_VACIO)
   const [msg, setMsg] = useState<{ ok?: string; err?: string }>({})
   const [subiendo, setSubiendo] = useState(false)
@@ -110,7 +122,7 @@ export default function TrabajosReales() {
   const guardar = async () => {
     setMsg({})
     try {
-      const { id, ...datos } = form
+      const { id, delCliente: _c, ...datos } = form
       await api(id ? `/admin/hetna-casos/${id}` : "/admin/hetna-casos", "POST", datos)
       setForm(VACIO)
       setMsg({ ok: "Guardado." })
@@ -120,8 +132,38 @@ export default function TrabajosReales() {
     }
   }
 
-  const borrar = async (id: string) => {
-    if (!confirm("¿Borrar este trabajo?")) return
+  const editar = (c: Caso) => {
+    setMsg({})
+    setForm({
+      id: c.id,
+      titulo: c.titulo,
+      foto_url: c.foto_url,
+      ciudad: c.ciudad || "",
+      material: c.material || "",
+      tipo_trabajo: c.tipo_trabajo || "",
+      tiempo_entrega: c.tiempo_entrega || "",
+      permiso_cliente: c.permiso_cliente,
+      publicado: c.publicado,
+      orden: c.orden,
+      ...(c.solicitud_id ? { delCliente: c, portada: c.fotos?.[0]?.id } : {}),
+    })
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const publicar = async (c: Caso) => {
+    setMsg({})
+    try {
+      const { titulo, foto_url, ciudad, material, tipo_trabajo, tiempo_entrega, permiso_cliente, orden } = c
+      await api(`/admin/hetna-casos/${c.id}`, "POST", { titulo, foto_url, ciudad, material, tipo_trabajo, tiempo_entrega, permiso_cliente, orden, publicado: true })
+      setMsg({ ok: "Publicado. En unos minutos se ve en el sitio." })
+      cargar()
+    } catch (e) {
+      setMsg({ err: (e as Error).message })
+    }
+  }
+
+  const borrar = async (id: string, delCliente = false) => {
+    if (!confirm(delCliente ? "¿Borrar este trabajo y las fotos que mandó el cliente? No se pueden recuperar." : "¿Borrar este trabajo?")) return
     try {
       await api(`/admin/hetna-casos/${id}`, "DELETE")
       cargar()
@@ -148,15 +190,43 @@ export default function TrabajosReales() {
     </label>
   )
 
+  const porRevisar = casos.filter((c) => c.solicitud_id && !c.publicado)
+  const cargados = casos.filter((c) => !porRevisar.includes(c))
+
   return (
     <div style={S.page}>
       <h1 style={S.h1}>Trabajos reales</h1>
       <p style={S.sub}>
-        Piezas terminadas para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio y en Cotizar sólo si están
-        publicadas y con permiso del cliente. Nunca subas casos inventados.
+        Piezas terminadas para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio, en Cotizar y en la página Trabajos
+        reales sólo si están publicadas y con permiso del cliente. Nunca subas casos inventados. Cuando un cliente recibe su pedido,
+        también puede mandar sus fotos con permiso: llegan aquí para que las revises.
       </p>
       {msg.err && <p style={S.err}>{msg.err}</p>}
       {msg.ok && <p style={S.ok}>{msg.ok}</p>}
+
+      {porRevisar.length > 0 && !form.id && (
+        <>
+          <h2 style={S.h2}>Por revisar ({porRevisar.length})</h2>
+          <p style={S.sub}>Fotos que mandó el cliente al recibir su pedido. Revisa que no salgan personas, direcciones ni marcas ajenas antes de publicar.</p>
+          <div style={{ display: "grid", gap: 10, marginBottom: 20 }}>
+            {porRevisar.map((c) => (
+              <div key={c.id} style={{ ...S.card, borderColor: "#E7C3A5" }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {(c.fotos || []).map((f) => <img key={f.id} src={f.vista} alt="" style={{ width: 200, height: 150, objectFit: "cover", borderRadius: 8 }} />)}
+                </div>
+                <p style={{ margin: "10px 0 0", fontWeight: 700 }}>{c.titulo}</p>
+                <p style={{ margin: "2px 0 0", fontSize: 14, color: "#6B675C" }}>{[c.folio, c.taller, c.material, c.ciudad, c.tiempo_entrega].filter(Boolean).join(" · ")}</p>
+                <p style={{ margin: "2px 0 0", fontSize: 13, color: "#17633A" }} title={c.permiso_texto || ""}>El cliente dio permiso el {fecha(c.permiso_en)}</p>
+                <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" style={S.btn} onClick={() => publicar(c)}>Publicar</button>
+                  <button type="button" style={S.btn2} onClick={() => editar(c)}>Editar antes</button>
+                  <button type="button" style={S.btn2} onClick={() => borrar(c.id, true)}>Descartar</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <div style={S.card}>
         <p style={{ margin: "0 0 10px", fontWeight: 700 }}>{form.id ? "Editar trabajo" : "Nuevo trabajo"}</p>
@@ -169,18 +239,37 @@ export default function TrabajosReales() {
           {campo("orden", "Orden (0 primero)")}
         </div>
         <div style={{ marginTop: 12, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-          <label style={S.label}>
-            Foto de la pieza terminada
-            <input type="file" accept="image/webp,image/jpeg,image/png,image/avif" onChange={(e) => e.target.files?.[0] && subirFoto(e.target.files[0])} />
-          </label>
-          {subiendo && <span style={S.sub}>Subiendo…</span>}
-          {form.foto_url && <img src={form.foto_url} alt="" style={{ width: 120, height: 90, objectFit: "cover", borderRadius: 8 }} />}
+          {form.delCliente ? (
+            <div style={S.label}>
+              Fotos del cliente: elige la portada
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {(form.delCliente.fotos || []).map((f) => (
+                  <button key={f.id} type="button" aria-pressed={form.portada === f.id} aria-label="Usar como portada" onClick={() => setForm({ ...form, portada: f.id })} style={{ padding: 0, border: `3px solid ${form.portada === f.id ? "#C2560A" : "transparent"}`, borderRadius: 10, background: "none", cursor: "pointer" }}>
+                    <img src={f.vista} alt="" style={{ width: 160, height: 120, objectFit: "cover", borderRadius: 7, display: "block" }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              <label style={S.label}>
+                Foto de la pieza terminada
+                <input type="file" accept="image/webp,image/jpeg,image/png,image/avif" onChange={(e) => e.target.files?.[0] && subirFoto(e.target.files[0])} />
+              </label>
+              {subiendo && <span style={S.sub}>Subiendo…</span>}
+              {form.foto_url && <img src={form.foto_url} alt="" style={{ width: 120, height: 90, objectFit: "cover", borderRadius: 8 }} />}
+            </>
+          )}
         </div>
         <div style={{ marginTop: 12, display: "flex", gap: 20, flexWrap: "wrap", fontSize: 14 }}>
-          <label>
-            <input type="checkbox" checked={form.permiso_cliente} onChange={(e) => setForm({ ...form, permiso_cliente: e.target.checked })} /> Tengo
-            permiso del cliente para publicarlo
-          </label>
+          {form.delCliente ? (
+            <span style={{ color: "#17633A" }}>El cliente dio permiso el {fecha(form.delCliente.permiso_en)}</span>
+          ) : (
+            <label>
+              <input type="checkbox" checked={form.permiso_cliente} onChange={(e) => setForm({ ...form, permiso_cliente: e.target.checked })} /> Tengo
+              permiso del cliente para publicarlo
+            </label>
+          )}
           <label>
             <input type="checkbox" checked={form.publicado} onChange={(e) => setForm({ ...form, publicado: e.target.checked })} /> Publicado
           </label>
@@ -197,23 +286,23 @@ export default function TrabajosReales() {
         </div>
       </div>
 
-      <h2 style={S.h2}>Cargados ({casos.length})</h2>
-      {!casos.length && <p style={S.sub}>Todavía ninguno. La sección no aparece en el sitio hasta que publiques el primero.</p>}
+      <h2 style={S.h2}>Cargados ({cargados.length})</h2>
+      {!cargados.length && <p style={S.sub}>Todavía ninguno. La sección no aparece en el sitio hasta que publiques el primero.</p>}
       <div style={{ display: "grid", gap: 8 }}>
-        {casos.map((c) => (
+        {cargados.map((c) => (
           <div key={c.id} style={{ ...S.card, display: "flex", gap: 12, alignItems: "center" }}>
-            <img src={c.foto_url} alt="" style={{ width: 80, height: 60, objectFit: "cover", borderRadius: 6 }} />
+            <img src={c.fotos?.[0]?.vista || c.foto_url} alt="" style={{ width: 80, height: 60, objectFit: "cover", borderRadius: 6 }} />
             <div style={{ flex: 1, fontSize: 14 }}>
               <strong>{c.titulo}</strong>
-              <div style={{ color: "#6B675C" }}>{[c.tipo_trabajo, c.material, c.ciudad, c.tiempo_entrega].filter(Boolean).join(" · ")}</div>
+              <div style={{ color: "#6B675C" }}>{[c.folio, c.tipo_trabajo, c.material, c.ciudad, c.tiempo_entrega].filter(Boolean).join(" · ")}</div>
               <div style={{ color: c.publicado && c.permiso_cliente ? "#17633A" : "#8A887F" }}>
                 {c.publicado && c.permiso_cliente ? "Visible en el sitio" : !c.permiso_cliente ? "Sin permiso del cliente" : "No publicado"}
               </div>
             </div>
-            <button type="button" style={S.btn2} onClick={() => setForm({ ...VACIO, ...c, ciudad: c.ciudad || "", material: c.material || "", tipo_trabajo: c.tipo_trabajo || "", tiempo_entrega: c.tiempo_entrega || "" })}>
+            <button type="button" style={S.btn2} onClick={() => editar(c)}>
               Editar
             </button>
-            <button type="button" style={S.btn2} onClick={() => borrar(c.id)}>
+            <button type="button" style={S.btn2} onClick={() => borrar(c.id, !!c.solicitud_id)}>
               Borrar
             </button>
           </div>

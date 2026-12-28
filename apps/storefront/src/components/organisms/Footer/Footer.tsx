@@ -64,6 +64,7 @@ export async function Footer() {
     { label: "Guías CNC", path: "/cnc" },
     { label: "Taller de router CNC", path: "/cnc/taller-router-cnc-mexico" },
     { label: "Corte láser de MDF", path: "/cnc/corte-laser-mdf" },
+    { label: "Maquinados industriales", path: "/cnc/maquinados-industriales" },
     { label: "Maquinado de aluminio", path: "/cnc/maquinado-cnc-aluminio" },
     { label: "Programación CAM 5 ejes", path: "/cnc/programacion-cam-5-ejes" },
     { label: "Archivos DXF para router", path: "/cnc/archivos-dxf-router-cnc" },

@@ -1,5 +1,5 @@
 // La parte que no toca la base. Con base real: PRUEBA_PG=postgres://… PRUEBA_KNEX=ruta de knex.
-import { asegurarBandeja, avisarVencidos, esOrigen, folioCaso, htmlBandeja, listarCasos, moverCaso, registrarCaso, resumenBandeja, sincronizarBandeja } from "../bandeja"
+import { asegurarBandeja, avisarVencidos, contestasteWhatsapp, escribioWhatsapp, esDespedida, esOrigen, folioCaso, htmlBandeja, listarCasos, moverCaso, registrarCaso, resumenBandeja, sincronizarBandeja } from "../bandeja"
 
 describe("bandeja de casos", () => {
   it("folio y orígenes", () => {
@@ -7,6 +7,10 @@ describe("bandeja de casos", () => {
     expect(esOrigen("correo")).toBe(true)
     expect(esOrigen("constructor")).toBe(false)
     expect(esOrigen(null)).toBe(false)
+  })
+  it("distingue una despedida de un mensaje que espera respuesta", () => {
+    for (const t of ["Gracias", "ok, muchas gracias 🙏", "👍", "Perfecto, gracias!"]) expect(esDespedida(t)).toBe(true)
+    for (const t of ["200", "gracias, ¿y cuándo llega?", "ok pero sigue roto", "Sí", "?"]) expect(esDespedida(t)).toBe(false)
   })
   it("el correo escapa lo que escribió el cliente y no sale vacío", () => {
     const base = { abiertos: 1, vencidos: 1, espera: 0, url: "https://hetnacnc.com/x" }
@@ -17,7 +21,7 @@ describe("bandeja de casos", () => {
 
 const conBase = process.env.PRUEBA_PG ? describe : describe.skip
 conBase("bandeja con Postgres", () => {
-  const knex = require(process.env.PRUEBA_KNEX || "knex")({ client: "pg", connection: process.env.PRUEBA_PG })
+  const knex = process.env.PRUEBA_PG && require(process.env.PRUEBA_KNEX || "knex")({ client: "pg", connection: process.env.PRUEBA_PG })
   const T = "hetna_bandeja"
   beforeAll(async () => {
     for (const t of [T, "hetna_solicitud", "hetna_propuesta", "hetna_reclamo_pedido"]) await knex.raw(`drop table if exists ${t} cascade`)
@@ -45,6 +49,21 @@ conBase("bandeja con Postgres", () => {
     await expect(moverCaso(knex, a.caso.id, { accion: "reabrir" })).rejects.toMatchObject({ status: 409 })
     await expect(moverCaso(knex, a.caso.id, { accion: "x" })).rejects.toMatchObject({ status: 400 })
     await moverCaso(knex, d.caso.id, { accion: "resolver" })
+  })
+
+  it("WhatsApp: tu respuesta pone el caso en espera y el cliente lo regresa", async () => {
+    const wa = { origen: "whatsapp" as const, clave: "whatsapp:5214411100909", titulo: "WhatsApp", contacto_tel: "+52 1 441 110 0909" }
+    const { caso } = await registrarCaso(knex, wa)
+    const otro = await registrarCaso(knex, { ...wa, clave: "whatsapp:2", contacto_tel: "524411100908" })
+    const leer = (id: string) => knex(T).where({ id }).first()
+    await contestasteWhatsapp(knex, "524411100909")
+    expect((await leer(caso.id)).estado).toBe("espera")
+    expect((await leer(otro.caso.id)).estado).toBe("nuevo")
+    await escribioWhatsapp(knex, "524411100909", "gracias")
+    expect((await leer(caso.id)).estado).toBe("espera")
+    await escribioWhatsapp(knex, "524411100909", "¿ya salió mi pedido?")
+    expect(await leer(caso.id)).toMatchObject({ estado: "nuevo", veces: 2, detalle: expect.stringContaining("ya salió") })
+    for (const id of [caso.id, otro.caso.id]) await moverCaso(knex, id, { accion: "resolver" })
   })
 
   it("avisa una vez de lo vencido, y reintenta si no salió", async () => {

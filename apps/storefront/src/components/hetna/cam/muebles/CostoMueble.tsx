@@ -115,7 +115,7 @@ const NOTA_CUENTA: Record<EstadoCuenta, string> = {
   fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
 }
 
-export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, cotizar }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void; /** los tableros del mueble (claves de precio), para «Mis materiales» */ enProyecto?: string[]; /** qué se cotiza en el Cotizador: con esto sale el botón «Cotizar» */ cotizar?: { nombre: string; detalle: string; pendiente?: string } }) {
+export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, cotizar, metros = 0 }: { /** lo que mide el mueble de ancho, en metros */ metros?: number;  renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void; /** los tableros del mueble (claves de precio), para «Mis materiales» */ enProyecto?: string[]; /** qué se cotiza en el Cotizador: con esto sale el botón «Cotizar» */ cotizar?: { nombre: string; detalle: string; pendiente?: string } }) {
   const cuenta = useCuentaPrecios()
   const { locale } = useParams<{ locale: string }>()
   if (!renglones.length) return null
@@ -147,7 +147,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, co
           <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
-      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} cotizar={cotizar && { ...cotizar, locale, alFaltar: () => alAbrir(true) }} />
+      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} base={{ muebles: 1, metros, metrosCubierta: 0 }} cotizar={cotizar && { ...cotizar, locale, alFaltar: () => alAbrir(true) }} />
     </section>
   )
 }

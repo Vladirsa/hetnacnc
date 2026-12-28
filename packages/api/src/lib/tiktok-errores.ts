@@ -36,6 +36,10 @@ export const ERRORES_TIKTOK: Record<string, Mensaje> = {
   privacy_level_option_mismatch: { es: "Esa opción de «Quién puede ver este video» no está disponible para esta cuenta. Elige otra.", en: "That “Who can view this video” option is not available for this account. Choose another one." },
   reached_active_user_cap: { es: "Por hoy se llenó el cupo de cuentas que pueden publicar con esta app. Intenta más tarde.", en: "This app has reached its daily limit of accounts that can post. Try again later." },
   spam_risk_too_many_posts: LIMITE,
+  spam_risk_too_many_pending_share: {
+    es: "Ya tienes 5 borradores sin publicar en TikTok, que es el máximo en 24 horas. Publica o descarta los pendientes (están en la bandeja de entrada de la app) y mándalo otra vez.",
+    en: "You already have 5 unposted drafts in TikTok, the maximum in 24 hours. Post or discard the pending ones (they are in the app’s inbox) and send it again.",
+  },
   spam_risk_user_banned_from_posting: BLOQUEADA,
   unaudited_client_can_only_post_to_private_accounts: {
     es: "Mientras TikTok termina de aprobar esta app, sólo se puede publicar en cuentas privadas. En TikTok: Configuración y privacidad › Privacidad › Cuenta privada; luego intenta otra vez.",

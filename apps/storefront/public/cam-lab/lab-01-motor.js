@@ -341,6 +341,35 @@ function raycast(M,ox,oy,oz,dx,dy,dz,tmax){
   }
   if(best===Infinity)return false;HIT.t=best;return true;
 }
+/* Distancia de un punto a la superficie de la pieza (la cara más cercana). Busca por casillas de la malla, de la del punto
+   hacia afuera, y se detiene cuando ya nada más lejano puede quedar más cerca. `tope`: no interesa nada más lejos que eso. */
+function distanciaAPieza(M,x,y,z,tope){
+  const g=M.grid,cs=g.cs,P=M.pos,mark=M.mark;if(++M.stamp>4e9){M.mark.fill(0);M.stamp=1;}const st=M.stamp;
+  const ci=clamp(Math.floor((x-g.min[0])/cs),0,g.nx-1),cj=clamp(Math.floor((y-g.min[1])/cs),0,g.ny-1),ck=clamp(Math.floor((z-g.min[2])/cs),0,g.nz-1);let best=tope*tope;
+  const lado=Math.max(g.nx,g.ny,g.nz);
+  for(let r=0;r<=lado;r++){if(r>1&&best<=(r-1)*(r-1)*cs*cs)break;
+    const k0=Math.max(0,ck-r),k1=Math.min(g.nz-1,ck+r),j0=Math.max(0,cj-r),j1=Math.min(g.ny-1,cj+r),i0=Math.max(0,ci-r),i1=Math.min(g.nx-1,ci+r);
+    for(let k=k0;k<=k1;k++)for(let j=j0;j<=j1;j++){const cara=k===ck-r||k===ck+r||j===cj-r||j===cj+r;
+      for(let i=i0;i<=i1;i++){if(!cara&&i!==ci-r&&i!==ci+r)continue; // sólo la capa de afuera: lo de adentro ya se vio
+        const cell=i+g.nx*(j+g.ny*k);
+        for(let q=g.start[cell],e=g.start[cell+1];q<e;q++){const t=g.items[q];if(mark[t]===st)continue;mark[t]=st;const d=d2Triangulo(P,t*9,x,y,z);if(d<best)best=d;}}}}
+  return Math.sqrt(best);
+}
+// distancia² de un punto a un triángulo (por zonas: vértice, arista o cara)
+function d2Triangulo(P,b,x,y,z){
+  const ax=P[b],ay=P[b+1],az=P[b+2],ux=P[b+3]-ax,uy=P[b+4]-ay,uz=P[b+5]-az,vx=P[b+6]-ax,vy=P[b+7]-ay,vz=P[b+8]-az,wx=x-ax,wy=y-ay,wz=z-az;
+  const d1=ux*wx+uy*wy+uz*wz,d2=vx*wx+vy*wy+vz*wz;let s=0,t=0;
+  if(d1<=0&&d2<=0){s=0;t=0;}
+  else{const uu=ux*ux+uy*uy+uz*uz,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz,d3=d1-uu,d4=d2-uv,d5=d1-uv,d6=d2-vv;
+    if(d3>=0&&d4<=d3){s=1;t=0;}
+    else if(d6>=0&&d5<=d6){s=0;t=1;}
+    else{const vc=d1*d4-d3*d2,vb=d5*d2-d1*d6,va=d3*d6-d5*d4;
+      if(vc<=0&&d1>=0&&d3<=0){s=d1/(d1-d3);t=0;}
+      else if(vb<=0&&d2>=0&&d6<=0){s=0;t=d2/(d2-d6);}
+      else if(va<=0&&d4-d3>=0&&d5-d6>=0){t=(d4-d3)/((d4-d3)+(d5-d6));s=1-t;}
+      else{const q=va+vb+vc;if(Math.abs(q)<1e-30){s=0;t=0;}else{s=vb/q;t=vc/q;}}}}
+  const ex=wx-ux*s-vx*t,ey=wy-uy*s-vy*t,ez=wz-uz*s-vz*t;return ex*ex+ey*ey+ez*ez;
+}
 function hitNormal(M,dx,dy,dz){
   const t=HIT.tri,u=HIT.u,v=HIT.v,w=1-u-v,c=M.cn,b=t*9;
   let nx=c[b]*w+c[b+3]*u+c[b+6]*v,ny=c[b+1]*w+c[b+4]*u+c[b+7]*v,nz=c[b+2]*w+c[b+5]*u+c[b+8]*v;
@@ -424,12 +453,12 @@ function perfilFresa(tl){
   if(c&&c.type===tl.type&&c.D===tl.D&&c.r===tl.r&&c.angle===tl.angle&&c.tipD===tl.tipD&&c.taper===tl.taper&&c.fluteLen===tl.fluteLen)return c.h;
   const R=tl.D/2,fl=tl.fluteLen,lim=R+1e-9;let h;
   switch(tl.type){
-    case 'ball':{const R2=R*R;h=d=>d>lim?Infinity:Math.min(R-Math.sqrt(Math.max(0,R2-d*d)),fl);break;}
-    case 'bull':{const r=Math.min(tl.r,R),e=R-r,r2=r*r;h=d=>{if(d>lim)return Infinity;if(d<=e)return Math.min(0,fl);const q=d-e;return Math.min(r-Math.sqrt(Math.max(0,r2-q*q)),fl);};break;}
+    case 'ball':{const R2=R*R;h=d=>{if(d>lim)return Infinity;const q=R2-d*d,v=R-(q>0?Math.sqrt(q):0);return v<fl?v:fl;};break;}
+    case 'bull':{const r=Math.min(tl.r,R),e=R-r,r2=r*r,f0=fl<0?fl:0;h=d=>{if(d>lim)return Infinity;if(d<=e)return f0;const q=d-e,w=r2-q*q,v=r-(w>0?Math.sqrt(w):0);return v<fl?v:fl;};break;}
     case 'vbit':case 'drill':{const t=Math.tan(clamp(tl.angle,1,179)/2*DEG);h=d=>d>lim?Infinity:Math.min(d/t,fl);break;}
     case 'taperball':{const rt=Math.min(tl.tipD/2,R),a=clamp(tl.taper,0.1,45)*DEG,d0=rt*Math.cos(a),rt2=rt*rt,base=rt-rt*Math.sin(a),ta=Math.tan(a);
-      h=d=>{if(d>lim)return Infinity;return Math.min(d<=d0?rt-Math.sqrt(Math.max(0,rt2-d*d)):base+(d-d0)/ta,fl);};break;}
-    default:h=d=>d>lim?Infinity:Math.min(0,fl); // plana y cualquier otra
+      h=d=>{if(d>lim)return Infinity;let v;if(d<=d0){const w=rt2-d*d;v=rt-(w>0?Math.sqrt(w):0);}else v=base+(d-d0)/ta;return v<fl?v:fl;};break;}
+    default:{const f0=fl<0?fl:0;h=d=>d>lim?Infinity:f0;} // plana y cualquier otra
   }
   PERFIL_FRESA.set(tl,{type:tl.type,D:tl.D,r:tl.r,angle:tl.angle,tipD:tl.tipD,taper:tl.taper,fluteLen:tl.fluteLen,h});
   return h;
@@ -468,9 +497,16 @@ function reparteCaida(M){
   for(const q of ar.values())if(q>=0)parte[q/3|0]|=8<<(q%3); // orillas de una malla abierta
   return parte;
 }
-function caidaExacta(M,tl){
-  const R=tl.D/2-1e-4,R2=R*R,I=indiceCaida(M,tl.D/2),{c,nx,ny,x0,y0,ini,lista,zM,vez,parte}=I,pos=M.pos,fn=M.fn,h=perfilFresa(tl); // 0.1 µm menos: rozar una pared no es morderla
+/* El filo de la fresa para las cuentas de contacto: su radio, su perfil y cómo toca un vértice, una arista o una cara.
+   Lo comparten el contacto vertical (3 ejes y caras indexadas) y el radial (4.º eje continuo). */
+function filoDeFresa(tl){
+  const R=tl.D/2-1e-4,R2=R*R,h=perfilFresa(tl); // 0.1 µm menos: rozar una pared no es morderla
   const plana=!['ball','bull','vbit','drill','taperball'].includes(tl.type);
+  /* En una fresa cónica larga el filo se acaba (fluteLen) antes de llegar a su diámetro completo, y de ahí para afuera el
+     perfil es plano: h(d) = lo menor entre el cono y el largo del filo. Las búsquedas de abajo necesitan un perfil que sólo
+     suba cada vez más, así que se hacen dos cuentas por separado y se queda la más alta: el cono sin recortar (hc) y la
+     tapa plana a la altura del filo (fl). Sin esto, junto al extremo de una arista la punta bajaba de más (0.4 a 5 mm). */
+  const fl=tl.fluteLen,hs=plana?h:perfilFresa({...tl,fluteLen:1e9}),tapado=!plana&&hs(R)>fl,hc=tapado?hs:h;
   // distancia al centro donde la fresa toca una cara con pendiente m (donde el perfil tiene esa misma pendiente)
   let dToca;
   if(plana)dToca=()=>R;
@@ -485,22 +521,28 @@ function caidaExacta(M,tl){
     if(az<=best&&bz<=best)return best;
     const dx=bx-ax,dy=by-ay,dz=bz-az,L2=dx*dx+dy*dy;if(L2<1e-14)return best; // vertical: ya la cubren sus vértices
     const fx=ax-x,fy=ay-y,b=(fx*dx+fy*dy)/L2,q=b*b-(fx*fx+fy*fy-R2)/L2;if(q<=0)return best;
-    const s=Math.sqrt(q);let t0=Math.max(0,-b-s),t1=Math.min(1,-b+s);if(t1<t0)return best;
-    const zt=Math.max(az+dz*t0,az+dz*t1);if(zt<=best)return best;
+    const s=Math.sqrt(q);let t0=-b-s,t1=-b+s;if(t0<0)t0=0;if(t1>1)t1=1;if(t1<t0)return best;
+    const za=az+dz*t0,zb=az+dz*t1,zt=za>zb?za:zb;if(zt<=best)return best;
     if(plana)return zt;
+    if(tapado&&zt-fl>best)best=zt-fl; // la tapa: toca con lo más alto de la arista
     if(L2<corta2&&t0===0&&t1===1)return best; // menos de 0.002 mm: la cubren sus vértices
-    {const tc=Math.max(t0,Math.min(t1,-b)),px=fx+dx*tc,py=fy+dy*tc;if(zt-h(Math.min(R,Math.sqrt(px*px+py*py)))<=best+0.001)return best;} // ni en el mejor caso sube
-    const f=t=>{const px=fx+dx*t,py=fy+dy*t;return az+dz*t-h(Math.min(R,Math.sqrt(px*px+py*py)));};
+    {const tc=-b<t0?t0:-b>t1?t1:-b,px=fx+dx*tc,py=fy+dy*tc,d=Math.sqrt(px*px+py*py);if(zt-hc(d<R?d:R)<=best+0.001)return best;} // ni en el mejor caso sube
+    const f=t=>{const px=fx+dx*t,py=fy+dy*t,d=Math.sqrt(px*px+py*py);return az+dz*t-hc(d<R?d:R);};
     // la altura permitida a lo largo de la arista sube y luego baja (es cóncava): se busca la cima
     if(bola){ // con fórmula: dónde toca una esfera a una recta inclinada
-      const px=fx-b*dx,py=fy-b*dy,ro=Math.sqrt(Math.max(0,bola*bola-px*px-py*py)),L=Math.sqrt(L2),m=dz/L,t=-b+ro*m/Math.sqrt(1+m*m)/L;
-      return Math.max(best,f(Math.max(t0,Math.min(t1,t))));}
+      const px=fx-b*dx,py=fy-b*dy,w=bola*bola-px*px-py*py,ro=w>0?Math.sqrt(w):0,L=Math.sqrt(L2),m=dz/L,t=-b+ro*m/Math.sqrt(1+m*m)/L,v=f(t<t0?t0:t>t1?t1:t);
+      return v>best?v:best;}
     {const f0=f(t0),f1=f(t1),fm=f((t0+t1)/2);best=Math.max(best,f0,f1,fm);
       if(fm+Math.max(0,fm-f0,fm-f1)<=best+0.001)return best;} // por ser cóncava, no puede pasar de ahí
     let lo=t0,hi=t1,p=hi-(hi-lo)*PHI,g=lo+(hi-lo)*PHI,fp=f(p),fg=f(g);
     const fino=0.02/Math.sqrt(L2);for(let i=0;i<30&&hi-lo>fino;i++){if(fp>fg){hi=g;g=p;fg=fp;p=hi-(hi-lo)*PHI;fp=f(p);}else{lo=p;p=g;fp=fg;g=lo+(hi-lo)*PHI;fg=f(g);}}
     return Math.max(best,fp,fg);
   };
+  return {R,R2,h,dToca,arista,tapado,fl};
+}
+const dentroDe=(ax,ay,bx,by,ex,ey,x,y)=>{const a=(bx-ax)*(y-ay)-(by-ay)*(x-ax),b=(ex-bx)*(y-by)-(ey-by)*(x-bx),c=(ax-ex)*(y-ey)-(ay-ey)*(x-ex);return (a>=0&&b>=0&&c>=0)||(a<=0&&b<=0&&c<=0);};
+function caidaExacta(M,tl){
+  const {R,R2,h,dToca,arista,tapado,fl}=filoDeFresa(tl),I=indiceCaida(M,tl.D/2),{c,nx,ny,x0,y0,ini,lista,zM,vez,parte}=I,pos=M.pos,fn=M.fn;
   return (x,y)=>{
     let best=-Infinity;const i0=Math.max(0,Math.floor((x-R-x0)/c)),i1=Math.min(nx-1,Math.floor((x+R-x0)/c)),j0=Math.max(0,Math.floor((y-R-y0)/c)),j1=Math.min(ny-1,Math.floor((y+R-y0)/c));
     const n=++I.n;
@@ -521,9 +563,89 @@ function caidaExacta(M,tl){
         if(Math.abs(nz)>1e-5){const gx=-fn[t*3]/nz,gy=-fn[t*3+1]/nz,m=Math.sqrt(gx*gx+gy*gy),dt=m>1e-9?dToca(m):0,px=m>1e-9?x+gx/m*dt:x,py=m>1e-9?y+gy/m*dt:y;
           const s1=(bx-ax)*(py-ay)-(by-ay)*(px-ax),s2=(ex-bx)*(py-by)-(ey-by)*(px-bx),s3=(ax-ex)*(py-ey)-(ay-ey)*(px-ex);
           const eps=1e-6*Math.abs((bx-ax)*(ey-ay)-(by-ay)*(ex-ax)); // un pelo de más en la orilla: entre dos caras no queda rendija
-          if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zM[t]+1e-6){best=z;}}}
+          if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zM[t]+1e-6){best=z;}}
+          if(tapado&&dt<R){const u=x+gx/m*R,w=y+gy/m*R,zc=az+gx*(u-ax)+gy*(w-ay)-fl;if(m>1e-9&&zc>best&&zc<=zM[t]-fl+1e-6&&dentroDe(ax,ay,bx,by,ex,ey,u,w))best=zc;}}
         if(pa&8)best=arista(ax,ay,az,bx,by,bz,x,y,best);if(pa&16)best=arista(bx,by,bz,ex,ey,ez,x,y,best);if(pa&32)best=arista(ex,ey,ez,ax,ay,az,x,y,best);corte=tapa(best);
       }}
+    return best;
+  };
+}
+/* La misma malla vista con la fresa a un ángulo fijo del eje giratorio (una cara indexada): girada para que la fresa quede
+   vertical. Con ella, caidaExacta(x, v) da la altura exacta sobre esa cara. */
+function mallaGirada(M,th){
+  const s=Math.sin(th),c=Math.cos(th),n=M.nT*9,pos=new Float32Array(n),fn=new Float32Array(M.nT*3),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<n;i+=3){const x=M.pos[i],y=M.pos[i+1]*c-M.pos[i+2]*s,z=M.pos[i+1]*s+M.pos[i+2]*c;pos[i]=x;pos[i+1]=y;pos[i+2]=z;
+    if(x<lo[0])lo[0]=x;if(x>hi[0])hi[0]=x;if(y<lo[1])lo[1]=y;if(y>hi[1])hi[1]=y;if(z<lo[2])lo[2]=z;if(z>hi[2])hi[2]=z;}
+  for(let i=0;i<fn.length;i+=3){fn[i]=M.fn[i];fn[i+1]=M.fn[i+1]*c-M.fn[i+2]*s;fn[i+2]=M.fn[i+1]*s+M.fn[i+2]*c;}
+  return {pos,fn,nT:M.nT,vid:M.vid,nv:M.nv,bmin:lo,bmax:hi};
+}
+/* CONTACTO EXACTO EN 4.º EJE CONTINUO: la fresa apunta al eje de giro (X) desde el ángulo th; devuelve el radio más chico
+   al que puede bajar la punta en (x, th) sin morder la pieza. Misma cuenta que caidaExacta, girando cada triángulo
+   cercano al ángulo de la fresa. Donde no hay pieza devuelve -Infinity. */
+const INDICE_RADIAL=new WeakMap();
+function indiceRadial(M,Rt){
+  const c0=INDICE_RADIAL.get(M);if(c0&&c0.Rt===Rt)return c0;
+  const pos=M.pos,nT=M.nT,rM=new Float32Array(nT),a0=new Float32Array(nT),aw=new Float32Array(nT),xA=new Float32Array(nT),xB=new Float32Array(nT),T=2*Math.PI;let rAll=0;
+  const seg=(ay,az,by,bz)=>{const dy=by-ay,dz=bz-az,L=dy*dy+dz*dz,t=L>0?clamp(-(ay*dy+az*dz)/L,0,1):0;return Math.hypot(ay+dy*t,az+dz*t);};
+  const giro=d=>{d%=T;return d>Math.PI?d-T:d<-Math.PI?d+T:d;};
+  for(let t=0;t<nT;t++){const o=t*9,ay=pos[o+1],az=pos[o+2],by=pos[o+4],bz=pos[o+5],ey=pos[o+7],ez=pos[o+8];
+    const r=Math.sqrt(Math.max(ay*ay+az*az,by*by+bz*bz,ey*ey+ez*ez));rM[t]=r;if(r>rAll)rAll=r;xA[t]=Math.min(pos[o],pos[o+3],pos[o+6]);xB[t]=Math.max(pos[o],pos[o+3],pos[o+6]);
+    const s1=ay*bz-az*by,s2=by*ez-bz*ey,s3=ey*az-ez*ay,dentro=(s1>=0&&s2>=0&&s3>=0)||(s1<=0&&s2<=0&&s3<=0); // ¿el eje atraviesa el triángulo?
+    const dmin=dentro?0:Math.min(seg(ay,az,by,bz),seg(by,bz,ey,ez),seg(ey,ez,ay,az));
+    if(dmin<=Rt*1.002+1e-6){aw[t]=7;continue;} // tan cerca del eje que la fresa lo alcanza desde cualquier ángulo
+    const f0=Math.atan2(ay,az),d1=giro(Math.atan2(by,bz)-f0),d2=giro(Math.atan2(ey,ez)-f0),lo=Math.min(0,d1,d2),hi=Math.max(0,d1,d2),d=Math.asin(Rt/dmin)+2e-3;
+    a0[t]=f0+lo-d;aw[t]=hi-lo+2*d;}
+  const x0=M.bmin[0],W=M.bmax[0]-x0,cx=Math.max(Rt/2,W/4000,1e-3),nx=Math.floor(W/cx)+1;
+  let nb=clamp(Math.ceil(T*rAll/Math.max(Rt,0.5)),16,720),dB,ini;
+  const cada=(t,fn)=>{const o=t*9,i0=Math.max(0,Math.floor((Math.min(pos[o],pos[o+3],pos[o+6])-x0)/cx)),i1=Math.min(nx-1,Math.floor((Math.max(pos[o],pos[o+3],pos[o+6])-x0)/cx));
+    let b0=0,nB=nb;if(aw[t]<T){b0=Math.floor(a0[t]/dB);nB=Math.min(nb,Math.floor((a0[t]+aw[t])/dB)-b0+1);}
+    for(let q=0;q<nB;q++){const b=(((b0+q)%nb)+nb)%nb;for(let i=i0;i<=i1;i++)fn(b*nx+i);}};
+  for(;;){dB=T/nb;ini=new Int32Array(nx*nb+1);for(let t=0;t<nT;t++)cada(t,k=>{ini[k+1]++;});
+    let tot=0;for(let k=1;k<ini.length;k++)tot+=ini[k];if(tot<=2.5e7||nb<=16)break;nb=Math.max(16,nb>>1);}
+  for(let k=0;k<nx*nb;k++)ini[k+1]+=ini[k];
+  const orden=new Int32Array(nT);for(let t=0;t<nT;t++)orden[t]=t;orden.sort((p,q)=>rM[q]-rM[p]); // los que más sobresalen primero
+  const lista=new Int32Array(ini[nx*nb]),pon=ini.slice(0,nx*nb);for(const t of orden)cada(t,k=>{lista[pon[k]++]=t;});
+  // cada vértice y cada arista se revisan una sola vez (aquí no se descartan aristas hundidas: la vista cambia con el giro)
+  const parte=new Uint8Array(nT),visto=new Uint8Array(M.nv),ar=new Set(),vid=M.vid,nv=M.nv;
+  for(let t=0;t<nT;t++)for(let k=0;k<3;k++){const a=vid[t*3+k],b=vid[t*3+(k+1)%3];if(!visto[a]){visto[a]=1;parte[t]|=1<<k;}
+    if(a===b)continue;const key=a<b?a*nv+b:b*nv+a;if(!ar.has(key)){ar.add(key);parte[t]|=8<<k;}}
+  const r={Rt,x0,cx,nx,nb,dB,ini,lista,rM,xA,xB,parte,vez:new Int32Array(nT),n:0};INDICE_RADIAL.set(M,r);return r;
+}
+function caidaRadial(M,tl){
+  const {R,R2,h,dToca,arista,tapado,fl}=filoDeFresa(tl),I=indiceRadial(M,tl.D/2),{x0,cx,nx,nb,dB,ini,lista,rM,xA,xB,parte,vez}=I,pos=M.pos,fn=M.fn,T=2*Math.PI;
+  let cola=new Int32Array(256),x=0,s=0,c=1,best=-Infinity;
+  const una=(t,q2,zT)=>{ // un triángulo, ya girado al ángulo de la fresa
+    const o=t*9,ax=pos[o],bx=pos[o+3],ex=pos[o+6],ay=pos[o+1]*c-pos[o+2]*s,az=pos[o+1]*s+pos[o+2]*c,by=pos[o+4]*c-pos[o+5]*s,bz=pos[o+4]*s+pos[o+5]*c,ey=pos[o+7]*c-pos[o+8]*s,ez=pos[o+7]*s+pos[o+8]*c;
+    const pa=parte[t];let d,z;if(pa&1&&(d=(ax-x)*(ax-x)+ay*ay)<R2&&az>best){z=az-h(Math.sqrt(d));if(z>best)best=z;}
+    if(pa&2&&(d=(bx-x)*(bx-x)+by*by)<R2&&bz>best){z=bz-h(Math.sqrt(d));if(z>best)best=z;}
+    if(pa&4&&(d=(ex-x)*(ex-x)+ey*ey)<R2&&ez>best){z=ez-h(Math.sqrt(d));if(z>best)best=z;}
+    const nz=fn[t*3+1]*s+fn[t*3+2]*c;
+    if(Math.abs(nz)>1e-5){const gx=-fn[t*3]/nz,gy=-(fn[t*3+1]*c-fn[t*3+2]*s)/nz,m=Math.sqrt(gx*gx+gy*gy),dt=m>1e-9?dToca(m):0,px=m>1e-9?x+gx/m*dt:x,py=m>1e-9?gy/m*dt:0;
+      const s1=(bx-ax)*(py-ay)-(by-ay)*(px-ax),s2=(ex-bx)*(py-by)-(ey-by)*(px-bx),s3=(ax-ex)*(py-ey)-(ay-ey)*(px-ex);
+      const eps=1e-6*Math.abs((bx-ax)*(ey-ay)-(by-ay)*(ex-ax));
+      if((s1>=-eps&&s2>=-eps&&s3>=-eps)||(s1<=eps&&s2<=eps&&s3<=eps)){z=az+gx*(px-ax)+gy*(py-ay)-h(dt);if(z>best&&z<=zT+1e-6)best=z;}
+      if(tapado&&dt<R&&m>1e-9){const u=x+gx/m*R,w=gy/m*R,zc=az+gx*(u-ax)+gy*(w-ay)-fl;if(zc>best&&zc<=zT-fl+1e-6&&dentroDe(ax,ay,bx,by,ex,ey,u,w))best=zc;}}
+    if(pa&8)best=arista(ax,ay,az,bx,by,bz,x,0,best);if(pa&16)best=arista(bx,by,bz,ex,ey,ez,x,0,best);if(pa&32)best=arista(ex,ey,ez,ax,ay,az,x,0,best);
+  };
+  return (xq,th)=>{
+    th=((th%T)+T)%T;x=xq;s=Math.sin(th);c=Math.cos(th);best=-Infinity;
+    const b=Math.min(nb-1,Math.floor(th/dB)),i0=Math.max(0,Math.floor((x-R-x0)/cx)),i1=Math.min(nx-1,Math.floor((x+R-x0)/cx)),n=++I.n;let nc=0;
+    /* Primero los triángulos que quedan justo bajo el centro de la fresa: casi siempre dan el contacto, y con esa altura
+       ya conocida los de alrededor se descartan con una sola cuenta. */
+    // (mínimos y máximos escritos a mano: aquí se pasa cientos de veces por consulta)
+    for(let i=i0;i<=i1;i++){const k=b*nx+i;
+      for(let q=ini[k],qe=ini[k+1];q<qe;q++){const t=lista[q];if(rM[t]<=best)break;if(vez[t]===n)continue;vez[t]=n;
+        const qx=xA[t]>x?xA[t]-x:xB[t]<x?x-xB[t]:0;if(qx>=R)continue;
+        const o=t*9,p1=pos[o+1],p2=pos[o+2],p4=pos[o+4],p5=pos[o+5],p7=pos[o+7],p8=pos[o+8],ay=p1*c-p2*s,by=p4*c-p5*s,ey=p7*c-p8*s;
+        let lo=ay,hi=ay;if(by<lo)lo=by;else if(by>hi)hi=by;if(ey<lo)lo=ey;else if(ey>hi)hi=ey;
+        const qy=lo>0?lo:hi<0?-hi:0,q2=qx*qx+qy*qy;if(q2>=R2)continue;
+        if(q2>0){if(nc===cola.length){const m=new Int32Array(nc*2);m.set(cola);cola=m;}cola[nc++]=t;continue;}
+        let zT=p1*s+p2*c;const z2=p4*s+p5*c,z3=p7*s+p8*c;if(z2>zT)zT=z2;if(z3>zT)zT=z3;if(zT>best)una(t,0,zT);}}
+    for(let q=0;q<nc;q++){const t=cola[q],o=t*9,p1=pos[o+1],p2=pos[o+2],p4=pos[o+4],p5=pos[o+5],p7=pos[o+7],p8=pos[o+8];
+      let zT=p1*s+p2*c;const z2=p4*s+p5*c,z3=p7*s+p8*c;if(z2>zT)zT=z2;if(z3>zT)zT=z3;if(zT<=best)continue;
+      const ay=p1*c-p2*s,by=p4*c-p5*s,ey=p7*c-p8*s;let lo=ay,hi=ay;if(by<lo)lo=by;else if(by>hi)hi=by;if(ey<lo)lo=ey;else if(ey>hi)hi=ey;
+      const qx=xA[t]>x?xA[t]-x:xB[t]<x?x-xB[t]:0,qy=lo>0?lo:hi<0?-hi:0;
+      if(zT-h(Math.sqrt(qx*qx+qy*qy))<=best+1e-4)continue;una(t,1,zT);}
     return best;
   };
 }

@@ -466,7 +466,7 @@ Todo esto está en la pestaña **Configuración**, arriba, en la sección "Redes
 3. Entra con la cuenta de HETNA y acepta.
 4. Cuando la página diga "TikTok conectado", regresa y aprieta **Probar**. Debe decir "✓ Conectado como …".
 5. Botones extra: **Volver a conectar** y **Desconectar**.
-6. Importante: lo automático llega como **borrador** a la bandeja de la app de TikTok. El texto para pegar te llega **por Telegram** (necesitas tener Telegram vinculado, ver 4.7).
+6. Importante: lo automático llega como **borrador** a la **bandeja de entrada** de la app de TikTok (no a la carpeta «Borradores»). Cada 5 minutos se le pregunta a TikTok si llegó: cuando confirma, te llega **por Telegram** el texto para pegar; si lo rechaza, te llega el motivo y la publicación queda con error (necesitas tener Telegram vinculado, ver 4.7). TikTok acepta máximo **5 borradores sin publicar en 24 horas**; la tarjeta dice cuántos llevas.
 7. **Publicar un video** abre la pantalla para publicar directo: eliges un video del Social Hub o subes uno, escribes el texto, eliges quién lo ve y aprietas publicar. Mientras TikTok no apruebe la auditoría, sólo se puede en «Sólo yo» y con la cuenta en privado.
 8. Los videos que hace el sistema llevan el logo de HETNA, y TikTok no permite publicar directo videos con logos promocionales: la pantalla te avisa. Mándalos como borrador o usa una versión sin logo.
 9. **Sandbox** sólo aparece si el servidor tiene las llaves de prueba. Es una conexión aparte, para ensayar. Cómo pedir la aprobación y grabar el video: `docs/tiktok/`.
@@ -2187,7 +2187,7 @@ Variables de entorno:
 
 Aquí revisas los documentos que mandan los talleres para ganarse la insignia **"✓ Taller verificado"**. Esa insignia sale en su página y en sus productos. La misma página tiene otras tres secciones:
 
-- **Certificaciones por revisar**: certificados que suben los talleres (por ejemplo, ISO).
+- **Certificaciones de los talleres**: certificados que suben los talleres (por ejemplo, ISO). Tiene tres listas: **Por revisar**, **Aprobadas** y **No aprobadas**.
 - **Membresía Empresarial de clientes**: la activas a mano para clientes empresa.
 - **Reclamaciones de evaluaciones**: calificaciones que alguien pidió revisar.
 
@@ -2237,10 +2237,16 @@ Los documentos son privados. Sólo los ves tú, con tu sesión, y no se guardan 
 
 **3. Revisar una certificación**
 
-1. Baja a **Certificaciones por revisar**.
-2. Da clic en **Ver documento ↗**. Revisa que se lea, que el nombre coincida con el taller y que esté vigente.
-3. Da clic en **✓ Aprobar**, o escribe un motivo y da clic en **Rechazar**.
-4. Al aprobarla, sale en el perfil del taller y lo sube en el orden de búsqueda. No cambia su calificación.
+1. Cuando un taller sube un certificado, te sale el aviso **"certificado(s) de talleres esperan tu revisión"** en el Centro de control.
+2. Baja a **Certificaciones de los talleres**, lista **Por revisar**.
+3. Da clic en **Ver documento ↗**. Revisa que se lea y que el nombre coincida con el taller.
+4. Compara la fecha **Vigente hasta** con la del documento y corrígela si no es igual. En las normas ISO, AS9100 e IATF la fecha es obligatoria.
+5. Da clic en **✓ Aprobar**, o escribe un motivo y da clic en **Rechazar**.
+6. Al aprobarla, el cliente la ve en la página del taller, en el directorio (con el filtro **Con certificados**) y junto a sus propuestas. Nunca ve el documento. Sube al taller en el orden, pero no cambia su calificación.
+
+Para quitar una que ya aprobaste: entra a la lista **Aprobadas**, escribe el motivo y da clic en **Quitar del perfil**. Al taller le llega el motivo.
+
+Aprobar significa que revisaste el documento, no que HETNA certifica al taller. Así lo dice la página. Si tienes duda, busca el número de certificado en la página del organismo que lo emitió.
 
 **4. Activar o quitar la Membresía Empresarial a un cliente**
 
@@ -2267,6 +2273,7 @@ Aquí también llegan evaluaciones que el sistema retuvo porque parecían autoev
 | Cuándo | Qué hace |
 |---|---|
 | Diario, 4:41 | Borra los documentos de verificación que ya no se necesitan, como promete el Aviso de privacidad. Rechazados o nunca enviados, sin cambios en 180 días: se borran los archivos. Talleres dados de baja hace más de 90 días: se borra todo. Talleres que ya no existen: se borra todo de inmediato. Verificados: a los 90 días de aprobados se borran los archivos; el expediente y la insignia se quedan. |
+| Diario, 10:12 | Certificados: 30 días antes de que venza uno, le avisa al taller para que suba el nuevo. El día que vence lo quita de su página y le avisa. Cada aviso sale una vez y no sale si ya subió la renovación. |
 
 Esta página no tiene variables de entorno propias.
 
@@ -2443,7 +2450,12 @@ Variables de entorno:
 
 ### Para qué sirve
 
-Aquí cargas **piezas reales ya terminadas**, para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio del sitio y en la página Cotizar.
+Aquí cargas **piezas reales ya terminadas**, para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio del sitio, en la página Cotizar y en **hetnacnc.com/mx/trabajos-reales**. Los que tienen un tipo de trabajo del formulario (por ejemplo "Corte láser") salen también en la página de ese servicio.
+
+Llegan de dos formas:
+
+1. **Las cargas tú**, si el cliente ya te dio permiso.
+2. **Las manda el cliente.** Cuando su pedido ya se entregó, en la página de su pedido puede subir hasta 4 fotos y marcar la casilla de permiso. Te llega un aviso en **Casos por atender** y las fotos aparecen aquí en **Por revisar**. No salen en el sitio hasta que das clic en **Publicar**. Si el cliente retira su permiso, se borran solas.
 
 También aquí pones el **Ejemplo de cotización** que se ve en la página Cotizar.
 
@@ -2452,6 +2464,7 @@ Regla de oro: **nunca subas casos inventados.**
 ### Qué ves en la pantalla
 
 - Título **Trabajos reales**.
+- Si hay fotos de clientes, **Por revisar (N)**: las fotos, el folio, el taller y la fecha en que dio permiso, con botones **Publicar**, **Editar antes** (para corregir el texto o elegir la portada) y **Descartar** (borra también las fotos). Revisa que no salgan personas, direcciones ni marcas ajenas.
 - Un formulario **Nuevo trabajo** (o **Editar trabajo**) con los campos:
   - **Qué se fabricó**
   - **Tipo de trabajo**

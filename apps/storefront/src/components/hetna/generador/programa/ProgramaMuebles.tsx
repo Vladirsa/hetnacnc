@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
-import { opcionesCuarto } from "@/lib/muebles/precioCuarto"
+import { opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
@@ -34,6 +34,7 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
@@ -41,7 +42,9 @@ import type { AmbienteVista, ArrastreMueble, RectPantalla } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
-import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { useProyectosCuenta } from "./useProyectosCuenta"
+import { fotoChica } from "./fotoChica"
+import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc, type Ficha } from "./docEstudio"
 import { FaltaBarra, HojasBarra, PrecioBarra, usePrecioCuarto } from "./HojasCuarto"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
 import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
@@ -55,6 +58,15 @@ const GeneradorTableros = dynamic(() => import("../GeneradorConPrecios").then((x
 function tabDeItems(items: ItemEscena[]) {
   const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !sinCaja(m.id))?.grupo
   return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
+}
+/** Los diseños con archivos ya pagados, para soltar sus etiquetas. */
+function recordarPagado(h: string) {
+  try {
+    const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
+    localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
+  } catch {
+    // sin localStorage sólo dura esta visita
+  }
 }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
@@ -76,7 +88,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
-  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas } = doc
+  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas, materialFrentes } = doc
   // los tableros propios del taller («Mis materiales»): al cambiar, se arma y se pinta de nuevo
   const vMat = useVersionMateriales()
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
@@ -92,8 +104,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         if (mt && !materialDe(mt).grosores.includes(grosor)) malos.add(materialDe(mt).nombre)
       }
     }
-    return [...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)
-  }, [items, grosor, vMat])
+    const deFrentes = materialFrentes && !materialDe(materialFrentes).grosores.includes(grosor) ? [`Frentes: ${materialDe(materialFrentes).nombre} no viene en ${grosor} mm. Escoge otro material para los frentes o cambia el grosor del cuerpo.`] : []
+    return [...deFrentes, ...[...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)]
+  }, [items, grosor, vMat, materialFrentes])
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
@@ -124,6 +137,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [ajustar, setAjustar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
   const [paso, setPaso] = useState<1 | 2>(1)
+  // Resultados: «diseñó» es que la persona ya cambió algo del cuarto (hay qué deshacer)
+  const yaCambio = pasado.length > 0
+  useEffect(() => {
+    if (yaCambio) avisarUso("diseno")
+  }, [yaCambio])
   const [arrastrando, setArrastrando] = useState(false)
   const [paredActiva, setParedActiva] = useState<Pared>("A") // a dónde van los muebles nuevos
   const [paredFrente, setParedFrente] = useState<Pared>("A") // qué pared se ve en la vista de frente
@@ -209,10 +227,10 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
 
   // ---- escena, piezas y precio ----
   const escena = useMemo(() => {
-    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }))
+    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto, materialFrentes }))
     // los tableros llevan las reglas: el paso 2 rearma los barrenos con las mismas
     return reglas ? { ...e, tableros: e.tableros.map((x) => ({ ...x, reglas })) } : e
-  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas])
+  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas, materialFrentes])
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
@@ -242,7 +260,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
   // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
   const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
-  const { precio, calculando } = usePrecioCuarto(m, precios, corte)
+  const { precio, calculando, alDia: precioAlDia } = usePrecioCuarto(m, precios, corte)
+  // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
+  const costoDe = (its: ItemEscena[], cu: Cuarto) => {
+    const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
+    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, corte)
+    return { muebles: its.filter((i) => !sinCaja(i.modelo)).length, hojas: x.hojas, total: x.total, faltan: x.faltan }
+  }
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
@@ -250,7 +274,10 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     (f: (d: Doc) => Partial<Doc>, nuevaSel?: string | null) => {
       setPasado((h) => [...h.slice(-60), doc])
       setFuturo([])
-      setDoc({ ...doc, ...f(doc) })
+      const nuevo = { ...doc, ...f(doc) }
+      // frentes iguales al cuerpo es lo mismo que no escogerlos (así lo deja también leerDoc)
+      if (!nuevo.materialFrentes || nuevo.materialFrentes === nuevo.material) delete nuevo.materialFrentes
+      setDoc(nuevo)
       if (nuevaSel !== undefined) setSelId(nuevaSel)
     },
     [doc],
@@ -501,7 +528,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     verVisor()
   }
   // abrir otro proyecto: empieza su propio historial (lo de antes ya quedó guardado en Proyectos)
-  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc }) => {
+  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc; ficha?: Ficha }) => {
+    // lo que ya se pagó en otro equipo también suelta aquí sus etiquetas
+    if (p.ficha?.arch) recordarPagado(p.ficha.arch)
     setDoc(p.doc)
     setPasado([])
     setFuturo([])
@@ -676,15 +705,29 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
-  const alPagarPaso2 = useCallback(() => {
+  // «Mis proyectos»: con sesión, cada cambio se guarda solo en la cuenta
+  const cuenta = useProyectosCuenta({
+    doc,
+    nombre,
+    proyectoId,
+    cargado,
+    marcar: setProyectoId,
+    cambiarNombre: setNombre,
+    abrir: abrirProyecto,
+    ficha: async () => {
+      const x = precioAlDia()
+      const foto = paso === 1 && vista === "3d" ? await fotoChica(captura.current?.()) : undefined
+      return { muebles: nMuebles, costo: x.total, faltan: !!x.faltan, h: huellaDiseno(claveDiseno), ...(foto ? { foto } : {}) }
+    },
+  })
+  const anotar = useRef(cuenta.anotar)
+  anotar.current = cuenta.anotar
+  const alPagarPaso2 = useCallback((incluidoEnPlan?: boolean) => {
     setPagadoClave(clavePaso2)
-    try {
-      const h = huellaDiseno(clavePaso2)
-      const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
-      localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
-    } catch {
-      // sin localStorage sólo dura esta visita
-    }
+    const h = huellaDiseno(clavePaso2)
+    recordarPagado(h)
+    // con plan esto pasa al abrir el paso 2, todavía sin bajar nada
+    if (!incluidoEnPlan) anotar.current({ arch: h })
     setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
   }, [clavePaso2])
 
@@ -714,7 +757,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.">
         Etiquetas ↓
       </button>
-      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
+      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} cuenta={cuenta} locale={locale || "mx"} />
       <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none xl:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
@@ -829,7 +872,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* biblioteca */}
-        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor }} />
+        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }} />
 
         {/* 3D y planos */}
         <div
@@ -934,7 +977,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}

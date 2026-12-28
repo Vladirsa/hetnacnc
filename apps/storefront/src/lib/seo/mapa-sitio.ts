@@ -16,6 +16,7 @@ import { SERVICIOS } from "@/components/hetna/servicios-datos"
 import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
 import { DISENOS_2D } from "@/lib/generador/disenos2d/catalogo"
 import { MODELOS } from "@/lib/generador/modelos3d"
+import { CAJAS_DEL_MAPA } from "@/lib/seo/cajas"
 import { disenarEnIngles, disenoEnIngles, entradasConIngles, herramientaEnIngles, modeloEnIngles } from "@/lib/seo/paginas-en-ingles"
 import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
 import { sdk } from "@/lib/client"
@@ -25,6 +26,7 @@ import { directorioMexico, exigirDirectorio, nombreVisible } from "@/lib/hetna/d
 import { sinAcentos } from "@/lib/hetna/estados-mx"
 import { esSlugDirectorio } from "@/lib/hetna/slug-directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
+import { casosReales } from "@/lib/hetna/casos-reales"
 import { estadosIndexables, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
 import { listLearningArticles } from "@/lib/data/learning-articles"
 import { todosLosPlanos } from "@/lib/planos/fuente"
@@ -80,6 +82,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/cotizar/suministro", "weekly", 0.7], // faltaba en el mapa (auditoría 25 nov 2026)
   ["/fabricacion", "weekly", 0.9],
   ["/herramientas-cnc", "weekly", 0.9],
+  ["/muebles-para-carpinteros", "monthly", 0.8],
   // Estaban fuera del mapa aunque se indexan (revisión del 25 nov 2026)
   ["/calculadora-cnc", "weekly", 0.9],
   ["/tienda", "daily", 0.8],
@@ -88,7 +91,6 @@ const FIJAS: [string, Frecuencia, number][] = [
   // páginas para buscadores de las herramientas de diseño y CAM (lib/seo/programas.ts)
   ...PROGRAMAS.map((x) => [`/programas/${x.slug}`, "weekly", 0.8] as [string, Frecuencia, number]),
   ["/disenar", "weekly", 0.9],
-  ["/disenar/cajas", "weekly", 0.9],
   ["/cam/disenar", "weekly", 0.6],
   ["/cam/muebles", "weekly", 0.8],
   ["/cam/accesorios", "weekly", 0.7],
@@ -223,11 +225,16 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         ...(await todosLosPlanos()).map((p) => pagina(`/planos/${p.slug}`, "monthly", 0.6)),
         // Una página por diseño 2D (DXF gratis a la medida)
         ...DISENOS_2D.flatMap((d) => paginaConIngles(`/disenar/disenos-2d/${d.id}`, disenoEnIngles(d), "monthly", 0.7)),
+        // El catálogo de cajas y una página por caja (DXF y SVG gratis a la medida)
+        ...paginaConIngles("/disenar/cajas", true, "weekly", 0.9),
+        ...CAJAS_DEL_MAPA.flatMap((id) => paginaConIngles(`/disenar/cajas/${id}`, true, "monthly", 0.7)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
         ...MODELOS.flatMap((m) => paginaConIngles(`/disenar/modelos-3d/${m.id}`, modeloEnIngles(m), "monthly", 0.7)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese
         // servicio en su estado (las demás llevan noindex: cnc/[guia]/[ciudad])
         pagina("/cnc", "weekly", 0.8),
+        // Galería de trabajos reales: sin ninguno publicado lleva noindex
+        ...((await casosReales()).length ? [pagina("/trabajos-reales", "weekly", 0.6)] : []),
         ...GUIAS.map((g) => pagina(`/cnc/${g.slug}`, "weekly", 0.8)),
         ...(await ciudadesIndexables()).map((r) => pagina(r, "weekly", 0.7)),
       ]

@@ -1,6 +1,7 @@
 // Pasa por ImagenSegura: estas direcciones vienen de la base o del
 // navegador, y next/image TRUENA con las que no empiezan en "/" o
 // "https://" (una vista previa "blob:", por ejemplo).
+import CasosReales from "@/components/hetna/CasosReales"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { P_ANTICIPO, cobraSiempreHetna, textosCobro } from "@/lib/hetna/cobro-fabricacion"
 import {
@@ -239,7 +240,10 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
     .slice(0, 9)
   const conPaquetes = handle === "diseno-2d-3d" || handle === "programacion-cam"
   // Guías CNC que tratan este servicio; en la página general, todas.
-  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c))).slice(0, 4)
+  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c)))
+    // la de maquinados industriales primero en las categorías de maquinado
+    .sort((a, b) => Number(b.slug === "maquinados-industriales") - Number(a.slug === "maquinados-industriales"))
+    .slice(0, 6)
   const qCotizar = new URLSearchParams({ ...(info.servicio ? { servicio: info.servicio } : {}), ...(info.necesidad ? { necesidad: info.necesidad } : {}) }).toString()
   const cotizar = `/cotizar${qCotizar ? `?${qCotizar}` : ""}`
 
@@ -356,6 +360,9 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
           </p>
         </div>
       )}
+
+      {/* 2b. Piezas terminadas de este servicio (sin ninguna, no se dibuja) */}
+      <CasosReales compacto servicios={raiz ? undefined : info.coincide} />
 
       {/* 3. Con quién */}
       {talleres.length > 0 && (

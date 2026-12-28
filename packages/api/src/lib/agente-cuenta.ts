@@ -26,6 +26,31 @@ async function hay(knex: any, t: string) {
   return knex.schema.hasTable(t).catch(() => false)
 }
 
+/** Pedidos recientes de esas cuentas, con el estado y la guía reales. Quien llama ya comprobó de quién son. */
+export async function pedidosRecientes(knex: any, contenedor: any, clientes: string[], dias = 60, limite = 3) {
+  const pedidos: NonNullable<Cuenta["pedidos"]> = []
+  if (!clientes.length) return pedidos
+  const filas = (await knex("order")
+    .whereIn("customer_id", clientes)
+    .whereNull("deleted_at")
+    .where("created_at", ">=", knex.raw(`now() - interval '${Number(dias)} days'`))
+    .orderBy("created_at", "desc")
+    .limit(limite)
+    .select("id", "canceled_at")
+    .catch(() => [])) as any[]
+  const { datosPedido, ligaPedido } = require("./whatsapp-pedidos")
+  for (const f of filas) {
+    const d = await datosPedido(contenedor, f.id).catch(() => null)
+    if (!d) continue
+    const estado = f.canceled_at ? "cancelado" : d.digital ? "compra digital (archivos en Mis descargas)" : d.entregado ? "entregado" : d.guia || d.rastreo ? "en camino" : "recibido, el taller lo está preparando"
+    pedidos.push({ numero: d.numero, estado, paqueteria: d.paqueteria, guia: d.guia, rastreo: d.rastreo, liga: ligaPedido(d.id) })
+  }
+  return pedidos
+}
+
+export const lineaPedido = (p: NonNullable<Cuenta["pedidos"]>[number]) =>
+  `Pedido ${p.numero}: ${p.estado}${p.paqueteria ? `, paquetería ${p.paqueteria}` : ""}${p.guia ? `, guía ${p.guia}` : ""}${p.rastreo ? `, rastreo ${p.rastreo}` : ""}. Detalle: ${p.liga}`
+
 export async function leerCuenta(knex: any, numero: string, contenedor?: any): Promise<Cuenta> {
   const c: Cuenta = {}
   const wa = (await hay(knex, T_WA)) ? await knex(T_WA).where({ numero }).whereNotNull("verificado_en").first("seller_id", "customer_id").catch(() => null) : null
@@ -60,22 +85,7 @@ export async function leerCuenta(knex: any, numero: string, contenedor?: any): P
 
   // Pedidos de la tienda: sólo de la cuenta ligada al número VERIFICADO (nunca por parecido del teléfono)
   if (wa?.customer_id && contenedor) {
-    const filas = (await knex("order")
-      .where({ customer_id: wa.customer_id })
-      .whereNull("deleted_at")
-      .where("created_at", ">=", knex.raw("now() - interval '60 days'"))
-      .orderBy("created_at", "desc")
-      .limit(3)
-      .select("id", "canceled_at")
-      .catch(() => [])) as any[]
-    const { datosPedido, ligaPedido } = require("./whatsapp-pedidos")
-    const pedidos: NonNullable<Cuenta["pedidos"]> = []
-    for (const f of filas) {
-      const d = await datosPedido(contenedor, f.id).catch(() => null)
-      if (!d) continue
-      const estado = f.canceled_at ? "cancelado" : d.digital ? "compra digital (archivos en Mis descargas)" : d.entregado ? "entregado" : d.guia || d.rastreo ? "en camino" : "recibido, el taller lo está preparando"
-      pedidos.push({ numero: d.numero, estado, paqueteria: d.paqueteria, guia: d.guia, rastreo: d.rastreo, liga: ligaPedido(d.id) })
-    }
+    const pedidos = await pedidosRecientes(knex, contenedor, [wa.customer_id])
     if (pedidos.length) c.pedidos = pedidos
   }
 
@@ -117,9 +127,7 @@ export function textoCuenta(c: Cuenta) {
     )
   }
   for (const p of c.pedidos || [])
-    l.push(
-      `Pedido ${p.numero}: ${p.estado}${p.paqueteria ? `, paquetería ${p.paqueteria}` : ""}${p.guia ? `, guía ${p.guia}` : ""}${p.rastreo ? `, rastreo ${p.rastreo}` : ""}. Detalle: ${p.liga}`
-    )
+    l.push(lineaPedido(p))
   if (c.carrito) l.push(`Tiene un carrito sin terminar con: ${c.carrito.productos.join(", ")}. Liga: ${LIGA_CARRITO}`)
   for (const s of c.solicitudes || [])
     l.push(`Solicitud ${s.folio}: ${s.etapa}, ${s.propuestas} ${s.propuestas === 1 ? "propuesta" : "propuestas"}. Liga para verlas: ${s.liga}`)

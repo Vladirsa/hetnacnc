@@ -22,7 +22,7 @@ import Anthropic from "@anthropic-ai/sdk"
 
 import { STORE_URL, esc, nuevoId } from "./licitacion"
 import { publicarThreads, threadsListo } from "./threads"
-import { borradorTikTok, tiktokConectado } from "./tiktok"
+import { tiktokConectado } from "./tiktok"
 import { pinterestConectado, publicarPinterest } from "./pinterest"
 import { sendEmail } from "./resend"
 import { modeloIA } from "./ia-modelo"
@@ -682,7 +682,7 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
         : red === "tiktok" && esCorto(p)
         ? await require("./fabrica/cortos-video").tiktokProgramado(knex, p.id)
         : red === "tiktok"
-        ? await borradorTikTok(knex, videoRed)
+        ? await require("./tiktok-directo").borradorDelHub(knex, videoRed, p.titulo)
         : red === "pinterest"
         ? await publicarPinterest(knex, { texto, titulo: p.titulo, imagen: imagen || imagenes[0], liga })
         : red === "youtube"
@@ -708,13 +708,9 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       const c: any = await enviarAN8n({ red: "comentar", objeto: r.id, mercado: p.mercado || "mx", texto: p.mercado === "us" ? `👉 Get a quote or join here: ${liga}` : `👉 Cotiza o regístrate aquí: ${liga}` })
       r = { ...r, comentario: c.ok ? "ok" : String(c.error || "no se pudo").slice(0, 200) }
     }
-    // TikTok en borrador: el texto no viaja con el video; se manda por Telegram para pegarlo
-    if (red === "tiktok" && r.ok && r.borrador) {
-      try {
-        const { mandarPrivado } = require("./social-telegram")
-        await mandarPrivado(knex, { texto: `🎵 Video en tu bandeja de TikTok ("${String(p.titulo || "").slice(0, 60)}"). Ábrelo, pon un sonido de moda y pega este texto:\n\n${texto}` })
-      } catch {}
-    }
+    // TikTok en borrador: el texto no viaja con el video. Se guarda y se manda por Telegram
+    // cuando TikTok confirma que llegó (lib/social-tiktok.ts)
+    if (red === "tiktok" && r.ok && r.borrador) r = { ...r, texto }
     resultado[red] = { ...r, en: new Date().toISOString() }
     if (!r.ok && !r.pendiente) logger?.warn?.(`[social] ${p.id} ${red}: ${r.error}`)
   }

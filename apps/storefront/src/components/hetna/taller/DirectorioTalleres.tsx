@@ -9,6 +9,7 @@ import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
 import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { certificadoCorto } from "@/lib/hetna/certificados"
 import type { Taller } from "@/lib/hetna/talleres"
 import { TIPOS_MAQUINA, nombreTipoMaquina, tieneMaquina, ubicacion } from "@/lib/hetna/talleres"
 
@@ -65,6 +66,9 @@ export default function DirectorioTalleres({
   const [maquina, setMaquina] = useState("")
   const [areaMin, setAreaMin] = useState(0)
   const [soloVerificados, setSoloVerificados] = useState(false)
+  const [conCertificados, setConCertificados] = useState(false)
+  // Sin ningún taller con certificados el filtro sólo daría cero
+  const hayCertificados = useMemo(() => talleres.some((t) => t.certificaciones.length > 0), [talleres])
   const [orden, setOrden] = useState<"recomendados" | "calificacion" | "nombre">("recomendados")
 
   const estados = useMemo(() => unicos(talleres.map((t) => t.perfil.estado)), [talleres])
@@ -85,10 +89,12 @@ export default function DirectorioTalleres({
       if (material && !p.materiales.includes(material)) return false
       if ((maquina || areaMin) && !tieneMaquina(t, maquina, areaMin)) return false
       if (soloVerificados && !t.verificado) return false
+      if (conCertificados && !t.certificaciones.length) return false
       if (palabras.length) {
         const pajar = sin([
           t.nombre, p.ciudad, p.estado, ...p.servicios, ...p.materiales, ...p.capacidades,
           ...p.maquinas.flatMap((m) => [m.nombre, m.marca, m.controlador, nombreTipoMaquina(m.tipo)]),
+          ...t.certificaciones.map((c) => c.nombre),
         ]
           .join(" "))
         // Ronda 18: basta con que coincida alguna palabra de la frase
@@ -106,12 +112,12 @@ export default function DirectorioTalleres({
         Boolean(t.logo && t.banner && t.perfil.lema && t.perfil.ciudad && t.perfil.estado && t.perfil.horario) &&
         t.perfil.servicios.length > 0 && t.perfil.materiales.length > 0 && t.perfil.maquinas.length > 0 && t.perfil.galeria.length >= 3
       const puntos = (t: Taller) =>
-        (t.verificado ? 3 : 0) + cal(t) + (t.perfil.maquinas.length ? 1 : 0) + (t.perfil.galeria.length ? 1 : 0) + (completo(t) ? 1 : 0) + (t.fundador ? 0.5 : 0) + (t.embajador ? 2 : 0)
+        (t.verificado ? 3 : 0) + cal(t) + (t.perfil.maquinas.length ? 1 : 0) + (t.perfil.galeria.length ? 1 : 0) + (completo(t) ? 1 : 0) + (t.fundador ? 0.5 : 0) + (t.embajador ? 2 : 0) + Math.min(t.certificaciones.length, 3)
       return puntos(b) - puntos(a)
     })
-  }, [talleres, q, estado, servicio, material, maquina, areaMin, soloVerificados, orden])
+  }, [talleres, q, estado, servicio, material, maquina, areaMin, soloVerificados, conCertificados, orden])
 
-  const hayFiltros = q || estado || servicio || material || maquina || areaMin || soloVerificados
+  const hayFiltros = q || estado || servicio || material || maquina || areaMin || soloVerificados || conCertificados
 
   return (
     <div>
@@ -166,6 +172,12 @@ export default function DirectorioTalleres({
           <input type="checkbox" checked={soloVerificados} onChange={(e) => setSoloVerificados(e.target.checked)} className="accent-[#C2560A]" />
           <T>Sólo verificados</T>
         </label>
+        {hayCertificados && (
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 px-1 text-sm text-[#40403A]">
+            <input type="checkbox" checked={conCertificados} onChange={(e) => setConCertificados(e.target.checked)} className="accent-[#C2560A]" />
+            <T>Con certificados</T>
+          </label>
+        )}
       </div>
 
       <p className="mb-3 text-sm text-[#6B675C]">
@@ -184,6 +196,7 @@ export default function DirectorioTalleres({
               setMaquina("")
               setAreaMin(0)
               setSoloVerificados(false)
+              setConCertificados(false)
             }}
             className="ml-3 font-semibold text-[#C2560A] hover:underline"
           >
@@ -209,7 +222,7 @@ export default function DirectorioTalleres({
                 <button
                   type="button"
                   onClick={() => {
-                    setQ(""); setEstado(""); setServicio(""); setMaterial(""); setMaquina(""); setAreaMin(0); setSoloVerificados(false)
+                    setQ(""); setEstado(""); setServicio(""); setMaterial(""); setMaquina(""); setAreaMin(0); setSoloVerificados(false); setConCertificados(false)
                   }}
                   className="mt-3 inline-flex min-h-[44px] items-center rounded-xl border-2 border-[#142033] px-4 font-bold text-[#142033]"
                 >
@@ -255,6 +268,15 @@ export default function DirectorioTalleres({
                   <p className="mt-1 truncate text-xs text-[#40403A]">
                     🛠 <T>{t.perfil.maquinas.slice(0, 3).map((m) => m.nombre).join(" · ")}</T>
                     <T>{t.perfil.maquinas.length > 3 ? ` y ${t.perfil.maquinas.length - 3} más` : ""}</T>
+                  </p>
+                )}
+                {t.certificaciones.length > 0 && (
+                  <p className="mt-1 text-xs font-semibold text-[#1E7B3A]">
+                    🎖{" "}
+                    {t.certificaciones.slice(0, 3).map((c, i) => (
+                      <span key={c.tipo + c.nombre}>{i > 0 && " · "}<T>{certificadoCorto(c.nombre)}</T></span>
+                    ))}
+                    {t.certificaciones.length > 3 && ` +${t.certificaciones.length - 3}`}
                   </p>
                 )}
                 <div className="mt-2 flex flex-wrap gap-1.5">

@@ -315,7 +315,7 @@ export async function borradorTikTok(knex: any, video: string, dueno = HETNA) {
         throw new Error(`TikTok no aceptó el video (${s.status})`)
       }
     }
-    return { ok: true, id: ini.publish_id || null, borrador: true, aviso: "Llegó como borrador a la app de TikTok: ábrela, pon sonido y publícalo." }
+    return { ok: true, id: ini.publish_id || null, borrador: true, aviso: "TikTok recibió el video y lo está revisando." }
   } catch (e) {
     // dudoso: se cortó en la última parte y no se sabe si TikTok la alcanzó a recibir
     return { ok: false, error: (e as Error).message, codigo: (e as any).codigo || null, en: (e as any).en || null, dudoso: subiendo }

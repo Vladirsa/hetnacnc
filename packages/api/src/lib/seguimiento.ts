@@ -218,7 +218,7 @@ const CORREO: Partial<Record<Etapa, { asunto: string; titulo: string; texto: str
   cerrada: {
     asunto: "Proyecto terminado",
     titulo: "¡Gracias por fabricar con HETNA!",
-    texto: "Cerramos tu proyecto. Califica al taller en un minuto: tu opinión ayuda a otros clientes y a los buenos talleres. Si necesitas otra pieza o más del mismo lote, pídela desde la misma página.",
+    texto: "Cerramos tu proyecto. Califica al taller en un minuto: tu opinión ayuda a otros clientes y a los buenos talleres. ¿Te gustó cómo quedó? Ahí mismo puedes subir una foto para nuestra página de trabajos reales, sólo si tú quieres. Si necesitas otra pieza o más del mismo lote, pídela desde la misma página.",
     boton: "Calificar al taller",
   },
   cancelada: {

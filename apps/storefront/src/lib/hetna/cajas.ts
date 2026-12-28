@@ -1,5 +1,6 @@
 // Cajas de madera y acrílico: catálogo y parámetros del servicio de cajas
-// (infra/cajas, motor Boxes.py). Sólo lo usa el servidor; el navegador pide
+// (infra/cajas, motor Boxes.py). Aquí van los tipos y textos cortos; quien pide los
+// datos al servicio es cajas-datos.ts (sólo servidor). El navegador pide
 // las vistas previas y descargas por /<locale>/disenar/cajas/archivo/..., que reenvía al servicio.
 //
 // Sin CAJAS_URL (o con el servicio caído) todo devuelve vacío y las páginas
@@ -31,6 +32,8 @@ export type ArgCajas = {
 export type EsquemaCajas = GeneradorCajas & {
   grupos: { titulo: string; args: ArgCajas[] }[]
   formatos: string[]
+  /** El nombre en español cuando lo demás va en inglés: es el que lee el taller en la solicitud. */
+  nombreEs?: string
 }
 
 // Descripciones y orden de los grupos en la tienda (lo demás viene del servicio)
@@ -47,30 +50,6 @@ export const TEXTO_GRUPOS: Record<string, { texto: string; color: string }> = {
 
 // Los generadores que más busca la gente, primero en el catálogo
 export const DESTACADOS = ["UniversalBox", "ClosedBox", "HingeBox", "SlidingLidBox", "SlidingDrawer", "DividerTray", "TypeTray", "RoundedBox", "FlexBox", "TwoPiece", "DisplayShelf", "Planetary"]
-
-const cabeceras = { headers: { Accept: "application/json" }, next: { revalidate: 3600 } } as const
-
-export async function listarCajas(): Promise<{ grupos: GrupoCajas[]; generadores: GeneradorCajas[] }> {
-  if (!CAJAS_URL) return { grupos: [], generadores: [] }
-  try {
-    const r = await fetch(`${CAJAS_URL}/generadores`, cabeceras)
-    if (!r.ok) return { grupos: [], generadores: [] }
-    return (await r.json()) as { grupos: GrupoCajas[]; generadores: GeneradorCajas[] }
-  } catch {
-    return { grupos: [], generadores: [] }
-  }
-}
-
-export async function esquemaCaja(id: string): Promise<EsquemaCajas | null> {
-  if (!CAJAS_URL || !/^[A-Za-z0-9]+$/.test(id)) return null
-  try {
-    const r = await fetch(`${CAJAS_URL}/generadores/${id}`, cabeceras)
-    if (!r.ok) return null
-    return (await r.json()) as EsquemaCajas
-  } catch {
-    return null
-  }
-}
 
 // Formatos que se ofrecen al cliente, con su nombre y para qué sirven
 export const FORMATOS: { id: string; nombre: string; para: string }[] = [

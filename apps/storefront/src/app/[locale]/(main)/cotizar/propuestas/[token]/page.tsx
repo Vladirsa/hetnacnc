@@ -6,6 +6,7 @@ import { notFound } from "next/navigation"
 import AccesosSolicitud from "@/components/hetna/taller/AccesosSolicitud"
 import AcuerdoSafeDeal from "@/components/hetna/taller/AcuerdoSafeDeal"
 import ArchivosProtegidos from "@/components/hetna/taller/ArchivosProtegidos"
+import CompartirTrabajo from "@/components/hetna/taller/CompartirTrabajo"
 import ComparadorPropuestas from "@/components/hetna/taller/ComparadorPropuestas"
 import PreguntasSolicitud from "@/components/hetna/taller/PreguntasSolicitud"
 import ResenaTaller from "@/components/hetna/taller/ResenaTaller"
@@ -93,6 +94,8 @@ export default async function PropuestasPage({
       )}
 
       <ResenaTaller token={token} s={s} />
+
+      <CompartirTrabajo token={token} s={s} />
 
       <SeguimientoSolicitud token={token} s={s} />
 
