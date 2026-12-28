@@ -12,7 +12,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     const d = await leerDiseno(req.scope, req.auth_context.actor_id, req.params.id)
     res.json({ ok: true, diseno: d })
   } catch (e) {
-    if (e instanceof ErrorDiseno) return res.status(e.status).json({ ok: false, mensaje: e.message })
+    if (e instanceof ErrorDiseno) return res.status(e.status).json({ ok: false, mensaje: e.message, motivo: e.motivo })
     throw e
   }
 }
