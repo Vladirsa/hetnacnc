@@ -71,3 +71,38 @@ test("distancia a la pieza: la misma que revisando todas las caras una por una",
     return JSON.stringify({peor});})()`, motor())) as { peor: number }
   assert.ok(r.peor < 1e-5, `difiere ${r.peor}`)
 })
+
+/* Los puntos seguidos se juntan en rectas para que el programa no sea enorme. Antes sólo se revisaba el último punto quitado
+   contra la recta: en una superficie que curva muy despacio el error se sumaba y la fresa se comía la loma. */
+test("juntar puntos en rectas: ningún punto quitado queda a más de 0.004 mm de la recta que lo reemplaza", () => {
+  const r = JSON.parse(vm.runInContext(`(()=>{const a=[0,0,1],o={};
+    const aparta=(pts,out)=>{let peor=0,k=0;for(const q of pts){while(k<out.length-2&&pts.indexOf(q)>pts.indexOf(out[k+1]))k++;const A=out[k].p,C=out[k+1].p,d=V.sub(C,A),L2=V.dot(d,d);let u=L2>0?V.dot(V.sub(q.p,A),d)/L2:0;u=Math.max(0,Math.min(1,u));peor=Math.max(peor,V.dist(q.p,V.madd(A,d,u)));}return peor;};
+    const curva=(fz,n=300)=>Array.from({length:n},(_,i)=>({p:[i*0.4,0,fz(i*0.4)],a,st:0}));
+    let s=5;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+    for(const [k,f] of Object.entries({loma:x=>-x*x/1600,onda:x=>0.5*Math.sin(x/15),recta:x=>-x*0.1,escalon:x=>x<50?0:-3,ruido:x=>rnd()*0.01})){const p=curva(f),q=simplify(p);
+      let largo=0;for(let i=1;i<q.length;i++)largo=Math.max(largo,V.dist(q[i-1].p,q[i].p));o[k]={n:q.length,aparta:aparta(p,q),largo,puntas:q[0]===p[0]&&q[q.length-1]===p[p.length-1]};}
+    // ida y vuelta sobre la misma línea: no se borra la ida
+    const iv=simplify([0,1,2,3,4,5,4,3,2,1].map(x=>({p:[x,0,0],a,st:0})));o.idaVuelta=iv.map(q=>q.p[0]);
+    // donde cambia el estado o la dirección de la fresa se queda el punto
+    o.estado=simplify([0,0,0,2,2,2,0,0].map((st,i)=>({p:[i,0,0],a,st}))).map(q=>q.p[0]);
+    o.giro=simplify([0,0,0,10,10,10].map((g,i)=>({p:[i,0,0],a:[0,Math.sin(g*DEG),Math.cos(g*DEG)],st:0}))).map(q=>q.p[0]);
+    return JSON.stringify(o);})()`, motor()))
+  for (const k of ["loma", "onda", "recta", "escalon", "ruido"]) {
+    assert.ok(r[k].aparta <= 0.004 + 1e-9, `${k}: se aparta ${r[k].aparta.toFixed(4)} mm`)
+    assert.ok(r[k].largo <= 40.5, `${k}: tramo de ${r[k].largo.toFixed(1)} mm`)
+    assert.ok(r[k].puntas, `${k}: conserva el primero y el último`)
+  }
+  assert.ok(r.recta.n <= 8 && r.loma.n < 60, `sí junta puntos (recta ${r.recta.n}, loma ${r.loma.n} de 300)`)
+  assert.deepEqual(r.idaVuelta, [0, 5, 1])
+  assert.deepEqual(r.estado, [0, 2, 3, 5, 6, 7])
+  assert.deepEqual(r.giro, [0, 2, 3, 5])
+})
+
+test("la pieza de muestra con la que abre el laboratorio sale sin cortes de más", async () => {
+  const r = JSON.parse(await vm.runInContext(`(async()=>{const sm=SAMPLES.relief,M=buildMesh(new Float32Array(sm.fn())),dz=M.bmax[2];
+    Object.assign(S,{M,frame:'top',stock:{type:'box',min:[M.bmin[0],M.bmin[1],M.bmin[2]],max:[M.bmax[0],M.bmax[1],dz+1]},fixtures:[],machine:JSON.parse(JSON.stringify(MACHINES.r3)),toolId:sm.tool});
+    const sp=surfacePoints(M);S.cloudF=buildPointGrid(sp.pts,Math.max(sp.spacing*3,1.2));S.cloudC=buildPointGrid(sp.pts,Math.max(6,M.diag/18));S.cloudSpacing=sp.spacing;S.cloudN=sp.pts.length/3|0;
+    Object.assign(S.strat,sm.strat);const t=await armarTrabajo();return JSON.stringify({de:t.cmp.gougeMax,at:t.cmp.gougeAt,movs:t.moves.length});})()`, motor()))
+  assert.ok(r.movs > 1000)
+  assert.equal(r.de, 0, `corta ${r.de.toFixed(3)} mm de más en ${r.at}`)
+})
