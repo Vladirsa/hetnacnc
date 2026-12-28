@@ -397,6 +397,54 @@ function TelegramAprobacion() {
   )
 }
 
+/** Grupo y canal de WhatsApp: ligas públicas y mensajes listos por Telegram. Nada se publica solo en WhatsApp. */
+function ComunidadWhatsapp() {
+  const [e, setE] = useState<any>(null)
+  const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { void api<any>("/comunidad").then(setE).catch((er) => setNota({ ok: false, t: `✗ ${(er as Error).message}` })) }, [])
+  const hacer = async (cuerpo: any) => {
+    setOcupado(true)
+    try {
+      const d = await api<any>("/comunidad", cuerpo)
+      if (cuerpo.accion !== "mandar") { setE(d); setNota({ ok: true, t: "✓ Guardado. En la tienda se ve en unos 5 minutos." }) }
+      else if (d.error) setNota({ ok: false, t: `✗ ${d.error}` })
+      else setNota({ ok: true, t: d.enviados ? `✓ Te mandé ${d.enviados} mensaje${d.enviados === 1 ? "" : "s"} por Telegram.` : "No hay nada nuevo que compartir." })
+    } catch (er) {
+      setNota({ ok: false, t: `✗ ${(er as Error).message}` })
+    } finally {
+      setOcupado(false)
+    }
+  }
+  return (
+    <div style={{ border: `1px solid ${C.borde}`, borderRadius: 10, padding: 10, marginTop: 8, fontSize: 13 }}>
+      <b>👥 Grupo y canal de WhatsApp</b>
+      {e && (
+        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          <label>Liga del grupo
+            <input style={campo} value={e.grupo} placeholder="https://chat.whatsapp.com/…" onChange={(x) => setE({ ...e, grupo: x.target.value })} />
+          </label>
+          <label>Liga del canal
+            <input style={campo} value={e.canal} placeholder="https://whatsapp.com/channel/…" onChange={(x) => setE({ ...e, canal: x.target.value })} />
+          </label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={e.activo} onChange={(x) => setE({ ...e, activo: x.target.checked })} /> Mandarme los mensajes listos por Telegram a las 10:30 de la mañana
+          </label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" style={boton("primario")} disabled={ocupado} onClick={() => void hacer({ grupo: e.grupo, canal: e.canal, activo: e.activo })}>Guardar grupo y canal</button>
+            <button type="button" style={boton("normal")} disabled={ocupado || !e.telegram} onClick={() => void hacer({ accion: "mandar" })}>Mandarme los pendientes ahora</button>
+          </div>
+          {!e.telegram && <span style={{ color: C.rojo, fontSize: 12 }}>Vincula tu Telegram (más abajo) para recibir los mensajes.</span>}
+        </div>
+      )}
+      <div style={{ color: C.tenue, fontSize: 12, marginTop: 4 }}>
+        Grupo: hasta 2 solicitudes abiertas al día, un video los martes, jueves y sábados, y una oferta los viernes. Canal: los mismos videos y ofertas. Tú los mandas: nada se publica solo en WhatsApp. Las ligas salen en «Únete» y en «Trabajos»; vacía = no se muestra.
+      </div>
+      {nota && <div style={{ fontSize: 12, fontWeight: 600, color: nota.ok ? C.verde : C.rojo, marginTop: 4 }}>{nota.t}</div>}
+    </div>
+  )
+}
+
 /** WhatsApp de HETNA (Evolution API): reconectar con QR, recibir mensajes y probar. Sólo números verificados reciben avisos. */
 function WhatsappConexion() {
   const [e, setE] = useState<any>(null)
@@ -840,6 +888,7 @@ function Configuracion({ datos, alGuardar }: { datos: Datos; alGuardar: () => vo
       <TikTokConexion />
       <PinterestConexion />
       <WhatsappConexion />
+      <ComunidadWhatsapp />
       <Chips redes={c.redes} todas={datos.redes} alCambiar={(r) => setC({ ...c, redes: r })} />
       <h3 style={{ margin: "16px 0 4px", fontSize: 15 }}>¿Qué sale solo y qué espera tu visto bueno?</h3>
       {Object.keys(c.automatico).map((k) => (
