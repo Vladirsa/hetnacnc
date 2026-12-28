@@ -160,7 +160,7 @@ module.exports = withMercur({
     // Por default Medusa cierra la sesión del panel (admin y taller) a las 10
     // horas, tengas la pestaña abierta o no. Quien entra, trabaja y regresa
     // al día siguiente tiene que volver a poner usuario y contraseña. Se
-    // extiende a 7 días, lo mismo que ya dura la sesión del cliente en la tienda.
+    // extiende a 7 días, lo mismo que la sesión del cliente (jwtExpiresIn, abajo).
     sessionOptions: {
       ttl: 60 * 60 * 24 * 7 * 1000,
     },
@@ -176,6 +176,10 @@ module.exports = withMercur({
         member: ['emailpass', ...redesActivas],
         user: ['emailpass'],
       },
+      // La tienda guarda la llave del cliente 7 días, pero sin esto Medusa la hacía
+      // vencer en 1: había que entrar otra vez cada día. La tienda la renueva sola
+      // mientras la persona siga usando la página (middleware.ts).
+      jwtExpiresIn: "7d",
       jwtSecret: secretoSesion("JWT_SECRET"),
       cookieSecret: secretoSesion("COOKIE_SECRET"),
     }
