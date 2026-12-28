@@ -51,6 +51,8 @@ type Props = {
   baseCobro: BaseCobro
   alDescargar: () => void
   /** la hora del último toque a «Cotizar» de la barra: abre Costo en el precio al cliente */
+  /** en celular y tableta la pestaña la mandan los atajos de abajo (null: el panel está cerrado) */
+  pestanaCel?: "mueble" | "cuarto" | "material" | "costo" | null
   /** la cotización de este diseño ya quedó en el Cotizador */
   alCotizar?: () => void
   irACotizar: number
@@ -100,13 +102,14 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, baseCobro, alDescargar, gruesoCanto, separacion, sinCubierta, alCotizar }: Props) {
+export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, baseCobro, alDescargar, gruesoCanto, separacion, sinCubierta, alCotizar, pestanaCel }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
   // el cuerpo y los frentes pueden ir de distinto material: basta uno con canto o con veta
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
   const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
-  const [pestana, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
+  const [pestanaPc, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
+  const pestana = pestanaCel || pestanaPc
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
   const idSel = sel?.id
   useEffect(() => {
@@ -120,7 +123,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
     return () => clearTimeout(t)
   }, [irACotizar])
   return (
-    <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades>
+    <aside className={`relative order-4 border-[#1F2937] bg-[#0F141C] max-lg:min-h-0 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[flex:var(--hoja)_1_0px] ${pestanaCel ? "" : "max-lg:hidden"} lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades" data-panel-propiedades>
       <div
         role="separator"
         aria-orientation="vertical"
@@ -136,7 +139,9 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
         title="Arrastra para ensanchar (doble clic: ancho normal)"
       />
       <div className="p-3 lg:h-full lg:overflow-y-auto">
+      <div className="hidden lg:contents">
       <PestanasPanel etiqueta="Propiedades" activa={pestana} cambiar={setPestana} lista={[{ id: "mueble", nombre: "Mueble" }, { id: "cuarto", nombre: "Cuarto" }, { id: "material", nombre: "Material" }, { id: "costo", nombre: "Costo" }]} />
+      </div>
       <HojaPestana id="mueble" activa={pestana}>
       {sel && selModelo && pzSel && (
         <section className="mb-4 space-y-3 rounded-[12px] border border-[#FF6A1A]/60 bg-[#1A1410] p-3" aria-label="Pieza elegida">
@@ -340,7 +345,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
 
       <HojaPestana id="cuarto" activa={pestana}>
       <section className="space-y-3" aria-label="El cuarto">
-        <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">El cuarto</h2>
+        <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0] max-lg:hidden">El cuarto</h2>
         <div>
           <span className={SUBTITULO}>Forma del cuarto</span>
           <div className="flex flex-wrap gap-1.5">
@@ -461,7 +466,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
 
       <HojaPestana id="material" activa={pestana}>
       <section className="space-y-3" aria-label="Todo el proyecto">
-        <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
+        <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0] max-lg:hidden">Todo el proyecto</h2>
         <TarjetasMaterial {...{ m, material, grosor, grosoresMat, cambiarDoc, locale, precio, precios, calculando, gruesoCanto }} materialFrentes={doc.materialFrentes} conCambios={doc.items.some((it) => it.material || Object.values(it.piezas || {}).some((x) => x.material))} aviso={avisosGrosor.find((x) => x.startsWith("Frentes:"))} separacion={separacion} sinCubierta={sinCubierta} />
         {(conCanto || conVeta) && (
           <div className="space-y-1 rounded-[8px] border border-[#2A3546] p-2 text-[11.5px] leading-snug text-[#8A97AB]" data-testid="corte-cuarto">

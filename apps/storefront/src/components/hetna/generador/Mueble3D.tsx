@@ -124,6 +124,9 @@ const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 // cocina en habitación: cada tramo se fabrica derecho y aquí se gira a su lugar
 export type ColocacionVista = { x0: number; x1: number; origen: number; giro: number; dx: number; dy: number }
 export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt; frente?: "x-" | "x+" | "y-" | "y+"; color?: string }[] }
+/** Cuánto aire se deja al encuadrar: más si la vista es más alta que ancha; menos si es una franja
+ *  baja (el 3D arriba de un panel en celular) y lo que se ve es más ancho que alto, como una cocina. */
+const margenVista = (w: number, h: number, tam?: THREE.Vector3) => (w < h ? 1.5 : h < 320 && w > h * 1.4 && tam && tam.x > tam.y * 1.4 ? 0.8 : 1.05)
 const matrizTramo = (c: ColocacionVista) =>
   new THREE.Matrix4().makeTranslation(c.dx, 0, -c.dy).multiply(new THREE.Matrix4().makeRotationY(c.giro)).multiply(new THREE.Matrix4().makeTranslation(-c.origen, 0, 0))
 
@@ -489,9 +492,16 @@ export default function Mueble3D({
       requestAnimationFrame(animar)
     }
     animar()
+    let antes = { w: el.clientWidth || 300, h: el.clientHeight || 300 }
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth || 300, h = el.clientHeight || 300
       renderer.setSize(w, h)
+      // al pasar de alto a ancho (o al revés) la cámara se acerca o se aleja lo que pide «encuadrar»,
+      // sin perder el ángulo ni el acercamiento de la persona
+      const tam = st.current?.encuadrado ? new THREE.Box3().setFromObject(st.current.grupo).getSize(new THREE.Vector3()) : undefined
+      const k = margenVista(w, h, tam) / margenVista(antes.w, antes.h, tam)
+      antes = { w, h }
+      if (k !== 1 && st.current?.encuadrado) camera.position.sub(st.current.controls.target).multiplyScalar(k).add(st.current.controls.target)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       if (st.current) st.current.sucio = 3
@@ -1106,7 +1116,7 @@ export default function Mueble3D({
     const tam = caja.getSize(new THREE.Vector3())
     const centro = caja.getCenter(new THREE.Vector3())
     const r = tam.length() / 2 || 500
-    const dist = r / Math.sin(((s.camera.fov * Math.PI) / 180) / 2) * (s.camera.aspect < 1 ? 1.5 : 1.05)
+    const dist = r / Math.sin(((s.camera.fov * Math.PI) / 180) / 2) * margenVista(s.renderer.domElement.clientWidth, s.renderer.domElement.clientHeight, tam)
     s.camera.position.copy(centro.clone().add(dirVista.current.clone().normalize().multiplyScalar(dist)))
     s.controls.target.copy(centro)
     s.camera.near = Math.max(1, dist / 200)

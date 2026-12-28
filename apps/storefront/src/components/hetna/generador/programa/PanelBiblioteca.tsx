@@ -52,9 +52,11 @@ type Props = {
   doc: Doc
   /** lo que cuesta una cocina propuesta, con los materiales y precios del proyecto */
   costoDe: CostoDe
+  /** celular y tableta: está abierta con el atajo «Agregar» */
+  enCelular: boolean
 }
 
-export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }: Props) {
+export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular }: Props) {
   const [llenando, setLlenando] = useState(false)
   const accesorios = useMemo(() => filtrarAccesorios({ ...(tab === "accesorios" ? filtroAcc : FILTRO_ACC_VACIO), texto: buscar }), [filtroAcc, buscar, tab])
   const verAccesorios = tab === "accesorios" || !!buscar.trim()
@@ -74,7 +76,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
     return (q ? TABS.flatMap((t) => t.grupos as readonly string[]) : grupos).map((g) => [g, lista.filter((x) => x.grupo === g)] as const).filter(([, l]) => l.length)
   }, [tab, buscar, tipoBib])
   return (
-    <aside className={`relative order-3 flex shrink-0 flex-col border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:shrink lg:border-r ${paneles.verIzq ? "" : "lg:hidden"}`} aria-label="Biblioteca">
+    <aside className={`relative order-4 flex flex-col border-[#1F2937] bg-[#0F141C] max-lg:min-h-0 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:[flex:var(--hoja)_1_0px] ${enCelular ? "" : "max-lg:hidden"} lg:order-none lg:min-h-0 lg:shrink lg:border-r ${paneles.verIzq ? "" : "lg:hidden"}`} aria-label="Biblioteca">
       <div
         role="separator"
         aria-orientation="vertical"
@@ -90,30 +92,30 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
         title="Arrastra para ensanchar (doble clic: ancho normal)"
       />
       {llenando ? <LlenarPared doc={doc} cambiarDoc={cambiarDoc} costoDe={costoDe} cerrar={() => setLlenando(false)} alPoner={reiniciarVista} /> : (<>
-      <div className="flex flex-wrap gap-1 border-b border-[#1F2937] p-2" role="tablist" aria-label="Tipo de mueble">
+      <div className="flex shrink-0 gap-1 border-b border-[#1F2937] p-2 max-lg:overflow-x-auto max-lg:py-1 lg:flex-wrap" role="tablist" aria-label="Tipo de mueble">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] max-sm:min-h-[38px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] max-lg:min-h-[44px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
             {t.nombre}
           </button>
         ))}
       </div>
-      <div className="space-y-2 p-2">
+      <div className="shrink-0 p-2 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 lg:space-y-2">
         {tab === "cocina" && !buscar.trim() && (
           <button type="button" onClick={() => setLlenando(true)} className="min-h-[44px] w-full rounded-[10px] border border-[#FF6A1A] bg-[#FF6A1A]/15 px-3 py-1.5 text-left text-[13px] font-bold text-white hover:bg-[#FF6A1A]/25" data-testid="abrir-llenar-pared">
             Llenar la pared
-            <span className="block text-[11px] font-normal text-[#C9D2E0]">Escribe el ancho y elige una cocina armada</span>
+            <span className="hidden text-[11px] font-normal text-[#C9D2E0] lg:block">Escribe el ancho y elige una cocina armada</span>
           </button>
         )}
-        <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar mueble…" className={CAMPO} aria-label="Buscar en la biblioteca" />
+        <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar mueble…" className={`${CAMPO} max-lg:min-h-[44px] max-lg:text-[16px] ${tab === "cocina" && !buscar.trim() ? "" : "max-lg:col-span-2"}`} aria-label="Buscar en la biblioteca" />
         {!buscar.trim() && tiposBib.length > 1 && (
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar por tipo">
+          <div className="flex gap-1 max-lg:col-span-2 max-lg:overflow-x-auto lg:flex-wrap" role="group" aria-label="Filtrar por tipo">
             {[{ id: null, nombre: "Todos" }, ...tiposBib].map((x) => (
               <button
                 key={x.id || "todos"}
                 type="button"
                 aria-pressed={tipoBib === x.id}
                 onClick={() => setFiltroTipo(x.id ? { tab, tipo: x.id } : null)}
-                className={`min-h-[36px] rounded-full border px-3 text-[12px] font-semibold lg:min-h-[27px] lg:px-2 lg:text-[11px] ${tipoBib === x.id ? "border-[#FF6A1A] bg-[#FF6A1A]/15 text-white" : "border-[#2A3546] text-[#8A97AB] hover:text-white"}`}
+                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] font-semibold lg:min-h-[27px] lg:px-2 lg:text-[11px] ${tipoBib === x.id ? "border-[#FF6A1A] bg-[#FF6A1A]/15 text-white" : "border-[#2A3546] text-[#8A97AB] hover:text-white"}`}
               >
                 {x.nombre}
               </button>
@@ -121,14 +123,14 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
           </div>
         )}
         {paredes.length > 1 && (
-          <div>
+          <div className="max-lg:col-span-2">
             <span className={SUBTITULO}>Agregar a la pared</span>
             {chipsPared(paredAgregar, setParedActiva, "Pared donde se agregan los muebles")}
           </div>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        <p className="mb-2 text-[11px] leading-snug text-[#8A97AB]">Toca un mueble o arrástralo al 3D: se pone junto al anterior.</p>
+      <div className="px-2 pb-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <p className="mb-2 text-[11px] leading-snug text-[#8A97AB] max-lg:hidden">Toca un mueble o arrástralo al 3D: se pone junto al anterior.</p>
         {verAccesorios && (
           <section className="mb-3">
             <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Accesorios (no se fabrican)</h3>
