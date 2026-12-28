@@ -1,6 +1,7 @@
 // Pasa por ImagenSegura: estas direcciones vienen de la base o del
 // navegador, y next/image TRUENA con las que no empiezan en "/" o
 // "https://" (una vista previa "blob:", por ejemplo).
+import CasosReales from "@/components/hetna/CasosReales"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { P_ANTICIPO, cobraSiempreHetna, textosCobro } from "@/lib/hetna/cobro-fabricacion"
 import {
@@ -359,6 +360,9 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
           </p>
         </div>
       )}
+
+      {/* 2b. Piezas terminadas de este servicio (sin ninguna, no se dibuja) */}
+      <CasosReales compacto servicios={raiz ? undefined : info.coincide} />
 
       {/* 3. Con quién */}
       {talleres.length > 0 && (

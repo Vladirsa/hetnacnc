@@ -3,6 +3,11 @@
 // terminada, ciudad, material, tipo de trabajo y tiempo de entrega. Sólo se
 // publican con permiso del cliente; la sección del sitio no aparece mientras
 // no haya ninguno (nunca contenido de ejemplo como si fuera real).
+//
+// Desde el 28 dic 2026 el cliente también los manda solo, desde la página de su
+// pedido ya entregado (lib/casos-cliente.ts): llegan aquí sin publicar.
+import { STORE_URL } from "./licitacion"
+
 export const T_CASO = "hetna_caso_real"
 
 let listo = false
@@ -22,6 +27,15 @@ export async function asegurarCasos(knex: any) {
       t.integer("orden").notNullable().defaultTo(0)
       t.timestamp("created_at", { useTz: true }).notNullable().defaultTo(knex.fn.now())
       t.timestamp("updated_at", { useTz: true }).notNullable().defaultTo(knex.fn.now())
+    })
+  }
+  if (!(await knex.schema.hasColumn(T_CASO, "solicitud_id"))) {
+    await knex.schema.alterTable(T_CASO, (t: any) => {
+      t.text("solicitud_id").nullable().unique()
+      t.text("seller_id").nullable().index()
+      t.jsonb("fotos").notNullable().defaultTo("[]") // ids en hetna_caso_foto
+      t.timestamp("permiso_en", { useTz: true }).nullable()
+      t.text("permiso_texto").nullable() // lo que aceptó, palabra por palabra
     })
   }
   listo = true
@@ -56,12 +70,31 @@ export function leerCaso(b: any): { error: string } | { datos: Record<string, un
   }
 }
 
+export const urlFoto = (id: string) => `${STORE_URL}/api/resena-foto/trabajo/${id}`
+export const idsFotos = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === "string" ? JSON.parse(v || "[]") : []).map(String)
+
+/** `taller` y `handle` vienen de la tienda que lo fabricó, si el pedido fue por HETNA. */
 export const casoPublico = (c: any) => ({
   id: c.id,
   titulo: c.titulo,
   foto_url: c.foto_url,
+  // Las que subió el cliente (la primera es la portada); las del admin sólo traen foto_url
+  fotos: idsFotos(c.fotos),
   ciudad: c.ciudad,
   material: c.material,
   tipo_trabajo: c.tipo_trabajo,
   tiempo_entrega: c.tiempo_entrega,
+  taller: c.taller && c.handle ? { nombre: c.taller, handle: c.handle } : null,
 })
+
+/** Los publicados, con su taller. */
+export async function casosPublicos(knex: any, limite = 60) {
+  await asegurarCasos(knex)
+  const filas = await knex(`${T_CASO} as c`)
+    .leftJoin("seller as v", "v.id", "c.seller_id")
+    .where({ "c.publicado": true, "c.permiso_cliente": true })
+    .orderBy([{ column: "c.orden" }, { column: "c.created_at", order: "desc" }])
+    .limit(limite)
+    .select("c.*", "v.name as taller", "v.handle")
+  return filas.map(casoPublico)
+}

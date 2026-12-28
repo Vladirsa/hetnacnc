@@ -1,16 +1,16 @@
 // Trabajos reales del sitio (lib/casos-reales.ts).
-//   GET  /admin/hetna-casos        todos
+//   GET  /admin/hetna-casos        todos, también los que mandaron los clientes
 //   POST /admin/hetna-casos        crea uno
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { randomUUID } from "crypto"
 
+import { casosAdmin } from "../../../lib/casos-cliente"
 import { T_CASO, asegurarCasos, leerCaso } from "../../../lib/casos-reales"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
-  await asegurarCasos(knex)
-  res.json({ casos: await knex(T_CASO).orderBy([{ column: "orden" }, { column: "created_at", order: "desc" }]) })
+  res.json({ casos: await casosAdmin(knex) })
 }
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {

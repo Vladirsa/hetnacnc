@@ -252,6 +252,8 @@ export type VistaSolicitud = {
   cobro?: CobroSolicitud | null
   preguntas?: PreguntaSolicitud[]
   resena?: ({ calidad: number; tiempo: number; trato: number; comentario: string } & Partial<Record<"comunicacion" | "precio" | "capacidad" | "profesionalismo" | "posventa", number | null>>) | null
+  /** Fotos de su pieza para «Trabajos reales»; null si el pedido no está entregado */
+  compartir?: { estado: "ninguno" | "revision" | "publicado"; permiso: string; ciudad: string | null; max: number } | null
   // Fase 4 (Trust & Ranking)
   evaluaciones?: {
     recibida: ({ id: string; promedio: number; comentario: string | null; respuesta: string | null; fecha: string } & Record<string, unknown>) | null
@@ -362,9 +364,9 @@ export async function responderPlano(
 
 // ---- Licitaciones 2.0 ----
 
-async function postar(ruta: string, cuerpo: unknown, porDefecto: string): Promise<{ ok: true; body: any } | { ok: false; mensaje: string }> {
+async function postar(ruta: string, cuerpo: unknown, porDefecto: string, method: "POST" | "DELETE" = "POST"): Promise<{ ok: true; body: any } | { ok: false; mensaje: string }> {
   try {
-    const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method: "POST", headers: cabeceras(), body: JSON.stringify(cuerpo ?? {}) })
+    const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method, headers: cabeceras(), body: method === "DELETE" ? undefined : JSON.stringify(cuerpo ?? {}) })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) return { ok: false, mensaje: body.message || porDefecto }
     return { ok: true, body }
@@ -414,6 +416,23 @@ export async function enviarResena(
 ): Promise<{ ok: true } | { ok: false; mensaje: string }> {
   const r = await postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/resena`, datos, "No se pudo guardar tu calificación.")
   return r.ok ? { ok: true } : r
+}
+
+/** Sube una foto de la pieza terminada (ya reducida en el navegador). */
+export async function subirFotoTrabajo(token: string, imagen: string): Promise<{ ok: true; id: string } | { ok: false; mensaje: string }> {
+  if (typeof imagen !== "string" || imagen.length > 2_100_000) return { ok: false, mensaje: "La foto es muy pesada." }
+  const r = await postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/compartir/foto`, { imagen }, "No se pudo subir la foto. Intenta de nuevo.")
+  return r.ok ? { ok: true, id: String(r.body.id) } : r
+}
+
+/** Manda sus fotos con permiso para «Trabajos reales». */
+export async function compartirTrabajo(token: string, datos: { fotos: string[]; permiso: boolean; ciudad: boolean }) {
+  return postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/compartir`, datos, "No se pudieron mandar. Intenta de nuevo.")
+}
+
+/** Retira el permiso: se borran las fotos y la ficha. */
+export async function retirarTrabajo(token: string) {
+  return postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/compartir`, undefined, "No se pudo retirar. Intenta de nuevo.", "DELETE")
 }
 
 export type MiSolicitud = {

@@ -2443,7 +2443,12 @@ Variables de entorno:
 
 ### Para qué sirve
 
-Aquí cargas **piezas reales ya terminadas**, para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio del sitio y en la página Cotizar.
+Aquí cargas **piezas reales ya terminadas**, para que un cliente nuevo vea que HETNA sí entrega. Salen en el inicio del sitio, en la página Cotizar y en **hetnacnc.com/mx/trabajos-reales**. Los que tienen un tipo de trabajo del formulario (por ejemplo "Corte láser") salen también en la página de ese servicio.
+
+Llegan de dos formas:
+
+1. **Las cargas tú**, si el cliente ya te dio permiso.
+2. **Las manda el cliente.** Cuando su pedido ya se entregó, en la página de su pedido puede subir hasta 4 fotos y marcar la casilla de permiso. Te llega un aviso en **Casos por atender** y las fotos aparecen aquí en **Por revisar**. No salen en el sitio hasta que das clic en **Publicar**. Si el cliente retira su permiso, se borran solas.
 
 También aquí pones el **Ejemplo de cotización** que se ve en la página Cotizar.
 
@@ -2452,6 +2457,7 @@ Regla de oro: **nunca subas casos inventados.**
 ### Qué ves en la pantalla
 
 - Título **Trabajos reales**.
+- Si hay fotos de clientes, **Por revisar (N)**: las fotos, el folio, el taller y la fecha en que dio permiso, con botones **Publicar**, **Editar antes** (para corregir el texto o elegir la portada) y **Descartar** (borra también las fotos). Revisa que no salgan personas, direcciones ni marcas ajenas.
 - Un formulario **Nuevo trabajo** (o **Editar trabajo**) con los campos:
   - **Qué se fabricó**
   - **Tipo de trabajo**
