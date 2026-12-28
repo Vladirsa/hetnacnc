@@ -17,7 +17,7 @@ export type Pub = {
   estado: string
   programada_para: string | null
   publicada_en: string | null
-  resultado: Record<string, { ok: boolean; manual?: boolean; pendiente?: boolean; error?: string; url?: string }> | null
+  resultado: Record<string, { ok: boolean; manual?: boolean; pendiente?: boolean; error?: string; url?: string; entrega?: string; sin_confirmar?: boolean }> | null
   adaptada_ia: boolean
   created_at: string
   ligas: Liga[]

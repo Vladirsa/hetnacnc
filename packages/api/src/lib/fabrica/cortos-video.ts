@@ -1287,6 +1287,7 @@ export async function tiktokCorto(scope: any, fuente: string, corto: string, o: 
       const fin = (await D.publicaciones(knex, HETNA)).find((x: any) => x.id === p.id)
       if (["error", "dudoso"].includes(fin?.estado)) throw new Error(fin.motivo?.es || "TikTok no aceptó el borrador.")
     }
+    return p.id as string
   } finally {
     A_TIKTOK.delete(corto)
     fs.rmSync(dir, { recursive: true, force: true })
@@ -1332,8 +1333,8 @@ export async function tiktokProgramado(knex: any, postId: string) {
   if (!f || !c) return { ok: false, error: "El video de este corto ya no está en la lista del Estudio: súbelo a TikTok a mano." }
   try {
     const scope = require("@medusajs/framework").container
-    await tiktokCorto(scope, f.id, c.id, { confirmado: true, esperar: true })
-    return { ok: true, borrador: true, aviso: "Llegó como borrador a la app de TikTok: ábrela y publícalo." }
+    const envio = await tiktokCorto(scope, f.id, c.id, { confirmado: true, esperar: true })
+    return { ok: true, borrador: true, envio, entrega: "procesando" }
   } catch (e) {
     const error = (e as Error).message
     // Ya lo había mandado con el botón: no se manda otra copia
