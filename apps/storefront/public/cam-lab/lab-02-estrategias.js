@@ -839,13 +839,23 @@ async function gen5(tl,st){
   if(roughRes){for(const p of roughRes.passes)for(const q of p.pts)if(q.st>=2){stats.coll++;stats.why.rough=(stats.why.rough||0)+1;}return {passes:roughRes.passes.concat(passes),stats5:stats,unreachedPct:0,maxDepth:roughRes.maxDepth};}
   return {passes,stats5:stats,unreachedPct:0,maxDepth:0};
 }
+/* Junta puntos seguidos en rectas. NINGÚN punto que se quita queda a más de `tol` de la recta que lo reemplaza: se busca el
+   más apartado y, si se pasa, ahí se parte y se revisa cada mitad. (Hasta dic 2026 sólo se revisaba el último punto
+   quitado: en una superficie que curva muy despacio el error se iba sumando, hasta 0.08 mm dentro de la pieza en el relieve
+   de muestra.) Se mide contra el tramo, no contra la recta sin fin: una ida y vuelta sobre la misma línea no se borra.
+   Los tramos no pasan de 40 mm, y donde cambia el estado o la dirección de la fresa se queda el punto. */
 function simplify(pts,tol=0.004){
-  if(pts.length<3)return pts;const out=[pts[0]];
-  for(let i=1;i<pts.length-1;i++){const A=out[out.length-1],B=pts[i],C=pts[i+1];
-    if(B.st!==A.st||B.st!==C.st||angBetween(A.a,C.a)>0.05*DEG){out.push(B);continue;}
-    const ac=V.sub(C.p,A.p),ab=V.sub(B.p,A.p);const L=V.len(ac);if(L<1e-9){continue;}const cr=V.len(V.cross(ab,ac))/L;
-    if(cr>tol||L>40)out.push(B);}
-  out.push(pts[pts.length-1]);return out;
+  const n=pts.length;if(n<3)return pts;const queda=new Uint8Array(n),tol2=tol*tol,cosA=Math.cos(0.05*DEG),pila=[];
+  const tramo=(i0,j0)=>{queda[i0]=queda[j0]=1;pila.push(i0,j0);
+    while(pila.length){const j=pila.pop(),i=pila.pop();if(j-i<2)continue;
+      const A=pts[i].p,C=pts[j].p,ax=A[0],ay=A[1],az=A[2],dx=C[0]-ax,dy=C[1]-ay,dz=C[2]-az,L2=dx*dx+dy*dy+dz*dz;let peor=-1,k=-1;
+      for(let q=i+1;q<j;q++){const p=pts[q].p,x=p[0]-ax,y=p[1]-ay,z=p[2]-az;let u=L2>0?(x*dx+y*dy+z*dz)/L2:0;if(u<0)u=0;else if(u>1)u=1;
+        const ex=x-u*dx,ey=y-u*dy,ez=z-u*dz,d=ex*ex+ey*ey+ez*ez;if(d>peor){peor=d;k=q;}}
+      if(peor<=tol2){if(L2<=1600)continue;k=(i+j)>>1;}
+      queda[k]=1;pila.push(i,k,k,j);}};
+  let i=0;
+  for(let q=1;q<=n;q++){if(q<n&&pts[q].st===pts[i].st&&V.dot(pts[q].a,pts[i].a)>=cosA)continue;tramo(i,q-1);i=q;}
+  const out=[];for(let q=0;q<n;q++)if(queda[q])out.push(pts[q]);return out;
 }
 
 /* =========================================================
