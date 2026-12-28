@@ -2273,6 +2273,7 @@ Aquí también llegan evaluaciones que el sistema retuvo porque parecían autoev
 | Cuándo | Qué hace |
 |---|---|
 | Diario, 4:41 | Borra los documentos de verificación que ya no se necesitan, como promete el Aviso de privacidad. Rechazados o nunca enviados, sin cambios en 180 días: se borran los archivos. Talleres dados de baja hace más de 90 días: se borra todo. Talleres que ya no existen: se borra todo de inmediato. Verificados: a los 90 días de aprobados se borran los archivos; el expediente y la insignia se quedan. |
+| Diario, 11:08 (desde el 29 dic 2026) | Invita a los talleres a subir sus certificados: correo, aviso en su panel y WhatsApp si verificaron su número. Una sola vez por taller; no le llega a quien ya subió uno, se dio de baja o es artesano. Si el almacén de archivos está lleno, espera al día siguiente. Se apaga con `AVISO_CERTIFICADOS=off`. |
 | Diario, 10:12 | Certificados: 30 días antes de que venza uno, le avisa al taller para que suba el nuevo. El día que vence lo quita de su página y le avisa. Cada aviso sale una vez y no sale si ya subió la renovación. |
 
 Esta página no tiene variables de entorno propias.
