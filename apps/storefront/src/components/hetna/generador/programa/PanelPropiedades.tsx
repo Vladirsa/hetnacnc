@@ -106,6 +106,13 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
   const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
+  const deReferencia = precio.renglones.filter((r) => r.origen === "inicio").length
+  const irAPrecioFaltante = () => {
+    // si lo que falta es un tablero, su casilla está arriba en «Hojas por tablero»: se lleva ahí
+    const t = precio.porTablero.find((x) => x.origen === "falta" && !x.sinSumar)
+    if (t) document.querySelector<HTMLInputElement>(`[data-testid="hojas-por-tablero"] li[data-base="${t.base}"] input`)?.focus()
+    if (otros.some((r) => r.origen === "falta")) setVerPrecios(true)
+  }
   // de qué tamaño es el cuarto, para cobrar por mueble y por metro (sin aparatos ni huecos)
   const baseCobro = {
     muebles: nMuebles,
@@ -528,6 +535,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
           </dl>
           <HojasPorTablero precio={precio} precios={precios} calculando={calculando} poner={ponerPrecio} />
           {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio y sin sumar: {precio.aparte.join(", ")}.</p>}
+          {deReferencia > 0 && <p className="text-[12px] leading-snug text-[#FFD98A]" data-testid="aviso-referencia">{deReferencia === 1 ? "1 precio es" : `${deReferencia} precios son`} de referencia: revísalos y pon los de tu proveedor antes de cobrar.</p>}
           {precio.renglones.length > 0 && (
             <>
               {/* los tableros ya están arriba, cada uno con su hoja y su precio: aquí quedan el canto y los herrajes */}
@@ -536,7 +544,7 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
               <button type="button" onClick={() => abrirPreciosCuarto(m, locale)} data-testid="cuarto-costo-materiales" className="min-h-[44px] w-full rounded-[10px] border border-[#2A3546] px-3 text-[13px] font-semibold text-white hover:border-[#FF6A1A]">Mis materiales: tableros, hojas y canto</button>
             </>
           )}
-          <PrecioCliente material={precio.total} faltan={precio.faltan} base={baseCobro} hayMadera={escena.cubiertas.length > 0} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: () => setVerPrecios(true), alQuedar: alCotizar }} />
+          <PrecioCliente material={precio.total} faltan={precio.faltan} base={baseCobro} hayMadera={escena.cubiertas.length > 0} cotizar={{ locale, nombre: nombreProyecto, detalle: `${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, pendiente: !nMuebles ? "Agrega un mueble para cotizar." : m.errores.length ? "Corrige los avisos del proyecto antes de cotizar." : undefined, alFaltar: irAPrecioFaltante, alQuedar: alCotizar }} />
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
       </HojaPestana>
