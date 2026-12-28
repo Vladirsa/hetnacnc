@@ -200,29 +200,41 @@ test("G94 con eje rotativo (Mach3): cada bloque dura lo que el corte real", () =
 test("Mach3 con «Use Radius for Feedrate» encendido: cada bloque dura lo mismo que con el ajuste apagado", () => {
   const apagado = trabajo("xyza", "mach3", { radio: false }), a = leer(apagado.texto, ["A"])
   assert.match(apagado.texto, /^\(MACH3: USE RADIUS FOR FEEDRATE APAGADO\)$/m)
-  for (const R of [5, 19, 40]) {
+  for (const R of [0.001, 19, 40]) {
     const encendido = trabajo("xyza", "mach3", { radio: R }), b = leer(encendido.texto, ["A"])
-    assert.match(encendido.texto, new RegExp(`^\\(MACH3: USE RADIUS FOR FEEDRATE ENCENDIDO - ROTATION RADIUS DEL EJE A = ${R} MM\\)$`, "m"))
+    assert.match(encendido.texto, new RegExp(`^\\(MACH3: USE RADIUS FOR FEEDRATE ENCENDIDO - ROTATION RADIUS DEL EJE A = ${R} - Z0 EN EL CENTRO DEL GIRO\\)$`, "m"))
     assert.equal(b.length, a.length)
     let revisados = 0, distintos = 0
     for (let i = 1; i < a.length; i++) {
       assert.deepEqual([b[i].pos, b[i].ang], [a[i].pos, a[i].ang], "el recorrido no cambia, sólo la F")
       const giro = a[i].ang[0] - a[i - 1].ang[0], l = dist(a[i - 1].pos, a[i].pos)
       if (a[i].g !== 1 || Math.abs(giro) < 1e-4) continue
-      // minutos según cada forma de medir de Mach3: grados tal cual, o mm de arco sobre su Rotation Radius
-      const tA = Math.hypot(l, giro) / a[i].f!, tE = Math.hypot(l, (R * giro * Math.PI) / 180) / b[i].f!
-      assert.ok(Math.abs(tE / tA - 1) < 0.01, `R ${R}, bloque ${i}: ${tE} contra ${tA} min`); revisados++
+      // minutos según cada forma de medir de Mach3: grados tal cual, o mm de arco a su Rotation Radius más la Z
+      const radio = Math.max(0.001, R + (a[i - 1].pos[2] + a[i].pos[2]) / 2)
+      const tA = Math.hypot(l, giro) / a[i].f!, tE = Math.hypot(l, (radio * giro * Math.PI) / 180) / b[i].f!
+      if (Math.min(a[i].f!, b[i].f!) < 60) continue // la F va entera: muy chica, el redondeo pesa
+      assert.ok(Math.abs(tE / tA - 1) < 0.02, `R ${R}, bloque ${i}: ${tE} contra ${tA} min`); revisados++
       if (a[i].f !== b[i].f) distintos++
     }
     assert.ok(revisados > 30 && distintos > 30)
   }
 })
-test("el radio de Mach3 no toca a otros controles ni a 3 ejes, y vacío usa el radio del material", () => {
+test("Mach3 con radio, cero en el centro: en un cilindro la F es la velocidad de corte pedida, a cualquier diámetro", () => {
+  // con Rotation Radius casi cero Mach3 usa la Z como radio: la F del programa ya es mm/min en la superficie
+  for (const r of [9, 15, 28]) {
+    const t = motor()<{ texto: string; f: number }>(`S.machine=JSON.parse(JSON.stringify(MACHINES.r4));S.post.ctrl="mach3";S.post.inv=false;S.partName="x";S.frame="rot";S.stock={type:"cyl",r:30,x0:-20,x1:20};S.zero.rot="c";S.machine.rotVel=360000;S.feeds.fz=0.03;
+      const tl=tool(),mv=[];let pv=null;for(let i=0;i<=72;i++){const g=i*5*DEG,p=[0,e*Math.sin(g),e*Math.cos(g)],a=[0,Math.sin(g),Math.cos(g)],k=kinSolve(S.machine,a,pv);pv=k.ang;const q={p,a,ang:k.ang,R:k.R,ha:k.ha,t:i?"F":"R",kfail:false,len:i?e*5*DEG:0,tid:tl.id};q.pm=linearOut(q,S.machine,tl,false);mv.push(q);}
+      S.moves=mv;return{texto:postProcess().text,f:feedsCalc(tl).feed};`, r)
+    const fs = [...t.texto.matchAll(/^(?:G1 )?.*A[\d.]+.* F(\d+)$/gm)].map((m) => Number(m[1]))
+    assert.ok(fs.length >= 1 && fs.every((f) => Math.abs(f / t.f - 1) < 0.02), `radio ${r}: F ${[...new Set(fs)].join(", ")} y se pidió ${t.f}`)
+  }
+})
+test("el radio de Mach3 no toca a otros controles ni a 3 ejes, y vacío usa 0.001", () => {
   assert.equal(trabajo("xyza", "linuxcnc", { inv: true, radio: 30 }).texto, trabajo("xyza", "linuxcnc", { inv: true, radio: false }).texto)
   assert.doesNotMatch(trabajo("xyza", "linuxcnc", { inv: true }).texto, /USE RADIUS/)
   const r = motor()<Record<string, number>>(`const p=(kin,ctrl,x,stock)=>{S.machine=Object.assign(JSON.parse(JSON.stringify(MACHINES[kin])),x);S.post.ctrl=ctrl;S.stock=stock;return radioMach3();};const c={type:"cyl",r:19,x0:0,x1:9};
     return {material:p("r4","mach3",{},c),numero:p("r4","mach3",{radMach:12.5},c),apagado:p("r4","mach3",{radOn:false,radMach:12.5},c),tres:p("r3","mach3",{},c),grbl:p("r4","grbl",{},c),dañado:p("r4","mach3",{radMach:"x"},c),sinMaterial:p("r4","mach3",{},null)};`)
-  assert.deepEqual(r, { material: 19, numero: 12.5, apagado: 0, tres: 0, grbl: 0, dañado: 19, sinMaterial: 25 })
+  assert.deepEqual(r, { material: 0.001, numero: 12.5, apagado: 0, tres: 0, grbl: 0, dañado: 0.001, sinMaterial: 0.001 })
 })
 
 test("G93 (LinuxCNC sin TCP): tiempo inverso correcto y regresa a G94 antes de terminar", () => {

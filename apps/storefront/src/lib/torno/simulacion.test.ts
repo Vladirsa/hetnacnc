@@ -104,7 +104,7 @@ describe("simulación del torno: todos los controles cortan la misma pieza en el
   }, 180_000)
 
   test("con «Use Radius for Feedrate» mal puesto, el simulador lo delata (por eso la hoja pide cronometrar)", () => {
-    const p = preparar(PIEZAS.cilindro, { control: "mach3", radioMach3: 16 })
+    const p = preparar(PIEZAS.cilindro, { control: "mach3", radioMach3: 0.001 })
     const bien = simular(caso(p.entrada, p.gcode))
     // el mismo archivo en un Mach3 con el ajuste apagado: los grados se cuentan como mm
     const mal = simular({ ...caso(p.entrada, p.gcode), avance: { modo: "G94" } })

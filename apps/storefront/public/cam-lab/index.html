@@ -654,8 +654,8 @@ body.sinruta .dro,body.sinruta .legend{display:none}
         <div class="group" id="w_radm" hidden>
           <h2>Avance del eje A en Mach3</h2>
           <label class="c"><input type="checkbox" id="m_radon">Mi Mach3 tiene encendido «Use Radius for Feedrate»</label>
-          <div id="w_radr"><label class="f">Rotation Radius del eje A en Mach3 (mm)<input id="m_radr" type="number" step="0.5" min="0"></label>
-            <p class="hint">Escribe el mismo número que tienes en Mach3 (Config → Toolpath → Rotation Radius). Vacío = el radio del material. Se está usando: <b id="m_radv"></b>. Si en Mach3 hay otro, el avance sale distinto.</p></div>
+          <div id="w_radr"><label class="f">Rotation Radius del eje A en Mach3<input id="m_radr" type="number" step="any" min="0"></label>
+            <p class="hint">Es la distancia del cero de Z al centro del giro. Aquí el cero va en el centro, así que en Mach3 pon 0.001 (pantalla Settings, arriba a la derecha; con 0 se apaga). Si ahí tienes otro número y no lo quieres mover, escríbelo aquí. Se está usando: <b id="m_radv"></b>.</p></div>
         </div>
         <div class="group adv">
           <h2>Recorridos (mm)</h2>

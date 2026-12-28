@@ -797,8 +797,8 @@ function renderReport(){
     else I.push({sev:'warn',title:`El programa corta ${mm} mm de más en algunas partes`,cause:donde,fix:'En una talla casi no se nota; en una pieza que ensambla, sí. Prueba con otra fresa y vuelve a calcular, o corta primero una prueba en material barato.'});}
   if(cmp&&cmp.checked&&!cmp.gougeMax&&cmp.excessMax>Math.max(1,(st.allow||0)+1))I.push({sev:'info',title:`Queda material sobrante de hasta ${nf(cmp.excessMax,1)} mm`,cause:`El 95 % de la superficie queda a ${nf(cmp.excessP95,2)} mm o menos de la pieza; el resto son rincones y paredes donde esta fresa no cabe.`,fix:'Si necesitas esos detalles, programa un repaso con una fresa más delgada o cónica de bola.'});
   // Mach3 con 4.º eje: el ajuste del control tiene que coincidir con el del programa o el avance sale mal
-  {const rm=radioMach3();if(S.post.ctrl==='mach3'&&m.kin==='xyza'&&st.kind==='rot4'){syncRadioMach3();I.push({sev:'info',title:rm?`En Mach3: radio del eje A = ${rm} mm`:'En Mach3: «Use Radius for Feedrate» apagado',
-    cause:rm?`Este programa se calculó con «Use Radius for Feedrate» encendido y «Rotation Radius» de ${rm} mm (Config → Toolpath).`:'Este programa se calculó con esa casilla apagada (Config → Toolpath).',
+  {const rm=radioMach3();if(S.post.ctrl==='mach3'&&m.kin==='xyza'&&st.kind==='rot4'){syncRadioMach3();I.push({sev:'info',title:rm?`En Mach3: Rotation Radius del eje A = ${rm}`:'En Mach3: «Use Radius for Feedrate» apagado',
+    cause:rm?`Este programa se calculó con «Use Radius for Feedrate» encendido (Config → Toolpath) y «Rotation Radius» del eje A en ${rm} (pantalla Settings, arriba a la derecha).`:'Este programa se calculó con esa casilla apagada (Config → Toolpath).',
     fix:'Si en tu Mach3 está distinto, cámbialo en Máquina → Avance del eje A en Mach3 antes de descargar: si no coinciden, el avance sale más rápido o más lento.'});}}
   // 4.º eje continuo con el eje giratorio de cuello de botella: se dice cuánto cuesta y qué se puede hacer
   if(js.rot&&st.kind==='rot4'&&js.rotPide>feedPts*0.5&&js.total>js.totalPapel*1.3){const mil=v=>Math.round(v).toLocaleString('es-MX');

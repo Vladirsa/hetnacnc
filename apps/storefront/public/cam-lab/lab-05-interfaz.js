@@ -37,11 +37,11 @@ function syncMachineUI(){
 // «Use Radius for Feedrate» de Mach3: sólo con Mach3 y 4.º eje
 function syncRadioMach3(){
   const m=S.machine,ve=S.post.ctrl==='mach3'&&m.kin==='xyza',r=radioMach3();$('#w_radm').hidden=!ve;if(!ve)return;
-  $('#m_radon').checked=m.radOn!==false;$('#w_radr').hidden=m.radOn===false;const e=$('#m_radr');if(document.activeElement!==e)e.value=+m.radMach>0?m.radMach:'';e.placeholder=r||'';$('#m_radv').textContent=r+' mm';
+  $('#m_radon').checked=m.radOn!==false;$('#w_radr').hidden=m.radOn===false;const e=$('#m_radr');if(document.activeElement!==e)e.value=+m.radMach>0?m.radMach:'';e.placeholder=RADIO_MACH3;$('#m_radv').textContent=r;
 }
 function initMachineUI(){
   $('#m_radon').addEventListener('change',e=>{S.machine.radOn=e.target.checked;syncRadioMach3();refreshPostIfAny();});
-  $('#m_radr').addEventListener('change',e=>{const v=parseFloat(e.target.value);S.machine.radMach=Number.isFinite(v)&&v>0?clamp(v,0.5,2000):0;e.target.blur();syncRadioMach3();refreshPostIfAny();});
+  $('#m_radr').addEventListener('change',e=>{const v=parseFloat(e.target.value);S.machine.radMach=Number.isFinite(v)&&v>0?clamp(v,RADIO_MACH3,2000):0;e.target.blur();syncRadioMach3();refreshPostIfAny();});
   fillSelect($('#m_preset'),MACHINES,S.presetKey);fillSelect($('#m_ctrl'),CTRL,S.post.ctrl);fillSelect($('#p_ctrl'),CTRL,S.post.ctrl);
   $('#m_preset').addEventListener('change',e=>{applyPreset(e.target.value);markStale();refreshPostIfAny();});
   $('#m_kin').addEventListener('change',e=>{S.machine.kin=e.target.value;syncMachineUI();markStale();refreshPostIfAny();});

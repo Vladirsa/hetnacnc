@@ -30,6 +30,9 @@ describe("tiempoRealDeGcode", () => {
     // 360° con radio 20 = 125.66 mm de arco a F1000 → 0.1257 min de papel; sin radio serían 360/1000 = 0.36
     expect(tiempoRealDeGcode("G1 A360 F1000", DIN, { radioMach3: 20 }).minutosPapel).toBeCloseTo((2 * Math.PI * 20) / 1000, 6)
     expect(tiempoRealDeGcode("G1 A360 F1000", DIN).minutosPapel).toBeCloseTo(0.36, 9)
+    // Mach3 le suma la Z: con Rotation Radius casi cero y Z en 20 el arco es el mismo
+    const z = tiempoRealDeGcode("G1 Z20 F1000\nG1 A360 F1000", DIN, { radioMach3: 0.001 }).minutosPapel - 20 / 1000
+    expect(z).toBeCloseTo((2 * Math.PI * 20) / 1000, 4)
   })
   test("el giro nunca pasa del tope del eje A", () => {
     // 3600° pedidos a 36 000 °/min, tope 4500 °/min
