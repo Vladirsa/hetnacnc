@@ -29,7 +29,7 @@ function haySinGuardar(q){return !!(q.pieza&&!q.muestra&&(q.calculando||q.huella
 
 /* ---- trabajo sin guardar ---- */
 const SALIDA={base:null,movs:null};
-const huellaTrabajo=()=>firmaDelCalculo()+JSON.stringify([S.partName,S.units,S.scale,S.scl,S.rotSeq,S.zero]);
+const huellaTrabajo=()=>firmaDelCalculo()+JSON.stringify([S.partName,S.units,S.scale,S.scl,S.rotSeq,S.zero,$('#stk_margin').value,$('#stk_top').value]);
 // `q`: lo que había al empezar a guardar o descargar; si algo cambió mientras respondía el servidor, eso sigue sin guardar
 const comoEsta=()=>({base:huellaTrabajo(),movs:S.moves});
 function trabajoASalvo(q){Object.assign(SALIDA,q||comoEsta());}
@@ -37,6 +37,9 @@ function trabajoSinGuardar(){
   try{return haySinGuardar({pieza:S.rawPos,muestra:S.sampleKey,calculando:S.busy&&S.cancelable,huella:huellaTrabajo(),base:SALIDA.base,movs:S.moves,movsBase:SALIDA.movs});}
   catch(e){return false;} // si algo falla aquí, no se estorba la salida
 }
+
+// lo que de verdad se perdería: si el borrador del navegador ya tiene lo último, se puede salir sin preguntar
+const sePerderia=()=>trabajoSinGuardar()&&!(typeof borradorAlDia==='function'&&borradorAlDia());
 
 (function atajosInit(){
   if(typeof document==='undefined'||!document.querySelector||!$('#simPlay'))return;
@@ -66,9 +69,9 @@ function trabajoSinGuardar(){
   $('#simSpeed').addEventListener('change',e=>e.target.blur()); // ya elegida, las teclas vuelven a ser del simulador
 
   /* ---- salir con trabajo sin guardar ---- */
-  window.hetnaSinGuardar=trabajoSinGuardar; // la página del sitio lo pregunta antes de cambiar de sección…
+  window.hetnaSinGuardar=sePerderia; // la página del sitio lo pregunta antes de cambiar de sección…
   window.hetnaSalir=()=>trabajoASalvo(); // …y si el usuario dijo que sí, aquí ya no se le pregunta otra vez
-  window.addEventListener('beforeunload',e=>{if(!trabajoSinGuardar())return;e.preventDefault();e.returnValue='';});
+  window.addEventListener('beforeunload',e=>{if(!sePerderia())return;e.preventDefault();e.returnValue='';});
   // «Entrar a mi cuenta» y «Ver los planes» sacaban del laboratorio y se perdía la pieza: con trabajo pendiente van en otra pestaña
   document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target="_top"],a[data-aparte]');if(!a)return;
     const aparte=trabajoSinGuardar();a.target=aparte?'_blank':'_top';if(aparte){a.dataset.aparte='1';a.rel='noopener';toast('Se abrió en otra pestaña para que no pierdas tu trabajo. Al terminar, regresa a ésta.');}},true);
