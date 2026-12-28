@@ -249,7 +249,7 @@ export function Tarjeta({ p, redes, alCambiar }: { p: Pub; redes: RedInfo[]; alC
                   {cambiadas.includes(red) && <span style={{ fontSize: 12, color: C.verde, fontWeight: 700 }}>🧠 mejorado por la IA</span>}
                   {p.puntajes?.[red] && <Puntaje p={p.puntajes[red]} />}
                   {!auto(red) && <span style={{ fontSize: 12, color: C.tenue }}>✋ copiar y pegar</span>}
-                  {r && (r.ok ? <span style={{ fontSize: 12, color: C.verde }}>✓ {r.manual ? "lista para pegar" : "publicada"}</span> : r.pendiente ? <span style={{ fontSize: 12, color: C.tenue }}>⏳ Instagram la está procesando; se publica sola en unos minutos</span> : <span style={{ fontSize: 12, color: C.rojo }}>✗ {r.error}</span>)}
+                  {r && (r.ok && r.entrega ? <EntregaTikTok r={r} /> : r.ok ? <span style={{ fontSize: 12, color: C.verde }}>✓ {r.manual ? "lista para pegar" : "publicada"}</span> : r.pendiente ? <span style={{ fontSize: 12, color: C.tenue }}>⏳ Instagram la está procesando; se publica sola en unos minutos</span> : <span style={{ fontSize: 12, color: C.rojo }}>✗ {r.error}</span>)}
                   {r?.url && (
                     <a href={r.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: C.naranja }}>
                       ver ↗
@@ -476,6 +476,16 @@ function WhatsappConexion() {
   )
 }
 
+/** Lo que TikTok contestó de un borrador (lib/social-tiktok.ts lo revisa cada 5 minutos). */
+function EntregaTikTok({ r }: { r: any }) {
+  const [color, t] =
+    r.entrega === "publicada" ? [C.verde, "✓ publicada"]
+    : r.entrega === "bandeja" ? [C.verde, "✓ llegó a TikTok: tócala en la bandeja de entrada de la app"]
+    : r.sin_confirmar ? [C.rojo, "TikTok no ha confirmado: revisa la bandeja de entrada de la app"]
+    : [C.tenue, "⏳ TikTok la está revisando"]
+  return <span style={{ fontSize: 12, color }}>{t}</span>
+}
+
 /** TikTok: conectar la cuenta de HETNA; los videos llegan como borrador a la app de TikTok. */
 /** Pinterest: conectar la cuenta de HETNA y elegir el tablero donde salen los pines. */
 function PinterestConexion() {
@@ -577,9 +587,14 @@ function TikTokConexion() {
         {e.conectado && <button type="button" style={boton("normal")} disabled={ocupado} onClick={() => void hacer("desconectar")}>Desconectar</button>}
       </div>
       <div style={{ color: C.tenue, fontSize: 12, marginTop: 4 }}>
-        Con TikTok conectado, los videos aprobados para TikTok llegan como <b>borrador</b> a la app de TikTok: ábrela, pon un sonido de moda y publícalo. El texto para pegar te llega por Telegram.
+        Con TikTok conectado, los videos aprobados para TikTok llegan a la <b>bandeja de entrada</b> de la app de TikTok (no a «Borradores»): toca el aviso, pon un sonido de moda y publícalo. Cuando TikTok confirma que llegó, te mandamos el texto por Telegram; si lo rechaza, te decimos por qué.
         {!e.configurado && " Guarda TIKTOK_CLIENT_KEY y TIKTOK_CLIENT_SECRET en el .env del backend."}
       </div>
+      {e.conectado && e.pendientes > 0 && (
+        <div style={{ fontSize: 12, marginTop: 4, color: e.pendientes >= e.max_pendientes ? C.rojo : C.tenue, fontWeight: e.pendientes >= e.max_pendientes ? 700 : 400 }}>
+          {e.pendientes} de {e.max_pendientes} borradores sin publicar en 24 horas.{e.pendientes >= e.max_pendientes ? " TikTok no acepta más hasta que publiques o descartes alguno." : ""}
+        </div>
+      )}
       {nota && <div style={{ fontSize: 12, fontWeight: 600, color: nota.ok ? C.verde : C.rojo, marginTop: 4 }}>{nota.t}</div>}
       {directo && (
         <div style={{ borderTop: `1px solid ${C.borde}`, marginTop: 10, paddingTop: 14 }}>

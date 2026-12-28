@@ -466,7 +466,7 @@ Todo esto está en la pestaña **Configuración**, arriba, en la sección "Redes
 3. Entra con la cuenta de HETNA y acepta.
 4. Cuando la página diga "TikTok conectado", regresa y aprieta **Probar**. Debe decir "✓ Conectado como …".
 5. Botones extra: **Volver a conectar** y **Desconectar**.
-6. Importante: lo automático llega como **borrador** a la bandeja de la app de TikTok. El texto para pegar te llega **por Telegram** (necesitas tener Telegram vinculado, ver 4.7).
+6. Importante: lo automático llega como **borrador** a la **bandeja de entrada** de la app de TikTok (no a la carpeta «Borradores»). Cada 5 minutos se le pregunta a TikTok si llegó: cuando confirma, te llega **por Telegram** el texto para pegar; si lo rechaza, te llega el motivo y la publicación queda con error (necesitas tener Telegram vinculado, ver 4.7). TikTok acepta máximo **5 borradores sin publicar en 24 horas**; la tarjeta dice cuántos llevas.
 7. **Publicar un video** abre la pantalla para publicar directo: eliges un video del Social Hub o subes uno, escribes el texto, eliges quién lo ve y aprietas publicar. Mientras TikTok no apruebe la auditoría, sólo se puede en «Sólo yo» y con la cuenta en privado.
 8. Los videos que hace el sistema llevan el logo de HETNA, y TikTok no permite publicar directo videos con logos promocionales: la pantalla te avisa. Mándalos como borrador o usa una versión sin logo.
 9. **Sandbox** sólo aparece si el servidor tiene las llaves de prueba. Es una conexión aparte, para ensayar. Cómo pedir la aprobación y grabar el video: `docs/tiktok/`.
