@@ -99,12 +99,11 @@ async function preparePart(){
   // nube de puntos de colisión: pieza + sujeción
   const sp=surfacePoints(M);const pts=sp.pts;S.fixtures=[];pos=all;
   if(frame==='rot'){
-    const st=S.stock,cr=st.r+12,cx0=st.x0-34,cx1=st.x0-2;S.fixtures.push({type:'chuck',x0:cx0,x1:cx1,r:cr});
-    const step=Math.max(1,sp.spacing*2);
-    for(let r=0;r<=cr;r+=step){const n=Math.max(1,Math.ceil(2*Math.PI*r/step));for(let k=0;k<n;k++){const th=2*Math.PI*k/n;pts.push(cx1,r*Math.sin(th),r*Math.cos(th));}}
-    const nc=Math.ceil(2*Math.PI*cr/step);for(let x=cx0;x<=cx1;x+=step)for(let k=0;k<nc;k++){const th=2*Math.PI*k/nc;pts.push(x,cr*Math.sin(th),cr*Math.cos(th));}
-    const tx=st.x1+2,tl=24,tr=Math.min(9,st.r*0.5);S.fixtures.push({type:'tail',x0:tx,x1:tx+tl,r:tr});
-    for(let x=tx;x<=tx+tl;x+=step){const r=tr*(x-tx)/tl+1;const n=Math.max(4,Math.ceil(2*Math.PI*r/step));for(let k=0;k<n;k++){const th=2*Math.PI*k/n;pts.push(x,r*Math.sin(th),r*Math.cos(th));}}
+    S.fixtures=sujecionDe(S.stock,S.machine);const step=Math.max(1,sp.spacing*2);
+    const aro=(x,r)=>{const n=Math.max(4,Math.ceil(2*Math.PI*r/step));for(let k=0;k<n;k++){const th=2*Math.PI*k/n;pts.push(x,r*Math.sin(th),r*Math.cos(th));}};
+    for(const f of S.fixtures){
+      if(f.type!=='tail'){const cara=f.type==='chuck'?f.x1:f.x0;for(let r=0;r<=f.r;r+=step)aro(cara,r);}
+      for(let x=f.x0;x<=f.x1;x+=step)aro(x,f.type==='tail'?f.r*(x-f.x0)/(f.x1-f.x0)+1:f.r);}
   }
   S.cloudSpacing=sp.spacing;
   S.cloudF=buildPointGrid(pts,Math.max(sp.spacing*3,1.2));
@@ -121,6 +120,64 @@ function updateMeshInfo(){
     ['Bruto',S.stock.type==='box'?`${nf(S.stock.max[0]-S.stock.min[0])} × ${nf(S.stock.max[1]-S.stock.min[1])} × ${nf(S.stock.max[2]-S.stock.min[2])} mm`:S.stock.sq?`Barra cuadrada ${nf(S.stock.sq*2)} × ${nf(S.stock.x1-S.stock.x0)} mm`:`Ø${nf(S.stock.r*2)} × ${nf(S.stock.x1-S.stock.x0)} mm`]];
   if(S.supportN)rows.push(['Soportes',`${S.supportN} agregados a la pieza`]);
   $('#meshInfo').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+/* ---------------- Plato y contrapunto (4.º eje) ----------------
+   Tres medidas que se toman con la barra puesta. 0 o vacío = sin medir: se supone un plato chico (24 mm más ancho que la
+   barra) y una punta sin cuerpo atrás, y el informe lo dice.
+     plaD = lo más ancho que gira en el plato, contando las mordazas
+     cpA  = cuánto sube el cuerpo del contrapunto por arriba del centro de giro
+     cpL  = cuánto hay de la punta de la barra al cuerpo del contrapunto */
+const PUNTA_L=24;
+function sujecionDe(st,m){
+  if(!st||st.type!=='cyl')return [];const D=+m?.plaD||0,A=+m?.cpA||0,tl=+m?.cpL||PUNTA_L;
+  const cr=D>0?D/2:st.r+12,g=D>0?0:2,tr=Math.min(9,st.r*0.5,A>0?A:9),tx=st.x1+(A>0?0:2);
+  const out=[{type:'chuck',x0:st.x0-(D>0?Math.max(34,cr*1.2):34),x1:st.x0-g,r:cr},{type:'tail',x0:tx,x1:tx+tl,r:tr}];
+  if(A>0)out.push({type:'cuerpo',x0:tx+tl,x1:tx+tl+Math.max(40,A),r:A});
+  return out;
+}
+// ¿las medidas de la sujeción cambiaron desde que se preparó la pieza?
+const sujecionAlDia=()=>S.frame!=='rot'||JSON.stringify(S.fixtures)===JSON.stringify(sujecionDe(S.stock,S.machine));
+/* Lo que puede pegar de la herramienta, de abajo hacia arriba: [nombre, radio, altura de su cara de abajo sobre la punta]. */
+function partesDeFresa(tl,clr){
+  const m=S.machine||{},spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0,fl=tl.fluteLen,so=Math.max(tl.stickout,fl),hR=tl.holderD/2,out=[];
+  for(let s=0;s<6;s++)out.push(['cutter',toolRadiusAt(tl,fl*(s+1)/6),fl*s/6]);
+  if(so>fl+0.01)out.push(['shank',tl.shankD/2+clr*0.5,fl]);out.push(['holder',hR+clr,so]);if(spR>hR&&spL>0)out.push(['spindle',spR+clr,so+tl.holderLen]);
+  return out;
+}
+/* La punta en p con la fresa derecha (eje a, perpendicular al giro) contra el plato y el contrapunto. Son cuerpos redondos
+   alrededor del eje, así que se resuelve con una cuenta exacta. Llama a ver(lado, parte, falta, cabe, cerca):
+     falta = mm de barra libre que harían falta de ese lado para librar (0 = libra)
+     cabe  = radio más grande que podría tener ahí la sujeción sin tocar esa parte (Infinity = no pasa por encima)
+     cerca = pasa a menos de 1 mm: la nube de puntos, que es aproximada, puede marcarlo como choque */
+function contraSujecion(F,partes,p,a,ver){
+  const h=p[1]*a[1]+p[2]*a[2],lat=Math.abs(p[1]*a[2]-p[2]*a[1]),pl=F[0],pu=F[1],cu=F[2];
+  for(const [quien,r,h0] of partes){
+    const izq=pl.x1-(p[0]-r),der=p[0]+r-pu.x0;if(izq<=-1&&der<=-1)continue;
+    const H=h+h0,d=Math.max(0,lat-r),cabe=H>0?Math.hypot(H,d):d;
+    if(izq>-1)ver('plato',quien,izq>0.05&&cabe<pl.r-0.01?izq:0,izq>0.05?cabe:Infinity,cabe<pl.r+1);
+    if(der>-1){const L=pu.x1-pu.x0;let falta=0;
+      if(der>0.05&&cabe<pu.r*Math.min(der,L)/L+1)falta=der-clamp((cabe-1)/pu.r*L,0,L);
+      const atras=der-L;if(atras>0.05){if(cu&&cabe<cu.r-0.01)falta=Math.max(falta,atras);}
+      ver(atras>0.05?'cuerpo':'punta',quien,falta,cabe,cabe<pu.r*clamp(der,0,L)/L+2||(!!cu&&atras>-1&&cabe<cu.r+1));}
+  }
+}
+/* Todas las pasadas contra la sujeción, también los puntos que se quitan del programa por chocar: ésos son los que dicen
+   cuánta barra falta. Con la fresa inclinada no se revisa aquí (lo ve la nube de puntos). */
+function sujecionCheck(passes,st){
+  const out={checked:false,plato:0,punto:0,quien:{},cabePlato:Infinity,cabePunto:Infinity,puntos:0,otros:0};
+  if(S.frame!=='rot'||!S.stock||S.stock.type!=='cyl'||S.fixtures.length<2)return out;const cache={};
+  for(const ps of passes){const id=ps.tid||S.toolId,partes=cache[id]||(cache[id]=partesDeFresa(toolById(id),st.clear||0));
+    let i=-1,ult=-9;const sin=[]; // puntos que chocan sin que la sujeción esté cerca: ésos pegan con la pieza
+    for(const q of ps.pts){i++;if(Math.abs(q.a[0])>0.02)return {...out,checked:false};let toca=false,cerca=false;
+      contraSujecion(S.fixtures,partes,q.p,q.a,(lado,quien,falta,cabe,cer)=>{if(cer)cerca=true;
+        if(lado==='plato'){if(quien!=='cutter'&&cabe<out.cabePlato)out.cabePlato=cabe;}
+        else if(lado==='cuerpo'&&cabe<out.cabePunto)out.cabePunto=cabe;
+        if(falta>0.05){const k=lado==='plato'?'plato':'punto';toca=true;if(falta>out[k])out[k]=falta;(out.quien[k]||(out.quien[k]={}))[quien]=1;}});
+      if(toca)out.puntos++;if(cerca){ult=i;while(sin.length&&sin[sin.length-1]>=i-4)sin.pop();}else if(q.st>=2&&i-ult>4)sin.push(i);}
+    out.otros+=sin.length;}
+  out.checked=true;if(!Number.isFinite(out.cabePlato))out.cabePlato=0;if(!Number.isFinite(out.cabePunto))out.cabePunto=0; // 0 = nada pasa por encima
+  return out;
 }
 
 /* =========================================================
@@ -1016,7 +1073,7 @@ function buildMoves(res,st){
     if(bruto&&bruto.aligned(a1,a)){const z=bruto.floor(a1,toolById(tid))+clr,tope=frame==='top'?safeTop:safeR;
       if(z>bruto.height(a1)+1e-6){push(bruto.atHeight(a1,Math.min(z,Math.max(tope,bruto.height(a1)))),a,'R');return;}}
     push(a1,a,'R');};
-  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
+  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,S.fixtures.reduce((a,f)=>Math.max(a,f.r),0)+4):0;
   // separar tramos en colisión si se pide omitir
   let passes=[];for(const p of res.passes){if(!st.skip){passes.push(p);continue;}let cur=[];for(const q of p.pts){if(q.st>=2){if(cur.length>1)passes.push({...p,pts:cur});cur=[];}else cur.push(q);}if(cur.length>1)passes.push({...p,pts:cur});}
   // Con la herramienta inclinada fija (3+2) primero se sale a lo largo de su eje hasta librar el material y
@@ -1227,14 +1284,16 @@ function cutCompare(moves,pre){
   return res;
 }
 function rapidCheck(moves,st){
-  const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;
-  const m=S.machine,tcp=useTCP();const chks={};
+  const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves),suj:0};if(!moves||!S.cloudF||!S.cloudC)return out;
+  const m=S.machine,tcp=useTCP();const chks={},partes={},rot=S.frame==='rot'&&S.fixtures.length>1;
+  // la nube de puntos lleva la pieza y la sujeción juntas: si lo que toca es el plato o el contrapunto, se dice
+  const esSujecion=(t,tl)=>{if(!rot||Math.abs(t.a[0])>0.02)return false;let si=false;contraSujecion(S.fixtures,partes[tl.id]||(partes[tl.id]=partesDeFresa(tl,st.clear||0)),t.p,t.a,(l,q,falta,cabe,cerca)=>{if(cerca)si=true;});return si;};
   for(let i=1;i<moves.length;i++){
     const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'||pv.tid!==mv.tid||mv.kfail||pv.kfail)continue;
     const tl=toolById(mv.tid);const chk=chks[tl.id]||(chks[tl.id]=checker(tl,st));
     const d=Math.max(V.dist(pv.p,mv.p),V.dist(pv.pm,mv.pm));if(d<0.05)continue;
     const n=clamp(Math.ceil(d/Math.max(tl.D*0.5,1)),2,48);let w=0;
-    for(let q=1;q<n&&!w;q++){const t=tipOnRapid(pv,mv,q/n,m,tl,tcp);w=chk(t.p,t.a,false);}
+    for(let q=1;q<n&&!w;q++){const t=tipOnRapid(pv,mv,q/n,m,tl,tcp);w=chk(t.p,t.a,false);if(w&&esSujecion(t,tl)){w='sujecion';out.suj++;}}
     if(w){out.hits++;out.why[w]=(out.why[w]||0)+1;mv.rhit=w;if(out.first<0)out.first=i;}else if(mv.rhit)delete mv.rhit;
   }
   return out;
@@ -1348,6 +1407,7 @@ async function armarTrabajo(){
   await pausa('Revisando el portaherramienta contra el material…',0.995);const hold=holderStockCheck(moves);
   // resumen de la estrategia: lo que usa el informe. Las pasadas ya están en `moves`; aquí sólo cuántos puntos chocan
   const resumen={unreachedPct:res.unreachedPct,maxDepth:res.maxDepth,cierres:res.cierres||0,stats5:res.stats5||null,choques:res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0)};
+  if(st.kind==='rot4'||st.kind==='idx4')resumen.suj=sujecionCheck(res.passes,st);
   if(res.rest){const r={};for(const k in res.rest){const v=res.rest[k];if(typeof v==='number'||typeof v==='string'||typeof v==='boolean')r[k]=v;}resumen.rest=r;}
   const G=B&&dos&&S.dosInfo&&S.stock.type==='box'?B.grid():null; // dos caras: el material que dejó esta cara, para armar la pieza completa
   return {moves,res:resumen,jobStats,cmp,mapa:cmp.map||null,hold,registro,rtool:rt?rt.id:0,dosInfo:S.dosInfo||null,rejilla:G,kind:st.kind,toolId:tl.id,ms:now()-t0,puntos:nPuntos};
