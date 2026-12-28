@@ -52,7 +52,7 @@ import { type DisenoInicial, EJEMPLO, type Pt, TABLERO, bajarArchivo, nombreArch
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
 // claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
-export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void; /** regla del taller: mm que descuenta en cada orilla con canto (0: no descuenta) */ gruesoCanto?: number }
+export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: (incluidoEnPlan?: boolean) => void; claveAlias?: string; alClave?: (clave: string) => void; /** regla del taller: mm que descuenta en cada orilla con canto (0: no descuenta) */ gruesoCanto?: number }
 
 export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave, gruesoCanto = 0 }: PropsEditor) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
@@ -725,7 +725,7 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   // su plan de taller (Taller, Pro o Industrial) incluye la descarga: no gasta créditos
   const [incluidoPlan, setIncluidoPlan] = useState(false)
   useEffect(() => {
-    if (incluidoPlan) alPagar?.()
+    if (incluidoPlan) alPagar?.(true)
   }, [incluidoPlan, alPagar])
 
   // ---- el diseño completo, para guardarlo en la cuenta o en el navegador ----
