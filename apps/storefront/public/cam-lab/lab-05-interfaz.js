@@ -21,8 +21,14 @@ document.addEventListener('change',e=>{
 },true);
 function bindNum(id,get,set,onChange){const el=$('#'+id);el.value=get();el.addEventListener('change',()=>{const v=parseFloat(el.value);if(!Number.isFinite(v)){el.value=get();return;}set(v);onChange&&onChange();});return el;}
 function bindChk(id,get,set,onChange){const el=$('#'+id);el.checked=get();el.addEventListener('change',()=>{set(el.checked);onChange&&onChange();});return el;}
+/* Las medidas del plato y del contrapunto son de tu taller, no de un trabajo: se recuerdan en este navegador. */
+const SUJ_K='hetna_cam_sujecion',SUJ_CAMPOS=[['m_plaD','plaD',1000],['m_cpA','cpA',500],['m_cpL','cpL',500]];
+const conRotativo=m=>m.kin==='xyza'||m.kin==='ab_mixed';
+function sujecionRecuerda(m){if(!conRotativo(m))return;let g={};try{g=JSON.parse(localStorage.getItem(SUJ_K)||'{}')||{};}catch(e){}
+  for(const [,k,mx] of SUJ_CAMPOS)if(!(+m[k]>0)&&+g[k]>0)m[k]=clamp(+g[k],0,mx);}
 function syncMachineUI(){
-  const m=S.machine;$('#m_kin').value=m.kin;$('#m_ctrl').value=S.post.ctrl;
+  const m=S.machine;sujecionRecuerda(m);$('#w_suj').hidden=!conRotativo(m);for(const [id,k] of SUJ_CAMPOS)$('#'+id).value=+m[k]>0?m[k]:'';
+  $('#m_kin').value=m.kin;$('#m_ctrl').value=S.post.ctrl;
   ['x','y','z'].forEach(a=>{$(`#m_${a}min`).value=m.lim[a][0];$(`#m_${a}max`).value=m.lim[a][1];});
   const ax=KIN_AXES[m.kin];$('#rotGroup').hidden=!ax.length;
   $('#r1lbl').textContent=$('#r1lbl2').textContent=ax[0]||'A';$('#r2lbl').textContent=$('#r2lbl2').textContent=ax[1]||'B';
@@ -60,6 +66,9 @@ function initMachineUI(){
   $('#m_feed').addEventListener('change',e=>{m().maxFeed=+e.target.value||5000;updateFeedsUI();refreshPostIfAny();});
   $('#m_rapid').addEventListener('change',e=>{m().rapid=+e.target.value||5000;refreshPostIfAny();});
   [['m_gantryZ','gantryZ',2000],['m_axisH','axisH',1000]].forEach(([id,k,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:0,0,mx);e.target.value=m()[k];renderReport();}));
+  SUJ_CAMPOS.forEach(([id,k,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:0,0,mx);e.target.value=m()[k]||'';
+    try{localStorage.setItem(SUJ_K,JSON.stringify(Object.fromEntries(SUJ_CAMPOS.map(([,q])=>[q,+m()[q]||0]))));}catch(x){}
+    if(S.rawPos&&!sujecionAlDia()){S.partDirty=true;reprep();}}));
   [['m_spD','spD',80,400],['m_spL','spL',120,600]].forEach(([id,k,d,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:d,0,mx);e.target.value=m()[k];buildToolMesh();markStale();}));
   syncMachineUI();
 }

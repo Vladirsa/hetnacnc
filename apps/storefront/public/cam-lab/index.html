@@ -583,6 +583,7 @@ body.sinruta .dro,body.sinruta .legend{display:none}
               <label class="f"><span id="stk_dlbl">Diámetro</span> (mm)<input id="stk_sd" type="number" step="0.5" min="0"></label>
               <label class="f">Largo (mm)<input id="stk_sl" type="number" step="1" min="0"></label>
             </div>
+            <p class="hint">El largo de la barra es lo que queda libre entre las mordazas del plato y el contrapunto.</p>
           </div>
           <p class="hint">Un bloque cuadrado o rectangular se usa en 3 ejes; una barra redonda o cuadrada, en los trabajos con eje rotativo. Con "Mis medidas", un valor en 0 se ajusta solo.</p>
         </div>
@@ -650,6 +651,15 @@ body.sinruta .dro,body.sinruta .legend{display:none}
             <option value="bc_head">5 ejes · cabezal horquilla B + C</option>
           </select></label>
           <label class="f">Controlador<select id="m_ctrl"></select></label>
+        </div>
+        <div class="group" id="w_suj" hidden>
+          <h2>Plato y contrapunto (mm)</h2>
+          <div class="row3">
+            <label class="f">Diámetro del plato<input id="m_plaD" type="number" step="any" min="0"></label>
+            <label class="f">Alto del contrapunto<input id="m_cpA" type="number" step="any" min="0"></label>
+            <label class="f">Largo de la punta<input id="m_cpL" type="number" step="any" min="0"></label>
+          </div>
+          <p class="hint">Se miden con la barra puesta. Del plato, lo más ancho que gira, contando las mordazas. Del contrapunto, cuánto sube su cuerpo por arriba del centro de giro y cuánto hay de la barra a ese cuerpo. Con ellas se revisa que la tuerca y el husillo no peguen. Vacío = sin medir.</p>
         </div>
         <div class="group" id="w_radm" hidden>
           <h2>Avance del eje A en Mach3</h2>
@@ -1124,11 +1134,11 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r18"></script>
-<script src="lab-02-estrategias.js?v=r34"></script>
-<script src="lab-04-escena.js?v=r36"></script>
-<script src="lab-05-interfaz.js?v=r38"></script>
+<script src="lab-02-estrategias.js?v=r35"></script>
+<script src="lab-04-escena.js?v=r37"></script>
+<script src="lab-05-interfaz.js?v=r39"></script>
 <script src="lab-08-montar.js?v=r1"></script>
-<script src="lab-06-bibliotecas.js?v=r20"></script>
+<script src="lab-06-bibliotecas.js?v=r21"></script>
 <script src="lab-07-proyectos.js?v=r8"></script>
 <script src="lab-09-atajos.js?v=r2"></script>
 <script src="lab-10-borrador.js?v=r1"></script>

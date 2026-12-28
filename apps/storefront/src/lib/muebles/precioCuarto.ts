@@ -27,6 +27,21 @@ export function renglonesConReferencia(m: MuebleParaPrecio, hojas: Record<string
   })
 }
 
+/** El tablero de un renglón de hoja (material y grosor), sin la medida de la hoja: como lo conoce Mis materiales. */
+export const tableroDeRenglon = (k: string) => k.split("|").slice(0, 2).join("|")
+
+/**
+ * Los tableros que en el diseño son todo cubierta. Cuando el taller cobra una cubierta de otro material
+ * (granito, cuarzo…) esa madera no se compra: ni suma ni le falta precio. Un tablero que además lleva
+ * otras piezas sí se compra. La regla es una para los dos pasos de Cuarto completo.
+ */
+export function tablerosDeCubierta(piezas: Pick<PiezaMueble, "material" | "grosor" | "rol">[]): Set<string> {
+  const deCubierta = new Set<string>(), deOtras = new Set<string>()
+  for (const p of piezas) (p.rol === "cubierta" ? deCubierta : deOtras).add(baseDeGrupo(claveGrupo(p.material, p.grosor)))
+  for (const t of deOtras) deCubierta.delete(t)
+  return deCubierta
+}
+
 type MuebleCuarto = {
   piezas: PiezaMueble[]
   compras: { nombre: string; cantidad: number; precio?: number }[]
@@ -125,16 +140,13 @@ export function precioCuarto(m: MuebleCuarto, precios: Record<string, unknown>, 
   }
   for (const t of porBase.values()) if (t.noCaben.length) t.sugerida = hojaDondeCaben(t.noCaben, t.hoja)
   // se cobra otra cubierta: el tablero que es todo cubierta no se compra
-  const sinComprar = new Set<string>()
-  if (o.sinCubierta)
-    for (const t of porBase.values()) {
-      const suyas = m.piezas.filter((x) => baseDeGrupo(claveGrupo(x.material, x.grosor)) === t.base)
-      if (!suyas.length || suyas.some((x) => x.rol !== "cubierta")) continue
-      sinComprar.add(t.k)
-      t.sinSumar = true
-      t.importe = 0
-    }
-  const renglones = todos.filter((r) => r.unidad !== "hoja" || !sinComprar.has(r.k))
+  const sinComprar = o.sinCubierta ? tablerosDeCubierta(m.piezas) : new Set<string>()
+  for (const t of porBase.values()) {
+    if (!sinComprar.has(t.base)) continue
+    t.sinSumar = true
+    t.importe = 0
+  }
+  const renglones = todos.filter((r) => r.unidad !== "hoja" || !sinComprar.has(tableroDeRenglon(r.k)))
   const noCaben = sinComprar.size ? [...porBase.values()].flatMap((t) => (t.sinSumar ? [] : t.noCaben)) : cuenta.noCaben
   const suma = (u: RenglonCosto["unidad"]) => renglones.reduce((t, r) => (r.unidad === u ? t + r.importe : t), 0)
   const tableros = suma("hoja"), canto = suma("m"), herrajes = suma("pieza")

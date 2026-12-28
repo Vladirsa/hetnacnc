@@ -234,7 +234,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
                 {/* sin precio del taller, la pista enseña el de referencia con el que se está sumando */}
                 <input value={precios[f.k] ?? ""} placeholder={f.inicio} title={f.inicio ? "Precio de referencia: escribe el tuyo" : undefined} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white placeholder:text-[#8A97AB]" aria-label={`Precio por hoja de ${f.nombre}`} />
               </label>
-              <span className="w-20 text-right text-white">{f.precio ? pesos(f.total) : "—"}</span>
+              <span className={`w-20 text-right ${f.sinSumar ? "text-[#8A97AB]" : "text-white"}`}>{f.sinSumar ? "no se suma" : f.precio ? pesos(f.total) : "—"}</span>
             </div>
           ))}
           {costo.cantos.map((c) => (
@@ -328,7 +328,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <input value={presu.entrega} onChange={(e) => setPresu((x) => ({ ...x, entrega: e.target.value.slice(0, 40) }))} className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
           </div>
-          <ListaCobros cobros={cobros} poner={(f) => setPresu((x) => f(x) as typeof x)} hayMadera={false} />
+          <ListaCobros cobros={cobros} poner={(f) => setPresu((x) => f(x) as typeof x)} hayMadera={costo.filas.some((f) => f.sinSumar)} />
           <div className="flex flex-wrap gap-3 text-[12px] text-[#C9D2E0]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={presu.iva} onChange={(e) => setPresu((x) => ({ ...x, iva: e.target.checked }))} className="h-3.5 w-3.5 accent-[#C2560A]" />

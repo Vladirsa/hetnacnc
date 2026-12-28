@@ -57,8 +57,8 @@ function buildPartScene(){
   partMesh=new THREE.Mesh(g,MAT.part);workGroup.add(partMesh);
   while(fixtureGroup.children.length){const c=fixtureGroup.children.pop();c.geometry.dispose();}
   for(const f of S.fixtures){let geo;
-    if(f.type==='chuck'){geo=new THREE.CylinderGeometry(f.r,f.r,f.x1-f.x0,48);}else{geo=new THREE.CylinderGeometry(f.r+1,1,f.x1-f.x0,32);}
-    const mesh=new THREE.Mesh(geo,MAT.fixture);mesh.rotation.z=f.type==='chuck'?-Math.PI/2:Math.PI/2;mesh.position.x=(f.x0+f.x1)/2;fixtureGroup.add(mesh);}
+    if(f.type!=='tail'){geo=new THREE.CylinderGeometry(f.r,f.r,f.x1-f.x0,48);}else{geo=new THREE.CylinderGeometry(f.r+1,1,f.x1-f.x0,32);}
+    const mesh=new THREE.Mesh(geo,MAT.fixture);mesh.rotation.z=f.type==='tail'?Math.PI/2:-Math.PI/2;mesh.position.x=(f.x0+f.x1)/2;fixtureGroup.add(mesh);}
   buildStock();buildGrid();applyVisibility();
   // al girar o cambiar la medida se conserva el ángulo desde el que se está viendo; sólo una pieza nueva acomoda la cámara
   if(S.camDe===S.rawPos&&S.camFrame===S.frame)fitKeep();else fitView('iso');
@@ -719,7 +719,7 @@ async function compute(){
   S.busy=true;$$('#btnCompute,#btnCompute2').forEach(b=>b.disabled=true);setPlaying(false);
   if(typeof montarModo==='function'&&MONTAR.on)montarModo(false); // al calcular vuelve la barra de simulación
   try{
-    if(!S.M||S.frame!==frameOf(S.strat.kind)||S.partDirty){await preparePart();S.partDirty=false;}
+    if(!S.M||S.frame!==frameOf(S.strat.kind)||S.partDirty||!sujecionAlDia()){await preparePart();S.partDirty=false;}
     const firma=firmaDelCalculo();
     const r=await calculaAparte();
     // desde aquí se guarda el resultado: antes de este punto no se tocó nada de la trayectoria anterior
@@ -756,6 +756,8 @@ function renderReport(){
   const js=S.jobStats,res=S.job?.res,m=S.machine,tl=tool(),fd=feedsCalc(),st=S.strat;if(!js||!res)return;
   const s5=res.stats5;const axes=KIN_AXES[m.kin];const feedPts=S.moves.filter(x=>x.t==='F').length;
   const collPts=S.moves.filter(x=>x.t!=='R'&&x.st>=2).length+ (st.skip&&s5?s5.coll:0);
+  // en 4 ejes los choques con el plato o el contrapunto se explican aparte; aquí quedan los que son contra la pieza
+  const suj=res.suj&&res.suj.checked?res.suj:null,choca=suj?suj.otros:res.choques;
   const k=[];
   if(typeof syncDinUI==='function')syncDinUI();
   k.push({l:'Tiempo real estimado',v:fmtTime(js.total)});
@@ -773,20 +775,32 @@ function renderReport(){
   if(S.hold&&S.hold.checked)k.push({l:'Porta contra material',v:S.hold.hits?String(S.hold.hits):'Libre',c:S.hold.hits?'bad':'ok'});
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.checked)k.push({l:'Rápidos contra material',v:js.rapid.stock.hits?String(js.rapid.stock.hits):'Libre',c:js.rapid.stock.hits?'bad':'ok'});
   if(s5){k.push({l:'Reorientados',v:s5.adjusted.toLocaleString('es-MX'),c:s5.adjusted?'warn':'ok'});k.push({l:'Colisión sin resolver',v:(s5.coll).toLocaleString('es-MX'),c:s5.coll?'bad':'ok'});}
-  else{const cc=res.choques;k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
+  else{const cc=choca;k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
+  const sinPlato=suj&&!(+m.plaD>0),sinPunto=suj&&!(+m.cpA>0),faltaBarra=suj?Math.max(suj.plato,suj.punto):0;
+  if(suj){const duda=(sinPlato&&suj.cabePlato>0)||(sinPunto&&suj.cabePunto>0);k.push({l:'Plato y contrapunto',v:faltaBarra>0?`Faltan ${nf(faltaBarra,0)} mm`:duda?'Sin medir':'Libre',c:faltaBarra>0?'bad':duda?'warn':'ok'});}
   axes.forEach((a,q)=>{const r=js.rng[q];k.push({l:`Rango ${a}`,v:Number.isFinite(r[0])?`${r[0].toFixed(0)}…${r[1].toFixed(0)}°`:'—'});});
   $('#kpis').innerHTML=k.map(x=>`<div class="kpi ${x.c||''}"><small>${x.l}</small><strong>${x.v}</strong></div>`).join('');
   const I=[];
   if(S.stockWarn)I.push({sev:'err',title:'La pieza no cabe en el material',cause:S.stockWarn,fix:'En Material agranda el bloque, cambia la posición de la pieza o vuelve a medidas automáticas.'});
   if(!S.M.closed&&!S.supportN)I.push({sev:'warn',title:'La malla tiene bordes abiertos',cause:`${S.M.open} aristas sin cerrar${S.M.nonman?` y ${S.M.nonman} no-manifold`:''}. Los rayos pueden atravesar huecos.`,fix:'En Pieza pulsa "Revisar y reparar la malla", o expórtala otra vez como sólido cerrado.'});
-  const WHY={spindle:'el cuerpo del husillo',cutter:'el cortador (desbaste de la pieza)',flute:'la zona de filos',shank:'el zanco',holder:'el portaherramienta o la sujeción',rough:'el zanco o el porta durante el desbaste con la herramienta recta'};
+  const WHY={spindle:'el cuerpo del husillo',cutter:'el cortador (desbaste de la pieza)',flute:'la zona de filos',shank:'el zanco',holder:'el portaherramienta o la sujeción',sujecion:'el plato o el contrapunto',rough:'el zanco o el porta durante el desbaste con la herramienta recta'};
   if(s5&&s5.coll)I.push({sev:'err',title:`${s5.coll} puntos con colisión sin resolver`,cause:`Toca ${Object.entries(s5.why||{}).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} aun inclinando hasta ${st.maxTilt}°.`,fix:`${st.skip?'Se omitieron del G-code. ':''}Aumenta el voladizo, usa un porta más delgado, sube la inclinación máxima o usa herramienta de cuello largo.`});
   if(s5&&s5.adjusted)I.push({sev:'info',title:`${s5.adjusted} puntos reorientados automáticamente`,cause:`Desvío promedio ${nf(s5.devSum/Math.max(1,s5.adjusted),1)}° respecto a la normal para librar la pieza.`,fix:'Revisa la zona en amarillo durante la simulación.'});
   if(s5&&s5.lim)I.push({sev:'err',title:`${s5.lim} puntos fuera de los límites rotativos`,cause:`La orientación requerida excede ${axes.map((a,q)=>`${a} ${m.rot[q][0]}…${m.rot[q][1]}°`).join(', ')}.`,fix:'Reduce la inclinación máxima, cambia la cinemática o reposiciona la pieza.'});
-  if(!s5){const cc=res.choques;if(cc)I.push({sev:'err',title:`Zanco o portaherramienta tocan en ${cc} puntos`,cause:'La herramienta vertical no alcanza la profundidad sin que el zanco o el porta toquen material o sujeción.',fix:'Aumenta el voladizo o usa una herramienta más larga. En 4 ejes revisa la distancia al plato.'});
+  if(!s5){const cc=choca;if(cc)I.push({sev:'err',title:`Zanco o portaherramienta tocan en ${cc} puntos`,cause:`La herramienta vertical no alcanza la profundidad sin que el zanco o el porta toquen material o sujeción.${st.skip?' Esos puntos se quitaron del programa: ahí queda material sin cortar.':''}`,fix:'Aumenta el voladizo o usa una herramienta más larga. En 4 ejes revisa la distancia al plato.'});
     if(res.unreachedPct>0.5)I.push({sev:'warn',title:`${nf(res.unreachedPct,1)} % de la superficie no se alcanza`,cause:`El diámetro de ${tl.D} mm no cabe en detalles más finos.`,fix:'Programa un repaso con una herramienta de menor diámetro o cónica de bola.'});}
   if(res.maxDepth>tl.fluteLen+0.1)I.push({sev:'warn',title:`Profundidad de ${nf(res.maxDepth,1)} mm mayor que la longitud de corte (${tl.fluteLen} mm)`,cause:'El zanco puede rozar las paredes en zonas profundas.',fix:'Usa desbaste por niveles y una herramienta con más longitud de corte.'});
-  if(js.rapid&&js.rapid.hits)I.push({sev:'err',title:`${js.rapid.hits} movimientos rápidos atraviesan la pieza`,cause:`En un rápido (G0) la máquina no corta: ${Object.entries(js.rapid.why).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} pasan por dentro de la pieza terminada.`,fix:'Sube la altura segura, usa enlaces con retiro completo o revisa el cero de pieza. No cortes hasta que desaparezca este aviso.'});
+  if(suj){const N={cutter:'la fresa',shank:'el zanco',holder:'la tuerca o el porta',spindle:'el husillo'},di=o=>Object.keys(o||{}).map(q=>N[q]).join(', '),largo=S.stock.x1-S.stock.x0;
+    if(faltaBarra>0){const c=[];
+      if(suj.plato>0)c.push(`Del lado del plato pega ${di(suj.quien.plato)}: faltan ${nf(suj.plato,1)} mm para librar un plato de Ø${nf(S.fixtures[0].r*2,0)} mm${sinPlato?' (supuesto: no has escrito el tuyo)':''}.`);
+      if(suj.punto>0)c.push(`Del lado del contrapunto pega ${di(suj.quien.punto)}: faltan ${nf(suj.punto,1)} mm.`);
+      I.push({sev:'err',title:'La herramienta pega con la sujeción de la barra',cause:c.join(' ')+(st.skip&&res.choques?' Lo que pega se quitó del programa: ahí queda material sin cortar.':''),fix:`Deja más barra libre: en Material elige «Mis medidas» y sube el largo de ${nf(largo,0)} a ${Math.ceil((largo+2*faltaBarra+1)/5)*5} mm o más, con la pieza al centro. También ayuda sacar más la fresa de la boquilla. Si las medidas no son las reales, corrígelas en Máquina → «Plato y contrapunto».`});}
+    else if((sinPlato&&suj.cabePlato>0)||(sinPunto&&suj.cabePunto>0)){const c=[];
+      if(sinPlato&&suj.cabePlato>0)c.push(`La tuerca o el husillo pasan por encima del plato: este programa libra uno de hasta Ø${Math.floor(suj.cabePlato*2)} mm, contando las mordazas.`);
+      if(sinPunto&&suj.cabePunto>0)c.push(`Del otro lado, lo que esté a más de ${nf(+m.cpL||PUNTA_L,0)} mm de la barra no debe subir más de ${Math.floor(suj.cabePunto)} mm sobre el centro de giro.`);
+      I.push({sev:'warn',title:'Falta medir tu plato y tu contrapunto',cause:c.join(' '),fix:'Mídelos y escríbelos en Máquina → «Plato y contrapunto»: así se revisan los choques con lo que tienes montado.'});}}
+  if(js.rapid&&js.rapid.suj)I.push({sev:'err',title:`${js.rapid.suj} movimientos rápidos pegan con el plato o el contrapunto`,cause:'En un rápido (G0) la fresa, la tuerca o el husillo pasan por donde está la sujeción de la barra.',fix:'Deja más barra libre entre la pieza y la sujeción. No cortes hasta que desaparezca este aviso.'});
+  if(js.rapid&&js.rapid.hits>(js.rapid.suj||0))I.push({sev:'err',title:`${js.rapid.hits-(js.rapid.suj||0)} movimientos rápidos atraviesan la pieza`,cause:`En un rápido (G0) la máquina no corta: ${Object.entries(js.rapid.why).filter(([k])=>k!=='sujecion').map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} pasan por dentro de la pieza terminada.`,fix:'Sube la altura segura, usa enlaces con retiro completo o revisa el cero de pieza. No cortes hasta que desaparezca este aviso.'});
   if(S.hold&&S.hold.hits){const h=S.hold,N={shank:'el zanco de la fresa',holder:'el portaherramienta',spindle:'el cuerpo del husillo'};
     const lo=S.gcode&&S.gcode.lineOf,ln=lo&&lo.length===S.moves.length&&h.first>=0?lo[h.first]+1:0;
     I.push({sev:'err',title:`${h.hits} movimientos donde el porta pega con material sin cortar`,cause:`La fresa cabe en el corte, pero ${Object.keys(h.why).map(k=>N[k]||k).join(', ')} es más ancho y choca con el material en bruto que todavía queda alrededor (hasta ${nf(h.depth,1)} mm).${ln?` La primera vez es en la línea ${ln.toLocaleString('es-MX')}: escríbela en «Línea» para verla.`:''}`,fix:'Saca más la fresa del porta (más voladizo) o usa una fresa más larga; o desbasta primero más ancho con una fresa de filo largo. Revisa en Herramienta que el voladizo y el diámetro del porta sean los reales.'});}
@@ -818,6 +832,7 @@ function renderReport(){
   if(axes.length>CTRL[S.post.ctrl].maxAxes-3)I.push({sev:'err',title:`${CTRL[S.post.ctrl].name} no controla tantos ejes`,cause:`Este trabajo usa ${axes.join(' y ')}.`,fix:'Elige un control que maneje ejes rotativos: FluidNC / grblHAL, Mach3 o LinuxCNC.'});
   if(axes.length&&!useTCP())I.push({sev:'info',title:'Coordenadas de máquina calculadas por el post',cause:`${CTRL[S.post.ctrl].name}${m.tcp?' no ofrece TCP en este post':' sin TCP'}: X, Y, Z ya incluyen ${isHeadKin(m.kin)?`el pivote (${m.pivot+tl.stickout+tl.holderLen} mm)`:'el centro de giro'}.`,fix:'Si cambias de herramienta o voladizo, vuelve a generar el G-code.'});
   if(!I.some(x=>x.sev==='err'||x.sev==='warn'))I.unshift({sev:'ok',title:'Sin problemas detectados',cause:`Calculado en ${nf(S.job.ms/1000,1)} s con ${S.cloudN.toLocaleString('es-MX')} puntos de verificación.`,fix:''});
+  {const orden={err:0,warn:1,ok:2,info:3};I.sort((a,b)=>orden[a.sev]-orden[b.sev]);} // primero lo que impide cortar
   renderIssues(I);
   const ok=!I.some(x=>x.sev==='err');$('#jobState').className='pill '+(ok?(I.some(x=>x.sev==='warn')?'warn':'ok'):'bad');$('#jobState').textContent=ok?'Trayectoria lista':'Revisar antes de cortar';
 }
