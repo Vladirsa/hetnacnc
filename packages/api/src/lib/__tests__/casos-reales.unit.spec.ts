@@ -18,7 +18,7 @@ describe("trabajos reales y ejemplo de cotización", () => {
 
   it("lo público no trae permiso ni banderas internas", () => {
     const p = casoPublico({ id: "c1", ...base, permiso_cliente: true, publicado: true, orden: 3 })
-    expect(Object.keys(p).sort()).toEqual(["ciudad", "foto_url", "id", "material", "tiempo_entrega", "tipo_trabajo", "titulo"])
+    expect(Object.keys(p).sort()).toEqual(["ciudad", "foto_url", "fotos", "id", "material", "taller", "tiempo_entrega", "tipo_trabajo", "titulo"])
   })
 
   it("ejemplo: vacío lo quita, incompleto avisa", () => {

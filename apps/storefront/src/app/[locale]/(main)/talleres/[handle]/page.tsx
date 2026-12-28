@@ -4,6 +4,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import { textoCapacidad } from "@/lib/hetna/capacidad-libre"
+import CasosReales from "@/components/hetna/CasosReales"
 import { resenasDeTaller, type ResenaTaller } from "@/lib/hetna/resenas-taller"
 import { cotizadorDeTaller } from "@/lib/hetna/perfil-unico"
 import { IMAGEN_OG, descripcionCorta } from "@/lib/helpers/seo"
@@ -333,6 +334,8 @@ function Inicio({
           </p>
         </section>
       ) : null}
+
+      <CasosReales compacto taller={t.handle} />
 
       {resenas.length > 0 && (
         <section className={CAJA}>

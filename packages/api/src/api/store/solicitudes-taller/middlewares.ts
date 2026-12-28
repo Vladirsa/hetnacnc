@@ -21,6 +21,12 @@ export const storeSolicitudesTallerMiddlewares: MiddlewareRoute[] = [
     ],
   },
   {
+    // Foto de la pieza terminada, ya reducida en el navegador (lib/casos-cliente.ts)
+    method: ["POST"],
+    matcher: "/store/solicitudes-taller/:token/compartir/foto",
+    bodyParser: { sizeLimit: "3mb" },
+  },
+  {
     method: ["GET"],
     matcher: "/store/solicitudes-taller/:token",
     middlewares: [authenticate("customer", ["session", "bearer"], { allowUnauthenticated: true })],

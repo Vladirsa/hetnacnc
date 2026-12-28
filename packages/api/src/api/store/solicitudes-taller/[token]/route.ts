@@ -1,4 +1,5 @@
 import { recomendarPropuesta } from "../../../../lib/asignacion"
+import { estadoCompartido } from "../../../../lib/casos-cliente"
 import { ndasDe } from "../../../../lib/licitacion-nda"
 import { capacidadVigente } from "../../../../lib/capacidad-libre"
 import { asegurarVersiones, historialDe } from "../../../../lib/licitacion-versiones"
@@ -213,11 +214,12 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     .map((x) => ({ fecha: x.created_at, archivo: x.nombre, quien: x.actor === "hetna" ? "HETNA" : x.actor_nombre || "Taller", accion: x.accion }))
   const nArchivos = (s.trabajo?.archivos || []).length
 
-  const [cobro, preguntas, resena, evaluaciones] = await Promise.all([
+  const [cobro, preguntas, resena, evaluaciones, compartir] = await Promise.all([
     s.propuesta_elegida ? estadoCobro(knex, s).catch(() => null) : null,
     preguntasDe(knex, s.id).catch(() => []),
     s.propuesta_elegida ? resenaDe(knex, s.id).catch(() => null) : null,
     s.propuesta_elegida ? evaluacionesDe(knex, s, "cliente").catch(() => null) : null,
+    estadoCompartido(knex, s).catch(() => null),
   ])
 
   return res.json({
@@ -232,6 +234,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
       : null,
     // Fase 4 (Trust & Ranking): la evaluación que el taller hizo del cliente, sólo ya publicada
     evaluaciones,
+    // Fotos de su pieza para «Trabajos reales» (null: todavía no se puede)
+    compartir,
     puede_resenar: Boolean(s.propuesta_elegida) && ["entregada", "cerrada"].includes(etapa) && Boolean(cobro && cobro.pagado > 0),
     etapa,
     etapa_nombre: NOMBRE_ETAPA[etapa],
