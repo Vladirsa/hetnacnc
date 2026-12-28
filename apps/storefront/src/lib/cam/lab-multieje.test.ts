@@ -949,38 +949,46 @@ test("perfil de fresa precalculado: los mismos números que toolH, en todos los 
   assert.ok(r.cambia, "si cambia una medida de la fresa se rehace el perfil")
 })
 
-test("cilindro: el ciclo rápido del material da lo mismo que la cuenta sencilla (cortar, meterse y piso)", () => {
-  // La cuenta sencilla es la de siempre: casilla por casilla con toolH. El ciclo rápido es el que corre en el laboratorio.
-  const r = enLab<{ dif: number; difProf: number; difPiso: number; cortadas: number; pruebas: number }>(`
+test("cilindro: el material cortado coincide con la geometría real de la fresa, casilla por casilla", () => {
+  // Cuenta aparte, sin tablas: cada casilla es un rayo desde el eje; la fresa lo corta hasta donde el rayo entra por su punta,
+  // radio·cos(f) = punta + perfil(distancia al centro). (Hasta dic 2026 se comparaba contra «punta + perfil» sin el coseno y
+  // con la fresa redondeada a una casilla: daba «cortó de más» falsos en caras planas.) No se comparan las casillas de la mera
+  // orilla de la fresa (a menos de 0.03 mm del filo), donde un redondeo decide si entran o no.
+  const r = enLab<{ dif: number; donde: string; cortadas: number; comparadas: number; propia: number; pisoNuevo: number; profNueva: number }>(`
     const stock = { type: "cyl", r: 30, x0: -40, x1: 40 };
     const T = stockTracker(stock), G = T.grid(), nx = G.nx, nt = G.nt, cell = G.cell, dT = G.dT;
-    const H = new Float32Array(nx * nt).fill(30);
-    const each = (p, tl, fn) => { const R = tl.D / 2, rt = Math.hypot(p[1], p[2]), th = Math.atan2(p[1], p[2]);
-      const ci = Math.floor((p[0] - stock.x0) / cell), cj = Math.round(th / dT), n = Math.ceil(R / cell) + 1;
-      const arc = dT * Math.max(rt, 0.5), mt = Math.min(nt >> 1, Math.ceil(R / arc) + 1);
-      for (let b = -mt; b <= mt; b++) for (let a = -n; a <= n; a++) { const i = ci + a; if (i < 0 || i >= nx) continue;
-        const d = Math.hypot(a * cell, b * arc); if (d > R + cell * 0.5) continue; const j = ((cj + b) % nt + nt) % nt; fn(j * nx + i, rt + toolH(tl, Math.min(d, R))); } };
-    const cut = (p, tl) => each(p, tl, (c, z) => { if (z < H[c]) H[c] = z; });
-    const cutSeg = (a, b, tl) => { const n = Math.max(1, Math.ceil(V.dist(a, b) / Math.max(cell * 0.7, 0.2))); for (let q = 1; q <= n; q++) cut(V.lerp(a, b, q / n), tl); };
-    const depth = (p, tl) => { let d = 0; each(p, tl, (c, z) => { const e = H[c] - z; if (e > d) d = e; }); return d; };
-    const floor = (p, tl) => { const rt = Math.hypot(p[1], p[2]); let z = -Infinity; each(p, tl, (c, zc) => { const e = H[c] - (zc - rt); if (e > z) z = e; }); return z; };
+    const H = new Float32Array(nx * nt).fill(30), dudosa = new Uint8Array(nx * nt);
+    const cut = (p, tl) => { const R = tl.D / 2, rt = Math.hypot(p[1], p[2]), th = Math.atan2(p[1], p[2]);
+      for (let j = 0; j < nt; j++) { let f = j * dT - th; f = Math.atan2(Math.sin(f), Math.cos(f)); const cf = Math.cos(f), sf = Math.sin(f); if (cf < 0.2) continue;
+        for (let i = 0; i < nx; i++) { const x = stock.x0 + (i + 0.5) * cell - p[0]; if (Math.abs(x) > R) continue;
+          // por bisección: g < 0 = el punto del rayo todavía queda abajo de la fresa
+          const g = ro => ro * cf - rt - toolH(tl, Math.min(R, Math.hypot(x, ro * sf)));
+          let lo = rt / cf, hi = Math.abs(sf) < 1e-9 ? lo + 60 : Math.sqrt(Math.max(0, R * R - x * x)) / Math.abs(sf); const c = j * nx + i;
+          const orilla = Math.abs(Math.abs(x) - R) < 0.03 || Math.abs(cf - 0.2) < 0.01;
+          if (hi < lo || g(hi) < 0) { if (orilla || Math.abs(hi - lo) < 0.05 || Math.abs(g(hi)) < 0.05) dudosa[c] = 1; continue; } // el rayo no entra a la fresa
+          for (let q = 0; q < 60; q++) { const m = (lo + hi) / 2; if (g(m) < 0) lo = m; else hi = m; }
+          if (orilla || Math.abs(Math.hypot(x, hi * sf) - R) < 0.03) { dudosa[c] = 1; continue; }
+          if (hi < H[c]) H[c] = hi; } } };
+    const paso = Math.max(cell * 0.7, 0.2);
+    const cutSeg = (a, b, tl) => { const n = Math.max(1, Math.ceil(V.dist(a, b) / paso)); for (let q = 1; q <= n; q++) cut(V.lerp(a, b, q / n), tl); };
     const fresas = [{ id: "a", type: "ball", D: 6, fluteLen: 30 }, { id: "b", type: "flat", D: 6, fluteLen: 22 }, { id: "c", type: "bull", D: 8, r: 1.5, fluteLen: 25 },
       { id: "d", type: "vbit", D: 12.7, angle: 60, fluteLen: 11 }, { id: "f", type: "taperball", D: 6, tipD: 1.5, taper: 5.2, fluteLen: 30 }];
     let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const punto = () => { const th = rnd() * 2 * Math.PI, r = 4 + rnd() * 27, x = -44 + rnd() * 88; return [x, r * Math.sin(th), r * Math.cos(th)]; };
-    let difProf = 0, difPiso = 0, pruebas = 0;
-    for (let k = 0; k < 260; k++) { const tl = fresas[k % fresas.length], a = punto(), b = [a[0] + (rnd() - 0.5) * 6, a[1] + (rnd() - 0.5) * 3, a[2] + (rnd() - 0.5) * 3];
+    const punto = () => { const th = rnd() * 2 * Math.PI, r = 8 + rnd() * 23, x = -44 + rnd() * 88; return [x, r * Math.sin(th), r * Math.cos(th)]; };
+    // en material nuevo: la punta puede bajar justo hasta la superficie, y metida 5 mm, se mete 5 mm
+    let pisoNuevo = 0, profNueva = 0;
+    // (sólo plana, bola y toroidal: con una fresa en punta la casilla más cercana queda a 0.2 mm del centro y la punta fina cabe entre dos casillas)
+    for (const tl of fresas.slice(0, 3)) { pisoNuevo = Math.max(pisoNuevo, Math.abs(T.floor([0, 0, 40], tl) - 30)); profNueva = Math.max(profNueva, Math.abs(T.depth([0, 25 * Math.sin(1), 25 * Math.cos(1)], tl) - 5)); }
+    let propia = 0;
+    for (let k = 0; k < 120; k++) { const tl = fresas[k % fresas.length], a = punto(), b = [a[0] + (rnd() - 0.5) * 6, a[1] + (rnd() - 0.5) * 3, a[2] + (rnd() - 0.5) * 3];
       cutSeg(a, b, tl); T.cutSeg(a, b, tl);
-      const q = punto(), otra = fresas[(k + 2) % fresas.length];
-      difProf = Math.max(difProf, Math.abs(depth(q, otra) - T.depth(q, otra)));
-      const f1 = floor(q, otra), f2 = T.floor(q, otra); if (Number.isFinite(f1) || Number.isFinite(f2)) difPiso = Math.max(difPiso, Math.abs(f1 - f2));
-      pruebas++; }
-    let dif = 0, cortadas = 0; for (let i = 0; i < H.length; i++) { dif = Math.max(dif, Math.abs(H[i] - G.H[i])); if (H[i] < 29.99) cortadas++; }
-    return { dif, difProf, difPiso, cortadas, pruebas };`)
-  assert.ok(r.cortadas > 3000, `la prueba sí cortó material (${r.cortadas} casillas)`)
-  assert.ok(r.dif < 1e-5, `el material quedó distinto en ${r.dif} mm`)
-  assert.ok(r.difProf < 1e-5, `la profundidad difiere en ${r.difProf} mm`)
-  assert.ok(r.difPiso < 1e-5, `el piso difiere en ${r.difPiso} mm`)
+      propia = Math.max(propia, T.depth(b, tl), T.floor(b, tl) - Math.hypot(b[1], b[2])); } // donde acaba de cortar ya no hay material, y ahí mismo cabe
+    let dif = 0, cortadas = 0, comparadas = 0, donde = ""; for (let i = 0; i < H.length; i++) { if (H[i] < 29.99) cortadas++; if (dudosa[i]) continue; comparadas++; const d = Math.abs(H[i] - G.H[i]); if (d > dif) { dif = d; donde = [i % nx, (i / nx) | 0, H[i], G.H[i]].join(" "); } }
+    return { dif, donde, cortadas, comparadas, propia, pisoNuevo, profNueva };`)
+  assert.ok(r.cortadas > 2000 && r.comparadas > 20000, `la prueba sí cortó material (${r.cortadas} casillas cortadas, ${r.comparadas} comparadas)`)
+  assert.ok(r.dif < 0.04, `el material quedó distinto en ${r.dif} mm (casilla, ángulo, esperado, obtenido: ${r.donde})`)
+  assert.ok(r.pisoNuevo < 0.02 && r.profNueva < 0.02, `material nuevo: piso ${r.pisoNuevo}, profundidad ${r.profNueva}`)
+  assert.ok(r.propia < 0.06, `la fresa no aparece metida en su propio corte (${r.propia} mm)`)
 })
 
 test("cilindro: una fresa junto al eje de giro no borra el material de los otros ángulos", () => {
@@ -1203,9 +1211,11 @@ test("repaso de restos en 4.º eje: la fresa chica limpia el canal que la grande
   assert.ok(r.xmin > -3 && r.xmax < 3, `el repaso no sale de la zona del canal (X ${r.xmin} a ${r.xmax})`)
   assert.ok(Math.abs(r.rmin - 6) < 0.05, `llega al fondo del canal, radio 6 (${r.rmin})`)
   assert.ok(r.antes.max > 4 && r.antes.g === 0)
-  assert.ok(r.despues.max < 0.15, `después no queda material (${r.despues.max} mm)`)
+  // lo que queda es real: la fresa plana de 2 mm, pegada a la pared del canal, no asienta completa junto a las esquinas del
+  // cuadrado (antes el simulador ensanchaba la fresa media casilla y lo daba por limpio)
+  assert.ok(r.despues.max < 0.3, `después casi no queda material (${r.despues.max} mm)`)
   assert.equal(r.despues.g, 0, "y no corta de más")
-  assert.equal(r.despues.within, 100)
+  assert.ok(r.despues.within > 99.9, `casi todo queda a la medida (${r.despues.within} %)`)
   assert.equal(r.rs, 0, "ningún rápido entra al material")
   assert.equal(r.cambios, 1)
 })
