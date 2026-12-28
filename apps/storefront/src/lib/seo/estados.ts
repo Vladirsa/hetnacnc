@@ -30,6 +30,7 @@ export type ClaveServicio = (typeof SERVICIOS_ESTADO)[number]["clave"]
 export const limpiarServicios = (s: string) =>
   s
     .replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*·\s*/, "")
+    .replace(/#{2,}\s*/g, "") // encabezados copiados de su sitio («### Corte láser»)
     .replace(/\s+/g, " ")
     .trim()
 
@@ -156,7 +157,7 @@ export const estadosParaEnlaces = guardarUnaHora(
 // proveedores de máquinas ni los cursos) y se indexa con MIN_EMPRESAS o más.
 export const PAGINAS_SERVICIO: Record<
   ClaveServicio,
-  { slug: string; nombre: string; servicioSolicitud: string; cotizar: string | null; queHacen: string; enviar: string[] }
+  { slug: string; nombre: string; servicioSolicitud: string; cotizar: string | null; queHacen: string; enviar: string[]; busqueda?: string }
 > = {
   laser: {
     slug: "corte-laser",
@@ -185,6 +186,9 @@ export const PAGINAS_SERVICIO: Record<
   maquinado: {
     slug: "maquinado-cnc",
     nombre: "Maquinado CNC",
+    // Search Console, 28 dic 2026: «maquinados industriales en toluca» (65 apariciones, lugar 24 a 35),
+    // «maquinados cnc en monterrey»… y la página sólo decía «Maquinado CNC»
+    busqueda: "Maquinados industriales",
     servicioSolicitud: "Maquinado",
     cotizar: null,
     queHacen: "maquinado CNC en centro de maquinado, torno y fresadora: piezas de aluminio, acero, latón y plásticos de ingeniería, refacciones, prototipos y producción en serie",
@@ -273,4 +277,23 @@ export const serviciosEstadoIndexables = guardarUnaHora(
 export function tituloQueCabe(opciones: string[], max = 60): { absolute: string } {
   const t = opciones.find((o) => o.length <= max) ?? opciones[opciones.length - 1]
   return { absolute: t.length + " | HETNA".length <= max ? `${t} | HETNA` : t }
+}
+
+/** Título y descripción de /talleres/en/<estado>/<servicio>, con las palabras que la gente busca. Pura. */
+export function metaServicioEstado(clave: ClaveServicio, c: Ciudad, total: number): { title: { absolute: string }; description: string } {
+  const pag = PAGINAS_SERVICIO[clave]
+  const talleres = `${total} ${total === 1 ? "taller" : "talleres"}`
+  if (pag.busqueda)
+    return {
+      title: tituloQueCabe([`${pag.busqueda} en ${c.nombre}: ${talleres} CNC`, `${pag.busqueda} en ${c.nombre}: ${talleres}`, `${pag.busqueda} en ${c.nombre}`]),
+      description: `${talleres} de ${pag.busqueda.toLowerCase()} en ${lugarSeo(c)}: torno, fresado CNC, refacciones y lotes. Sube tu plano y compara precio y entrega. Gratis.`,
+    }
+  return {
+    title: tituloQueCabe([
+      `${pag.nombre} en ${lugarSeo(c)}: ${talleres}, cotiza gratis`,
+      `${pag.nombre} en ${c.nombre}: ${talleres}, cotiza gratis`,
+      `${pag.nombre} en ${c.nombre}: ${talleres}`,
+    ]),
+    description: `Compara ${talleres} de ${pag.nombre.toLowerCase()} en ${lugarSeo(c)}. Sube tu diseño una vez y recibe propuestas con precio y tiempo de entrega. Gratis y sin pagar por contacto.`,
+  }
 }

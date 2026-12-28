@@ -239,7 +239,10 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
     .slice(0, 9)
   const conPaquetes = handle === "diseno-2d-3d" || handle === "programacion-cam"
   // Guías CNC que tratan este servicio; en la página general, todas.
-  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c))).slice(0, 4)
+  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c)))
+    // la de maquinados industriales primero en las categorías de maquinado
+    .sort((a, b) => Number(b.slug === "maquinados-industriales") - Number(a.slug === "maquinados-industriales"))
+    .slice(0, 6)
   const qCotizar = new URLSearchParams({ ...(info.servicio ? { servicio: info.servicio } : {}), ...(info.necesidad ? { necesidad: info.necesidad } : {}) }).toString()
   const cotizar = `/cotizar${qCotizar ? `?${qCotizar}` : ""}`
 

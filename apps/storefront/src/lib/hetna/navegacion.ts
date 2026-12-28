@@ -29,6 +29,9 @@ export const FABRICACION: GrupoMenu[] = [
       { texto: "Torneado CNC", href: "/categories/torneado-cnc" },
       { texto: "4 y 5 ejes", href: "/categories/maquinado-4-y-5-ejes" },
       { texto: "Aluminio", href: "/cnc/maquinado-cnc-aluminio" },
+      { texto: "Maquinados industriales", href: "/cnc/maquinados-industriales" },
+      { texto: "Moldes y troqueles", href: "/cnc/moldes-y-troqueles" },
+      { texto: "Pailería", href: "/cnc/paileria-industrial" },
     ],
   },
   {
