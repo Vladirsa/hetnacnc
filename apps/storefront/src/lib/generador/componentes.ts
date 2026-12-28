@@ -195,7 +195,9 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
   const idxE: number[] = [], idxX: number[] = []
   todos.forEach((t, i) => (esEstructura(t) ? idxE : idxX).push(i))
   const estructura = idxE.map((i) => todos[i])
-  const m = muebleDeTableros(estructura, o)
+  // en su lugar: las puertas y la cubierta no se mueven, así que la caja tampoco (si no, con el primer mueble
+  // separado de la esquina las bisagras no encontraban su costado y salía sin barrenos)
+  const m = muebleDeTableros(estructura, { ...o, enSuLugar: true })
   const matE = materialDe(o.material).id
   const avisos = [...m.avisos]
   const compras = [...m.compras]
