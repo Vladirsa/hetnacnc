@@ -42,6 +42,7 @@ import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import type { AmbienteVista, ArrastreMueble, RectPantalla } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
+import { type AtajoCel, BarraAtajos, EncabezadoAtajo, pestanaDe } from "./AtajosCelular"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
 import { useProyectosCuenta } from "./useProyectosCuenta"
@@ -120,6 +121,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [eligiendoPieza, setEligiendoPieza] = useState(false) // el próximo toque en el 3D elige una pieza
   // tarjeta del mueble elegido: junto a él en computadora, hoja de abajo en celular y tablet
   const [verTarjeta, setVerTarjeta] = useState(true)
+  // celular y tableta: lo que se abrió con los atajos, debajo del 3D (la tarjeta del mueble cuenta como «Mueble»)
+  const [atajo, setAtajo] = useState<AtajoCel | null>(null)
+  const [amplio, setAmplio] = useState(false)
   const [angosto, setAngosto] = useState(false)
   const [lugarTarjeta, setLugarTarjeta] = useState<{ x: number; y: number } | null>(null)
   const ubicar = useRef<((indices: number[]) => RectPantalla | null) | null>(null)
@@ -338,6 +342,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     setPzSel(null)
     setEligiendoPieza(false)
     setVerTarjeta(true)
+    // tocar un mueble enseña su tarjeta; si ya se estaba en todas sus opciones, ahí se queda
+    if (id) setAtajo((a) => (a === "mueble" ? a : null))
     const it = id ? items.find((x) => x.id === id) : null
     if (it && paredes.includes(paredDe(it))) {
       setParedActiva(paredDe(it))
@@ -428,7 +434,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const masOpciones = () => {
     setVerTarjeta(false)
     setPaneles((p) => ({ ...p, verDer: true }))
-    if (angosto) setTimeout(() => document.querySelector("[data-panel-propiedades]")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+    if (angosto) setAtajo("mueble")
   }
   const agregar = (modelo: string) => {
     const it = itemNuevo(modelo, paredAgregar)
@@ -669,6 +675,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const cotizar = () => {
     setPaso(1)
     setPaneles((x) => ({ ...x, verDer: true }))
+    if (angosto) setAtajo("costo")
     setIrACotizar(Date.now())
   }
 
@@ -819,16 +826,29 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     />
   )
 
+  // en celular: qué está abierto debajo del 3D
+  const conHoja = !!tarjeta && angosto && !atajo
+  const atajoActivo: AtajoCel | null = atajo ?? (conHoja ? "mueble" : null)
+  // al elegir un mueble el 3D se encoge y su tarjeta queda bajo el dedo: se espera a que termine el
+  // toque, si no ese mismo toque aprieta un botón de la tarjeta (cambiaba las puertas solo)
+  const trasElToque = (f: () => void) => (angosto ? void setTimeout(f, 120) : f())
+  const tocarAtajo = (a: AtajoCel) => {
+    setAmplio(false)
+    if (atajoActivo === a) {
+      setAtajo(null)
+      if (conHoja) elegir(null)
+      else setVerTarjeta(false)
+    } else if (a === "mueble" && sel) {
+      setAtajo(null)
+      setVerTarjeta(true)
+    } else setAtajo(a)
+  }
+
   return (
     // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
     // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
     <div className={`relative flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
-      {paso === 1 && angosto && tarjeta && (
-        <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="absolute inset-x-0 bottom-0 z-[6] max-h-[50%] overflow-y-auto rounded-t-[16px] border-t border-[#2A3546] bg-[#0B0F15] p-3 shadow-lg md:max-h-[34%]">
-          {tarjeta}
-        </div>
-      )}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
@@ -854,12 +874,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       {paso === 1 && (
       <>
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-auto lg:grid lg:[grid-template-columns:var(--cols)] lg:overflow-hidden"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:[grid-template-columns:var(--cols)]"
         /* un panel escondido sale de la cuadrícula: su columna también se quita */
-        style={{ "--cols": ["52px", paneles.verIzq && `min(${paneles.izq}px, 22vw)`, "minmax(0,1fr)", paneles.verDer && `min(${paneles.der}px, 26vw)`].filter(Boolean).join(" ") } as React.CSSProperties}
+        style={{ "--hoja": amplio ? 4 : atajo === "agregar" || atajo === "material" ? 1.8 : 1.4, "--cols": ["52px", paneles.verIzq && `min(${paneles.izq}px, 22vw)`, "minmax(0,1fr)", paneles.verDer && `min(${paneles.der}px, 26vw)`].filter(Boolean).join(" ") } as React.CSSProperties}
       >
         {/* herramientas */}
-        <div className="order-2 flex shrink-0 gap-1 overflow-x-auto border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:overflow-visible lg:border-r" role="toolbar" aria-label="Herramientas">
+        <div className={`order-2 flex shrink-0 gap-1 overflow-x-auto ${atajoActivo ? "max-lg:hidden" : ""} border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:overflow-visible lg:border-r`} role="toolbar" aria-label="Herramientas">
           <button type="button" className={BTN} onClick={deshacer} disabled={!pasado.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
           <button type="button" className={BTN} onClick={rehacer} disabled={!futuro.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           <span className="mx-1 my-1 border-[#1F2937] lg:mx-0 lg:border-t" />
@@ -876,12 +896,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* biblioteca */}
-        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }} />
+        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular: atajo === "agregar" }} />
 
         {/* 3D y planos */}
         <div
           ref={visor}
-          className={`relative order-1 h-[34vh] min-h-[200px] shrink-0 [&_.cursor-grab]:!min-h-0 sm:h-[42vh] md:h-[58vh] bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
+          className={`relative order-1 min-h-[110px] max-lg:[flex:1_1_0px] [&_.cursor-grab]:!min-h-0 bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("text/x-modelo")) return
             e.preventDefault()
@@ -906,9 +926,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
             </button>
           </div>
           <div className="absolute left-2 top-2 z-[2] flex flex-col items-start gap-1">
-            <div className="flex gap-1 rounded-[10px] bg-[#0B0F15]/90 p-1" role="tablist" aria-label="Vista">
+            <div className={`flex gap-1 rounded-[10px] p-1 ${angosto && atajoActivo ? "" : "bg-[#0B0F15]/90"}`} role="tablist" aria-label="Vista">
               {VISTAS.map(([v, t]) => (
-                <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)} className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold max-sm:min-h-[36px] ${vista === v ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
+                <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)} className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold max-sm:min-h-[36px] ${vista === v ? "bg-[#1C2431] text-white" : `text-[#8A97AB] hover:text-white ${angosto && atajoActivo ? "bg-[#0B0F15]/90 [background-clip:content-box]" : ""}`}`}>
                   {t}
                 </button>
               ))}
@@ -928,7 +948,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               ambiente={ambiente}
               capturar={captura}
               ubicar={ubicar}
-              alSeleccionar={(i) => {
+              alSeleccionar={(i) => trasElToque(() => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
                 const id = p ? itemDeNombre(escena, p.nombre) : null
                 const it = id ? itemPorId.get(id) : null
@@ -936,7 +956,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
                 const aPieza = eligiendoPieza || (!!pzSel && id === selId)
                 elegir(id)
                 if (aPieza && it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
-              }}
+              })}
               arrastreMueble={arrastreMueble}
               alDobleClic={(i) => {
                 const p = m.piezas.find((x) => x.indice === i)
@@ -959,7 +979,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
                 selId={selId}
                 paredFrente={paredFrente}
                 grosor={grosor}
-                alElegir={elegir}
+                alElegir={(id) => trasElToque(() => elegir(id))}
                 alSeparar={(cambios) => cambiar((xs) => xs.map((x) => (x.id in cambios ? { ...x, separacion: cambios[x.id] || undefined } : x)))}
               />
             </div>
@@ -969,7 +989,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               {tarjeta}
             </div>
           )}
-          {sel && selModelo && !tarjeta && (
+          {atajoActivo && !conHoja && (
+            <div className="absolute bottom-2 right-2 z-[2] flex gap-1 rounded-[10px] bg-[#0B0F15]/90 lg:hidden">
+              <button type="button" onClick={deshacer} disabled={!pasado.length} aria-label="Deshacer" className="h-[44px] w-[44px] text-[18px] text-[#C9D2E0] disabled:opacity-35">↶</button>
+              <button type="button" onClick={rehacer} disabled={!futuro.length} aria-label="Rehacer" className="h-[44px] w-[44px] text-[18px] text-[#C9D2E0] disabled:opacity-35">↷</button>
+            </div>
+          )}
+          {sel && selModelo && !tarjeta && !atajo && (
             <div className="absolute left-1/2 top-12 z-[2] flex -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border border-[#2A3546] bg-[#0B0F15]/95 p-1 shadow-lg lg:top-2 [&>*]:shrink-0" role="toolbar" aria-label="Mueble elegido">
               <span className="px-2 text-[12px] font-semibold text-white">{selModelo.nombre}</span>
               <button type="button" onClick={() => mover(-1)} disabled={!puedeMover(-1)} className="rounded-[8px] px-2 py-1.5 text-[12px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-35">◀ Mover</button>
@@ -980,12 +1006,21 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
           )}
         </div>
 
+        {atajo && <EncabezadoAtajo atajo={atajo} amplio={amplio} ampliar={() => setAmplio((v) => !v)} cerrar={() => tocarAtajo(atajo)} />}
+        {conHoja && (
+          <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="order-4 min-h-0 shrink overflow-y-auto border-t border-[#2A3546] bg-[#0B0F15] p-3 [flex-basis:auto] max-h-[62%] lg:hidden">
+            {tarjeta}
+          </div>
+        )}
+
         {/* propiedades */}
-        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} sinCubierta={sinCubierta} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades pestanaCel={angosto ? pestanaDe(atajo) : null} alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} sinCubierta={sinCubierta} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
-      {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
-      <div className="shrink-0 border-t border-[#1F2937] bg-[#0B0F15] px-3 py-2 sm:hidden" data-testid="acciones-cuarto">
+      <BarraAtajos activo={atajoActivo} tocar={tocarAtajo} />
+      {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla.
+          En pantallas muy bajas le deja su lugar a lo que se abrió */}
+      <div className={`shrink-0 border-t border-[#1F2937] bg-[#0B0F15] px-3 py-2 sm:hidden ${atajoActivo ? "[@media(max-height:700px)]:hidden" : ""}`} data-testid="acciones-cuarto">
         {avisoMaquila && <p className="m-0 mb-1.5 text-[12px] leading-snug text-[#FFCF9E]" role="status">{avisoMaquila}</p>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0 || armandoArchivos} className="min-h-[44px] rounded-[10px] border border-[#19B374] px-2 text-[13px] font-bold text-[#5FE0A6] disabled:opacity-40">
@@ -997,8 +1032,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
       </div>
 
-      {/* barra de estado */}
-      <footer className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0B0F15] px-3 text-[12px] text-[#8A97AB]">
+      {/* barra de estado (en celular y tableta esto está en Costo) */}
+      <footer className="hidden h-8 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0B0F15] px-3 text-[12px] text-[#8A97AB] lg:flex">
         <span><b className="text-white">{nMuebles}</b> muebles</span>
         <span><b className="text-white">{m.piezas.length}</b> piezas</span>
         <HojasBarra precio={precio} calculando={calculando} />
