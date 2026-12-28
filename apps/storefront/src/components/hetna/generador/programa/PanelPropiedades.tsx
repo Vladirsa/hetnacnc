@@ -25,7 +25,7 @@ import { TarjetasMaterial } from "./TarjetasMaterial"
 import { ListaPrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { PrecioCliente } from "@/components/hetna/cam/muebles/PrecioCliente"
 import type { PrecioCuarto } from "@/lib/muebles/precioCuarto"
-import { metrosDeCubierta, metrosLineales } from "@/lib/muebles/cobros"
+import type { BaseCobro } from "@/lib/muebles/cobros"
 
 import { HojaPestana, PestanasPanel } from "./PestanasPanel"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
@@ -47,6 +47,8 @@ type Props = {
   /** guarda el precio de un material, el mismo que usa Un mueble */
   ponerPrecio: (k: string, v: string) => void
   nMuebles: number
+  /** de qué tamaño es el cuarto: con esto se cobra por mueble y por metro */
+  baseCobro: BaseCobro
   alDescargar: () => void
   /** la hora del último toque a «Cotizar» de la barra: abre Costo en el precio al cliente */
   /** en celular y tableta la pestaña la mandan los atajos de abajo (null: el panel está cerrado) */
@@ -100,18 +102,12 @@ type Props = {
   reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, alDescargar, gruesoCanto, separacion, sinCubierta, alCotizar, pestanaCel }: Props) {
+export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller, precio, precios, calculando, ponerPrecio, nMuebles, baseCobro, alDescargar, gruesoCanto, separacion, sinCubierta, alCotizar, pestanaCel }: Props) {
   const [verPrecios, setVerPrecios] = useState(false)
   // el cuerpo y los frentes pueden ir de distinto material: basta uno con canto o con veta
   const conCanto = [material, doc.materialFrentes || material].some((x) => materialDe(x).canto)
   const conVeta = [material, doc.materialFrentes || material].some((x) => materialDe(x).veta)
   const otros = precio.renglones.filter((r) => r.unidad !== "hoja")
-  // de qué tamaño es el cuarto, para cobrar por mueble y por metro (sin aparatos ni huecos)
-  const baseCobro = {
-    muebles: nMuebles,
-    metros: metrosLineales(doc.items.filter((x) => !sinCaja(x.modelo) || esRelleno(x.modelo)).flatMap((x) => escena.lugar[x.id] ?? [])),
-    metrosCubierta: metrosDeCubierta(escena.cubiertas),
-  }
   const [pestanaPc, setPestana] = useState<"mueble" | "cuarto" | "material" | "costo">("cuarto")
   const pestana = pestanaCel || pestanaPc
   // al tocar un mueble se abre su pestaña; al soltarlo, la que estaba se queda
