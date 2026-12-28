@@ -162,6 +162,8 @@ export type Propuesta = {
     calificacion: number | null
     resenas?: number
     verificado?: boolean
+    /** Certificados que HETNA revisó y siguen vigentes */
+    certificaciones?: { nombre: string; emisor: string | null; vigencia: string | null }[]
     /** Estrategia 3.4: tiene máquina libre esta semana (y el descuento que dice dar) */
     capacidad_libre?: { descuento_pct: number; hasta: string; nota: string } | null
     /** Lo que el taller hizo en HETNA: entregas a tiempo, trabajos terminados, reclamos */

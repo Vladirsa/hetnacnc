@@ -152,8 +152,10 @@ function Certificaciones() {
   const cargar = () => fetch("/vendor/hetna-certificaciones", { credentials: "include" }).then((r) => r.json()).then(setDatos).catch(() => setDatos({ tipos: {}, certificaciones: [] }))
   useEffect(() => { cargar() }, [])
   if (!datos) return null
+  const pideFecha = (datos.con_vigencia || []).includes(f.tipo)
   const enviar = async () => {
     if (!archivo) return setNota({ ok: false, t: "Sube el certificado (PDF o foto)." })
+    if (pideFecha && !f.vigencia) return setNota({ ok: false, t: "Escribe hasta cuándo es válido tu certificado." })
     setEnviando(true)
     setNota(null)
     try {
@@ -174,16 +176,18 @@ function Certificaciones() {
     }
   }
   const quitar = async (id) => {
+    if (!window.confirm(traducir("¿Quitar este certificado? Si ya estaba aprobado, deja de salir en tu perfil."))) return
     await fetch(`/vendor/hetna-certificaciones/${id}`, { method: "DELETE", credentials: "include" })
     cargar()
   }
-  const COLOR = { pendiente: ["#FFF8EE", "#8A5A00", "En revisión"], aprobada: ["#E6F4EA", "#1E7B3A", "Aprobada"], rechazada: ["#FDECEA", "#B3261E", "No aprobada"] }
+  const COLOR = { pendiente: ["#FFF8EE", "#8A5A00", "En revisión"], aprobada: ["#E6F4EA", "#1E7B3A", "Aprobada"], rechazada: ["#FDECEA", "#B3261E", "No aprobada"], vencida: ["#FDECEA", "#B3261E", "Vencida: sube el nuevo"] }
   return (
     <section style={S.card}>
       <h2 style={S.h2}><T>Certificaciones</T></h2>
       <p style={S.hint}>
         <T>ISO 9001, AS9100, IATF 16949, carta de distribuidor autorizado, certificación de soldadura… HETNA revisa el documento y, al aprobarlo,
-        aparece en tu perfil como</T> <b><T>certificación acreditada</T></b><T>. Sube tu posicionamiento, no tu calificación (esa sólo sale de trabajos reales).</T>
+        aparece en tu perfil como</T> <b><T>certificación acreditada</T></b><T>. Sube tu posicionamiento, no tu calificación (esa sólo sale de trabajos reales).</T>{" "}
+        <T>Los clientes la ven en tu página, en el directorio y junto a tus propuestas, nunca el documento. Te avisamos 30 días antes de que venza.</T>
       </p>
       {datos.certificaciones.length > 0 && (
         <div style={{ display: "grid", gap: 6, margin: "8px 0 12px" }}>
@@ -219,14 +223,14 @@ function Certificaciones() {
         <label style={{ fontSize: 13 }}><T>Número de certificado</T>
           <input style={{ display: "block", width: "100%", padding: 8, marginTop: 4 }} value={f.numero} onChange={(e) => setF({ ...f, numero: e.target.value })} />
         </label>
-        <label style={{ fontSize: 13 }}><T>Vigente hasta</T>
+        <label style={{ fontSize: 13 }}><T>{pideFecha ? "Vigente hasta (obligatorio)" : "Vigente hasta"}</T>
           <input type="date" style={{ display: "block", width: "100%", padding: 8, marginTop: 4 }} value={f.vigencia} onChange={(e) => setF({ ...f, vigencia: e.target.value })} />
         </label>
       </div>
       <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
         <label style={S.btn2}>
           <T>{archivo ? `📎 ${archivo.name}` : "+ Certificado (PDF o foto)"}</T>
-          <input type="file" accept="application/pdf,image/jpeg,image/png" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
+          <input type="file" accept="application/pdf,image/jpeg,image/png" style={{ display: "none" }} onChange={(e) => { setArchivo(e.target.files?.[0] || null); e.target.value = "" }} />
         </label>
         <button type="button" style={S.btn} disabled={enviando} onClick={enviar}><T>{enviando ? "Enviando..." : "Enviar a revisión"}</T></button>
         {nota && <span style={{ fontSize: 13, color: nota.ok ? "#1E7B3A" : "#B3261E" }}><T>{nota.t}</T></span>}

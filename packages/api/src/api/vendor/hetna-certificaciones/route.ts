@@ -10,7 +10,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { uploadFile } from "../../../lib/backblaze"
-import { PRECIO_VERIFICACION_GRATIS, T_CERT, TIPOS_CERT, asegurarCertificaciones, debePagarVerificacion } from "../../../lib/confianza"
+import { CERT_CON_VIGENCIA, PRECIO_VERIFICACION_GRATIS, T_CERT, TIPOS_CERT, asegurarCertificaciones, certVigente, debePagarVerificacion } from "../../../lib/confianza"
 import { planComision } from "../../../lib/licitacion-cobro"
 import type { ArchivoSubido } from "../../cam-multipart"
 
@@ -24,6 +24,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const filas = await knex(T_CERT).where({ seller_id: sellerId }).orderBy("created_at", "desc")
   res.json({
     tipos: TIPOS_CERT,
+    con_vigencia: CERT_CON_VIGENCIA,
     certificaciones: filas.map((c: any) => ({
       id: c.id,
       tipo: c.tipo,
@@ -32,7 +33,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       numero: c.numero,
       vigencia: c.vigencia ? new Date(c.vigencia).toISOString().slice(0, 10) : null,
       archivo: c.archivo_nombre,
-      estado: c.estado,
+      estado: c.estado === "aprobada" && !certVigente(c) ? "vencida" : c.estado,
       motivo: c.motivo,
     })),
   })
@@ -57,6 +58,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   if (!TIPOS_CERT[tipo]) return res.status(400).json({ message: "Elige el tipo de certificación." })
   const vig = corto(b.vigencia, 10)
   const vigencia = /^\d{4}-\d{2}-\d{2}$/.test(vig) ? vig : null
+  if (!vigencia && CERT_CON_VIGENCIA.includes(tipo)) return res.status(400).json({ message: "Escribe hasta cuándo es válido tu certificado." })
   if (vigencia && new Date(vigencia).getTime() < Date.now() - 86_400_000) return res.status(400).json({ message: "Esa certificación ya venció." })
 
   const archivo = ((req as unknown as { files?: Record<string, ArchivoSubido[]> }).files?.archivo || [])[0]

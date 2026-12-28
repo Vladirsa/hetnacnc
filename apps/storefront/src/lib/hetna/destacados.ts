@@ -11,6 +11,8 @@
 //
 // Pruebas: en apps/storefront, `npx tsx --tsconfig tsconfig.json --test src/lib/hetna/destacados.test.ts`
 
+import { certificadosVigentes } from "./certificados"
+
 type Meta = Record<string, unknown> | null | undefined
 
 const PESO_PLAN: Record<string, number> = { industrial: 3, pro: 2, taller: 1 }
@@ -62,7 +64,7 @@ export function tallerPagoDestacado(m: Meta, ahora = Date.now()): boolean {
 export function pesoTaller(m: Meta): number {
   if (!m) return 0
   const plan = PESO_PLAN[String(m.plan_vigente ?? "").toLowerCase()] ?? 0
-  const certs = Array.isArray(m.certificaciones) ? Math.min(m.certificaciones.length, 3) : 0
+  const certs = Math.min(certificadosVigentes(m.certificaciones).length, 3)
   return plan * 3 + (m.verificado === true ? 2 : 0) + (m.empresa_verificada === true ? 1 : 0) + (m.fundador === true ? 1 : 0) + certs
 }
 
