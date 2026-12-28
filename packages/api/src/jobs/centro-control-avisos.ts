@@ -24,6 +24,7 @@
 // de tu esposa). Para apagarlo: CONTROL_AVISOS=off.
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { avisarVencidos, htmlBandeja, resumenBandeja, sincronizarBandeja } from "../lib/bandeja"
 import { ADMIN, calcularCentroControl, correoCentroControl } from "../lib/centro-control"
 import { claveAviso, claveAvisoAnterior } from "../lib/control-aviso-clave"
 import { correosDeLaCasa } from "../lib/cuentas-casa"
@@ -31,6 +32,7 @@ import { pushACliente } from "../lib/push"
 import { sendEmail } from "../lib/resend"
 import { mandarPrivado } from "../lib/social-telegram"
 import { calcularResumenDiario } from "../lib/resumen-diario"
+import { sincronizarVentas } from "../lib/ventas-casos"
 
 const pesos = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
 const fila = (k, v) => `<tr><td style="padding:6px 0;border-bottom:1px solid #eee;color:#555;font-size:13px">${k}</td><td style="padding:6px 0;border-bottom:1px solid #eee;text-align:right;font-weight:700;font-size:14px">${v}</td></tr>`
@@ -90,6 +92,9 @@ export default async function centroControlAvisos(container) {
     const manana = hora === 7
 
     const d = await calcularCentroControl(container, { dias: 1 })
+    // Bandeja de casos (lib/bandeja.ts): abre los nuevos y cierra los que ya se arreglaron
+    await sincronizarBandeja(knex, d.avisos, logger).catch((e) => logger.warn(`[bandeja] ${e?.message || e}`))
+    await sincronizarVentas(knex, logger).catch((e) => logger.warn(`[ventas] ${e?.message || e}`))
     const urgentes = d.avisos.filter((a) => a.nivel === "rojo")
     // También cuenta como enviado lo anotado con la clave anterior (título exacto), para no repetir todo al cambiar de formato
     // La clave anterior sólo vale para los avisos sin clave propia: con ella, todas las
@@ -101,8 +106,9 @@ export default async function centroControlAvisos(container) {
 
     if (manana && conCorreo && para.length) {
       const { asunto, html } = correoCentroControl(d)
-      const extra = await seccionResumen(container)
-      const completo = extra ? html.replace(/<p style="margin-top:20px">/, `${extra}<p style="margin-top:20px">`) : html
+      const casos = await resumenBandeja(knex).then(htmlBandeja).catch(() => "")
+      const extra = casos + (await seccionResumen(container))
+      const completo = extra ? html.replace(/<p style="margin-top:20px">/, (p) => extra + p) : html
       for (const to of para) await sendEmail({ to, subject: `Informe diario · ${asunto.replace(/^HETNA: /, "")}`, html: completo })
     } else if (nuevos.length && para.length && (!conCorreo || (process.env.CONTROL_URGENTES_CORREO || "").toLowerCase() !== "on")) {
       // Sin correo: aviso al celular del dueño
@@ -150,6 +156,14 @@ ${nuevos
       } catch (e) {
         logger.warn(`[centro-control] Telegram: ${e?.message || e}`)
       }
+    }
+
+    // Casos que se vencieron sin atender: un aviso por caso. En la mañana no se
+    // manda aparte porque van en el reporte de las 8:12 (n8n «Contador diario»).
+    if ((process.env.CONTROL_TELEGRAM || "").toLowerCase() !== "off") {
+      await avisarVencidos(knex, async (texto) => manana || !!(await mandarPrivado(knex, { texto }))?.ok).catch((e) =>
+        logger.warn(`[bandeja] vencidos: ${e?.message || e}`)
+      )
     }
 
     if (nuevos.length) await knex(T).insert(nuevos.map((a) => ({ clave: clave(a) }))).onConflict("clave").ignore()

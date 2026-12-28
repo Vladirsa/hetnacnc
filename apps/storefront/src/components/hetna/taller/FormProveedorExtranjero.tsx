@@ -31,7 +31,7 @@ export function FormProveedorExtranjero() {
       materiales: [],
       maquinas: v("productos"),
       portafolio: v("tienda"),
-      comentarios: `Proveedor extranjero · País: ${v("pais")} · Envío DDP puerta a puerta · Pago por PayPal: ${v("paypal") || "(pendiente)"}`,
+      comentarios: `Proveedor extranjero · País: ${v("pais")} · Envío DDP puerta a puerta · Forma de pago: por acordar`,
       fotos: [],
       sitio_web: v("sitio_web"),
     })
@@ -50,7 +50,7 @@ export function FormProveedorExtranjero() {
         <p className="text-lg font-extrabold"><T>Thank you! We got your application.</T></p>
         <p className="mt-2">
           <T>Next step: create your seller account with the same email and, in</T> <b><T>Perfil público → Vendo desde otro país</T></b><T>, set your
-          ship-from country, delivery time and PayPal email. Then upload your products.</T>
+          ship-from country and delivery time. Then upload your products.</T>
         </p>
         <a href={panel} className="mt-4 inline-block rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white">
           <T>Create my seller account</T>
@@ -92,10 +92,6 @@ export function FormProveedorExtranjero() {
       <div>
         <label className={ETIQUETA} htmlFor="tienda"><T>Website or Alibaba / Made-in-China store</T></label>
         <input id="tienda" name="tienda" maxLength={300} className={CAMPO} placeholder="https://yourcompany.en.alibaba.com" />
-      </div>
-      <div>
-        <label className={ETIQUETA} htmlFor="paypal"><T>PayPal email (for payouts)</T></label>
-        <input id="paypal" name="paypal" type="email" maxLength={120} className={CAMPO} />
       </div>
       {/* Trampa para bots: los humanos no la ven */}
       <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />

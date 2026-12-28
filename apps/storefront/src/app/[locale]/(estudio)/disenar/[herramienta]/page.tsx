@@ -1,4 +1,5 @@
-import { metaEnIdioma, traductor } from "@/i18n/servidor"
+import { idiomaServidor, metaEnIdioma, traductor } from "@/i18n/servidor"
+import { aIngles, alternativas, datosEnIdioma, herramientaEnIngles, traducido } from "@/lib/seo/paginas-en-ingles"
 import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaBeta"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -12,6 +13,7 @@ import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
 import { guiaDe } from "@/lib/hetna/guia-herramientas"
 import { MUESTRAS_3D } from "@/lib/hetna/guia-herramientas-3d"
+import { faqDeHerramienta, preguntasDe } from "@/lib/hetna/preguntas-herramientas"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
@@ -39,33 +41,35 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // "letreros" se pinta oscuro dentro de Letreros y placas (los tres modos)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
-const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d"])
+const CLARAS = new Set(["plantillas-empaque", "partir-3d", "stl-a-bloques", "moldes-3d", "modelos-3d", "piezas-dron", "armazones-lentes", "utensilios-cocina", "mascotas-3d", "trofeos-3d", "escritorio-3d", "religiosos-3d", "llaveros-3d", "juegos-3d", "auto-3d", "hogar-3d", "regalos-nombre-3d"])
 
 // Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
 // se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
 const SIN_H1 = new Set([
-  "letras-3d", "llaveros", "texturizador", "patrones-3d", "cortadores-galletas", "ferulas-3d",
+  "letras-3d", "llaveros", "texturizador", "patrones-3d", "cortadores-galletas", "ferulas-3d", "fundas-celular",
   "caja-con-juntas", "organizador-cajon", "etiquetas-braille", "etiquetas-cajas",
 ])
 const TituloOculto = ({ h }: { h?: HerramientaDiseno }) =>
   h && SIN_H1.has(h.slug) ? <h1 className="sr-only"><TS>{h.titulo}</TS></h1> : null
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
-  const { herramienta } = await params
+  const { herramienta, locale } = await params
   const h = buscarHerramientaDiseno(herramienta)
   if (!h) return {}
-  const descripcion = h.meta || descripcionCorta(h.descripcion)
-  const url = `${SITIO}/mx/disenar/${h.slug}`
+  const corta = h.meta || descripcionCorta(h.descripcion)
+  // En inglés, si la descripción va recortada: se traduce el texto completo y luego se
+  // recorta (el recorte en español no está en el diccionario y salía sin traducir)
+  const descripcion = (await idiomaServidor()) === "en" && !traducido(corta) && traducido(h.descripcion) ? descripcionCorta(aIngles(h.descripcion)) : corta
+  // /mx y /us son cada una su página principal cuando la herramienta está en inglés (lib/seo/paginas-en-ingles.ts)
+  const alternates = alternativas(`/disenar/${h.slug}`, locale, herramientaEnIngles(h))
+  const url = alternates.canonical
   // Al compartir en WhatsApp/Facebook: el título y la descripción de la herramienta
   // (sin esto salían los genéricos de HETNA del layout)
   const imagen = h.imagen ? { url: h.imagen, alt: h.nombre } : { url: "/og-hetna.png", width: 1200, height: 630, alt: "HETNA CNC" }
   return {
     title: h.titulo,
     description: descripcion,
-    alternates: {
-      canonical: url,
-      languages: { "es-MX": url },
-    },
+    alternates,
     openGraph: { type: "website", locale: "es_MX", siteName: "HETNA CNC", title: `${h.titulo} | HETNA CNC`, description: descripcion, url, images: [imagen] },
     twitter: { card: "summary_large_image", title: `${h.titulo} | HETNA CNC`, description: descripcion, images: [imagen.url] },
   }
@@ -73,9 +77,10 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 
 // Datos estructurados: qué es la herramienta (aplicación web gratis de HETNA) y
 // dónde está (migas). Sólo datos reales: nada de calificaciones ni reseñas.
-const datosHerramienta = (h: HerramientaDiseno) => {
+const datosHerramienta = (h: HerramientaDiseno, locale: string) => {
   const url = `${SITIO}/mx/disenar/${h.slug}`
-  return [
+  // en /us, si la herramienta está en inglés: los mismos datos traducidos y con ligas a /us
+  return datosEnIdioma([
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
@@ -99,7 +104,9 @@ const datosHerramienta = (h: HerramientaDiseno) => {
       { nombre: "Diseñar", ruta: `${SITIO}/mx/disenar` },
       { nombre: h.nombre },
     ]),
-  ]
+    // Las preguntas que se ven abajo de la herramienta (lib/hetna/preguntas-herramientas.ts)
+    ...[faqDeHerramienta(h.slug, url)].filter((x) => x !== null),
+  ], locale, herramientaEnIngles(h))
 }
 
 // Guía con precio y talleres para mandar a fabricar lo que sale de la herramienta (lib/seo/guias.ts)
@@ -109,6 +116,20 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
   "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF: pide precio a los talleres"],
   "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D: pide precio a los talleres"],
   "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "stl-a-bloques": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "fundas-celular": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "piezas-dron": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "armazones-lentes": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "utensilios-cocina": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "mascotas-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "trofeos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "escritorio-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "religiosos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "llaveros-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "juegos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "auto-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "hogar-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "regalos-nombre-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
   "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
   "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
@@ -120,6 +141,7 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
 async function AcercaDe({ h }: { h: HerramientaDiseno }) {
   const tr = await traductor()
   const otras = ESTUDIOS[estudioDe(h.slug)].herramientas.filter((o) => o.slug !== h.slug)
+  const preguntas = preguntasDe(h.slug)
   return (
     <section aria-labelledby="acerca-herramienta" className="border-t border-[#2B3648] bg-[#0D1015] px-4 py-6 text-[#C9CED6] lg:px-8">
       <div className="mx-auto max-w-[920px]">
@@ -147,7 +169,21 @@ async function AcercaDe({ h }: { h: HerramientaDiseno }) {
             ))}
           </div>
         )}
-        <p className="m-0 mt-1.5 text-[13px] text-[#8D96A3]">
+        {preguntas.length > 0 && (
+          // Lo que la gente pregunta en el buscador, contestado a la vista (27 dic 2026)
+          <div className="mt-5">
+            <h2 className="m-0 text-[16px] font-semibold text-white"><TS>Preguntas frecuentes</TS></h2>
+            <dl className="m-0 mt-2 grid gap-3">
+              {preguntas.map((q) => (
+                <div key={q.p}>
+                  <dt className="text-[14px] font-semibold text-white"><TS>{q.p}</TS></dt>
+                  <dd className="m-0 mt-0.5 text-[14px] leading-relaxed"><TS>{q.r}</TS></dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+        <p className="m-0 mt-3 text-[13px] text-[#8D96A3]">
           <TS>Herramienta</TS> <TS>{h.acceso === "gratis" ? "gratis" : "con créditos"}</TS> <TS>de HETNA CNC, el marketplace mexicano de CNC. Funciona en el navegador, sin instalar nada.</TS>
         </p>
         {otras.length > 0 && (
@@ -191,7 +227,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
     }
     return (
       <>
-        {hi && <JsonLd datos={datosHerramienta(hi)} />}
+        {hi && <JsonLd datos={datosHerramienta(hi, locale)} />}
         {conSesion && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
         <LandingImagen3D
           conSesion={!!conSesion}
@@ -221,7 +257,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   if (!cliente && h?.acceso === "gratis") {
     return (
       <>
-        <JsonLd datos={datosHerramienta(h)} />
+        <JsonLd datos={datosHerramienta(h, locale)} />
         {/* también se cuenta a quien la prueba sin cuenta (embudo de Resultados) */}
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
@@ -243,7 +279,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   if (!cliente) {
     return (
       <>
-        {h && <JsonLd datos={datosHerramienta(h)} />}
+        {h && <JsonLd datos={datosHerramienta(h, locale)} />}
         {herramienta === "imagen-a-3d" || herramienta === "muebles-desde-imagen" ? (
           <PruebaIaSinCuenta
             locale={locale}
@@ -269,7 +305,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
   // demás se pintan con el tema oscuro común (.tema-estudio, globals.css).
   return (
     <>
-      {h && <JsonLd datos={datosHerramienta(h)} />}
+      {h && <JsonLd datos={datosHerramienta(h, locale)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
       <TituloOculto h={h ?? undefined} />

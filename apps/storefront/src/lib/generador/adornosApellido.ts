@@ -11,7 +11,7 @@
 // Coordenadas: cada forma se dibuja en una caja de unos 100 de ancho (Y arriba) y
 // se escala al ancho pedido.
 import { type P, type Trazo, dibujo } from "./geo2d"
-import type { Fuente } from "./letreros"
+import { type Fuente, letrasQueFaltan, visible } from "./letreros"
 import { rectRedondo } from "./contornos"
 import { anchoEnY, area, bez, caja as cajaC, ccw, circulo as circ, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
 import { textoATrazos } from "./textoTrazos"
@@ -226,16 +226,7 @@ export const todoMayusculas = (texto: string) => {
   return letras.length >= 3 && letras === letras.toLocaleUpperCase("es") && letras !== letras.toLocaleLowerCase("es")
 }
 
-/** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
-const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
-/** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
-export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
-
-/** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
-export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
-  const f = fuente as unknown as { charToGlyph: (c: string) => { index?: number; unicode?: number } }
-  return [...new Set(Array.from(visible(texto)).filter((c) => c.trim() && (f.charToGlyph(c)?.index ?? 0) === 0))]
-}
+export { letrasQueFaltan, visible }
 
 /**
  * Revisa que la tipografía traiga las letras de cada texto: si a un texto no le queda ninguna, da

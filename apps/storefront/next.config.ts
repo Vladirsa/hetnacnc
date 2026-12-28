@@ -262,11 +262,25 @@ const nextConfig: NextConfig = {
           ["compatibilidad-del-cnc-con-software-de-diseno-todo-lo-que-necesitas-saber", "/mx/laboratorio-cam"],
           ["cuidado-y-mantenimiento-de-tablas-de-madera-guia-definitiva", "/mx/categories/madera-y-mdf"],
           ["top-5-archivos-dxf-gratuitos-para-comenzar-en-el-corte-laser-cnc", "/mx/disenar"],
+          ["donde-puedo-comprar-mis-fresas-o-cortadores-para-mi-router-cnc", "/mx/categories?tipo=productos"],
+          ["que-tipo-de-cortadores-o-fresas-cnc-debo-ocupar-para-mis-proyectos-en-madera", "/mx/foro-cnc/blog/que-fresa-usar-para-mdf-router-cnc"],
+          ["brocas-especializadas-para-tu-cnc", "/mx/foro-cnc/blog/que-fresa-usar-para-mdf-router-cnc"],
+          ["brocas-cnc-router-para-corte-de-madera-acrilico-y-melamina", "/mx/foro-cnc/blog/que-fresa-usar-para-mdf-router-cnc"],
+          ["potencia-del-motor-y-velocidad-de-corte-en-maquinas-cnc-y-laser-claves-para-cortes-efectivos-en-materiales-duros", "/mx/calculadora-cnc"],
+          ["los-mejores-archivos-3d-en-formato-stl-para-proyectos-con-router-cnc", "/mx/modelos-3d-gratis"],
+          ["5-proyectos-creativos-en-2d-y-3d-para-tu-router-cnc", "/mx/categories?tipo=disenos"],
+          ["servicios-cnc", "/mx/fabricacion"],
+          ["envios", "/mx/servicios/envios-hetna"],
+          ["inicio", "/mx"],
+          ["politica-de-privacidad", "/mx/aviso-de-privacidad"],
         ] as const
       ).flatMap(([viejo, nuevo]) => [
         { source: `/${viejo}`, destination: nuevo, permanent: true },
         { source: `/:locale([a-z]{2})/${viejo}`, destination: nuevo, permanent: true },
       ]),
+      // Tienda y marcas del sitio anterior (Search Console, 404 del 26 dic 2026)
+      { source: "/:locale([a-z]{2})?/tienda2/:ruta*", destination: "/mx/categories", permanent: true },
+      { source: "/:locale([a-z]{2})?/:tipo(brand|marca)/:ruta*", destination: "/mx/categories", permanent: true },
       // Etiquetas y categorías de la tienda y del blog viejos
       { source: "/:locale([a-z]{2})?/etiqueta/:slug*", destination: "/mx/categories/diseno-2d-3d", permanent: true },
       { source: "/:locale([a-z]{2})?/:tipo(categoria-producto|product-category|etiqueta-producto|product-tag)/:slug*", destination: "/mx/categories/tienda", permanent: true },

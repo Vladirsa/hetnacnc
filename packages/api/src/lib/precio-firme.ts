@@ -20,6 +20,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 import { cuentaTaller } from "./licitacion-cobro"
 import { costosDe, serviciosDe, tarifasDe, tiposDe } from "./cotizador-en-linea"
 import { FORMULAS_ESTIMABLES, estimar, type Medidas } from "./cotizador-motor"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_PRECIO_FIRME = "hetna_precio_firme"
 export const HORAS_CONFIRMAR = Number(process.env.PRECIO_FIRME_HORAS || 12)
@@ -169,6 +170,7 @@ export async function preciosFirmes(
     .join("seller as s", "s.id", "pf.seller_id")
     .where("pf.activo", true)
     .whereNull("s.deleted_at")
+    .whereRaw(sinPrueba("s"))
     .select("pf.*", "s.name as nombre", "s.handle", "s.logo", "s.status")) as any[]
   const salida: PrecioFirme[] = []
   for (const f of filas) {

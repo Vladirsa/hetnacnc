@@ -5,12 +5,19 @@
 // lo que avisan Cotizar, Fabrícamelo, CAM y "Mándamelo por correo". Cada cosa
 // cuenta una vez por herramienta y por sesión del navegador: el número dice
 // cuánta gente lo hizo, no cuántos clics. No se manda nada personal.
+//
+// Con `soloAvisos` (Muebles del Laboratorio CAM) no se adivina nada por los clics: cuenta que una
+// persona la abrió y lo que la herramienta avisa con avisarUso. Ahí «descargó» son los archivos de
+// corte ya cobrados (no el render ni el respaldo) y «diseñó» es un cambio de verdad al mueble (no
+// cambiar de modo ni buscar en la biblioteca).
 import { useEffect } from "react"
 
 import { EVENTOS_USO, EVENTO_USO, type EventoUso } from "@/lib/generador/uso"
+import { noContarAqui } from "@/lib/hetna/no-contar"
 import { alPrimerGesto } from "@/lib/hetna/primer-gesto"
 
 function contar(herramienta: string, evento: EventoUso) {
+  if (noContarAqui()) return // el equipo de HETNA y las pruebas automáticas
   try {
     const clave = `hetna-uso:${herramienta}:${evento}`
     if (sessionStorage.getItem(clave)) return
@@ -26,7 +33,7 @@ function contar(herramienta: string, evento: EventoUso) {
   }).catch(() => {})
 }
 
-export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
+export function ContarUsoHerramienta({ herramienta, soloAvisos = false }: { herramienta: string; soloAvisos?: boolean }) {
   useEffect(() => {
     // Lo que pase antes del primer gesto (p. ej. el precio ya visible al abrir) espera
     let hayPersona = false
@@ -59,10 +66,12 @@ export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
       if (b?.closest("main") && !b.closest(fuera)) contar(herramienta, "diseno")
     }
     window.addEventListener(EVENTO_USO, alAvisar)
-    document.addEventListener("click", alClic, true)
-    document.addEventListener("change", alCambiar, true)
-    document.addEventListener("input", alCambiar, true)
-    document.addEventListener("click", alElegir, true)
+    if (!soloAvisos) {
+      document.addEventListener("click", alClic, true)
+      document.addEventListener("change", alCambiar, true)
+      document.addEventListener("input", alCambiar, true)
+      document.addEventListener("click", alElegir, true)
+    }
     return () => {
       quitarGesto()
       window.removeEventListener(EVENTO_USO, alAvisar)
@@ -71,6 +80,6 @@ export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
       document.removeEventListener("input", alCambiar, true)
       document.removeEventListener("click", alElegir, true)
     }
-  }, [herramienta])
+  }, [herramienta, soloAvisos])
   return null
 }

@@ -9,6 +9,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { servicioTalleres } from "../lib/alta-taller"
 import { extrasAprobacion, reclamarBienvenida } from "../lib/aprobar-taller"
+import { marcarTallerDePrueba } from "../lib/taller-prueba"
 
 export default async function tallerAprobadoBienvenida({ event, container }: SubscriberArgs<{ id: string }>) {
   const logger = container.resolve("logger")
@@ -17,6 +18,7 @@ export default async function tallerAprobadoBienvenida({ event, container }: Sub
     if (!(await reclamarBienvenida(knex, event.data.id))) return
     const t = await servicioTalleres(container).retrieveSeller(event.data.id)
     if (!t) return
+    await marcarTallerDePrueba(knex, t)
     logger.info(`[alta-taller] aprobado desde el panel: ${t.name} (${t.email})`)
     await extrasAprobacion(container, t as any, { automatica: false })
   } catch (e) {

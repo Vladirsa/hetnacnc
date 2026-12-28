@@ -29,7 +29,7 @@ export type PistaTorno = {
   tallados: boolean
 }
 
-const MAX_PUNTOS = 320
+const MAX_PUNTOS = 600
 
 export function pistaSimulacion(gcode: string, e: EntradaGCode): PistaTorno | null {
   const largo = longitudTotal(e.segmentos)
@@ -48,7 +48,7 @@ export function pistaSimulacion(gcode: string, e: EntradaGCode): PistaTorno | nu
       const pts: [number, number][] = [actual.crudos[0]]
       for (let i = 1; i < actual.crudos.length - 1; i++) {
         const u = pts[pts.length - 1], p = actual.crudos[i]
-        if (Math.abs(p[0] - u[0]) >= paso || Math.abs(p[1] - u[1]) >= 0.4) pts.push(p)
+        if (Math.abs(p[0] - u[0]) >= paso || Math.abs(p[1] - u[1]) >= 0.2) pts.push(p)
       }
       pts.push(actual.crudos[actual.crudos.length - 1])
       etapas.push({ titulo: actual.titulo, pts: pts.map(([px, pz]) => [Math.round(aPieza(px) * 100) / 100, Math.round(pz * 100) / 100]), vueltas: Math.round(actual.giro / 36) / 10 })
@@ -79,6 +79,13 @@ export function pistaSimulacion(gcode: string, e: EntradaGCode): PistaTorno | nu
     if (g92) { if (na !== null) a = na; continue }
     if (nx === null && nz === null && na === null) continue
     const xb = nx ?? x, zb = nz ?? z, ab = na ?? a
+    // Un rápido a lo largo a media pasada es un salto sobre un tramo que ya quedó a su medida: ahí la fresa no corta.
+    // La pasada se parte en dos para que la vista no «una» los dos tramos con una línea de corte.
+    if (actual && modo === 0 && nx !== null && actual.crudos.length > 1) {
+      const titulo: string = actual.titulo
+      cerrar()
+      actual = { titulo, crudos: [], giro: 0 }
+    }
     if (actual && modo === 1) {
       if (!actual.crudos.length) actual.crudos.push([x, zb])
       actual.crudos.push([xb, zb])

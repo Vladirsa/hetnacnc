@@ -6,7 +6,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 // Ronda 20 (gaby): «Soy taller: quiero cotizar» abría el panel del vendedor
 // en blanco y terminaba en su login sin explicar nada.
 export const metadata: Metadata = {
-  title: "Cotizar trabajos como taller | HETNA CNC",
+  title: "Cotizar trabajos como taller",
 }
 
 export default function SoyTaller() {

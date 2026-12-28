@@ -9,12 +9,14 @@ import { useParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 
 import { Aviso, Boton, CampoNum, Etiqueta, Seccion, TarjetaExport, descargar, numero, r1 } from "@/components/hetna/estudio3d/Controles"
-import { mandarAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { mandarArchivosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { entradaImpresion } from "@/lib/generador/precioTrabajo"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { ESTILOS_IMPRESION, type EstiloImpresion, OPCIONES_IMPRESION_FABRICA as FABRICA, hacerLetrasImpresion } from "@/lib/generador/letras3dImpresion"
 import type { Fuente } from "@/lib/generador/letreros"
 import { mallaSTL, volumenMalla } from "@/lib/generador/vectores"
 
+import { PrecioTrabajo } from "./PrecioTrabajo"
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
 
 const Estudio3D = dynamic(() => import("@/components/hetna/estudio3d/Estudio3D").then((m) => m.Estudio3D), { ssr: false })
@@ -104,6 +106,17 @@ export function LetrasImpresion3D({ selector }: Props) {
 
   const archivo = `letras-3d-impresion-${slugArchivo(texto, "hetna")}`
   const gramos = listo ? Math.round(Math.abs(volumenMalla(r!.tris)) * 1.24 * 0.45) : 0 // PLA, ~45 % lleno (paredes + 20 % de relleno)
+
+  const entrada = useMemo(() => (listo ? entradaImpresion(r!.tris) : null), [listo, r])
+  const fabricar = (cantidad: number, nota: string) =>
+    mandarArchivosAFabricar([{ nombre: `${archivo}.stl`, contenido: stl() }], locale, {
+      pieza: `Letras 3D "${texto}" (${estiloActual?.nombre.toLowerCase()})`,
+      medidas: `${r1(r!.ancho)} × ${r1(r!.alto)} × ${r1(numero(profundidad))} mm`,
+      proceso: "Impresión 3D",
+      cantidad: cantidad > 1 ? String(cantidad) : undefined,
+      volumenCm3: entrada?.volumen_cm3,
+      nota,
+    })
 
   const bajarPlantilla = async () => {
     if (!listo) return
@@ -234,12 +247,7 @@ export function LetrasImpresion3D({ selector }: Props) {
         <Boton
           tipo="primario"
           onClick={() => {
-            const ok = mandarAFabricar(`${archivo}.stl`, stl(), locale, {
-              pieza: `Letras 3D "${texto}" (${estiloActual?.nombre.toLowerCase()})`,
-              medidas: `${r1(r!.ancho)} × ${r1(r!.alto)} × ${r1(numero(profundidad))} mm`,
-              proceso: "Impresión 3D",
-            })
-            if (!ok) setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
+            if (!fabricar(1, "")) setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
           }}
         >
           <T>Pedir que me las impriman</T>
@@ -261,6 +269,7 @@ export function LetrasImpresion3D({ selector }: Props) {
       panel={panel}
       exportacion={exportacion}
       avisos={listo ? r!.avisos : []}
+      precio={entrada && <PrecioTrabajo entradas={[entrada]} detalle="impreso en PLA" fabricar={fabricar} />}
       barra={listo ? <span>· {r1(r!.ancho)} × {r1(r!.alto)} <T>mm ·</T> {estiloActual?.nombre}</span> : null}
     />
   )

@@ -150,7 +150,8 @@ def esquema(nombre):
                 "etiqueta": ETIQUETAS.get(a.dest) or _(a.dest.split("_")[-1]).replace("_", " ").capitalize(),
                 "tipo": tipo,
                 "default": default if isinstance(default, (int, float, bool, str)) or default is None else str(default),
-                "ayuda": _sin_liga(_(a.help or "")),
+                # gettext de "" devuelve la cabecera del .po: sólo se traduce si hay ayuda
+                "ayuda": _sin_liga(_(a.help)) if a.help else "",
                 "opciones": opciones,
             })
         if not args:

@@ -1478,7 +1478,7 @@
     let h = "";
     if (tipo === "registro") h = `<h3>Crea tu cuenta gratis</h3><p>Guarda tus tarifas, envía cotizaciones por WhatsApp y descarga el PDF. Tienes 14 días con todo abierto y luego 10 cotizaciones gratis cada mes, sin tarjeta.</p><div class="fila-btn"><button class="btn primario" type="button" data-ir="registro">Crear cuenta gratis</button><button class="btn" type="button" data-ir="entrar">Ya tengo cuenta</button></div>`;
     else if (tipo === "limite") h = `<h3>Llegaste a tus ${cuenta.limite || 10} cotizaciones de este mes</h3><p>Puedes seguir calculando precios. Para guardar, enviar o sacar el PDF, cambia de plan o espera al próximo mes.</p>${planes}<p class="ayuda">El pago en línea llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
-    else h = `<h3>Planes de HetNa Taller</h3>${planes}<p class="ayuda">El pago en línea con Mercado Pago y PayPal llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
+    else h = `<h3>Planes de HetNa Taller</h3>${planes}<p class="ayuda">El pago en línea con Mercado Pago llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
     $("modal-cuerpo").innerHTML = h;
     $("modal").hidden = false;
   };

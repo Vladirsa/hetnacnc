@@ -8,6 +8,7 @@ import { TS } from "@/i18n/TS"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { FUNCIONES_PLANES, PLANES_APP } from "@/lib/hetna/app-taller"
+import { cobraSiempreHetna, textosCobro } from "@/lib/hetna/cobro-fabricacion"
 import { EMPRESA } from "@/lib/hetna/empresa"
 import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA } from "@/lib/hetna/promesas"
 import { resumenSolicitudes } from "@/lib/trabajos/datos"
@@ -49,7 +50,8 @@ function Barras({ titulo, datos, total }: { titulo: string; datos: { nombre: str
 }
 
 export async function LoQueDebesSaber() {
-  const resumen = await resumenSolicitudes()
+  const [resumen, cobraHetna] = await Promise.all([resumenSolicitudes(), cobraSiempreHetna()])
+  const cobro = textosCobro(cobraHetna)
   const propuestas = fila("Propuestas a solicitudes de clientes")
   const cotizaciones = fila("Cotizaciones")
 
@@ -104,7 +106,7 @@ export async function LoQueDebesSaber() {
           <ul className="mt-3 flex flex-col gap-2.5">
             <li className={LI}>
               <span aria-hidden="true">💳</span>
-              <span><TS>Solicitudes de fabricación con tu Mercado Pago o PayPal conectado: el cliente te paga directo, al momento de pagar.</TS></span>
+              <span><TS>{cobro.tallerCuandoTePagan}</TS></span>
             </li>
             <li className={LI}>
               <span aria-hidden="true">🛡️</span>
@@ -120,7 +122,7 @@ export async function LoQueDebesSaber() {
             </li>
             <li className={LI}>
               <span aria-hidden="true">％</span>
-              <span><TS>En las solicitudes de fabricación, a partir del 13 de diciembre de 2026, HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe, que siempre paga el taller.</TS></span>
+              <span><TS>En las solicitudes de fabricación, a partir del 13 de diciembre de 2026, HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago o Stripe, que siempre paga el taller.</TS></span>
             </li>
           </ul>
           <LocalizedClientLink href="/terminos-vendedores#tarifas" className="mt-3 inline-block text-sm font-semibold text-[#B34D07] hover:underline">

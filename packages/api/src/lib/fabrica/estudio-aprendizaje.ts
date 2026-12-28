@@ -24,8 +24,22 @@ export const DIAS_APRENDIZAJE = 30
 export const MIN_MEDIDOS = 5
 export const EXPLORACION = 0.25
 export const REDES_VIDEO = ["youtube", "instagram", "tiktok", "facebook"] as const
+/**
+ * Todas las redes donde sale el video del Estudio. Las que no están en REDES_VIDEO llevan el video
+ * principal y no entran a la prueba de ganchos. Threads sólo si está conectado. YouTube va primero:
+ * LinkedIn no recibe el video y enlaza al de YouTube (social-hub.ts → publicar).
+ */
+export const redesVideo = (o: { threads: boolean }) => [...REDES_VIDEO, "instagram_historia", ...(o.threads ? ["threads"] : []), "telegram", "linkedin"]
+/** Textos de esas redes. Threads no pasa de 500 caracteres y nunca pierde la liga. */
+export function textosExtra(g: { titulo_seo: string; descripcion: string }, etiqueta = "") {
+  const sinLiga = String(g.descripcion || "").replace(/\{\{liga\}\}/g, "").trim()
+  const completo = `${g.titulo_seo}\n\n${sinLiga}${etiqueta}\n\n{{liga}}`
+  const cabe = 400 - g.titulo_seo.length - etiqueta.length
+  const corto = sinLiga.length <= cabe ? sinLiga : `${sinLiga.slice(0, Math.max(0, cabe - 1)).replace(/\s+\S*$/, "")}…`
+  return { telegram: completo, linkedin: completo, threads: `${g.titulo_seo}\n\n${corto}${etiqueta}\n\n{{liga}}` }
+}
 // Redes de las que sí se leen las vistas (social-estadisticas.ts)
-const REDES_CON_VISTAS = ["instagram"]
+const REDES_CON_VISTAS = ["instagram", "youtube"]
 
 /** Tipos de gancho, en el mismo orden que FORMULAS.ganchos (estudio.ts). */
 export const GANCHOS = ["error", "pregunta", "resultado", "contradiccion", "numero", "suspenso"] as const

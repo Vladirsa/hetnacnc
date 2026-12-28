@@ -7,12 +7,15 @@
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
 // sirve); ver, ajustar y medir es gratis; descargar los archivos, $50 cada diseño.
 import Link from "next/link"
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
+import { PRECIO_PLAN } from "@/lib/hetna/app-taller"
 import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
 import { claveDiseno } from "./GeneradorEnsamble"
 import { textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { trackHerramienta } from "@/lib/analytics/events"
+import { avisarUso } from "@/lib/generador/uso"
 
 import { TABLERO } from "./editor/base"
 import { PestanasCelular, PestanasEscritorio } from "./editor/Celular"
@@ -26,7 +29,7 @@ export type { DisenoInicial } from "./editor/base"
 
 export function GeneradorTableros(p: PropsEditor) {
   const g = useEditorMueble(p)
-  const { acomodo, acomodoReal, alPagar, areaM2, avisoCobro, avisos, bajarZip, cabecera, centinela, clave, cobrando, copias, costoCreditos, cotizarMueble, d, enfoque, etiquetas, fondoEscrito, fresaCorte, fresas, herrRanura, herrV, herramientaCobro, hoja, hojasEstimadas, incluidoPlan, laser, locale, m, materialTexto, medidasTxt, nombre, nombreUnion, opciones, pagados, renombrarCapa, setAvisoCobro, setCobrando, setPagados, setRecargaSaldo, vistaInicial } = g
+  const { medidaHojas, acomodo, acomodoReal, alPagar, areaM2, avisoCobro, avisos, bajarZip, cabecera, centinela, clave, cobrando, copias, costoCreditos, cotizarMueble, d, enfoque, etiquetas, fondoEscrito, fresaCorte, fresas, herrRanura, herrV, herramientaCobro, hojasEstimadas, incluidoPlan, laser, locale, m, materialTexto, medidasTxt, nombre, nombreUnion, opciones, pagados, renombrarCapa, setAvisoCobro, setCobrando, setPagados, setRecargaSaldo, vistaInicial } = g
   const panel = (
     <div className="flex flex-col gap-4 max-lg:[&_button]:min-h-[42px] max-lg:[&_input:not([type=checkbox]):not([type=range])]:min-h-[42px] max-lg:[&_select]:min-h-[42px]">
       <PanelElegir g={g} />
@@ -77,9 +80,9 @@ export function GeneradorTableros(p: PropsEditor) {
         ["Nota de medidas", `El fondo que escribes es el del cuerpo (cajón)${fondoEscrito ? `: ${fondoEscrito} mm` : ""}. Fondo total con puertas: ${m.medidas.fondo} mm; con jaladeras la cota del 3D sale un poco mayor.`],
         ["Piezas", String(m.piezas.length)],
         acomodo
-          ? ["Hojas", `${acomodo.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]
+          ? ["Hojas", `${acomodo.hojas.length} de ${medidaHojas} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]
           : acomodoReal && acomodoReal.hojas.length
-            ? ["Hojas", `${acomodoReal.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodoReal.aprovechamiento * 100)}% aprovechado`]
+            ? ["Hojas", `${acomodoReal.hojas.length} de ${medidaHojas} · ${Math.round(acomodoReal.aprovechamiento * 100)}% aprovechado`]
             : ["Tablero", `${areaM2.toFixed(2)} m² · ~${hojasEstimadas} ${hojasEstimadas === 1 ? "hoja" : "hojas"} de ${TABLERO.largo} × ${TABLERO.ancho}`],
         ["Unión", nombreUnion],
         ["Herramientas", laser ? "Láser" : [fresaCorte?.nombre, m.piezas.some((p) => p.ranuras.length) ? fresas.find((f) => f.id === herrRanura)?.nombre : null, etiquetas ? fresas.find((f) => f.id === herrV)?.nombre : null].filter(Boolean).join(" · ")],
@@ -118,6 +121,7 @@ export function GeneradorTableros(p: PropsEditor) {
                 setPagados((p) => ({ ...p, [claveCobro]: true }))
                 alPagar?.()
                 trackHerramienta("descarga")
+                avisarUso("descarga")
                 exportar("dxf")
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
@@ -125,13 +129,15 @@ export function GeneradorTableros(p: PropsEditor) {
               {cobrando ? "Cobrando…" : incluidoPlan ? "Descargar archivos, planos y etiquetas · incluido en tu plan" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)} (${precioCreditosTexto(costoCreditos)})`}
             </button>
             {avisoCobro && (
-              <span className="text-[12px] text-[#F6B8AE]">
-                {avisoCobro.texto}{" "}
-                {avisoCobro.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-                {avisoCobro.creditos && <Link href={`/${locale}/user/creditos`} className="underline">Comprar créditos</Link>}
+              <span className="text-[12px] text-[#F6B8AE]" role="status" data-testid="aviso-cobro">
+                {avisoCobro.login ? "Para bajar los archivos entra a tu cuenta: crearla es gratis y tu diseño se queda guardado en este equipo." : avisoCobro.texto}
+                <LigasCuenta locale={locale} login={avisoCobro.login} creditos={avisoCobro.creditos} />
               </span>
             )}
-            <span className="text-[12px] text-[#8A97AB]">Ver el armado, las medidas y el material es gratis. Si no tienes máquina, Fabrícamelo es sin costo.</span>
+            <span className="text-[12px] text-[#8A97AB]">
+              Ver el armado, las medidas y el material es gratis. Con plan Taller ({PRECIO_PLAN.taller} al mes) los archivos van incluidos:{" "}
+              <Link href={`/${locale}/servicios/cotizador-cnc#planes`} className="underline">ver planes</Link>. Si no tienes máquina, Fabrícamelo es sin costo.
+            </span>
           </div>
         )
       }}

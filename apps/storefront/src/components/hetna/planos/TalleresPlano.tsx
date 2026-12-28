@@ -10,7 +10,7 @@
 // A la medida (página del plano con ?ancho=…): el precio de cada taller se
 // ajusta en la misma proporción que cambia el costo de fabricarlo; es una
 // referencia y el pedido va como solicitud al taller.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -23,7 +23,7 @@ import { useUbicacion } from "@/lib/ubicacion/useUbicacion"
 
 export type VariantePlano = { id: string; titulo: string; recomendado: number | null }
 
-const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
+const enPesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
 const red = (n: number) => Math.round(n / 5) * 5
 
 /** Ciudad y estado del perfil público del taller que hace la oferta. */
@@ -56,6 +56,9 @@ export default function TalleresPlano({
   hrefCotizar?: string
 }) {
   const { addToCart } = useCartContext()
+  // En inglés el «$» solo se lee como dólares
+  const ingles = useIdioma() === "en"
+  const pesos = (n: number) => `${enPesos(n)}${ingles ? " MXN" : ""}`
   const conOferta = variantes.filter((v) => offers.some((o) => o.variant_id === v.id && getOfferAmount(o) !== null))
   const [elegida, setElegida] = useState<string>(conOferta[0]?.id || variantes[0]?.id || "")
   const [agregando, setAgregando] = useState<string | null>(null)
@@ -100,7 +103,7 @@ export default function TalleresPlano({
         <T>Cómpralo hecho: talleres que te lo fabrican</T>
       </h2>
       <p className="m-0 mt-1 text-[13px] text-[#6B6A63]">
-        <T>Kit de piezas cortadas en CNC, listo para armar.</T>{aMedida && medidaTexto ? ` Precios aproximados a tu medida (${medidaTexto}).` : ""}
+        <T>Kit de piezas cortadas en CNC, listo para armar.</T>{aMedida && medidaTexto ? <> <T>Precios aproximados a tu medida:</T> {medidaTexto}.</> : null}
       </p>
 
       {conOferta.length > 0 ? (
@@ -154,7 +157,7 @@ export default function TalleresPlano({
                         </span>
                       ) : null}
                       {gratis ? <span className="rounded-full bg-[#E6F4EA] px-2 py-0.5 font-semibold text-[#1E7B3A]"><T>Envío gratis</T></span> : null}
-                      {dias ? <span className="rounded-full bg-[#EEF1F6] px-2 py-0.5 font-semibold text-[#142033]"><T>Lo tiene en</T> {dias} {dias === 1 ? "día hábil" : "días hábiles"} <T>+ envío</T></span> : null}
+                      {dias ? <span className="rounded-full bg-[#EEF1F6] px-2 py-0.5 font-semibold text-[#142033]"><T>Lo tiene en</T> {dias} <T>{dias === 1 ? "día hábil" : "días hábiles"}</T> <T>+ envío</T></span> : null}
                       {masBarato && lista.length > 1 ? <span className="rounded-full bg-[#FFE9D6] px-2 py-0.5 font-semibold text-[#B34D07]"><T>Mejor precio</T></span> : null}
                     </div>
                   </div>
@@ -169,7 +172,7 @@ export default function TalleresPlano({
                       onClick={() => agregar(o)}
                       className="inline-flex min-h-[44px] items-center rounded-[12px] bg-[#FF6A1A] px-4 text-[14px] font-bold text-white disabled:opacity-60"
                     >
-                      {agregando === o.id ? "Agregando…" : "Agregar al carrito"}
+                      <T>{agregando === o.id ? "Agregando…" : "Agregar al carrito"}</T>
                     </button>
                   )}
                 </li>

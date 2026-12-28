@@ -1,15 +1,15 @@
 // English landing for the HETNA CNC shop app (the Cotizador), for shops in the US.
 // Server component: no client JS. Features come from the real app (repo Vladirsa/Cotizador)
-// and the Spanish landing (CotizadorLanding.tsx); prices in USD come from the backend
-// (GET /api/cotizador-suscripcion → planes.*.usd) with the same defaults as the backend.
+// and the Spanish landing (CotizadorLanding.tsx); prices come from the backend
+// (GET /api/cotizador-suscripcion → planes.*.mxn, what Stripe charges) with the same defaults as the backend.
 import { TS } from "@/i18n/TS"
 import { APP_TALLER } from "@/lib/hetna/app-taller"
 import { SoporteWhatsApp } from "./SoporteWhatsApp"
 
-export type PreciosUsd = { taller: number; pro: number; industrial: number; paypal: boolean }
+export type PreciosPlan = { taller: number; pro: number; industrial: number }
 
-// Same defaults as packages/api/src/lib/cotizador-suscripciones.ts (COTIZADOR_PRECIO_USD_*)
-export const PRECIOS_USD_DEFAULT: PreciosUsd = { taller: 29, pro: 59, industrial: 99, paypal: true }
+// Same defaults as packages/api/src/lib/cotizador-suscripciones.ts (COTIZADOR_PRECIO_*)
+export const PRECIOS_DEFAULT: PreciosPlan = { taller: 299, pro: 599, industrial: 1199 }
 
 // Sign up with the store account, then straight into the app with a 14-day trial
 export const REGISTRO_US = "/us/register?volver=%2Fapi%2Fapp%2Fentrar-cotizador"
@@ -33,14 +33,16 @@ const FAQ = [
   ["Does it work in English and in US dollars?", "Yes. Switch the app to English in Settings and set your country to United States: quotes come out in USD with your sales tax rate."],
   ["Do I need to install anything?", "No app store needed. It runs in the browser and installs on Android, iPhone or your computer in one tap, and updates itself."],
   ["Does it work without internet?", "It needs an internet connection to save and sync your quotes, customers and inventory."],
-  ["How do I pay?", "Plans are billed monthly in US dollars through PayPal, with your card or your PayPal account."],
+  ["How do I pay?", "Plans are billed monthly in Mexican pesos (MXN) by card through Stripe. Your bank converts the charge to your currency."],
   ["Can I cancel anytime?", "Yes. Cancel from the app and keep your plan until the end of the month you paid. The Free plan never expires."],
-  ["Is my data private?", "Each shop only sees its own information. Payments are processed by PayPal; HETNA never stores card numbers."],
+  ["Is my data private?", "Each shop only sees its own information. Payments are processed by Stripe and Mercado Pago; HETNA never stores card numbers."],
 ]
 
 type Plan = { name: string; price: string; note: string; for: string; featured?: boolean; points: string[] }
 
-const planes = (p: PreciosUsd): Plan[] => [
+const mx = (n: number) => `MX$${n.toLocaleString("en-US")}`
+
+const planes = (p: PreciosPlan): Plan[] => [
   {
     name: "Free",
     price: "$0",
@@ -50,7 +52,7 @@ const planes = (p: PreciosUsd): Plan[] => [
   },
   {
     name: "Shop",
-    price: `$${p.taller}`,
+    price: mx(p.taller),
     note: "per month",
     for: "For shops that quote every day.",
     featured: true,
@@ -58,21 +60,21 @@ const planes = (p: PreciosUsd): Plan[] => [
   },
   {
     name: "Pro",
-    price: `$${p.pro}`,
+    price: mx(p.pro),
     note: "per month",
     for: "Grow with control and data.",
     points: ["Everything in Shop", "Inventory", "Customer segments and message templates", "Excel reports", "Profit, expenses and conversion dashboard", "Profitability per machine and per customer", "5 users"],
   },
   {
     name: "Industrial",
-    price: `$${p.industrial}`,
+    price: mx(p.industrial),
     note: "per month",
     for: "For companies with several machines.",
     points: ["Everything in Pro", "4 and 5-axis CAM in the CAM Studio", "Unlimited users"],
   },
 ]
 
-export function CotizadorLandingEn({ precios }: { precios: PreciosUsd }) {
+export function CotizadorLandingEn({ precios }: { precios: PreciosPlan }) {
   return (
     <main className="w-full bg-[#FFFFFF]" lang="en">
       {/* Hero */}
@@ -168,7 +170,7 @@ export function CotizadorLandingEn({ precios }: { precios: PreciosUsd }) {
         <section id="pricing" className="flex flex-col gap-4 scroll-mt-24">
           <div>
             <h2 className="font-display text-[24px] font-bold m-0 text-[#1B1B18]"><TS>Pricing</TS></h2>
-            <p className="m-0 mt-1 text-[14px] text-[#6B6A63]"><TS>US dollars per month. Every plan starts with a 14-day trial with everything unlocked; the Free plan never expires.</TS></p>
+            <p className="m-0 mt-1 text-[14px] text-[#6B6A63]"><TS>Prices in Mexican pesos (MXN) per month. Every plan starts with a 14-day trial with everything unlocked; the Free plan never expires.</TS></p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {planes(precios).map((p) => (
@@ -194,7 +196,7 @@ export function CotizadorLandingEn({ precios }: { precios: PreciosUsd }) {
             ))}
           </div>
           <p className="m-0 text-[13px] text-[#6B6A63]">
-            <TS>{precios.paypal ? "Paid plans are billed monthly through PayPal (card or PayPal account). " : ""}</TS><TS>Cancel anytime and keep your plan until the end of the paid month.</TS>
+            <TS>Paid plans are billed monthly by card through Stripe. Your bank converts the charge to your currency.</TS>{" "}<TS>Cancel anytime and keep your plan until the end of the paid month.</TS>
           </p>
         </section>
 

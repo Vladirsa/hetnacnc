@@ -11,13 +11,11 @@ describe("formas de pago activas", () => {
     expect(pagoActivo("pp_mercadopago_mercadopago")).toBe(true)
   })
 
-  it("esconde PayPal 6 horas si la cuenta está restringida", () => {
+  it("PayPal no se ofrece aunque haya llaves", () => {
     process.env.PAYPAL_CLIENT_ID = "x"
     process.env.PAYPAL_CLIENT_SECRET = "y"
-    expect(pagoActivo("pp_paypal_paypal")).toBe(true)
-    expect(avisarErrorPaypal("UNPROCESSABLE_ENTITY - PAYEE_ACCOUNT_RESTRICTED")).toBe(true)
     expect(pagoActivo("pp_paypal_paypal")).toBe(false)
-    expect(pagoActivo("pp_paypal_paypal", Date.now() + 7 * 3600_000)).toBe(true)
+    expect(avisarErrorPaypal("UNPROCESSABLE_ENTITY - PAYEE_ACCOUNT_RESTRICTED")).toBe(true)
     expect(avisarErrorPaypal("INSTRUMENT_DECLINED")).toBe(false)
   })
 

@@ -16,6 +16,8 @@
 import { container } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { unaVezALaVez } from "./aviso-unico"
+import { reemplazarSuscripcion, yaReemplazada } from "./cotizador-reemplazadas"
 import { stripe, stripeListo } from "./stripe-api"
 import {
   ErrorSuscripcion, PLANES_COTIZADOR, RETORNO, type Bitacora, type Negocio, type PlanPago,
@@ -114,16 +116,25 @@ export async function crearSuscripcionStripe(p: { token?: string; plan: string }
 
 /** Cancela de inmediato la suscripción de Stripe anterior del taller (al activarse otra, del proveedor que sea). */
 export async function cancelarStripeAnterior(negocioId: string, nuevaId: string, logger?: Bitacora) {
-  if (!stripeListo()) return
-  try {
-    const f = await fila(negocioId)
-    const anterior = f?.suscripcion_id
-    if (!anterior || anterior === nuevaId) return
-    await stripe(`/subscriptions/${anterior}`, { metodo: "DELETE" })
-    await guardar(negocioId, { suscripcion_id: nuevaId || null, estado: nuevaId ? "activa" : "cancelada" })
-  } catch (e) {
-    logger?.error(`[cotizador] no se pudo cancelar la suscripción de Stripe anterior: ${(e as Error).message}`)
-  }
+  const anterior = (await fila(negocioId))?.suscripcion_id
+  if (!anterior || anterior === nuevaId) return
+  await reemplazarSuscripcion(negocioId, "stripe", anterior, logger)
+  await guardar(negocioId, { suscripcion_id: nuevaId || null, estado: nuevaId ? "activa" : "cancelada" })
+}
+
+/** La suscripción que hoy le da su plan al taller, del proveedor que sea. */
+export async function suscripcionVigente(negocio: Negocio): Promise<string | null> {
+  if (negocio.pago_proveedor === "stripe") return (await fila(negocio.id))?.suscripcion_id || null
+  return (negocio.pago_proveedor === "paypal" ? negocio.pp_suscripcion_id : negocio.mp_suscripcion_id) || null
+}
+
+/** Suscripciones de Stripe que dan plan hoy, para la conciliación diaria. */
+export async function activasStripe(): Promise<string[]> {
+  if (!stripeListo()) return []
+  const k = knex()
+  await asegurarTabla(k)
+  const filas = (await k(T_STRIPE_COTIZADOR).where({ estado: "activa" }).whereNotNull("suscripcion_id").limit(500)) as any[]
+  return filas.map((f) => f.suscripcion_id)
 }
 
 /** Lee la suscripción en Stripe y deja el taller como corresponde. Se puede llamar las veces que sea. */
@@ -132,46 +143,51 @@ export async function sincronizarSuscripcionStripe(id: string, logger?: Bitacora
   const sub = await stripe<any>(`/subscriptions/${id}`)
   const ref = leerReferencia(sub?.metadata?.ref)
   if (!ref) return null // no es del Cotizador
-  const negocio = await leerNegocio(ref.negocioId)
-  if (!negocio) return null
+  // Uno por uno por taller: dos avisos a la vez (el de la vieja y el de la nueva) leerían el mismo estado
+  return unaVezALaVez(`plan:${ref.negocioId}`, async () => {
+    const negocio = await leerNegocio(ref.negocioId)
+    if (!negocio) return null
 
-  // Que lo cobrado sea el precio del plan, en pesos (no se confía en la referencia sola)
-  const precio = sub.items?.data?.[0]?.price
-  const esperado = Math.round(require("./precio-plan").minimoAceptado(ref.plan, "mxn") * 100)
-  if (!precio || precio.currency !== "mxn" || Number(precio.unit_amount) < esperado) {
-    logger?.error(`[cotizador] suscripción Stripe ${id} con precio inesperado: ${precio?.unit_amount} ${precio?.currency}`)
-    return null
-  }
-  const local = await fila(negocio.id)
-  const hasta = finDePeriodo(sub)
-
-  if (["active", "trialing", "past_due"].includes(sub.status)) {
-    if (sub.cancel_at_period_end) {
-      await guardar(negocio.id, { suscripcion_id: id, estado: "cancelada" })
-      return marcarSuscripcionTerminada(negocio, { id, proveedor: "stripe", estado: "cancelada", hasta, plan: ref.plan }, logger)
+    // Que lo cobrado sea el precio del plan, en pesos (no se confía en la referencia sola)
+    const precio = sub.items?.data?.[0]?.price
+    const esperado = Math.round(require("./precio-plan").minimoAceptado(ref.plan, "mxn") * 100)
+    if (!precio || precio.currency !== "mxn" || Number(precio.unit_amount) < esperado) {
+      logger?.error(`[cotizador] suscripción Stripe ${id} con precio inesperado: ${precio?.unit_amount} ${precio?.currency}`)
+      return null
     }
-    // Una sola suscripción activa: se cancelan las demás (Stripe anterior, PayPal, Mercado Pago)
-    await cancelarStripeAnterior(negocio.id, id, logger)
-    await cancelarPaypalAnterior(negocio, "", logger)
-    await cancelarMercadoPagoAnterior(negocio, "", logger)
-    await actualizarNegocio(negocio.id, {
-      plan: ref.plan, plan_estado: "activa", plan_renueva: hasta, plan_vence: null,
-      pago_proveedor: "stripe", mp_suscripcion_id: null, pp_suscripcion_id: null,
-    })
-    await guardar(negocio.id, { suscripcion_id: id, plan: ref.plan, estado: "activa", ...(local?.sesion_pendiente ? { sesion_pendiente: null } : {}) })
-    if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pago_proveedor !== "stripe" || local?.suscripcion_id !== id) {
-      await anotarEvento({ negocio_id: negocio.id, preapproval_id: id, evento: "activada", plan: ref.plan, estado: "stripe", monto: Number(precio.unit_amount) / 100 })
-      await atribuirPago(negocio.id, Number(precio.unit_amount) / 100, id, { plan: ref.plan, metodo: "stripe", moneda: String(precio.currency || "mxn") })
-      logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (Stripe ${id})`)
-    }
-    return { plan: ref.plan, estado: "activa" }
-  }
+    const local = await fila(negocio.id)
+    const hasta = finDePeriodo(sub)
 
-  if (["canceled", "unpaid", "incomplete_expired", "paused"].includes(sub.status) && local?.suscripcion_id === id) {
-    await guardar(negocio.id, { estado: sub.status === "paused" ? "pausada" : "cancelada" })
-    return marcarSuscripcionTerminada(negocio, { id, proveedor: "stripe", estado: sub.status === "paused" ? "pausada" : "cancelada", hasta, plan: ref.plan }, logger)
-  }
-  return { plan: negocio.plan, estado: sub.status }
+    if (["active", "trialing", "past_due"].includes(sub.status)) {
+      if (await yaReemplazada(negocio, "stripe", id, await suscripcionVigente(negocio), logger))
+        return { plan: negocio.plan, estado: negocio.plan_estado }
+      if (sub.cancel_at_period_end) {
+        await guardar(negocio.id, { suscripcion_id: id, estado: "cancelada" })
+        return marcarSuscripcionTerminada(negocio, { id, proveedor: "stripe", estado: "cancelada", hasta, plan: ref.plan }, logger)
+      }
+      // Una sola suscripción activa: se cancelan las demás (Stripe anterior, PayPal, Mercado Pago)
+      await cancelarStripeAnterior(negocio.id, id, logger)
+      await cancelarPaypalAnterior(negocio, "", logger)
+      await cancelarMercadoPagoAnterior(negocio, "", logger)
+      await actualizarNegocio(negocio.id, {
+        plan: ref.plan, plan_estado: "activa", plan_renueva: hasta, plan_vence: null,
+        pago_proveedor: "stripe", mp_suscripcion_id: null, pp_suscripcion_id: null,
+      })
+      await guardar(negocio.id, { suscripcion_id: id, plan: ref.plan, estado: "activa", ...(local?.sesion_pendiente ? { sesion_pendiente: null } : {}) })
+      if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pago_proveedor !== "stripe" || local?.suscripcion_id !== id) {
+        await anotarEvento({ negocio_id: negocio.id, preapproval_id: id, evento: "activada", plan: ref.plan, estado: "stripe", monto: Number(precio.unit_amount) / 100 })
+        await atribuirPago(negocio.id, Number(precio.unit_amount) / 100, id, { plan: ref.plan, metodo: "stripe", moneda: String(precio.currency || "mxn") })
+        logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (Stripe ${id})`)
+      }
+      return { plan: ref.plan, estado: "activa" }
+    }
+
+    if (["canceled", "unpaid", "incomplete_expired", "paused"].includes(sub.status) && local?.suscripcion_id === id) {
+      await guardar(negocio.id, { estado: sub.status === "paused" ? "pausada" : "cancelada" })
+      return marcarSuscripcionTerminada(negocio, { id, proveedor: "stripe", estado: sub.status === "paused" ? "pausada" : "cancelada", hasta, plan: ref.plan }, logger)
+    }
+    return { plan: negocio.plan, estado: sub.status }
+  })
 }
 
 /** Después del pago: de la sesión de Checkout a la suscripción. */

@@ -2,7 +2,7 @@
 
 Entrega: MP4 1920×1080 (H.264 + AAC), subtítulos .srt y capítulos .txt para YouTube.
 """
-import json, math, re, subprocess, sys
+import json, math, os, re, subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -13,6 +13,7 @@ FUENTES = Path(__file__).resolve().parents[2] / "packages/api/assets/fonts"
 FPS, W, H, BARRA = 25, 1920, 1080, 132
 MARINO, NARANJA, BLANCO = (20, 32, 51), (255, 106, 26), (255, 255, 255)
 PW, PH = 1600, 790  # pantalla grabada
+LIMPIO = bool(os.environ.get("LIMPIO"))  # sin ligas ni marca en pantalla
 f = lambda n, t: ImageFont.truetype(str(FUENTES / n), t)
 
 # Cómo se dicen en voz alta las siglas (los subtítulos conservan la sigla).
@@ -30,12 +31,12 @@ def dicho(t):
     return t
 
 
-def hablar(textos):
+def hablar(textos, vel=1.03):
     from kokoro_onnx import Kokoro
     k = Kokoro(str(VOZ / "model.onnx"), str(VOZ / "voces.npz"))
     r = []
     for t in textos:
-        a, sr = k.create(dicho(t), voice="em_alex", speed=1.03, lang="es-419")
+        a, sr = k.create(dicho(t), voice="em_alex", speed=vel, lang="es-419")
         # Si el modelo devuelve silencio o se salta palabras, no se publica un video mudo.
         if len(a) / sr < len(t) * 0.035 or not np.isfinite(a).all() or abs(a).max() < 0.05:
             sys.exit(f"voz incompleta: {t[:60]}")
@@ -90,6 +91,9 @@ def tarjeta_final(ruta, cierre):
     for y in range(0, H, 60):
         d.line((0, y, W, y), fill=(28, 42, 65))
     d.rectangle((0, 0, 28, H), fill=NARANJA)
+    if LIMPIO:
+        d.text((W // 2, H // 2), cierre, font=f("Anton-Regular.ttf", 130), fill=BLANCO, anchor="mm")
+        return im
     d.text((W // 2, 170), cierre, font=f("Anton-Regular.ttf", 130), fill=BLANCO, anchor="mm")
     u = f"hetnacnc.com/mx/{ruta}" if len(ruta) < 34 else "hetnacnc.com"
     t = f("Archivo-900.ttf", 58)
@@ -137,7 +141,7 @@ def main():
                 d = x["peso"] / peso * libre if x["t"] == "espera" else x.get("d", FIJO.get(x["t"], 0))
                 linea.append((t, x, d)); t += d
             dur = max(dur, t)
-            marco = barra(n, len(pasos), e["titulo"], "Datos de ejemplo" if datos.get("ejemplo") else "hetnacnc.com")
+            marco = barra(n, len(pasos), e["titulo"], "Datos de ejemplo" if datos.get("ejemplo") else "" if LIMPIO else "hetnacnc.com")
         cuadros = round(dur * FPS)
         dur = cuadros / FPS
         a = np.zeros(round(dur * sr), np.float32); m = v[: len(a) - int(0.12 * sr)]
@@ -226,4 +230,5 @@ def main():
     print(f"{SAL.name}: {t0:.1f} s")
 
 
-main()
+if __name__ == "__main__":
+    main()

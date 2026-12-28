@@ -200,7 +200,7 @@ export const EN_R17_C: Record<string, string> = {
   "Política de devoluciones": "Returns policy",
   "Cuando pagas dentro de hetnacnc.com, el pago queda registrado y protegido. Si pagas a HETNA, HETNA lo guarda y lo libera al taller cuando confirmas que te llegó bien; si pagas directo a la cuenta del taller conectada a HETNA, el dinero llega al taller en el momento y aplican las reglas de la cláusula 6 de los Términos. Los talleres aliados fabrican, envían y resuelven las devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de acuerdo, decide. La factura (CFDI) no la emite HETNA: la emite el taller que te vende o fabrica.": "When you pay inside hetnacnc.com, the payment is recorded and protected. If you pay HETNA, HETNA holds it and releases it to the shop once you confirm it arrived fine; if you pay directly to the shop's account connected to HETNA, the money reaches the shop right away and the rules in clause 6 of the Terms apply. Partner shops make, ship and handle returns; HETNA mediates, reviews the evidence and, if they can't agree, decides. HETNA doesn't issue the invoice (CFDI): the shop that sells or makes your order does.",
   "¿Es tu empresa? Vende a talleres de México": "Is this your company? Sell to Mexican machine shops",
-  "Envía DDP puerta a puerta y cobra por PayPal. Publicar es gratis; 6 % por venta.": "Ship DDP door to door and get paid via PayPal. Free to list, 6% per sale.",
+  "Envía DDP puerta a puerta. Publicar es gratis; 6 % por venta.": "Ship DDP door to door. Free to list, 6% per sale.",
   "Vender en México (en inglés) →": "Sell in Mexico →",
   "Ir a la página": "Go to page",
   "Página actual": "Current page",

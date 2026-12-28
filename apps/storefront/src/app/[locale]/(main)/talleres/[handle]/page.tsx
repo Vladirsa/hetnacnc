@@ -21,6 +21,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { ProductListingSkeleton } from "@/components/organisms/ProductListingSkeleton/ProductListingSkeleton"
 import { SellerOffersListing } from "@/components/sections/SellerOffersListing/SellerOffersListing"
 import { areaTexto, nombreTipoMaquina, tallerPorHandle, textoRespuesta, ubicacion, type Medido, type Taller } from "@/lib/hetna/talleres"
+import { ContarVisitaTikTok } from "@/components/hetna/vistas/ContarVisitaTikTok"
 import { TarjetaTema } from "@/components/hetna/foro/Piezas"
 import { BotonSeguir } from "@/components/hetna/foro/RedCliente"
 import { listaTemas, sesionForo } from "@/lib/foro/consultas"
@@ -43,6 +44,23 @@ const PESTANAS = [
 ] as const
 type Pestana = (typeof PESTANAS)[number][0]
 
+// Un lema de tres palabras no le dice nada a quien busca (ni a Google): se completa
+// con lo que el taller ya capturó: qué hace, con qué máquinas y dónde está.
+function descripcionTaller(t: Taller): string {
+  const propia = (t.perfil.lema || t.descripcion || "").trim()
+  if (propia.length >= 70) return propia
+  const maquinas = [...new Set(t.perfil.maquinas.map((m) => nombreTipoMaquina(m.tipo)).filter(Boolean))].slice(0, 3)
+  const hace = (t.perfil.servicios.length ? t.perfil.servicios.slice(0, 3) : maquinas).join(", ")
+  const donde = ubicacion(t.perfil)
+  return [
+    propia && propia.replace(/[.\s]*$/, "."),
+    `${t.nombre}, taller CNC${donde ? ` en ${donde}` : " en HETNA"}${hace ? `: ${hace}` : ""}.`,
+    "Pide cotización gratis en HETNA.",
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { handle } = await params
   const t = await tallerPorHandle(handle)
@@ -50,12 +68,8 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const donde = ubicacion(t.perfil)
   return {
     title: `${t.nombre}${donde ? ` · ${donde}` : ""} | Taller CNC`,
-    description: descripcionCorta(
-      t.perfil.lema ||
-        t.descripcion ||
-        `${t.nombre}: taller CNC en HETNA. Capacidades, máquinas, materiales y cotización.`
-    ),
-    alternates: { canonical: `https://hetnacnc.com/mx/talleres/${encodeURIComponent(handle)}` },
+    description: descripcionCorta(descripcionTaller(t)),
+    alternates: { canonical: `https://hetnacnc.com/mx/talleres/${encodeURIComponent(t.handle)}` },
     openGraph: { images: t.banner ? [t.banner] : [IMAGEN_OG] },
   }
 }
@@ -102,6 +116,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
 
   return (
     <main className="w-full pb-16">
+      <ContarVisitaTikTok handle={t.handle} />
       {/* Portada */}
       <section className="relative">
         <div

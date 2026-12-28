@@ -35,6 +35,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "patrones-radiales": ["Patrones radiales", false],
   convertidor: ["Convertidor y reescalador", false],
   "partir-3d": ["Partir modelo 3D", false],
+  "stl-a-bloques": ["De STL a bloques para armar", false],
   "moldes-3d": ["Generador de moldes 3D", false],
   "modelos-3d": ["Modelos 3D a tu medida", false],
   "svg-a-stl": ["SVG o DXF a STL", false],

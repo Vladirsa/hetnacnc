@@ -24,7 +24,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 
 import { grantCreditsWorkflow } from "../workflows/grant-credits"
 import { STORE_URL } from "./licitacion"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalSeOfrece } from "./paypal-api"
 import { eventoPorCliente } from "./social-hub"
 
 export const T_COMPRAS = "hetna_compra_creditos"
@@ -76,7 +76,7 @@ export type Proveedor = "mercadopago" | "paypal"
 
 export const proveedoresDisponibles = (): Proveedor[] => [
   ...(mpToken() ? (["mercadopago"] as const) : []),
-  ...(paypalListo() ? (["paypal"] as const) : []),
+  ...(paypalSeOfrece() ? (["paypal"] as const) : []),
 ]
 
 export type Paquete = (typeof PAQUETES)[number]

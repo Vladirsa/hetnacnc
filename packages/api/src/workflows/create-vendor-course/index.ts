@@ -12,6 +12,9 @@ export type CreateVendorCourseWorkflowInput = Omit<CreateCourseStepInput, "selle
   // precio de acceso al curso, en la unidad menor de la moneda (ej. 499 = $499 MXN)
   price_amount: number
   currency_code?: string
+  // el producto nace como digital (ver datosDigitales en lib/cursos.ts)
+  shipping_profile_id?: string
+  tag_ids?: string[]
 }
 
 export const createVendorCourseWorkflow = createWorkflow(
@@ -25,6 +28,8 @@ export const createVendorCourseWorkflow = createWorkflow(
           handle: input.slug,
           status: "published" as any,
           seller_ids: [input.seller_id],
+          shipping_profile_id: input.shipping_profile_id,
+          tag_ids: input.tag_ids,
           variants: [
             {
               title: "Acceso completo",
@@ -39,7 +44,7 @@ export const createVendorCourseWorkflow = createWorkflow(
 
     const course = createCourseStep(
       transform({ input }, ({ input }) => {
-        const { price_amount, currency_code, ...courseInput } = input
+        const { price_amount, currency_code, shipping_profile_id, tag_ids, ...courseInput } = input
         return courseInput
       })
     )

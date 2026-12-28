@@ -3,8 +3,11 @@
 // navegador (sessionStorage o IndexedDB); nada se sube hasta que el cliente envía.
 
 import { avisarUso } from "./uso"
+import { slugArchivo } from "./slugArchivo"
 import type { PartesProyecto } from "@/lib/cotizador/partes-proyecto"
 import { trackHerramienta } from "@/lib/analytics/events"
+
+export { slugArchivo }
 
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
 const MAXIMO = 3.5 * 1024 * 1024 // sessionStorage aguanta ~5 MB
@@ -36,10 +39,6 @@ export type ContextoCotizacion = {
 export type PaqueteCotizacion = ContextoCotizacion & { proyecto: string; origen: string; piezas: PiezaPaquete[] }
 
 /** Material de láser CO2 del cotizador según el espesor de MDF (mm). */
-/** "Sofía Pérez" → "sofia-perez" (sin acentos ni símbolos, hasta 40 letras); vacío → `respaldo`. */
-export const slugArchivo = (texto: string, respaldo = "archivo") =>
-  (texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || respaldo).slice(0, 40)
-
 /**
  * Nombres limpios y únicos ("Ana", "Ana" → "ana", "ana-2"). Un sufijo nunca pisa a quien ya se
  * llama así ("Ana", "Ana", "Ana 2" → "ana", "ana-2", "ana-2-2").
@@ -63,7 +62,7 @@ export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a
 
 /**
  * Material del router para un mueble: el tablero que más piezas usa (MDF,
- * melamina o triplay) al MDF de lista más cercano a su grosor. El Cotizador no
+ * melamina, triplay o uno propio del taller) al MDF de lista más cercano a su grosor. El Cotizador no
  * tiene melamina: sin esto abría con "MDF 3mm" (ronda 3, dic 2026); el
  * material real va en la nota.
  */
@@ -71,7 +70,8 @@ export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a
 export function materialRouterDePiezas(piezas: { material: string; grosor: number }[], nominal?: number): string | undefined {
   const cuenta = new Map<string, number>()
   for (const p of piezas) {
-    if (!/^(mdf|melamina|triplay)/.test(p.material) || !(p.grosor > 0)) continue
+    // los tableros propios del taller («Mis materiales», id «propio-…») también se cortan en router
+    if (!/^(mdf|melamina|triplay|propio-)/.test(p.material) || !(p.grosor > 0)) continue
     const k = String(nominal !== undefined && Math.abs(p.grosor - nominal) <= 1.5 ? nominal : Math.round(p.grosor))
     cuenta.set(k, (cuenta.get(k) || 0) + 1)
   }

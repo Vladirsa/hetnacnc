@@ -52,9 +52,17 @@ export const EN_R16_C: Record<string, string> = {
   "Todas las herramientas": "All tools",
   "Diseñar, ver y calcular es gratis. Bajar archivos para fabricar puede pedir cuenta o créditos; cada herramienta lo dice antes.": "Designing, viewing and calculating are free. Downloading files to make parts may require an account or credits; each tool tells you first.",
   "Ver todos los talleres": "See all shops",
-  "🔒 Medidas, archivos y contacto: con cuenta gratis": "🔒 Measurements, files and contact: with a free account",
-  "Las medidas, la cantidad, los planos y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.": "Measurements, quantity, drawings and questions for this job are visible to customers and shops registered on HETNA. Signing up is free.",
+  "🔒 Archivos, preguntas y fechas: con cuenta de taller": "🔒 Files, questions and dates: with a shop account",
+  "Los planos, las preguntas y para cuándo lo necesita los ves desde tu panel. Registrar tu taller es gratis.": "Drawings, questions and the due date are in your panel. Signing up your shop is free.",
   "Entrar o crear mi cuenta": "Sign in or create my account",
+  "Ya tengo cuenta de taller": "I already have a shop account",
+  "Cotizar este trabajo": "Quote this job",
+  "Ver trabajos en mi panel": "See jobs in my panel",
+  "Registro gratis. Tu primera propuesta no pide tarjeta.": "Free sign-up. Your first quote doesn't require a card.",
+  "✓ Registro gratis; tu primera propuesta no pide tarjeta": "✓ Free sign-up; your first quote doesn't require a card",
+  "El cliente todavía no las da": "Not provided by the customer yet",
+  "El cliente todavía no la da": "Not provided by the customer yet",
+  "No las escribió, pero mandó archivo": "Not written down, but the customer sent a file",
 }
 
 export const REGLAS_R16_C: [RegExp, string][] = [

@@ -123,7 +123,7 @@ export const POST = async (req: MedusaRequest<{ propuesta_id?: string }>, res: M
           `<p style="color:#40403A">${
             directo
               ? `El cliente te paga directo a tu ${esc(cobro?.metodos.includes("mercadopago") ? "Mercado Pago" : "PayPal")}. ${esc(cobro?.metodos.includes("mercadopago") ? "Mercado Pago" : "PayPal")} te descuenta su comisión normal de cobro y la comisión HETNA es de ${cobro?.comision_pct ?? 1}% por usar la plataforma.`
-              : `El cliente le paga a HETNA y te transferimos cuando confirme que recibió. Al transferirte se descuentan la comisión HETNA (${cobro?.comision_pct ?? 1}%) y lo que Mercado Pago cobra por recibir el pago. Conecta tu Mercado Pago o PayPal en la app para cobrar directo la próxima vez.`
+              : `El cliente le paga a HETNA y te transferimos cuando confirme que recibió. Al transferirte se descuentan la comisión HETNA (${cobro?.comision_pct ?? 1}%) y lo que Mercado Pago cobra por recibir el pago. Conecta tu Mercado Pago en la app para cobrar directo la próxima vez.`
           }</p>` +
           bloqueContacto +
           `<p style="color:#40403A;background:#FFF8EE;padding:10px 12px;border-radius:8px"><strong>Recomendado: formalicen su acuerdo con HETNA SafeDeal.</strong> Es opcional, pero protege a los dos (pagos, entregas, calidad y planos). Se prepara y se firma desde HETNA con un código por correo.</p>` +

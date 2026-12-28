@@ -36,6 +36,12 @@ describe("aviso de solicitud nueva por WhatsApp a los talleres", () => {
     expect(t).not.toMatch(/asistente|liga oculta/)
   })
 
+  it("dice que la primera propuesta no pide tarjeta sólo a quien le toca", () => {
+    const o = { folio: 11, liga: "https://x.mx/abc" }
+    expect(textoSolicitudTaller({ ...o, sinTarjeta: "Tu primera propuesta no pide tarjeta" }, {})).toContain("https://x.mx/abc\n\n✅ Tu primera propuesta no pide tarjeta")
+    expect(textoSolicitudTaller(o, {})).not.toContain("tarjeta")
+  })
+
   it("si el cliente reservó la descripción no se cuela", () => {
     const t = textoSolicitudTaller({ folio: 5, liga: "x" }, { servicio: "Router CNC", descripcion: "Plano secreto", descripcion_restringida: true })
     expect(t).not.toContain("Plano secreto")

@@ -2,24 +2,25 @@
 
 // Panel izquierdo, segunda parte: editar en 3D, medidas, uniones, costo, planos y presupuesto.
 // Todo el estado viene de useEditorMueble.
-import Link from "next/link"
+import { ListaCobros } from "@/components/hetna/cam/muebles/ListaCobros"
+import { precioCliente } from "@/lib/muebles/precioCliente"
 import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { type TipoUnion, UNIONES } from "@/lib/generador/tableros"
 import { HERRAJE_DE_UNION } from "@/lib/generador/herrajes"
 import { htmlEtiquetas, htmlPlanos } from "@/lib/generador/planosTaller"
 import { MATERIALES, PREDETERMINADO, ROLES, type Rol, materialDe } from "@/lib/generador/componentes"
 import { abrirHueco, duplicar, mover, quitar, quitarHuecos } from "@/lib/generador/editorTableros"
+import { AvisoCotizador } from "@/components/hetna/cam/muebles/CotizarEnCotizador"
 import { ComprasEnTienda } from "../ComprasEnTienda"
 import { claveDiseno } from "../GeneradorEnsamble"
 import { BibliotecaHerrajes } from "../BibliotecaHerrajes"
-import { precioInicialHoja } from "@/lib/generador/presupuestoMueble"
 
 import { medidaTablero } from "./base"
 import { BarraCelular, EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
-  const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, revisandoPresu, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, verPresupuesto, whatsCliente } = g
+  const { cobros, siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
   return (
     <>
       <EnCelular g={g} en="editar">
@@ -230,21 +231,22 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               </span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/hoja
-                <input value={precios[f.k] ?? precioInicialHoja(f.k) ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por hoja de ${f.nombre}`} />
+                {/* sin precio del taller, la pista enseña el de referencia con el que se está sumando */}
+                <input value={precios[f.k] ?? ""} placeholder={f.inicio} title={f.inicio ? "Precio de referencia: escribe el tuyo" : undefined} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white placeholder:text-[#8A97AB]" aria-label={`Precio por hoja de ${f.nombre}`} />
               </label>
               <span className="w-20 text-right text-white">{f.precio ? pesos(f.total) : "—"}</span>
             </div>
           ))}
-          {costo.metrosCanto > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1">{costo.metrosCanto} m de canto</span>
+          {costo.cantos.map((c) => (
+            <div key={c.k} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1">{c.metros} m de {c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}</span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/metro
-                <input value={precios.canto ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, canto: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label="Precio por metro de canto" />
+                <input value={precios[c.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [c.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por metro de ${c.k === "canto" ? "canto" : c.nombre.replace(/^Canto/, "canto")}`} />
               </label>
-              <span className="w-20 text-right text-white">{costo.pCanto ? pesos(costo.metrosCanto * costo.pCanto) : "—"}</span>
+              <span className="w-20 text-right text-white">{c.precio ? pesos(c.total) : "—"}</span>
             </div>
-          )}
+          ))}
           {costo.herr.map((h) => (
             <div key={h.nombre} className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
@@ -314,10 +316,6 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <input value={whatsCliente} onChange={(e) => setWhatsCliente(e.target.value.slice(0, 20))} inputMode="tel" placeholder="Opcional" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
-              Mano de obra $
-              <input value={presu.manoObraTxt} onChange={(e) => setPresu((x) => ({ ...x, manoObraTxt: e.target.value, manoObra: Math.max(0, numero(e.target.value) || 0) }))} inputMode="decimal" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-[12px] text-white" />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
               Utilidad %
               <input value={presu.margenTxt} onChange={(e) => setPresu((x) => ({ ...x, margenTxt: e.target.value, margen: Math.max(0, numero(e.target.value) || 0) }))} inputMode="decimal" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-[12px] text-white" />
             </label>
@@ -330,6 +328,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               <input value={presu.entrega} onChange={(e) => setPresu((x) => ({ ...x, entrega: e.target.value.slice(0, 40) }))} className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
           </div>
+          <ListaCobros cobros={cobros} poner={(f) => setPresu((x) => f(x) as typeof x)} hayMadera={false} />
           <div className="flex flex-wrap gap-3 text-[12px] text-[#C9D2E0]">
             <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={presu.iva} onChange={(e) => setPresu((x) => ({ ...x, iva: e.target.checked }))} className="h-3.5 w-3.5 accent-[#C2560A]" />
@@ -341,8 +340,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
             </label>
           </div>
           {(() => {
-            const sub = (costo.total + presu.manoObra) * (1 + presu.margen / 100)
-            const total = sub * (presu.iva ? 1.16 : 1)
+            const { total } = precioCliente(costo.total, { manoObra: cobros.manoObra, margen: presu.margen, iva: presu.iva }, cobros)
             return (
               <div className="flex items-center justify-between text-[13px] text-white">
                 <span>Precio al cliente<span className={`block text-[11.5px] text-[#F6D58E] ${costo.faltan ? "" : "invisible"}`}>Incompleto: faltan precios en Costo del mueble</span></span>
@@ -350,34 +348,11 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
               </div>
             )
           })()}
-          <button type="button" disabled={!m.piezas.length || revisandoPresu} onClick={verPresupuesto} className="rounded-[8px] bg-[#C2560A] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
-            {revisandoPresu ? "Preparando…" : "Ver presupuesto (PDF)"}
+          <button type="button" disabled={!m.piezas.length || enviandoCotiz || !!costo.faltan} onClick={registrarEnCotizador} title={costo.faltan ? "Faltan precios en Costo del mueble" : "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo"} className="min-h-[40px] rounded-[8px] bg-[#FF6A1A] px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-50" data-testid="cotizar-boton">
+            {enviandoCotiz ? "Mandando a tu Cotizador…" : "Cotizar en mi Cotizador"}
           </button>
-          <span className="text-[11px] text-[#8A97AB]">Con cuenta gratis, 1 presupuesto al mes. Si bajas los archivos de este diseño, o con plan Taller, Pro o Industrial, sin límite.</span>
-          {avisoPresu && (
-            <span className="text-[12px] text-[#F6D58E]" role="status" data-testid="aviso-presupuesto">
-              {avisoPresu.texto}{" "}
-              {avisoPresu.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-              {avisoPresu.pagar && <a href="#descargar-mueble" className="underline">Bajar los archivos</a>}
-            </span>
-          )}
-          <button type="button" disabled={!m.piezas.length || enviandoCotiz || !!costo.faltan} onClick={registrarEnCotizador} title={costo.faltan ? "Faltan precios en Costo del mueble" : "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo"} className="rounded-[8px] border border-[#19B374] px-3 py-2 text-[13px] font-semibold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-50" data-testid="registrar-cotizador">
-            {enviandoCotiz ? "Registrando…" : "Registrar en mi Cotizador"}
-          </button>
-          {registro && (
-            <span className="text-[12px] text-[#9FE0B5]" role="status" data-testid="registro-cotizador">
-              Quedó en tu Cotizador{registro.folio ? ` con el folio ${registro.folio}` : ""}.{" "}
-              <a href={registro.liga} target="_blank" rel="noopener noreferrer" className="underline">Ver la liga del cliente</a>
-              {registro.whatsapp && <>{" · "}<a href={registro.whatsapp} target="_blank" rel="noopener noreferrer" className="underline">Mandarla por WhatsApp</a></>}
-            </span>
-          )}
-          {avisoRegistro && (
-            <span className="text-[12px] text-[#F6D58E]" role="status">
-              {avisoRegistro.texto}{" "}
-              {avisoRegistro.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
-              {avisoRegistro.vincular && <a href="/api/app/entrar-cotizador" target="_blank" rel="noopener noreferrer" className="underline">Conectar mi Cotizador</a>}
-            </span>
-          )}
+          <AvisoCotizador locale={locale} registro={registro} fallo={avisoRegistro} />
+          <span className="text-[11px] text-[#8A97AB]">Se guarda en tu Cotizador con folio y una liga para que tu cliente la acepte y pague el anticipo. El PDF sale de ahí, con los datos de tu taller.</span>
           <button type="button" disabled={!m.piezas.length || !!m.errores.length} onClick={() => cotizarMueble()} className="rounded-[8px] bg-[#16794F] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#12623F] disabled:opacity-50">
             Cotizar con mi tarifa (Cotizador CNC)
           </button>

@@ -12,6 +12,7 @@ import { type Paquete, type Proveedor, iniciarCompraCreditos, listarPaquetes, sa
 import { CREDITOS_BIENVENIDA, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { type DisenoGuardado, abrirMiDiseno, borrarMiDiseno, guardarMiDiseno, listarMisDisenos } from "@/lib/muebles/acciones"
+import { ligaCuenta, recordarRegreso, rutaAqui } from "@/lib/muebles/regreso"
 
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 0 })}`
 
@@ -39,6 +40,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSabe
     setTrabajando(`${p.handle}:${prov}`)
     setAviso("")
     antesDePagar?.()
+    recordarRegreso() // la página del pago lo ofrece para volver al diseño
     const r = await iniciarCompraCreditos(p.handle, prov, locale)
     if (r.ok) {
       window.location.href = r.url
@@ -68,7 +70,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSabe
       )}
       {sinSesion ? (
         <span className="text-[12px] text-[#8A97AB]">
-          <Link href={`/${locale}/login`} className="font-semibold text-[#FFB27A] underline">
+          <Link href={ligaCuenta(locale, "register", rutaAqui())} className="font-semibold text-[#FFB27A] underline" data-testid="panel-crear-cuenta">
             <T>Crea tu cuenta gratis</T>
           </Link><T>{" "}</T>
           <T>y recibe</T> {CREDITOS_BIENVENIDA} <T>créditos de regalo para bajar tus primeros diseños.</T>
@@ -80,7 +82,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSabe
             <button type="button" onClick={() => setAbierto((x) => !x)} className="flex-1 rounded-[7px] bg-[#1C2431] px-2 py-1.5 font-semibold text-white hover:bg-[#243045]">
               <T>{abierto ? "Ocultar paquetes" : "Comprar créditos"}</T>
             </button>
-            <Link href={`/${locale}/user/creditos`} className="rounded-[7px] bg-[#1C2431] px-2 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045]">
+            <Link href={`/${locale}/user/creditos`} onClick={() => recordarRegreso()} className="rounded-[7px] bg-[#1C2431] px-2 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045]">
               <T>Movimientos</T>
             </Link>
           </div>
@@ -100,7 +102,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSabe
                 </span>
                 {cat.proveedores.map((prov) => (
                   <button key={prov} type="button" disabled={!!trabajando} onClick={() => comprar(p, prov)} className="rounded-[6px] bg-[#C2560A] px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
-                    <T>{trabajando === `${p.handle}:${prov}` ? "Abriendo…" : prov === "mercadopago" ? "Mercado Pago" : "PayPal"}</T>
+                    <T>{trabajando === `${p.handle}:${prov}` ? "Abriendo…" : "Mercado Pago"}</T>
                   </button>
                 ))}
               </div>
@@ -139,7 +141,7 @@ export function MisDisenos({
       setLista([])
       return
     }
-    setLista(tipos ? r.disenos.filter((d) => tipos.includes(d.herramienta)) : r.disenos)
+    setLista(r.disenos.filter((d) => (d.herramienta as string) !== "cuarto" && (!tipos || tipos.includes(d.herramienta))))
     setMaximo(r.maximo)
   }, [tipos?.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

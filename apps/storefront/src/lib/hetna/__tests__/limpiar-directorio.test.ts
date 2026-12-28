@@ -48,3 +48,15 @@ test("nombre: entidades y errores de fórmula", () => {
   assert.equal(limpiarNombre("C&amp;W Ingeniería"), "C&W Ingeniería")
   assert.equal(limpiarNombre("#ERROR! (Formula parse error.)"), "")
 })
+
+test("Página de Facebook guardada como texto: queda la publicación, sin títulos ni fecha", () => {
+  assert.equal(
+    limpiarServicios("# Taller Prueba ## Posts ### Taller Prueba · 2026-01-02T05:53:45+00:00 Corte láser CNC y soldadura"),
+    "Corte láser CNC y soldadura"
+  )
+  assert.equal(limpiarServicios("1 was here. Herrería y corte plasma"), "Herrería y corte plasma")
+})
+
+test("Letras de adorno de Instagram quedan como letras normales", () => {
+  assert.equal(limpiarServicios("𝐋𝐄𝐓𝐑𝐄𝐑𝐎𝐒 𝐏𝐀𝐑𝐀 𝐓𝐔 𝐍𝐄𝐆𝐎𝐂𝐈𝐎"), "LETREROS PARA TU NEGOCIO")
+})

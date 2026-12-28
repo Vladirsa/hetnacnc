@@ -40,6 +40,19 @@ export const ATAJOS_VECTRIC: readonly (readonly [string, string])[] = [
 ]
 
 // ---------------------------------------------------------------------------------------------
+// GIRAR CON EL TECLADO. Con algo elegido, 0 gira 15° a la derecha (como las manecillas) y 9 gira 15° a la
+// izquierda; varias pulsaciones se suman (6 veces = 90°). Devuelve los grados en el sentido del dibujo
+// (positivo = contra las manecillas), o null si la tecla no es de giro. Con Ctrl, Alt o Mayús no aplica.
+export const PASO_GIRO_TECLA = 15
+
+export function giroDeTecla(e: Tecla): number | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null
+  if (e.key === "0") return -PASO_GIRO_TECLA
+  if (e.key === "9") return PASO_GIRO_TECLA
+  return null
+}
+
+// ---------------------------------------------------------------------------------------------
 // LETRAS ESTILO VECTRIC (interruptor, apagado de fábrica). Con el interruptor encendido, estas letras
 // hacen lo mismo que en Aspire / VCarve en vez de elegir la herramienta de dibujo del Diseñador.
 export type LetraVectric = "nodos" | "unir" | "agrupar" | "desagrupar" | "girar" | "escalar"

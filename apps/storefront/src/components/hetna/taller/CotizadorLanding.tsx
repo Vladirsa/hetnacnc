@@ -41,7 +41,7 @@ const PREGUNTAS = [
   ["¿Por qué no está en Play Store ni App Store?", "Porque no hace falta: se instala desde el navegador en un toque, se actualiza sola y no depende de las tiendas. Así llega a todos los celulares igual."],
   ["¿Funciona sin internet?", "Necesita conexión para guardar y sincronizar, pero puedes consultar cotizaciones y clientes que ya cargaste."],
   ["¿Puedo cancelar cuando quiera?", "Sí. Se cobra cada mes y conservas el plan hasta el fin del mes pagado. El plan Gratis no vence."],
-  ["¿Mis datos están seguros?", "Cada taller ve solo su información. Los pagos los procesan Mercado Pago y PayPal; HETNA no guarda tarjetas."],
+  ["¿Mis datos están seguros?", "Cada taller ve solo su información. Los pagos los procesan Mercado Pago y Stripe; HETNA no guarda tarjetas."],
 ]
 
 export const CotizadorLanding = ({ locale }: { locale: string }) => {

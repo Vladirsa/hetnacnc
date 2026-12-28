@@ -75,7 +75,7 @@ export const FUNCIONES_PLANES: FuncionPlan[] = [
 ]
 
 // Lo que va aparte de los planes, para decirlo junto a la tabla.
-export const NOTA_PLANES = "En el CAM Studio calcular y simular siempre es gratis: el plan cuenta los programas que descargas. Imagen a 3D con IA y el escaneo 3D se pagan con créditos. Comisiones de HETNA: en las solicitudes de fabricación que ganes, a partir del 13 de diciembre de 2026, 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe; en la tienda, la comisión la ves en tu panel antes de vender."
+export const NOTA_PLANES = "En el CAM Studio calcular y simular siempre es gratis: el plan cuenta los programas que descargas. Imagen a 3D con IA y el escaneo 3D se pagan con créditos. Comisiones de HETNA: en las solicitudes de fabricación que ganes, a partir del 13 de diciembre de 2026, 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago o Stripe; en la tienda, la comisión la ves en tu panel antes de vender."
 
 export type PuntoPlan = { texto: string; estado: EstadoFuncion }
 // anual: el mismo plan pagado por año, 12 meses al precio de 10 (Mercado Pago;

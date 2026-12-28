@@ -40,6 +40,16 @@ export function configFase4(env: Record<string, string | undefined> = process.en
   }
 }
 
+/** ¿HETNA cobra SIEMPRE, aunque el taller tenga su cuenta conectada? Es la regla de
+ *  prepararCobro (lib/licitacion-cobro.ts): con ella el cliente paga el 100 % a HETNA
+ *  al elegir, así que ninguna propuesta puede ofrecer anticipo ni cobro directo. */
+export const cobraSiempreHetna = (env: Record<string, string | undefined> = process.env) =>
+  env.FASE4_ACTIVA === "1" && Boolean(env.MERCADOPAGO_ACCESS_TOKEN)
+
+/** Condiciones de pago cuando cobra HETNA. Mantener igual que PAGO_POR_HETNA de
+ *  apps/vendor/src/lib/opciones-propuesta.ts. */
+export const PAGO_POR_HETNA = "Pago completo al elegir la propuesta; HETNA lo entrega al taller cuando se confirma la entrega"
+
 /** Lista de lo que falta para encender la Fase 4 (para el panel). */
 export function listaFase4(env: Record<string, string | undefined> = process.env) {
   const c = configFase4(env)

@@ -9,6 +9,8 @@
 //
 // No se inventan precios: para eso están los cotizadores.
 
+import { GUIAS_INDUSTRIALES } from "./guias-industriales"
+
 export type Seccion = { titulo: string; parrafos?: string[]; lista?: string[] }
 export type Enlace = { href: string; texto: string; detalle?: string }
 export type Guia = {
@@ -26,11 +28,16 @@ export type Guia = {
   faqs: { p: string; r: string }[]
   enlaces: Enlace[]
   ciudades?: boolean
+  // Descripción para Google de sus páginas por ciudad; sin ella se arma una general
+  descripcionCiudad?: (ciudad: string, talleres: number) => string
   // Tipo de máquina que debe tener el taller (perfil → máquinas), cuando el
   // servicio no basta: «Corte láser» lo dan talleres de CO2 y de fibra.
   maquina?: string
   // Calculadora de precio dentro de la página (la misma de /cotizar/<servicio>)
   calculadora?: Calculadora
+  // En la guía nacional: «empresas» lista las del directorio que lo hacen;
+  // «estados» enlaza las páginas de maquinado por estado con su número de talleres
+  enMexico?: "empresas" | "estados"
 }
 
 export type Calculadora = {
@@ -191,6 +198,9 @@ export const GUIAS: Guia[] = [
     tipo: "Corte y grabado láser",
     cta: { href: "/cotizar/corte-laser", texto: "Cotizar con talleres" },
     ciudades: true,
+    // 26 dic 2026, Tlaxcala: 7.º lugar, 97 apariciones y 0 clics; la descripción repetía el título
+    descripcionCiudad: (ciudad, talleres) =>
+      `${talleres > 1 ? `${talleres} talleres y empresas de corte láser en ${ciudad}` : `Corte láser con envío a ${ciudad}`}. Sube tu archivo o una foto con medidas y compara precios gratis. MDF de 3 a 9 mm.`,
     calculadora: CALC_LASER,
     secciones: [
       {
@@ -804,6 +814,7 @@ export const GUIAS: Guia[] = [
     ],
     enlaces: [
       { href: "/disenar/partir-3d", texto: "Partir modelo 3D", detalle: "Para piezas más grandes que la cama" },
+      { href: "/disenar/stl-a-bloques", texto: "De STL a bloques para armar", detalle: "Tu modelo o tu foto en bloques, con instructivo" },
       { href: "/disenar/moldes-3d", texto: "Generador de moldes", detalle: "De tu STL a molde para resina o silicona" },
       { href: "/disenar/modelos-3d", texto: "Modelos 3D a tu medida", detalle: "Gratis, listos para imprimir" },
       { href: "/cotizar/impresion-3d", texto: "Precio de impresión 3D", detalle: "Propuestas de talleres" },
@@ -1027,6 +1038,7 @@ export const GUIAS: Guia[] = [
       { href: "/cnc/preparar-archivo-corte-laser", texto: "Preparar archivo para láser", detalle: "Revisión gratis" },
     ],
   },
+  ...GUIAS_INDUSTRIALES,
 ]
 
 /** H1 de la guía en una ciudad: "Taller de router CNC en México" → "Taller de router CNC en Puebla". */

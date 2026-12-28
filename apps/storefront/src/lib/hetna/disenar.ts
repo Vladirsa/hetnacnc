@@ -212,6 +212,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     imagen: "/img/partir-3d/esfera-piezas.webp",
   },
   {
+    slug: "stl-a-bloques",
+    nombre: "De STL a bloques para armar",
+    texto: "Tu modelo o tu foto convertidos en bloques que se imprimen y se arman, con instructivo.",
+    icono: "partir",
+    acceso: "gratis",
+    titulo: "Convertir STL en bloques para armar e imprimir en 3D, gratis",
+    descripcion:
+      "Sube un STL, OBJ o STEP, o una foto, y sale convertido en bloques para armar. Eliges el tamaño del bloque (8 mm estándar, 12, 16, 20 o el que quieras), la unión (botones a presión, espiga, pernos, imanes o para pegar) y los colores. Descargas las camas acomodadas por color, un STL por tipo de bloque, la prueba de ajuste y el instructivo capa por capa.",
+    meta: "Convierte gratis tu STL o tu foto en bloques para armar que se imprimen en 3D: elige tamaño, unión y colores. Camas listas e instructivo.",
+  },
+  {
     slug: "moldes-3d",
     nombre: "Generador de moldes 3D",
     texto: "Tu pieza en un molde para resina, yeso, concreto, jabón o silicona, listo para imprimir.",
@@ -222,14 +233,25 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
       "Sube tu STL, OBJ o STEP y descarga gratis el molde listo para imprimir: de dos partes con llaves de registro, bebedero y respiraderos, molde abierto para jabones y velas, o la caja para colar silicona. Calcula los mililitros que vas a vaciar. Sin subir tu archivo.",
   },
   {
+    slug: "disenos-2d",
+    nombre: "Diseños 2D a tu medida",
+    texto: "Letreros, exhibidores, señales, herrería, juegos, recuerdos y más: pon tu texto y tus medidas y descarga el DXF.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Diseños para láser, router y plasma a tu medida (DXF gratis)",
+    descripcion:
+      "Un catálogo de diseños que se arman solos con tus datos: elige uno, escribe tu texto, pon tus medidas y el grueso de tu material, y sale con sus uniones a la medida. Descarga gratis el DXF, SVG o PDF para láser, router o plasma.",
+    meta: "Diseños para láser, router y plasma que se ajustan a tu texto, medidas y material: letreros, exhibidores, herrería, juegos y recuerdos. DXF gratis.",
+  },
+  {
     slug: "modelos-3d",
     nombre: "Modelos 3D a tu medida",
-    texto: "43 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.",
+    texto: "Más de 100 modelos: soportes NEMA y de spindle, clamps para mesa CNC, cajas para Arduino, tapones para PTR, bisagras, poleas y más. Ajusta y descarga el STL.",
     icono: "partir",
     acceso: "gratis",
     titulo: "Modelos 3D paramétricos para imprimir gratis",
     descripcion:
-      "Elige uno de 43 modelos para impresión 3D (caja para Arduino, ESP32 o Raspberry, bisagra, buje con brida, eje para carrete de filamento, organizador de llaves Allen, pasacables, sujetador de mesa CNC, guía para espigas, polea en V, rueda, prueba de holguras, contenedor apilable, organizador de fresas, soporte de motor NEMA 17/23, soporte de spindle, chumacera para rodamiento, tapones para PTR y tubo redondo, perilla con tuerca, abrazadera, espaciador, brida, escuadra, charola con divisiones, caja con tapa, canaleta, porta puntas, maceta, ménsula para repisa y más), ajusta sus medidas con deslizadores, míralo en 3D y descarga el STL cerrado, listo para tu impresora. O pide que un taller de HETNA te lo imprima. Sin saber CAD.",
+      "Elige uno de más de 100 modelos para impresión 3D (caja para Arduino, ESP32 o Raspberry, bisagra, buje con brida, eje para carrete de filamento, organizador de llaves Allen, pasacables, sujetador de mesa CNC, guía para espigas, polea en V, rueda, prueba de holguras, contenedor apilable, organizador de fresas, soporte de motor NEMA 17/23, soporte de spindle, chumacera para rodamiento, tapones para PTR y tubo redondo, perilla con tuerca, abrazadera, espaciador, brida, escuadra, charola con divisiones, caja con tapa, canaleta, porta puntas, maceta, ménsula para repisa y más), ajusta sus medidas con deslizadores, míralo en 3D y descarga el STL cerrado, listo para tu impresora. O pide que un taller de HETNA te lo imprima. Sin saber CAD.",
     meta: "Modelos 3D paramétricos gratis: ajusta las medidas de organizadores, soportes NEMA, abrazaderas, cajas y macetas y descarga el STL listo para imprimir.",
   },
   {
@@ -701,6 +723,150 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Árbol de Navidad de encastre: alto, niveles, esferas caladas, espesor y kerf. Se para solo. DXF y SVG gratis para láser o router.",
   },
   {
+    slug: "fundas-celular",
+    nombre: "Fundas de celular personalizadas",
+    texto: "Elige tu celular, ponle tu nombre, un dibujo o tu logo y descarga la funda para imprimirla en 3D.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Funda de celular personalizada para imprimir en 3D: STL gratis",
+    descripcion:
+      "Elige tu modelo (POCO, Redmi, Samsung Galaxy, Motorola, Google Pixel, Honor, OPPO o compatible con iPhone) y la funda sale a su medida. Ponle nombre, ícono, tu imagen o un patrón, hundido, de dos colores o calado, y muévelo con el dedo. Si tu celular no está en la lista, escribe sus medidas o calca la cámara con una foto. Trae una prueba de ajuste rápida para confirmar cámara y botones antes de imprimir la funda completa en TPU flexible.",
+    meta: "Funda de celular a tu medida para impresión 3D: elige tu modelo, ponle nombre, dibujo o logo y descarga el STL gratis, o pide que un taller la imprima.",
+  },
+  {
+    slug: "piezas-dron",
+    nombre: "Piezas para dron para imprimir en 3D",
+    texto: "Chasis, guarda-hélices, patas, monturas de cámara y antena, y organizador de baterías, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Piezas para dron para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Veinte piezas para armar o reparar tu dron: chasis en X, guarda-hélice, protector de brazo, patas, montura inclinada para cámara de acción, portafiltro, soportes de antena, adaptadores de torre y de cámara, base para batería, mástil de GPS, sujetador de hélices, tapa para el conector, organizador de baterías, gancho de pared y base para puertas de práctica. Mide tu dron, ajusta y descarga el STL. O pide que un taller te lo imprima.",
+    meta: "Piezas para dron para impresión 3D a tu medida: chasis, guarda-hélice, patas, monturas de cámara y antena, adaptadores y más. STL gratis.",
+  },
+  {
+    slug: "armazones-lentes",
+    nombre: "Armazones de lentes para imprimir en 3D",
+    texto: "Redondo, rectangular, clásico, aviador, ojo de gato, hexagonal u ovalado, a la medida de tu cara.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Armazones de lentes para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Siete armazones de lentes con varillas que se doblan: redondo, rectangular, clásico, aviador, ojo de gato, hexagonal y ovalado. Pon las medidas de óptica que traen grabadas tus lentes (ancho del lente, puente y varilla), el grueso de tus micas y descarga el frente y las dos varillas. Trae también lente de muestra para la óptica, topes de oreja, estuche y soporte. Los lentes graduados los corta y monta una óptica; no son lentes de seguridad.",
+    meta: "Armazones de lentes para impresión 3D a tu medida: redondo, aviador, ojo de gato y más, con varillas que se doblan. STL gratis.",
+  },
+  {
+    slug: "utensilios-cocina",
+    nombre: "Utensilios de cocina para imprimir en 3D",
+    texto: "Medidores, embudo, abridor, porta tacos, especiero y organizadores, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Utensilios de cocina para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Catorce utensilios a tu medida: cuchara medidora con los mililitros exactos, embudo, medidor de espagueti, abridor de botellas, escalera para especias, porta esponja, descansa cucharas, organizador de tapas, porta tacos, raspador de masa, aros para emparejar masa, tapa para lata, colgador y pala para pastel. Ajusta y descarga el STL. Para alimentos secos o contacto breve, y se lavan a mano.",
+    meta: "Utensilios de cocina para impresión 3D a tu medida: cuchara medidora, embudo, abridor, porta tacos, especiero y más. STL gratis.",
+  },
+  {
+    slug: "mascotas-3d",
+    nombre: "Cosas para mascotas para imprimir en 3D",
+    texto: "Base para el plato, pala de croquetas, porta bolsas, perchero y casita, con el nombre de tu mascota.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cosas para perros y gatos para imprimir en 3D, con su nombre: STL gratis",
+    descripcion:
+      "Diez piezas para tu mascota, a tu medida: base para plato de acero, inserto para que coma despacio, pala medidora de croquetas, porta bolsas para la correa, juguete para esconder premios, perchero para correas, pala para el arenero, marco para la huella, casita para hámster y protector de cable contra mordidas. A seis les pones su nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Piezas para mascotas para impresión 3D con su nombre: base para plato, pala de croquetas, porta bolsas, perchero, casita y más. STL gratis.",
+  },
+  {
+    slug: "trofeos-3d",
+    nombre: "Trofeos y medalleros para imprimir en 3D",
+    texto: "Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte, con el nombre de quien gana.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Trofeos, medalleros y cajas para medallas en 3D: STL gratis con nombre",
+    descripcion:
+      "Ocho modelos a tu medida: copa con asas, copa en espiral, trofeo de primer, segundo o tercer lugar, trofeo de estrella, medalla que gira, medallero de pared con ganchos, caja redonda para medalla y soporte de mesa. A todos les pones un nombre en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Trofeos y medalleros para impresión 3D con nombre: copa, espiral, primer lugar, estrella, medalla que gira, caja y soporte. STL gratis.",
+  },
+  {
+    slug: "escritorio-3d",
+    nombre: "Cosas de escritorio para imprimir en 3D",
+    texto: "Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos y base vertical para laptop, con tu nombre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Porta celular, lapicero y placas de escritorio en 3D: STL gratis con tu nombre",
+    descripcion:
+      "Nueve piezas para tu escritorio u oficina, a tu medida: porta celular con nombre, porta celular con figura, lapicero, organizador, placa con nombre y puesto, soporte para audífonos, base para control de videojuegos, ordenador de cables y base vertical para laptop. A todas les pones tu nombre o un dibujo en relieve. Ajusta y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Porta celular, lapicero, organizador, placa de escritorio y soporte para audífonos en 3D con tu nombre. STL gratis a tu medida.",
+  },
+  {
+    slug: "religiosos-3d",
+    nombre: "Cruces y recuerdos religiosos en 3D",
+    texto: "Cruces para rosario, denario, cruz de mesa, caja para rosario y medallas, con nombre y en lote.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cruces para rosario, denarios y medallas en 3D: STL gratis con nombre",
+    descripcion:
+      "Cinco modelos para bautizo, primera comunión o para tu casa: cruz para rosario o dije en seis estilos, denario de bolsillo, cruz de mesa, caja para rosario y medalla con virgen, Jesús, ángel, paloma o cáliz. Escribe el nombre, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Cruces para rosario, denario de bolsillo, cruz de mesa, caja para rosario y medallas religiosas en 3D con nombre. STL gratis.",
+  },
+  {
+    slug: "llaveros-3d",
+    nombre: "Llaveros y recuerdos para imprimir en 3D",
+    texto: "Llavero con tu nombre, con figura, de pareja y con moneda, imán de recuerdo, etiqueta de mochila y tirador de cierre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Llaveros con nombre, de pareja e imanes de recuerdo en 3D: STL gratis",
+    descripcion:
+      "Siete modelos para vender o regalar: llavero con la forma de tu nombre, llavero con doce figuras, llavero con moneda para el carrito del súper, llavero de pareja en dos mitades, imán de recuerdo con el nombre de tu ciudad, etiqueta de mochila o maleta y tiradores de cierre con nombre. Ajusta las medidas, elige cuántas piezas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Llaveros con nombre para impresión 3D: con figura, de pareja, con moneda para el carrito e imán de recuerdo de tu ciudad. STL gratis.",
+  },
+  // juegos, auto, baño y refacciones, y regalos con nombre (27 dic 2026)
+  {
+    slug: "juegos-3d",
+    nombre: "Juegos de mesa y videojuegos en 3D",
+    texto: "Torre y bandeja de dados, porta barajas, caja para mazo con contador, bases para miniaturas, spinner y soporte para consola, con tu nombre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Torre de dados, porta barajas y soporte para consola en 3D: STL gratis con nombre",
+    descripcion:
+      "Doce modelos para tu mesa de juego y tu rincón de videojuegos: torre de dados, bandeja para dados, porta barajas, atril para tu mano de cartas, caja para mazo con contador de puntos, bases para miniaturas, losetas hexagonales de terreno, spinner con balero, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control o los audífonos bajo el escritorio. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Torre y bandeja de dados, porta barajas, atril de cartas, spinner y soporte para consola portátil en 3D con tu nombre. STL gratis a tu medida.",
+  },
+  {
+    slug: "auto-3d",
+    nombre: "Accesorios para el auto en 3D",
+    texto: "Adaptador de portavasos para tu termo, gancho para la cabecera, soporte de celular para la rejilla del aire y clip de lentes para la visera, a la medida de tu coche.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Adaptador de portavasos, gancho de cabecera y soporte de celular en 3D: STL gratis",
+    descripcion:
+      "Cuatro accesorios a la medida de tu coche: adaptador para que tu termo quepa en el portavasos, gancho para colgar bolsas en la cabecera, soporte de celular que se prende de la rejilla del aire y clip para guardar los lentes en la visera. Mide, ajusta y descarga el STL, o pide que un taller te lo imprima en PETG, que aguanta el calor.",
+    meta: "Adaptador de portavasos para termo, gancho para la cabecera del asiento y soporte de celular para la rejilla del aire en 3D. STL gratis a tu medida.",
+  },
+  {
+    slug: "hogar-3d",
+    nombre: "Casa en 3D: baño, macetas, ayudas y refacciones",
+    texto: "Jabonera, porta cepillos, macetas con autorriego o de pared, pastillero semanal, abridor de frascos, engranes, perillas y regatones.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Jabonera, macetas, pastillero, engranes y refacciones en 3D: STL gratis a tu medida",
+    descripcion:
+      "Doce piezas que hacen falta o se rompen en casa: jabonera con drenaje, porta cepillos de dientes, maceta con autorriego, maceta de pared o colgante, pastillero semanal, abridor de frascos, engrosador de mango, asa para las bolsas del súper, engrane recto, perilla para el ventilador o la lavadora, tapón o regatón para tubo redondo o cuadrado y nivelador de mueble con tornillo. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Jabonera, macetas con autorriego, pastillero semanal, abridor de frascos, engranes, perillas, regatones y niveladores en 3D. STL gratis a tu medida.",
+  },
+  {
+    slug: "regalos-nombre-3d",
+    nombre: "Regalos con nombre en 3D",
+    texto: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo, dije con inicial, serpiente articulada y silbato con nombre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Dos nombres en uno, luz de noche, anillo y dije con inicial en 3D: STL gratis",
+    descripcion:
+      "Siete regalos con nombre: la pieza de dos nombres que se lee distinto de cada lado, base de exhibición con placa para tu figura o trofeo, luz de noche para vela LED, anillo con nombre, dije con inicial, serpiente articulada que sale armada de la impresora y silbato con nombre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima.",
+    meta: "Dos nombres en uno, base de exhibición con placa, luz de noche, anillo con nombre y dije con inicial en 3D. STL gratis a tu medida.",
+  },
+  {
     slug: "navidad-3d",
     nombre: "Adornos navideños para imprimir en 3D",
     texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
@@ -851,6 +1017,19 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: ESCANEAR, corto: "Imagen a 3D" },
       { slug: "letras-3d", corto: "Letras 3D" },
       { slug: "llaveros", corto: "Llaveros y placas" },
+      { slug: "fundas-celular", corto: "Fundas de celular" },
+      { slug: "piezas-dron", corto: "Piezas para dron" },
+      { slug: "armazones-lentes", corto: "Armazones de lentes" },
+      { slug: "utensilios-cocina", corto: "Utensilios de cocina" },
+      { slug: "mascotas-3d", corto: "Mascotas" },
+      { slug: "trofeos-3d", corto: "Trofeos y medallas" },
+      { slug: "escritorio-3d", corto: "Escritorio" },
+      { slug: "religiosos-3d", corto: "Cruces y religiosos" },
+      { slug: "llaveros-3d", corto: "Llaveros con figura" },
+      { slug: "regalos-nombre-3d", corto: "Regalos con nombre" },
+      { slug: "juegos-3d", corto: "Juegos y videojuegos" },
+      { slug: "auto-3d", corto: "Auto" },
+      { slug: "hogar-3d", corto: "Casa y refacciones" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
       { slug: "texturizador", corto: "Texturizador" },
       { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
@@ -858,12 +1037,14 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "ferulas-3d", corto: "Férulas" },
       { slug: "patrones-3d", corto: "Patrones paramétricos" },
       { slug: "partir-3d", corto: "Partir modelo" },
+      { slug: "stl-a-bloques", corto: "STL a bloques" },
       { slug: "moldes-3d", corto: "Moldes" },
     ],
   },
   "2d": {
     nombre: "2D Studio",
     herramientas: [
+      { slug: "disenos-2d", corto: "Diseños" }, // catálogo: una página por diseño (lib/generador/disenos2d)
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
       { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + servilleteros + número de centro de mesa + número de casa + maceta de lámina + tabla de quesos
@@ -959,6 +1140,7 @@ export const estudioDe = (slug: string): Estudio =>
 export type Modulo = { id: string; nombre: string; pestanas: string[] }
 
 export const MODULOS_2D: Modulo[] = [
+  { id: "disenos", nombre: "Diseños", pestanas: ["disenos-2d"] },
   { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "relojes"] },
   { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
   { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "posavasos-nombre", "rompecabezas"] },
@@ -972,9 +1154,12 @@ export const MODULOS_2D: Modulo[] = [
 export const MODULOS_3D: Modulo[] = [
   { id: "imagen", nombre: "Imagen a 3D", pestanas: [ESCANEAR] },
   { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
-  { id: "cocina", nombre: "Cocina y regalos", pestanas: ["cortadores-galletas", "texturizador", "navidad-3d"] },
-  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
-  { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
+  { id: "celular", nombre: "Celular, dron y lentes", pestanas: ["fundas-celular", "piezas-dron", "armazones-lentes"] }, // 25 dic 2026
+  { id: "cocina", nombre: "Cocina y mascotas", pestanas: ["utensilios-cocina", "mascotas-3d", "cortadores-galletas", "texturizador", "navidad-3d"] },
+  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "escritorio-3d", "trofeos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "regalos", nombre: "Regalos y recuerdos", pestanas: ["llaveros-3d", "regalos-nombre-3d", "religiosos-3d"] }, // 27 dic 2026
+  { id: "casa", nombre: "Casa, auto y juegos", pestanas: ["hogar-3d", "auto-3d", "juegos-3d"] }, // 27 dic 2026
+  { id: "stl", nombre: "Herramientas STL", pestanas: ["stl-a-bloques", "partir-3d", "moldes-3d"] },
 ]
 
 export const MODULOS: Record<Estudio, Modulo[]> = { "3d": MODULOS_3D, "2d": MODULOS_2D }

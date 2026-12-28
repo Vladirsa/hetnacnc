@@ -1,4 +1,4 @@
-// Cada 6 horas: lee de Facebook e Instagram las estadísticas de lo publicado
+// Cada 6 horas: lee de Facebook, Instagram y YouTube las estadísticas de lo publicado
 // (alcance, me gusta, comentarios, compartidos, guardados y vistas).
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"

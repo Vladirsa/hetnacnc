@@ -52,7 +52,8 @@ const CartPaymentSection = ({
   talleres?: number;
 }) => {
   const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession: any) => paymentSession.status === 'pending'
+    // Una sesión vieja de PayPal (ya no se usa) no cuenta: el cliente elige de nuevo
+    (paymentSession: any) => paymentSession.status === 'pending' && !isPaypalFunc(paymentSession.provider_id)
   );
 
   const [isLoading, setIsLoading] = useState(false);
@@ -113,7 +114,7 @@ const CartPaymentSection = ({
 
   // Abre (o renueva) la sesión de pago del método elegido, por el monto actual
   // del carrito. Al terminar de pagar, el cliente regresa a /checkout/mercadopago,
-  // /checkout/paypal o /checkout/tarjeta.
+  // o /checkout/tarjeta.
   // «Reintentar» llega por un evento registrado al elegir el método: con el
   // carrito de ese momento volvía a pedir una colección de pago que ya existe y
   // Medusa la rechazaba. Siempre se usa el carrito de hoy.
@@ -124,9 +125,9 @@ const CartPaymentSection = ({
     setIsLoading(true);
     setError(null);
     try {
-      if (isMercadoPagoFunc(method) || isPaypalFunc(method) || isTarjetaFunc(method)) {
+      if (isMercadoPagoFunc(method) || isTarjetaFunc(method)) {
         const locale = pathname.split('/')[1] || 'mx';
-        const rutaRetorno = isPaypalFunc(method) ? 'paypal' : isTarjetaFunc(method) ? 'tarjeta' : 'mercadopago';
+        const rutaRetorno = isTarjetaFunc(method) ? 'tarjeta' : 'mercadopago';
         const res = await iniciarMercadoPago(cartHoy.current, method, `${window.location.origin}/${locale}/checkout/${rutaRetorno}`);
         if (!res.ok) throw new Error(res.error);
       } else if (activeSession?.provider_id !== method || !sesionAlDia) {
@@ -188,11 +189,9 @@ const CartPaymentSection = ({
   // exactamente el mismo (ronda 18: decían «Pagar con Mercado Pago» e «Ir a pagar»).
   const etiquetaPagar = isMercadoPagoFunc(selectedPaymentMethod)
     ? 'Pagar con Mercado Pago'
-    : isPaypalFunc(selectedPaymentMethod)
-      ? 'Pagar con PayPal'
-      : isTarjetaFunc(selectedPaymentMethod)
-        ? 'Pagar con tarjeta'
-        : 'Pagar';
+    : isTarjetaFunc(selectedPaymentMethod)
+      ? 'Pagar con tarjeta'
+      : 'Pagar';
 
   // Ronda 17 (Sofía, Mariana, Héctor, Beto): la barra fija se calculaba sólo en
   // el servidor y seguía en «Elegir forma de pago». Se avisa aquí, en el

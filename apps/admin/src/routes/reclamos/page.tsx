@@ -2,7 +2,7 @@
 // reportado por el cliente ("Tengo un problema"). Se ve la evidencia de los
 // dos, si el taller respondió a tiempo, y se decide: liberar al taller,
 // reembolso total o parcial, y quién paga la guía de regreso.
-// El reembolso al cliente se hace a mano en Mercado Pago o PayPal; aquí se
+// El reembolso al cliente se hace a mano en Mercado Pago o Stripe; aquí se
 // mueve el saldo del taller (y se le descuenta si ya se le pagó) y se avisa a
 // los dos por correo. Ver packages/api/src/lib/reclamos-pedido.ts.
 import { useCallback, useEffect, useState } from "react"
@@ -136,7 +136,7 @@ function Decidir({ r, alDecidir }: { r: Reclamo; alDecidir: () => void }) {
       if (!res.ok) throw new Error(d.message || "No se pudo guardar.")
       setMsg({
         ok: true,
-        t: `Listo. ${d.reembolso > 0 ? `Haz el reembolso de ${dinero(d.reembolso, m)} en Mercado Pago o PayPal. ` : ""}${
+        t: `Listo. ${d.reembolso > 0 ? `Haz el reembolso de ${dinero(d.reembolso, m)} en Mercado Pago o Stripe. ` : ""}${
           d.descontado_taller > 0 ? `Se le descontó ${dinero(d.descontado_taller, m)} al taller.` : ""
         }`,
       })

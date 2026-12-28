@@ -20,7 +20,7 @@ import { CatalogoCursos } from "./CatalogoCursos"
 
 const PASOS_ALUMNO = [
   { t: "Elige tu curso", d: "Filtra por nivel o busca el tema. Muchos son gratis y los de pago tienen lecciones de muestra." },
-  { t: "Inscríbete", d: "Los gratis con un clic. Los de pago con Mercado Pago, tarjeta o PayPal; quedas inscrito al pagar." },
+  { t: "Inscríbete", d: "Los gratis con un clic. Los de pago con Mercado Pago o tarjeta; quedas inscrito al pagar." },
   { t: "Aprende a tu ritmo", d: "Entra cuando quieras desde tu cuenta, en el celular o la computadora, sin fecha de vencimiento." },
 ]
 

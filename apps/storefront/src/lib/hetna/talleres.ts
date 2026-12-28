@@ -5,6 +5,7 @@ import { type AcabadoTaller, leerAcabados } from "@/lib/hetna/acabados"
 import { capacidadVigente, type CapacidadLibre } from "@/lib/hetna/capacidad-libre"
 import { urlPropia } from "@/lib/hetna/ficha-tecnica"
 import { leerFichaTecnica, type FichaTecnica } from "@/lib/hetna/taller-tecnico"
+import { handleDeRuta } from "./handle-ruta"
 import { leerOficios } from "./oficios"
 
 // Tipos de máquina (mismos valores que apps/vendor/src/routes/perfil-taller)
@@ -37,7 +38,7 @@ export type Maquina = {
 }
 
 // Proveedor que vende desde otro país (decisión del 24 nov 2026): envía puerta a
-// puerta con impuestos pagados (DDP: DHL, FedEx, UPS…) y HETNA le paga por PayPal.
+// puerta con impuestos pagados (DDP: DHL, FedEx, UPS…) y HETNA le paga como lo acuerden.
 export type Importacion = { pais: string; entrega_min?: number; entrega_max?: number }
 
 export type Perfil = {
@@ -303,7 +304,8 @@ export const tieneMaquina = (t: Taller, tipo: string, minimo: number) =>
 export const areaTexto = (m: Maquina) =>
   m.x && m.y ? `${m.x.toLocaleString("es-MX")} × ${m.y.toLocaleString("es-MX")}${m.z ? ` × ${m.z.toLocaleString("es-MX")}` : ""} mm` : m.area || ""
 
-export const tallerPorHandle = async (handle: string): Promise<Taller | null> => {
+export const tallerPorHandle = async (ruta: string): Promise<Taller | null> => {
+  const handle = handleDeRuta(ruta)
   try {
     const r = (await sdk.store.sellers.query({
       handle,

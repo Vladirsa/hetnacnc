@@ -13,6 +13,7 @@
 // La geometría vive en lib/disenador/geometria.ts (con pruebas). Al terminar, el
 // diseño va al CAM 2D con una operación por capa, o directo a cotizar con talleres.
 // Se guarda solo en este navegador mientras se dibuja.
+import { MAX_HOJAS, agregarHoja, borrarHoja, cambiarHoja, duplicarHoja, figurasPorHoja, hojasDe, renombrarHoja } from "@/lib/disenador/hojas"
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { ResumenProyecto } from "@/components/hetna/cam/BarraProyecto"
@@ -34,7 +35,7 @@ import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } fro
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
-import { LETRAS_VECTRIC, atajoVectric, letraCedida, letraVectric, type AccionVectric, type LetraVectric } from "@/lib/disenador/atajos-vectric"
+import { LETRAS_VECTRIC, atajoVectric, giroDeTecla, letraCedida, letraVectric, type AccionVectric, type LetraVectric } from "@/lib/disenador/atajos-vectric"
 import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
 import { formasDeFotoLineas, fotoLineas, type OpcionesFotoLineas } from "@/lib/disenador/fotoLineas"
 import { MAX_PUNTOS_SEMITONO, formasDeSemitono, profundidadDePunto, rejillaSemitono, semitono, type OpcionesSemitono } from "@/lib/disenador/semitono"
@@ -1330,6 +1331,16 @@ export function DisenadorVectorial() {
     setArrastreDibujo({ a, b: a })
   }
 
+  /** Dónde termina la figura que se está arrastrando: con el imán y, con Shift, cuadrada (rectángulo y elipse). */
+  const finDibujo = (inicio: P, p: P, shift: boolean): P => {
+    let b = imantar(p)
+    if (shift && (herr === "rect" || herr === "elipse")) {
+      const s = Math.max(Math.abs(b[0] - inicio[0]), Math.abs(b[1] - inicio[1]))
+      b = [inicio[0] + Math.sign(b[0] - inicio[0] || 1) * s, inicio[1] + Math.sign(b[1] - inicio[1] || 1) * s]
+    }
+    return b
+  }
+
   const alMover = (e: React.PointerEvent<SVGSVGElement>) => {
     const p = aMundo(e.clientX, e.clientY)
     setCursor(p)
@@ -1366,12 +1377,7 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "dibujo") {
-      let b = imantar(p)
-      if (e.shiftKey && (herr === "rect" || herr === "elipse")) {
-        const s = Math.max(Math.abs(b[0] - ar.inicio[0]), Math.abs(b[1] - ar.inicio[1]))
-        b = [ar.inicio[0] + Math.sign(b[0] - ar.inicio[0] || 1) * s, ar.inicio[1] + Math.sign(b[1] - ar.inicio[1] || 1) * s]
-      }
-      setArrastreDibujo({ a: ar.inicio, b })
+      setArrastreDibujo({ a: ar.inicio, b: finDibujo(ar.inicio, p, e.shiftKey) })
       return
     }
     if (ar.tipo === "curva") {
@@ -1506,9 +1512,10 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "caja") {
-      const c = caja
+      // La caja se toma de donde se soltó el puntero, no de la última que se dibujó en pantalla: al soltar muy rápido
+      // (un toque con arrastre corto, un trackpad) esa venía atrasada o vacía y la selección no agarraba nada.
+      const c = { a: ar.inicio, b: aMundo(e.clientX, e.clientY) }
       setCaja(null)
-      if (!c) return
       const x0 = Math.min(c.a[0], c.b[0]), x1 = Math.max(c.a[0], c.b[0]), y0 = Math.min(c.a[1], c.b[1]), y1 = Math.max(c.a[1], c.b[1])
       if ((x1 - x0) * vista.z < 3 && (y1 - y0) * vista.z < 3) {
         if (herr === "nodos") {
@@ -1540,10 +1547,12 @@ export function DisenadorVectorial() {
       return
     }
     if (ar.tipo === "medir") return
-    if (ar.tipo === "dibujo" && arrastreDibujo) {
-      const f = figuraBorrador(arrastreDibujo.a, arrastreDibujo.b)
+    if (ar.tipo === "dibujo") {
+      // igual: la figura termina donde se soltó (antes, al soltar rápido, no se creaba o quedaba más chica de lo dibujado)
+      const b = finDibujo(ar.inicio, aMundo(e.clientX, e.clientY), e.shiftKey)
+      const f = figuraBorrador(ar.inicio, b)
       setArrastreDibujo(null)
-      if (f && Math.hypot(arrastreDibujo.b[0] - arrastreDibujo.a[0], arrastreDibujo.b[1] - arrastreDibujo.a[1]) * vista.z > 3) agregar([f])
+      if (f && Math.hypot(b[0] - ar.inicio[0], b[1] - ar.inicio[1]) * vista.z > 3) agregar([f])
     }
   }
 
@@ -1985,6 +1994,19 @@ export function DisenadorVectorial() {
     agregar([f])
     setHerr("seleccionar")
   }
+  // varias hojas: el dibujo de la hoja activa es doc.formas; las demás esperan en doc.hojas (ver lib/disenador/hojas.ts)
+  const hojas = useMemo(() => hojasDe(doc), [doc])
+  const figurasHoja = useMemo(() => figurasPorHoja(doc), [doc])
+  const irAHoja = (k: number) => {
+    if (k === hojas.activa) return
+    cambiar((d) => cambiarHoja(d, k))
+    setSel([])
+    setTimeout(() => ajustarVista(), 30)
+  }
+  const renombrarLaHoja = (k: number) => {
+    const nombre = window.prompt(t("Nombre de la hoja"), hojas.lista[k].nombre)
+    if (nombre) cambiar((d) => renombrarHoja(d, k, nombre))
+  }
   // archivos: guardar y abrir el diseño (.hetna), y copias con nombre en este navegador
   const LLAVE_GUARDADOS = "hetna_disenador_guardados_v1"
   const leerGuardados = (): Record<string, { fecha: string; doc: Documento }> => {
@@ -2141,12 +2163,55 @@ export function DisenadorVectorial() {
       setMecanizado({ estado: "error", mensaje: "No se pudo calcular: revisa tu conexión e intenta de nuevo." })
     }
   }
+  // Varias hojas: el mismo cálculo, una hoja tras otra, para saber cuánto tarda el trabajo completo
+  const [todasHojas, setTodasHojas] = useState<{ estado: "nada" | "calculando" | "listo"; filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] }>({ estado: "nada", filas: [] })
+  const calcularTodasLasHojas = async () => {
+    const lista = hojasDe(doc).lista, filas: { nombre: string; minutos?: number; figuras: number; nota?: string }[] = []
+    setTodasHojas({ estado: "calculando", filas: [] })
+    for (let k = 0; k < lista.length; k++) {
+      const dk = cambiarHoja(doc, k), d = aDibujo(dk), capas = [...new Set(d.trazos.map((x) => x.capa))]
+      const fila: { nombre: string; minutos?: number; figuras: number; nota?: string } = { nombre: lista[k].nombre, figuras: d.trazos.length }
+      if (!d.trazos.length) fila.nota = "Vacía"
+      else {
+        const cfg = configMecanizado(capas, doc.hoja.espesor, leerProyecto().ceroZ === "cama" ? "cama" : "superficie")
+        if (!cfg.operaciones.length) fila.nota = "Sin operación en sus capas"
+        else {
+          try {
+            const form = new FormData()
+            form.append("dxf", new Blob([dibujoDXF(d, undefined, [0, 0], [0, 0])], { type: "application/dxf" }), "pieza.dxf")
+            form.append("material", leerProyecto().material || "mdf")
+            form.append("espesor", String(doc.hoja.espesor))
+            form.append("config", JSON.stringify(cfg))
+            const r = await (await fetch("/api/cam/gcode", { method: "POST", body: form })).json()
+            if (r.ok && r.plan) fila.minutos = Number(r.plan.tiempo_estimado_min) || 0
+            else fila.nota = String(r.mensaje || "No se pudo calcular").slice(0, 90)
+          } catch {
+            fila.nota = "No se pudo calcular"
+          }
+        }
+      }
+      filas.push(fila)
+      setTodasHojas({ estado: "calculando", filas: [...filas] })
+    }
+    setTodasHojas({ estado: "listo", filas })
+  }
   const mandarAlCam = async () => {
     const d = dibujoSalida()
     if (!d) return
     const abiertasEnCorte = doc.formas.some((f) => !f.cerrada && f.capa !== "guia" && ["corte", "cajeado"].includes(f.capa))
     if (abiertasEnCorte && !window.confirm(t("Hay líneas abiertas en Corte o Cajeado: esas operaciones sólo usan formas cerradas. ¿Mandar de todos modos?"))) return
     const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(d), locale, { espesor: doc.hoja.espesor, porCapas: true })
+    if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
+  }
+  // Varias hojas: a Maquinar van todas, para bajar un programa por hoja
+  const mandarHojasAlCam = async () => {
+    const hojasDibujo = hojasDe(doc).lista.map((h, k) => ({ nombre: h.nombre, dk: cambiarHoja(doc, k) })).map(({ nombre, dk }) => ({ nombre, dk, d: aDibujo(dk) }))
+    const conDibujo = hojasDibujo.filter((h) => h.d.trazos.length)
+    if (!conDibujo.length) return setAviso("No hay nada que maquinar: dibuja algo en una capa que se maquine.")
+    const abiertas = hojasDibujo.some((h) => h.dk.formas.some((f) => !f.cerrada && f.capa !== "guia" && ["corte", "cajeado"].includes(f.capa)))
+    if (abiertas && !window.confirm(t("Hay líneas abiertas en Corte o Cajeado: esas operaciones sólo usan formas cerradas. ¿Mandar de todos modos?"))) return
+    const hojasLote = hojasDibujo.map((h) => ({ nombre: h.nombre, dxf: dibujoDXF(h.d) }))
+    const ok = await mandarACam2D(`${nombreArchivo}.dxf`, dibujoDXF(conDibujo[0].d), locale, { espesor: doc.hoja.espesor, porCapas: true, hojas: hojasLote })
     if (!ok) setAviso("No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
   }
   const mandarAMaquilar = () => {
@@ -2400,6 +2465,13 @@ export function DisenadorVectorial() {
         campoMedida.current?.focus()
         return
       }
+      // 0 y 9 con algo elegido (y sin estar dibujando): giran 15° a la derecha o a la izquierda
+      const gradosTecla = giroDeTecla(e)
+      if (gradosTecla !== null && sel.length && !puntos.length) {
+        e.preventDefault()
+        hacerGirar(gradosTecla)
+        return
+      }
       // un número mientras dibujas o con algo elegido: va directo al campo de medidas
       if (/^[0-9.]$/.test(e.key) && (puntos.length || sel.length)) {
         e.preventDefault()
@@ -2618,6 +2690,51 @@ export function DisenadorVectorial() {
   const pegarSel = () => {
     if (portapapeles.current.length) agregar(portapapeles.current.map((f) => mover(copiaForma(f, true), 10, -10)))
   }
+  // ---------------- menú del clic derecho sobre la mesa ----------------
+  // Lo que más se pide con el ratón ya en el lugar: una guía justo ahí, pegar ahí, centrar o girar lo elegido.
+  const [menuLienzo, setMenuLienzo] = useState<{ x: number; y: number; mundo: P; guiaId: string | null } | null>(null)
+  const abrirMenuLienzo = (e: React.MouseEvent<SVGSVGElement>) => {
+    e.preventDefault()
+    if (puntos.length || arrastre.current) return // a media figura el clic derecho no interrumpe
+    const r = svgRef.current!.getBoundingClientRect()
+    const p = aMundo(e.clientX, e.clientY)
+    // que el menú no se salga de la mesa: 236 × 250 px es lo más que mide
+    const x = Math.max(4, Math.min(e.clientX - r.left, r.width - 240))
+    const y = Math.max(4, Math.min(e.clientY - r.top, r.height - 254))
+    // el punto ya imantado (cuadrícula, nodos, otras guías): la guía cae donde el menú dice. Se calcula aquí y no al
+    // dibujar el menú, porque el imán enciende su marca en pantalla y eso no se puede hacer a media pintada.
+    const q = imantar(p)
+    setImantado(null)
+    setMenuLienzo({ x, y, mundo: q, guiaId: guiaCerca(p)?.id ?? null })
+  }
+  const insertarGuia = (eje: "x" | "y", q: P) => {
+    const id = nuevoId()
+    cambiar((d) => ({ ...d, guias: [...(d.guias || []), { id, eje, pos: eje === "x" ? q[0] : q[1] }] }))
+    setMarca({ tipo: "guia", id })
+  }
+  const pegarEn = (p: P) => {
+    const copias = portapapeles.current.map((f) => copiaForma(f, true))
+    const c = cajaDe(copias)
+    if (!c) return
+    const [cx, cy] = centro(c)
+    agregar(copias.map((f) => mover(f, p[0] - cx, p[1] - cy)))
+  }
+  useEffect(() => {
+    if (!menuLienzo) return
+    const cerrar = () => setMenuLienzo(null)
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar() }
+    // se cierra al tocar fuera, con Esc, o al mover la vista con la rueda
+    window.addEventListener("pointerdown", cerrar)
+    window.addEventListener("keydown", tecla)
+    window.addEventListener("wheel", cerrar, { passive: true })
+    window.addEventListener("blur", cerrar)
+    return () => {
+      window.removeEventListener("pointerdown", cerrar)
+      window.removeEventListener("keydown", tecla)
+      window.removeEventListener("wheel", cerrar)
+      window.removeEventListener("blur", cerrar)
+    }
+  }, [menuLienzo])
   const irAPanel = (p: Pestana) => setPestana(p)
   const barraMenus = useRef<HTMLDivElement>(null)
   // teclado en los menús: ← → cambian de menú, ↓ ↑ recorren las opciones, Esc cierra, Enter elige
@@ -2742,6 +2859,8 @@ export function DisenadorVectorial() {
         { n: "Espejo horizontal", f: () => hacerEspejo("h"), off: !sel.length },
         { n: "Espejo vertical", f: () => hacerEspejo("v"), off: !sel.length },
         { n: "Girar 90°", f: () => hacerGirar(90), off: !sel.length },
+        { n: "Girar 15° a la derecha", f: () => hacerGirar(-15), atajo: "0", off: !sel.length },
+        { n: "Girar 15° a la izquierda", f: () => hacerGirar(15), atajo: "9", off: !sel.length },
         "-",
         { n: "Alinear a la izquierda", f: () => hacerAlinear("izq"), off: !sel.length },
         { n: "Centrar a lo ancho", f: () => hacerAlinear("centroH"), off: !sel.length },
@@ -2899,8 +3018,9 @@ export function DisenadorVectorial() {
                 {mandandoRelieve ? <T>Preparando…</T> : <><T>Maquinar relieve</T> →</>}
               </button>
             )}
-            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Maquilar</T>
+            {/* decía «Maquilar», a una letra de «Maquinar»: parecía el mismo botón dos veces */}
+            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar: pide precio a un taller para que te lo fabrique")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Cotizar maquila</T>
             </button>
     </>
   )
@@ -2960,7 +3080,8 @@ export function DisenadorVectorial() {
       </nav>
 
       {/* Lienzo */}
-      <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+      {/* en celular el lienzo se lleva casi toda la pantalla (antes 60 % del alto, y de eso la mitad eran barras) */}
+      <section className="flex min-h-[78dvh] min-w-0 flex-1 flex-col lg:min-h-[60vh]">
         {/* barra de menús y pestañas de la cinta: una sola franja en pantallas grandes (más alto para el lienzo) */}
         <div className="relative z-30 flex flex-col border-b border-[#1F2937] bg-[#0A0D12] min-[1400px]:flex-row min-[1400px]:items-end">
         <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex shrink-0 items-center gap-0.5 border-b border-[#1F2937] px-2 py-0.5 min-[1400px]:border-b-0 min-[1400px]:border-r min-[1400px]:py-1">
@@ -3032,6 +3153,19 @@ export function DisenadorVectorial() {
         {n}
       </button>
     ))}
+  </div>
+  {/* hojas del diseño: cada una con su dibujo; comparten material y capas */}
+  <div role="tablist" aria-label={t("Hojas del diseño")} data-testid="hojas" className="mr-1 flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[#0B0F15] p-0.5">
+    {hojas.lista.map((h, k) => (
+      <button key={h.id} type="button" role="tab" aria-selected={k === hojas.activa} data-testid={`hoja-${k}`} onClick={() => irAHoja(k)} onDoubleClick={() => renombrarLaHoja(k)} title={`${h.nombre} · ${figurasHoja[k] ?? 0} ${t("figuras")}. ${t("Doble clic para cambiarle el nombre")}`} className={`h-7 max-w-[120px] shrink-0 truncate rounded-[6px] px-2 text-[12px] font-semibold ${k === hojas.activa ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-[#1C2431]"}`}>
+        {h.nombre}
+      </button>
+    ))}
+    <button type="button" data-testid="hoja-nueva" onClick={() => { cambiar(agregarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Agregar una hoja vacía")} className="h-7 w-7 shrink-0 rounded-[6px] text-[15px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">+</button>
+    <button type="button" data-testid="hoja-duplicar" onClick={() => { cambiar(duplicarHoja); setSel([]) }} disabled={hojas.lista.length >= MAX_HOJAS} title={t("Duplicar esta hoja con su dibujo")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40">⧉</button>
+    {hojas.lista.length > 1 && (
+      <button type="button" data-testid="hoja-borrar" onClick={() => { if (window.confirm(`${t("¿Borrar la hoja")} «${hojas.lista[hojas.activa].nombre}» ${t("con todo su dibujo? Se puede deshacer con Ctrl+Z.")}`)) { cambiar((d) => borrarHoja(d, hojasDe(d).activa)); setSel([]) } }} title={t("Borrar esta hoja")} className="h-7 w-7 shrink-0 rounded-[6px] text-[13px] text-[#C9D2E0] hover:bg-[#3A1D1D]">✕</button>
+    )}
   </div>
   <button type="button" data-testid="pantalla-completa" aria-pressed={completa} onClick={alternarCompleta} title={t(completa ? "Salir de pantalla completa (Ctrl+Mayús+F)" : "Pantalla completa: esconde las barras de arriba y deja todo el espacio al dibujo (Ctrl+Mayús+F)")} aria-label={t(completa ? "Salir de pantalla completa" : "Pantalla completa")} className={`mr-1 h-7 min-w-7 shrink-0 rounded-[7px] px-1.5 text-[15px] font-bold ${completa ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
     {completa ? "⤡" : "⛶"}
@@ -3135,7 +3269,7 @@ export function DisenadorVectorial() {
             onPointerMove={alMover}
             onPointerUp={alSubir}
             onDoubleClick={alDobleClic}
-            onContextMenu={(e) => e.preventDefault()}
+            onContextMenu={abrirMenuLienzo}
             role="img"
             aria-label={t("Mesa de dibujo")}
           >
@@ -3333,6 +3467,52 @@ export function DisenadorVectorial() {
             })()}
             {reglas}
           </svg>
+
+          {/* menú del clic derecho: guías en ese punto, pegar ahí, y centrar o girar lo elegido */}
+          {menuLienzo && (() => {
+            const m = menuLienzo
+            const medida = (v: number) => `${enU(v)}`
+            const opciones: ("-" | { n: string; extra?: string; atajo?: string; off?: boolean; f: () => void })[] = [
+              { n: "Pegar aquí", atajo: "Ctrl+V", off: !portapapeles.current.length, f: () => pegarEn(m.mundo) },
+              "-",
+              { n: "Insertar guía X (vertical)", extra: `X ${medida(m.mundo[0])}`, f: () => insertarGuia("x", m.mundo) },
+              { n: "Insertar guía Y (horizontal)", extra: `Y ${medida(m.mundo[1])}`, f: () => insertarGuia("y", m.mundo) },
+              ...(m.guiaId ? [{ n: "Quitar esta guía", f: () => { const id = m.guiaId; setMarca(null); cambiar((d) => ({ ...d, guias: (d.guias || []).filter((g) => g.id !== id) })) } }] : []),
+              "-",
+              { n: "Centrar en la hoja", atajo: "F9", off: !sel.length, f: centrarEnHoja },
+              { n: "Girar 15° a la derecha", atajo: "0", off: !sel.length, f: () => hacerGirar(-15) },
+              { n: "Girar 15° a la izquierda", atajo: "9", off: !sel.length, f: () => hacerGirar(15) },
+            ]
+            return (
+              <div
+                role="menu"
+                data-testid="menu-lienzo"
+                aria-label={t("Acciones en este punto")}
+                className="absolute z-30 w-[236px] rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl"
+                style={{ left: m.x, top: m.y }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                {opciones.map((it, i) =>
+                  it === "-" ? (
+                    <div key={i} className="my-1 h-px bg-white/10" />
+                  ) : (
+                    <button
+                      key={it.n}
+                      type="button"
+                      role="menuitem"
+                      disabled={it.off}
+                      onClick={() => { setMenuLienzo(null); it.f() }}
+                      className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-[12.5px] text-[#E5EAF2] hover:bg-[#232E40] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <span>{t(it.n)}</span>
+                      {(it.extra || it.atajo) && <span className="shrink-0 text-[10.5px] text-[#8A97AB]">{it.extra ?? it.atajo}</span>}
+                    </button>
+                  ),
+                )}
+              </div>
+            )
+          })()}
 
           {/* lienzo vacío: una guía corta con el paso que sigue (se quita al elegir una herramienta o al haber un dibujo) */}
           {doc.formas.length === 0 && herr === "seleccionar" && !appVector && (
@@ -4313,6 +4493,36 @@ export function DisenadorVectorial() {
                 </label>
               </>
             )}
+            {hojas.lista.length > 1 && (
+              <div data-testid="mecanizado-hojas" className="flex flex-col gap-1.5 border-t border-[#F28A3C]/25 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <b className="text-[12.5px] text-white"><T>Todas las hojas</T></b>
+                  <button type="button" data-testid="calcular-todas-hojas" onClick={calcularTodasLasHojas} disabled={todasHojas.estado === "calculando"} className="rounded-[7px] border border-[#F28A3C] px-2.5 py-1 text-[12px] font-bold text-[#F6B27A] hover:bg-[#F28A3C]/15 disabled:opacity-60">
+                    <T>{todasHojas.estado === "calculando" ? "Calculando…" : "Calcular el trabajo completo"}</T>
+                  </button>
+                </div>
+                {todasHojas.filas.length > 0 && (
+                  <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                    {todasHojas.filas.map((f, i) => (
+                      <li key={i} data-testid={`fila-hoja-${i}`} className="flex items-baseline justify-between gap-2 rounded-[6px] bg-[#151C27] px-2 py-1 text-[12px]">
+                        <span className="min-w-0 truncate"><b>{f.nombre}</b> <span className="text-[#8A97AB]">· {f.figuras} <T>figura(s)</T></span></span>
+                        <span className={`shrink-0 font-mono ${f.minutos === undefined ? "text-[#F6C79B]" : "text-[#C9D2E0]"}`}>{f.minutos === undefined ? <T>{f.nota || "…"}</T> : `${f.minutos.toFixed(1)} min`}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                {todasHojas.estado === "listo" && (
+                  <div className="flex items-baseline justify-between text-[12.5px]">
+                    <span className="text-[#8A97AB]"><T>Total del trabajo</T></span>
+                    <b data-testid="total-hojas" className="font-mono text-[15px] text-white">{todasHojas.filas.reduce((a, f) => a + (f.minutos ?? 0), 0).toFixed(1)} min</b>
+                  </div>
+                )}
+                <button type="button" data-testid="mandar-hojas" onClick={mandarHojasAlCam} className="min-h-[36px] rounded-[7px] bg-[#C2560A] px-2.5 py-1.5 text-[12.5px] font-bold text-white hover:brightness-110">
+                  <T>Mandar todas las hojas a Maquinar →</T>
+                </button>
+                <Nota>Allá eliges las fresas una vez y bajas un .zip con un programa por hoja. El total no incluye cambiar de tablero entre hojas.</Nota>
+              </div>
+            )}
             <Nota>Para elegir fresas, pestañas y máquina, y bajar el G-code, usa el botón «Maquinar →» de arriba: abre Maquinar con este mismo dibujo.</Nota>
           </div>
         </Bloque>
@@ -4653,7 +4863,7 @@ export function DisenadorVectorial() {
                         className={`flex w-full items-center justify-between rounded-[6px] px-2 py-1 text-left text-[12.5px] ${i === actual ? "bg-[#F07A1A]/25 font-semibold" : i > actual ? "text-white/40 hover:bg-white/5" : "hover:bg-white/5"}`}
                       >
                         <span>
-                          {t("Paso")} {i}
+                          {t(`Paso ${i}`)}
                         </span>
                         <span className="text-[11.5px] text-[#8A97AB]">{describir(i)}</span>
                       </button>

@@ -55,7 +55,10 @@ function sinEncabezadoRedSocial(s: string): string {
       // «Nombre, Ciudad. 537 followers · 1 talking about this · 3 were here.»
       .replace(/^[^.·]{0,80}\.\s+(?=[\d.,]+[KkMm]?\s+(?:followers|likes))/i, "")
       .replace(/[\d.,]+[KkMm]?\s+(?:followers|likes)(?:\s+·\s+[\d.,]+[KkMm]?\s+(?:talking about this|were here))*\.?/gi, "")
-      .replace(/[\d.,]+[KkMm]?\s+(?:talking about this|were here)\.?/gi, "")
+      .replace(/[\d.,]+[KkMm]?\s+(?:talking about this|(?:was|were) here)\.?/gi, "")
+      // Página de Facebook guardada como texto: «# Nombre ## Posts ### Nombre · 2026-01-02T05:53:45+00:00 …»
+      .replace(/^#\s[^#]*##\s*Posts\s*/i, "")
+      .replace(/#{2,}\s[^#]{0,120}?·\s*(?:\d{4}-\d{2}-\d{2})?T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)?/g, " ")
       // La búsqueda junta varias publicaciones (a veces de OTRA página): desde la
       // segunda fecha («… Jul 4, 2026 · RGG Maquila CNC») ya no es de esta empresa
       .replace(/\s[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}\s+·.*$/s, "")
@@ -94,6 +97,8 @@ export function sinContacto(s: string): string {
 export function limpiarServicios(crudo?: string): string {
   let s = decodificar(String(crudo || "")).replace(/\s+/g, " ").trim()
   if (/^(n\/?a|na|none|null|-)$/i.test(s)) return ""
+  // Letras «de adorno» de Instagram (𝐋𝐄𝐓𝐑𝐄𝐑𝐎𝐒): ni Google ni los lectores de pantalla las leen
+  s = s.replace(/[\u{1D400}-\u{1D7FF}]+/gu, (x) => x.normalize("NFKC"))
   s = sinContacto(sinEncabezadoRedSocial(s))
   return s
     .replace(/\(\s*\)/g, " ")

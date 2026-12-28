@@ -16,7 +16,7 @@ Datos clave:
 - [Categorías](https://hetnacnc.com/mx/categories): máquinas CNC (router, láser, plasma, torno, impresoras 3D), fresas y herramientas de corte, refacciones, materiales, piezas fabricadas y archivos de diseño.
 - [Talleres CNC de México](https://hetnacnc.com/mx/talleres): directorio y mapa de talleres por ciudad y servicio, con calificaciones de clientes.
 - [Envíos HETNA](https://hetnacnc.com/mx/servicios/envios-hetna): envíos con guía a toda la República Mexicana.
-- [Formas de pago](https://hetnacnc.com/mx/formas-de-pago): Mercado Pago, PayPal, tarjeta y transferencia.
+- [Formas de pago](https://hetnacnc.com/mx/formas-de-pago): Mercado Pago, tarjeta y transferencia.
 - [Devoluciones](https://hetnacnc.com/mx/devoluciones)
 - [Preguntas frecuentes](https://hetnacnc.com/mx/preguntas-frecuentes)
 

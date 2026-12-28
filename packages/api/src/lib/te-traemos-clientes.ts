@@ -16,7 +16,9 @@
 // página pública del trabajo (sin datos del cliente), donde puede cotizar.
 //
 // Cuidados:
-//   - Sólo solicitudes abiertas, nunca privadas ni de fuera de México.
+//   - Sólo solicitudes abiertas, nunca privadas ni de fuera de México,
+//     salvo Estados Unidos si el cliente no rechazó el envío (26 dic 2026):
+//     primero los estados de la frontera y luego el resto, por plan.
 //   - El estado del cliente sale de lo que escribió, su C.P. o su ciudad; el del
 //     taller, de su C.P. fiscal, su domicilio o su lada (lib/estado-mx.ts). Al
 //     taller sin estado conocido sólo se le avisa como "resto del país".
@@ -31,7 +33,7 @@
 // talleres de la app y, una sola vez, se les recuerda a los de su estado.
 import { avisarTaller } from "./avisos-taller"
 import { supa, supabaseListo } from "./cotizador-suscripciones"
-import { VECINOS_MX, estadoDeTaller, estadoEnTexto, estadoPorCp, normalizarEstado } from "./estado-mx"
+import { FRONTERA_EUA, VECINOS_MX, esDeEua, estadoDeTaller, estadoEnTexto, estadoPorCp, normalizarEstado } from "./estado-mx"
 import { type Trabajo, folioTexto, ligaTrabajo } from "./licitacion"
 
 export const T_AVISO_APP = "hetna_aviso_app"
@@ -99,9 +101,12 @@ export const _limpiarCache = () => {
 const ORDEN_PLAN: Record<string, number> = { industrial: 0, pro: 0, premium: 0, taller: 1, trial: 2, prueba: 2 }
 const ordenPlan = (p: string) => ORDEN_PLAN[p] ?? 3
 
-/** Dónde está el cliente. `fuera`: escribió un estado que no es de México. */
+/** Dónde está el cliente. `estado` puede ser «Texas, EE. UU.» (esDeEua).
+ *  `fuera`: escribió un estado que no es de México ni de Estados Unidos. */
 export function lugarDelCliente(t: Partial<Trabajo> | null | undefined): { estado: string | null; fuera: boolean } {
   const escrito = String(t?.estado_mx || "").trim()
+  // Antes que el C.P.: el 78040 de Laredo, Texas, es también de San Luis Potosí
+  if (esDeEua(escrito)) return { estado: escrito, fuera: false }
   const estado = normalizarEstado(escrito) || estadoPorCp(t?.cp) || estadoEnTexto(escrito)
   if (estado) return { estado, fuera: false }
   if (escrito) return { estado: null, fuera: true }
@@ -114,7 +119,7 @@ export type Candidato = TallerApp & { nivel: Nivel }
 
 /** Todos los que podrían recibirla, del más cercano al más lejano; a igual cercanía, primero quien paga. */
 export function ordenarTalleres(talleres: TallerApp[], estado: string | null, yaAvisados: Set<string>, aceptaEnvio = true): Candidato[] {
-  const vecinos = new Set(estado ? VECINOS_MX[estado] || [] : [])
+  const vecinos = new Set(estado ? VECINOS_MX[estado] || FRONTERA_EUA[estado] || [] : [])
   const nivel = (t: TallerApp): Nivel => (estado && t.estado === estado ? 0 : t.estado && vecinos.has(t.estado) ? 1 : 2)
   return talleres
     .filter((t) => !(t.correo && yaAvisados.has(t.correo)))
@@ -169,18 +174,19 @@ async function leerRegistro(knex: any, solicitudId: string, ids: string[]) {
 export function textoAviso(folio: string, estado: string | null, t: Partial<Trabajo>, nivel: Nivel = 0, sinPropuestas = false) {
   const detalle = [t.servicio, t.material, t.ciudad].filter(Boolean).join(" · ")
   const cliente = estado ? `Un cliente de ${estado}` : "Un cliente"
+  const enviar = esDeEua(estado) ? "enviar a Estados Unidos" : "enviar"
   const con = (titulo: string, cuerpo: string) => ({ titulo: `${titulo}: ${folio}`, cuerpo: `${detalle ? `${detalle}. ` : ""}${cuerpo}` })
   if (sinPropuestas) {
     if (nivel === 0) return con("Nadie ha cotizado", "Este cliente sigue sin ninguna propuesta. Si cotizas ahora, la tuya es la primera que ve.")
     return con(
       nivel === 1 && estado ? `Cliente cerca de ti, en ${estado}` : estado ? `Cliente en ${estado} sin propuestas` : "Cliente sin propuestas",
-      `${cliente} no ha recibido ninguna propuesta. Si lo puedes hacer y enviar, la tuya sería la primera.`
+      `${cliente} no ha recibido ninguna propuesta. Si lo puedes hacer y ${enviar}, la tuya sería la primera.`
     )
   }
   if (nivel === 0 && estado) return con(`Cliente nuevo en ${estado}`, "Un cliente de tu estado busca taller en HETNA. Ve el trabajo y manda tu precio: cotizar es gratis.")
   return con(
     nivel === 1 && estado ? `Cliente cerca de ti, en ${estado}` : estado ? `Cliente nuevo en ${estado}` : "Cliente nuevo",
-    `${cliente} busca taller en HETNA. Si lo puedes hacer y enviar, manda tu precio: cotizar es gratis.`
+    `${cliente} busca taller en HETNA. Si lo puedes hacer y ${enviar}, manda tu precio: cotizar es gratis.`
   )
 }
 
@@ -207,11 +213,12 @@ export async function avisarTalleresApp(
     if (!supabaseListo()) return nadie("falta COTIZADOR_SUPABASE_SERVICE_KEY")
     const ronda = opc.ronda || 1
     const { estado, fuera } = lugarDelCliente(s.trabajo || trabajoTaller)
-    if (fuera) return nadie("el cliente está fuera de México")
+    if (fuera) return nadie("el cliente está fuera de México y Estados Unidos")
     const todos = await talleresApp()
     if (!todos.length) return nadie("no hay talleres en la app")
     const correos = new Set(yaAvisados.map((c) => String(c || "").trim().toLowerCase()).filter(Boolean))
     const aceptaEnvio = String(s.trabajo?.acepta_envio || trabajoTaller.acepta_envio || "").trim().toLowerCase() !== "no"
+    if (!aceptaEnvio && esDeEua(estado)) return nadie("cliente de Estados Unidos que no acepta envío")
     const candidatos = ordenarTalleres(todos, estado, correos, aceptaEnvio)
     if (!candidatos.length) return nadie(aceptaEnvio ? "todos lo recibieron como talleres de la red" : `no acepta envío y no hay talleres en ${estado || "su estado"} ni cerca`)
 

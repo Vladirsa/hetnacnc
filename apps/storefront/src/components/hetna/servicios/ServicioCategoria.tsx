@@ -2,6 +2,7 @@
 // navegador, y next/image TRUENA con las que no empiezan en "/" o
 // "https://" (una vista previa "blob:", por ejemplo).
 import { T } from "@/components/hetna/i18n/Idioma"
+import { P_ANTICIPO, cobraSiempreHetna, textosCobro } from "@/lib/hetna/cobro-fabricacion"
 import {
   DIAS_CIERRE_AUTOMATICO,
   DIAS_CONSERVACION_ARCHIVOS,
@@ -126,7 +127,7 @@ const SERVICIOS: Record<string, Info> = {
 export const esCategoriaServicio = (handle?: string | null) => Boolean(handle && SERVICIOS[handle])
 
 // Lo que de verdad pasa hoy, sin prometer de más: ver lib licitacion del API.
-export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
+const PREGUNTAS_BASE: { p: string; r: string }[] = [
   {
     p: "¿Qué archivos aceptan?",
     r: `Para corte y grabado: DXF, DWG, SVG, AI, EPS, PDF o CDR. Para impresión 3D y maquinado: STL, STEP, IGES, 3MF u OBJ. También fotos, bocetos y ZIP. Puedes subir hasta ${MAX_ARCHIVOS} archivos de hasta ${MAX_MB_ARCHIVO} MB cada uno, y se guardan en un almacenamiento privado (ve "¿Cómo protegen mis planos?").`,
@@ -172,8 +173,8 @@ export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
     r: "Tu nombre, correo y WhatsApp sólo los ve HETNA. Los talleres ven el trabajo (qué, cuánto, dónde y para cuándo) y tus archivos, nunca tus datos de contacto.",
   },
   {
-    p: "¿Tengo que pagar un anticipo?",
-    r: "Depende del taller: cada propuesta dice si pide anticipo y de qué porcentaje, y lo ves antes de elegir. Si le pagas a HETNA, HETNA retiene el anticipo y los pagos siguientes hasta que recibes tu pedido; si le pagas directo al taller por la plataforma, el dinero le llega en el momento.",
+    p: P_ANTICIPO,
+    r: textosCobro(false).clienteAnticipo,
   },
   {
     p: "¿Y si quiero cancelar o el taller se retrasa?",
@@ -189,14 +190,20 @@ export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
   },
   {
     p: "¿Cuánto cuesta pedir cotización?",
-    r: "Nada. Pedir y recibir propuestas es gratis; sólo pagas si eliges una, dentro de HETNA con Mercado Pago o PayPal.",
+    r: "Nada. Pedir y recibir propuestas es gratis; sólo pagas si eliges una, dentro de HETNA con Mercado Pago o tarjeta.",
   },
 ]
+
+/** Las preguntas frecuentes de fabricación. La del anticipo cambia si HETNA cobra
+ *  siempre (lib/hetna/cobro-fabricacion.ts). */
+export const preguntasFabricacion = (cobraHetna: boolean): { p: string; r: string }[] =>
+  PREGUNTAS_BASE.map((q) => (q.p === P_ANTICIPO ? { ...q, r: textosCobro(cobraHetna).clienteAnticipo } : q))
 
 // "Maquinado CNC" → "maquinado CNC" (toLowerCase dejaba "cnc" y "3d")
 const nombreMinuscula = (n: string) => n.charAt(0).toLowerCase() + n.slice(1)
 
 export default async function ServicioCategoria({ handle }: { handle: string }) {
+  const preguntas = preguntasFabricacion(await cobraSiempreHetna())
   const info = SERVICIOS[handle]
   if (!info) return null
 
@@ -232,7 +239,10 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
     .slice(0, 9)
   const conPaquetes = handle === "diseno-2d-3d" || handle === "programacion-cam"
   // Guías CNC que tratan este servicio; en la página general, todas.
-  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c))).slice(0, 4)
+  const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c)))
+    // la de maquinados industriales primero en las categorías de maquinado
+    .sort((a, b) => Number(b.slug === "maquinados-industriales") - Number(a.slug === "maquinados-industriales"))
+    .slice(0, 6)
   const qCotizar = new URLSearchParams({ ...(info.servicio ? { servicio: info.servicio } : {}), ...(info.necesidad ? { necesidad: info.necesidad } : {}) }).toString()
   const cotizar = `/cotizar${qCotizar ? `?${qCotizar}` : ""}`
 
@@ -451,7 +461,7 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
       {/* 5. Preguntas frecuentes (también para Google) */}
       <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
         <h3 className="mb-2 text-lg font-extrabold text-[#142033]"><T>Preguntas frecuentes</T></h3>
-        {PREGUNTAS_FABRICACION.map((q) => (
+        {preguntas.map((q) => (
           <details key={q.p} className="border-t border-[#E7E4DC] py-3 first:border-t-0">
             <summary className="cursor-pointer font-semibold text-[#142033]"><T>{q.p}</T></summary>
             <p className="mt-2 text-sm text-[#44433D]"><T>{q.r}</T></p>
@@ -463,7 +473,7 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "FAQPage",
-              mainEntity: PREGUNTAS_FABRICACION.map((q) => ({
+              mainEntity: preguntas.map((q) => ({
                 "@type": "Question",
                 name: q.p,
                 acceptedAnswer: { "@type": "Answer", text: q.r },

@@ -107,4 +107,18 @@ export const PANEL_EN_G: Record<string, string> = {
   "Tu primera propuesta no pide tarjeta. La verificas después, para mandar la siguiente.": "Your first proposal doesn't need a card. You verify it later, before sending the next one.",
   "Para publicar y para mandar tu primera propuesta basta con aceptar los términos. La tarjeta se verifica desde tu segunda propuesta y antes de cobrar tus ventas. Así los clientes saben que tratan con negocios reales.": "To publish and to send your first proposal you only need to accept the terms. The card is verified from your second proposal on and before you get paid for your sales. That way customers know they're dealing with real businesses.",
   "2. Verifica tu tarjeta de débito o crédito (para seguir cotizando y cobrar)": "2. Verify your debit or credit card (to keep quoting and get paid)",
+  // Contrato para talleres (dic 2026)
+  "Hay contrato nuevo para talleres.": "There's a new agreement for shops.",
+  "El que aceptaste vale hasta un día antes del": "The one you accepted is valid until the day before",
+  "Acéptalo antes para seguir publicando y cotizando sin pausas.": "Accept it before then to keep publishing and quoting without a pause.",
+  "Leer y aceptar": "Read and accept",
+  "Activar ahora": "Activate now",
+  "Hay versión nueva": "New version available",
+  "La anterior vale hasta un día antes del": "The previous one is valid until the day before",
+  "Tu nombre completo (quien acepta)": "Your full name (the person accepting)",
+  "Nombre y apellidos": "First and last name",
+  "Leerlo en PDF": "Read it as a PDF",
+  "Tus constancias": "Your acceptance records",
+  "versión": "version",
+  ". Es tu contrato con HETNA: comisiones, cómo se te paga, envíos, devoluciones y la lista de precios.": ". It's your agreement with HETNA: fees, how you get paid, shipping, returns and the price list.",
 }

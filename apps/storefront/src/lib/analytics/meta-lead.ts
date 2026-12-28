@@ -14,6 +14,7 @@ import "server-only"
 import { createHash } from "crypto"
 import { cookies, headers } from "next/headers"
 
+import { SUFIJO_EUA } from "@/lib/cotizador/estado-cliente"
 import { ipDe } from "@/lib/seguridad/ip-cliente"
 
 const sha = (v: string) => createHash("sha256").update(v).digest("hex")
@@ -43,6 +44,9 @@ export async function reportarLeadMeta(d: {
     const cabeceras = await headers()
     const galletas = await cookies()
     const em = norm(d.email)
+    // «Texas, EE. UU.»: cotizó desde /us (lib/cotizador/estado-cliente.ts)
+    const enEua = !!d.estado?.endsWith(SUFIJO_EUA)
+    const estado = enEua ? d.estado!.slice(0, -SUFIJO_EUA.length) : d.estado
     const evento = {
       event_name: d.evento || "Lead",
       event_time: Math.floor(Date.now() / 1000),
@@ -53,9 +57,9 @@ export async function reportarLeadMeta(d: {
         em: em.includes("@") ? [sha(em)] : undefined,
         ph: telefonoMeta(d.telefono) ? [telefonoMeta(d.telefono)] : undefined,
         ct: norm(d.ciudad) ? sha(norm(d.ciudad).replace(/\s+/g, "")) : undefined,
-        st: norm(d.estado) ? sha(norm(d.estado)) : undefined,
+        st: norm(estado) ? sha(norm(estado)) : undefined,
         zp: norm(d.cp) ? sha(norm(d.cp)) : undefined,
-        country: sha("mx"),
+        country: sha(enEua ? "us" : "mx"),
         client_ip_address: ipDe(cabeceras) || undefined,
         client_user_agent: cabeceras.get("user-agent") || undefined,
         fbp: galletas.get("_fbp")?.value,

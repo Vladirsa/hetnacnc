@@ -742,6 +742,8 @@ export function textosRedes(g: any) {
 /** Crea el BORRADOR en el Social Hub (nunca programado: lo apruebas tú) y lo manda a Telegram. */
 export async function borradorExplicativo(knex: any, f: { id: string; guion: any; video_url: string; miniatura?: string | null }, logger?: any) {
   const g = f.guion
+  // Aquí todo sale como «no es para niños» y en las redes de HETNA
+  if (g.ninos) throw new Error("Los videos para niños no se publican aquí: descárgalo y súbelo a mano a tu canal para niños.")
   const largo = g.formato === "largo"
   const textos = textosRedes(g)
   const post = await crearPublicacion(knex, {
@@ -779,9 +781,10 @@ export async function hacerExplicativo(scope: any, logger?: any, o: { forzar?: b
   if (!o.forzar) {
     if (o.largo) {
       // El largo es semanal: si ya hay uno de los últimos 6 días, no se hace otro
-      if (await knex("hetna_estudio").where({ tipo }).whereIn("estado", ["listo", "haciendo"]).where("created_at", ">", new Date(Date.now() - 6 * 86_400_000)).first()) return { hecho: false, motivo: "Ya se hizo el video largo de esta semana" }
+      // (las historias largas usan el mismo tipo, pero no cuentan como el de la semana)
+      if (await knex("hetna_estudio").where({ tipo }).whereRaw("coalesce(guion->>'historia', '') <> 'true'").whereIn("estado", ["listo", "haciendo"]).where("created_at", ">", new Date(Date.now() - 6 * 86_400_000)).first()) return { hecho: false, motivo: "Ya se hizo el video largo de esta semana" }
     } else if (await knex("hetna_estudio").where({ tipo, dia: est.diaMx() }).whereIn("estado", ["listo", "haciendo"]).first()) return { hecho: false, motivo: "Ya se hizo el explicativo de hoy" }
-    const ult = await knex("hetna_estudio").where({ tipo }).orderBy("created_at", "desc").limit(2).pluck("estado")
+    const ult = await knex("hetna_estudio").where({ tipo }).whereRaw("coalesce(guion->>'historia', '') <> 'true'").orderBy("created_at", "desc").limit(2).pluck("estado")
     if (ult.length === 2 && ult.every((x: string) => x === "error")) return { hecho: false, motivo: "Los dos últimos explicativos fallaron: el automático se detuvo. Revisa el error y aprieta el botón." }
   }
   est.VUELTA.activa = true

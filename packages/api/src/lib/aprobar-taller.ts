@@ -17,6 +17,7 @@ import { avisarAprobado, type TallerAlta } from "./alta-taller"
 import { activarPruebaPorReclamo } from "./prueba-reclamo"
 import { STORE_URL } from "./licitacion"
 import { publicacionAutomatica } from "./social-hub"
+import { esTallerDePrueba, marcarTallerDePrueba } from "./taller-prueba"
 
 /** Alta automática (17 nov 2026, para que haya más productos): el taller queda
  *  aprobado al confirmar su correo y HETNA recibe un aviso para revisarlo o
@@ -43,6 +44,8 @@ async function soltarBienvenida(knex: any, sellerId: string) {
 
 export async function aprobarTaller(scope: Scope, t: TallerAlta & { photo?: string | null }, opc: { automatica?: boolean } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  // Taller de demostración: queda marcado antes de abrirse (si falla, no se aprueba)
+  await marcarTallerDePrueba(knex, t)
   // La marca antes de aprobar: el suscriptor de seller.approved ya no la manda
   const mia = await reclamarBienvenida(knex, t.id)
   try {
@@ -69,7 +72,7 @@ export async function extrasAprobacion(scope: Scope, t: TallerAlta & { photo?: s
   )
   // Fase 5A: anuncio del taller nuevo en redes, un día después para que
   // alcance a llenar su perfil. Las cuentas de prueba no se anuncian.
-  if (!(t.metadata as any)?.prueba && t.handle) {
+  if (!esTallerDePrueba(t) && t.handle) {
     await publicacionAutomatica(
       scope.resolve(ContainerRegistrationKeys.PG_CONNECTION),
       {

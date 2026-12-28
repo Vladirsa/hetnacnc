@@ -7,6 +7,7 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { ACABADOS_TALLER } from "./acabados"
+import { sinPrueba } from "./taller-prueba"
 
 const OTRA_UNIDAD = /lote|hora|m2|m²|metro|kg|juego|kilo|litro/
 
@@ -63,6 +64,7 @@ export async function tarifasAcabados(scope: any): Promise<TarifaAcabado[]> {
     const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
     const filas = (await knex("seller")
       .whereNull("deleted_at")
+      .whereRaw(sinPrueba())
       .whereRaw(`jsonb_array_length(coalesce(metadata->'perfil'->'acabados', '[]'::jsonb)) > 0`)
       .limit(1000)
       .select("metadata")) as { metadata: any }[]

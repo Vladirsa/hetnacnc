@@ -7,6 +7,7 @@ import { T_PROPUESTA, T_SOLICITUD } from "./licitacion"
 import { capacidadVigente } from "./capacidad-libre"
 import { agruparOrigenes, agruparRegistros } from "./origen-visita"
 import { enRiesgo } from "./respuesta-rapida"
+import { sinPrueba } from "./taller-prueba"
 
 const DIA = 86_400_000
 const r1 = (x: number) => Math.round(x * 10) / 10
@@ -68,7 +69,7 @@ export async function tableroEstrategia(knex: any) {
     periodo(knex, new Date(ahora - 30 * DIA), new Date(ahora)),
     periodo(knex, new Date(ahora - 60 * DIA), new Date(ahora - 30 * DIA)),
   ])
-  const sellers = (await knex("seller").whereNull("deleted_at").select("metadata")) as { metadata: any }[]
+  const sellers = (await knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).select("metadata")) as { metadata: any }[]
   const perfiles = sellers.map((s) => s.metadata?.perfil || {})
   const red = puntualidadRed(perfiles)
   const [precios, latam] = await Promise.all([resumenCampanaPrecios(knex).catch(() => null), conteoLatam(knex).catch(() => ({}))])

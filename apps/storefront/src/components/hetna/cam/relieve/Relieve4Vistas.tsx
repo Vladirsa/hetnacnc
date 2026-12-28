@@ -12,6 +12,7 @@ import { alCambiarTema } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
+import { mallaVista } from "@/lib/relieve/malla-vista"
 import type { Malla } from "@/lib/relieve/relieve"
 
 const COLOR_CUERPO: Record<Solido["tipo"], number> = { pieza: 0xd2ab73, isla: 0xd2ab73, fondo: 0xa9824f, sobrante: 0x8a7a66 }
@@ -100,10 +101,16 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
     r.setScissorTest(true)
     el.appendChild(r.domElement)
     const escena = new THREE.Scene()
-    escena.add(new THREE.HemisphereLight(0xffffff, 0x2a2420, 0.9))
-    const sol = new THREE.DirectionalLight(0xffffff, 1.2)
+    // Luz: menos luz pareja y una luz rasante desde atrás a la izquierda. Con la de antes (casi todo ambiente) un domo de
+    // 6 mm en un tablero de 600 mm apenas se distinguía; la rasante marca cada cambio de altura, como al revisar un
+    // tallado con una lámpara de lado.
+    escena.add(new THREE.HemisphereLight(0xffffff, 0x2a2420, 0.55))
+    const sol = new THREE.DirectionalLight(0xffffff, 0.9)
     sol.position.set(-0.6, -0.8, 1.4)
     escena.add(sol)
+    const rasante = new THREE.DirectionalLight(0xfff0dc, 1.5)
+    rasante.position.set(-1, 0.8, 0.42)
+    escena.add(rasante)
     const persp = new THREE.PerspectiveCamera(35, 1, 1, 100000)
     persp.up.set(0, 0, 1)
     const orto = [0, 1, 2].map(() => {
@@ -234,19 +241,12 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
       s.sucio = true
       return
     }
-    const paso = Math.max(1, Math.ceil(Math.max(malla.nx, malla.ny) / 300))
-    const vx = Math.floor((malla.nx - 1) / paso) + 1, vy = Math.floor((malla.ny - 1) / paso) + 1
-    const geo = new THREE.PlaneGeometry(malla.ancho, malla.alto, vx - 1, vy - 1)
-    const pos = geo.attributes.position as THREE.BufferAttribute
-    for (let j = 0; j < vy; j++)
-      for (let i = 0; i < vx; i++) {
-        // PlaneGeometry: filas de arriba (y+) hacia abajo
-        const k = j * vx + i
-        const mj = Math.min(malla.ny - 1, (vy - 1 - j) * paso), mi = Math.min(malla.nx - 1, i * paso)
-        pos.setXYZ(k, i * paso * malla.res, mj * malla.res, espesor + malla.z[mj * malla.nx + mi])
-      }
-    pos.needsUpdate = true
-    geo.computeVertexNormals()
+    // todo el detalle del relieve calculado (hasta 720 puntos por lado; antes 300), con sus normales ya hechas
+    const v = mallaVista(malla, espesor)
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute("position", new THREE.BufferAttribute(v.pos, 3))
+    geo.setAttribute("normal", new THREE.BufferAttribute(v.nor, 3))
+    geo.setIndex(new THREE.BufferAttribute(v.idx, 1))
     const mat = new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.55, metalness: 0.02, side: THREE.DoubleSide })
     s.malla = new THREE.Mesh(geo, mat)
     s.escena.add(s.malla)

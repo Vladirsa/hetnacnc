@@ -6,7 +6,7 @@ import { spawnSync } from "child_process"
 import {
   MAX_SEG, MIN_SEG, PLANTILLA, analizar, argsCorto, assCorto, colocarApoyos, colorAss, datosVideo, diaLibre, elegirCuadros, encuadre, faltaParaProgramar,
   leerEscenas, leerSilencios, normalizarCortes, prepararImagen, renderCorto, segmentosSinTexto, siguienteEstado, sinEncimar, subsDeSegmento, tituloYDescripcion,
-  tramosDeHabla, tramosPunch, validarCorto,
+  corteTikTok, faltaParaTikTok, tramosDeHabla, tramosPunch, validarCorto, versionTikTok,
 } from "../fabrica/cortos-video"
 import { ffmpegDisponible } from "../fabrica/video"
 
@@ -216,6 +216,20 @@ describe("cortos desde un video: revisión y estados", () => {
     expect(faltaParaProgramar({ estado: "procesando", titulo: "Hola", video_url: "x" })).toContain("no está listo")
     expect(faltaParaProgramar({ estado: "programado", titulo: "Hola", video_url: "x" })).toContain("ya está programado")
   })
+  it("a TikTok sólo va un corto listo, y repetirlo se confirma", () => {
+    const c = { estado: "listo", video_url: "x" }
+    expect(faltaParaTikTok(c)).toBeNull()
+    expect(faltaParaTikTok({ ...c, estado: "programado" }, "error")).toBeNull()
+    expect(faltaParaTikTok({ ...c, estado: "procesando" })).toMatch(/no está listo/)
+    expect(faltaParaTikTok({ estado: "listo" })).toMatch(/no está listo/)
+    expect(faltaParaTikTok(c, "enviando", true)).toMatch(/ya se está enviando/)
+    for (const e of ["bandeja", "publicada", "dudoso"]) {
+      expect(faltaParaTikTok(c, e)).toMatch(/Confirma/)
+      expect(faltaParaTikTok(c, e, true)).toBeNull()
+    }
+    // Se corta antes de que empiece el fundido hacia la tarjeta
+    expect(corteTikTok(30 + PLANTILLA.cierre_seg - PLANTILLA.fundido_cierre)).toBeLessThan(30 - PLANTILLA.fundido_cierre)
+  })
   it("uno por día: se recorre al siguiente día libre", () => {
     const d = new Date("2026-03-10T01:00:00Z") // 9 de marzo, 19 h en México
     expect(diaLibre(d, []).toISOString()).toBe(d.toISOString())
@@ -272,6 +286,20 @@ conFfmpeg("cortos desde un video: render real", () => {
     expect(info.duracion).toBeLessThanOrEqual(MAX_SEG + PLANTILLA.cierre_seg)
     expect(Math.abs(info.duracion - (dur + PLANTILLA.cierre_seg - PLANTILLA.fundido_cierre))).toBeLessThan(0.3)
     expect(info.subtitulos).toBeGreaterThan(0)
+    // Versión para TikTok: mismo corto, sin la tarjeta final (logo, llamada a la acción y hetnacnc.com)
+    const tt = path.join(dir, "tiktok.mp4")
+    const v = await versionTikTok(salida, tt)
+    expect(v).toMatchObject({ video: true, audio: true, ancho: 1080, alto: 1920 })
+    expect(v.duracion).toBeLessThanOrEqual(dur - PLANTILLA.fundido_cierre + 0.05)
+    // El corto termina en la tarjeta (franja de arriba lisa, sin detalle); su versión para TikTok, no
+    const detalle = (f: string) => {
+      const x = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-sseof", "-0.2", "-i", f, "-frames:v", "1", "-vf", "crop=1080:400:0:700,scale=54:20,format=gray", "-f", "rawvideo", "-"])
+      const b = [...x.stdout]
+      expect(b.length).toBe(1080)
+      return new Set(b).size
+    }
+    if (process.env.CORTOS_COPIA) fs.copyFileSync(tt, `${process.env.CORTOS_COPIA}.tiktok.mp4`)
+    expect(detalle(tt)).toBeGreaterThan(20)
     if (process.env.CORTOS_INFORME) {
       fs.writeFileSync(process.env.CORTOS_INFORME, JSON.stringify({ origen_seg: dv.duracion, analisis_ms: tAnalisis, silencios: silencios.length, escenas, segmentos: segs, corto: { ...info, peso_mb: +(fs.statSync(salida).size / 1048576).toFixed(2), render_ms: tRender } }, null, 1))
       if (process.env.CORTOS_COPIA) fs.copyFileSync(salida, process.env.CORTOS_COPIA)

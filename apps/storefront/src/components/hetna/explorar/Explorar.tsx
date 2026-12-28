@@ -9,7 +9,7 @@ import { ProductsPagination } from "@/components/organisms/ProductsPagination/Pr
 import ProductListingNoResultsView from "@/components/molecules/ProductListingNoResultsView/ProductListingNoResultsView"
 import { paraTarjeta } from "@/lib/helpers/tarjeta-producto"
 import { nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
-import { estadoMx } from "@/lib/hetna/directorio"
+import { estadoMx } from "@/lib/hetna/estados-mx"
 import { enlaceCotizar, paginasPara, type PaginaBuscada } from "@/lib/hetna/busqueda"
 import { PESTANAS, aPestana, conOpcion, sinFiltros, type Grupo, type ResultadoExplorar } from "@/lib/hetna/explorar"
 

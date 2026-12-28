@@ -174,7 +174,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
                     <p className="text-[12px] text-[#6B675C]">
                       {textoUbicacion(t.perfil)}
                       {t.perfil.calificacion ? ` · ★ ${t.perfil.calificacion.toFixed(1)}${t.perfil.resenas ? ` (${t.perfil.resenas})` : ""}` : ""}
-                      <T>{t.perfil.entrega ? ` · ${t.perfil.entrega}` : ""}</T>
+                      {t.perfil.entrega ? <> · <T>{t.perfil.entrega}</T></> : null}
                     </p>
                     {t.perfil.diseno && <p className="text-[12px] text-[#40403A]" data-testid="cobro-diseno"><T>{textoCobroDiseno(t.perfil.diseno)}</T></p>}
                     {(t.perfil.medido?.respuesta_horas != null || !!t.perfil.medido?.terminados || hoja !== null) && (

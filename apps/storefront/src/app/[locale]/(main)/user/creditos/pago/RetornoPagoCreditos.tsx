@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { BotonVolverAlDiseno, useRegreso } from "@/components/hetna/creditos/VolverAlDiseno"
 import { confirmarCompraCreditos } from "@/lib/creditos/acciones"
 
 type Estado =
@@ -24,9 +25,13 @@ const ESPERA_MS = 3000
 
 const BOTON =
   "inline-flex items-center justify-center rounded-full bg-[#C2560A] px-5 h-11 font-semibold text-white hover:bg-[#A84A08]"
+const BOTON_2 =
+  "inline-flex h-11 items-center justify-center rounded-full border border-[#142033] px-5 font-semibold text-[#142033] hover:bg-[#142033] hover:text-white"
 
 export function RetornoPagoCreditos() {
   const params = useSearchParams()
+  // si salió de un diseño a comprar, lo primero es regresarlo ahí a bajar sus archivos
+  const regreso = useRegreso()
   const compra = params.get("compra") || ""
   const estadoMP = params.get("status") || params.get("collection_status") || ""
   const cancelado = params.get("cancelado") === "1" || ["rejected", "null"].includes(estadoMP)
@@ -79,15 +84,15 @@ export function RetornoPagoCreditos() {
           <h1 className="text-[24px] font-bold text-[#1B1B18]"><T>¡Listo! Se agregaron</T> {estado.creditos} <T>créditos</T></h1>
           <p className="text-[15px] text-[#4A4943]"><T>Ya están en tu cuenta y puedes usarlos en las herramientas de HETNA.</T></p>
           <div className="flex flex-wrap justify-center gap-3">
-            <LocalizedClientLink href="/user/creditos" className={BOTON}>
+            {regreso && <BotonVolverAlDiseno ruta={regreso} pagado className={BOTON} />}
+            <LocalizedClientLink href="/user/creditos" className={regreso ? BOTON_2 : BOTON}>
               <T>Ver mis créditos</T>
             </LocalizedClientLink>
-            <LocalizedClientLink
-              href="/disenar/imagen-a-3d"
-              className="inline-flex h-11 items-center justify-center rounded-full border border-[#142033] px-5 font-semibold text-[#142033] hover:bg-[#142033] hover:text-white"
-            >
-              <T>Hacer un escaneo 3D</T>
-            </LocalizedClientLink>
+            {!regreso && (
+              <LocalizedClientLink href="/disenar/imagen-a-3d" className={BOTON_2}>
+                <T>Hacer un escaneo 3D</T>
+              </LocalizedClientLink>
+            )}
           </div>
         </>
       )}

@@ -9,6 +9,7 @@ import { pushATalleres } from "./push"
 import { sendEmail } from "./resend"
 import { T_CONFIG_S, asegurarSocial } from "./social-hub"
 import { T_WA, asegurarWhatsapp, numeroHetna } from "./whatsapp"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_INV = "hetna_wa_invitacion"
 const LOTE_DIA = Number(process.env.WA_INVITACION_LOTE || 60)
@@ -37,6 +38,7 @@ async function guardarCampana(knex: any, v: any) {
 async function pendientes(knex: any, limite: number) {
   const talleres = await knex("seller as s")
     .whereNull("s.deleted_at")
+    .whereRaw(sinPrueba("s"))
     .whereNotNull("s.email")
     .whereNotExists(function () { this.select(knex.raw("1")).from(`${T_WA} as w`).whereRaw("w.seller_id = s.id").whereNotNull("w.verificado_en") })
     .whereNotExists(function () { this.select(knex.raw("1")).from(`${T_INV} as i`).whereRaw("lower(i.correo) = lower(s.email)") })

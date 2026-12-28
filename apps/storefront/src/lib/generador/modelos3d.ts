@@ -10,15 +10,28 @@
 // Todo en milímetros; las piezas quedan apoyadas en Z = 0, listas para la cama.
 
 import { MODELOS_CASA_ORGANIZAR } from "./modelos3dCasa"
+import { MODELOS_COCINA } from "./modelos3dCocina"
+import { MODELOS_DRON } from "./modelos3dDron"
 import { MODELOS_FABRICACION } from "./modelos3dFabricacion"
+import { MODELOS_LENTES } from "./modelos3dLentes"
+import { MODELOS_MASCOTAS } from "./modelos3dMascotas"
 import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
+import { MODELOS_ESCRITORIO } from "./modelos3dEscritorio"
+import { MODELOS_PREMIOS } from "./modelos3dPremios"
+import { MODELOS_REGALOS } from "./modelos3dRegalos"
+import { MODELOS_JUEGOS } from "./modelos3dJuegos"
+import { MODELOS_AUTO_HOGAR } from "./modelos3dAutoHogar"
+import { MODELOS_DETALLES } from "./modelos3dDetalles"
+import { MODELOS_JUGUETES } from "./modelos3dJuguetes"
+import { MODELOS_UTILES } from "./modelos3dUtiles"
 import { cargarManifold } from "./partir3d"
+import type { P } from "./vectores"
 
 type Wasm = any
 type S = any // un sólido de manifold
 
-export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string }
-export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos"
+export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string; /** se elige de una lista: el valor es su lugar (0, 1, 2…) */ opciones?: string[] }
+export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos" | "dron" | "lentes" | "cocina" | "mascotas" | "escritorio" | "religiosos" | "llaveros" | "juegos" | "auto" | "hogar" | "detalles"
 
 /** Herramientas para armar las piezas (todas en mm, ángulos en grados). */
 export type Kit = {
@@ -47,6 +60,24 @@ export type Kit = {
   deformar: (s: S, f: (v: number[]) => void) => S
   /** Envolvente convexa de puntos sueltos. */
   envolverPuntos: (puntos: [number, number, number][]) => S
+  /** El nombre que escribió el cliente, extruido `h` desde Z = 0, centrado y lo más grande que quepa en ancho × alto; null si no hay. */
+  letras: (ancho: number, alto: number, h: number) => S | null
+  /** El nombre pegado por fuera a una pared redonda de radio `radio(z)`, mirando a -Y, centrado en `z0`; sobresale `sale`. */
+  letrasEnPared: (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => S | null
+  /** Une el nombre a la pieza (si hay) y lo deja marcado, para pintarlo de otro color en la vista. */
+  pegarNombre: (pieza: S, letras: S | null) => S
+  /** Partes planas que se enciman (una cruz), unidas y extruidas. Con `letra`, los contornos de adentro son huecos. */
+  plano: (partes: P[][], h: number, z0?: number, letra?: boolean) => S
+  /** Lo que tienen en común dos sólidos. */
+  cruzar: (a: S, b: S) => S
+  /** Los cuerpos sueltos de un sólido, cada uno por su lado. */
+  cuerpos: (s: S) => S[]
+  /** Los contornos del nombre tal como llegaron: para los modelos `porLetra`, que arman letra por letra. */
+  contornos: () => P[][]
+  /** Una figura de figuras3d.ts centrada, lo más grande que quepa. Con `borde`, su respaldo: el contorno crecido, sin huecos y de una pieza. */
+  figura: (id: string, ancho: number, alto: number, h: number, borde?: number) => S
+  /** El respaldo del nombre: su contorno crecido `borde` mm, sin huecos y de una pieza; null si no hay nombre. */
+  letrasConBorde: (ancho: number, alto: number, borde: number, h: number) => S | null
 }
 
 export type Modelo3D = {
@@ -59,17 +90,72 @@ export type Modelo3D = {
   construir: (p: Record<string, number>, k: Kit) => S
   /** Se imprime en modo espiral (una sola pared): el material sale del área, no del volumen */
   modoEspiral?: boolean
+  /** Pieza que se dobla o recibe golpes: va en TPU flexible, no en PLA */
+  flexible?: boolean
+  /** Lleva un nombre en relieve (kit.letras): la página pide el texto y la tipografía */
+  conNombre?: boolean
+  /** Usa kit.figura: sus dibujos se bajan al armarlo */
+  conFiguras?: boolean
+  /** Lleva dos nombres («Ana / Luis») y los arma letra por letra: la página manda cada letra en su celda (contornosDosNombres) */
+  porLetra?: boolean
+  /** Cuántas letras acepta el nombre ("/" = otro renglón); 14 si no se dice */
+  largoNombre?: number
+  /** Consejo de impresión propio, cuando el de su categoría no le queda */
+  consejo?: string
 }
 
-export const CATEGORIAS: { id: CategoriaModelo; nombre: string }[] = [
+export const CATEGORIAS: { id: CategoriaModelo; nombre: string; material?: "PETG"; consejo?: string; consejoFlexible?: string }[] = [
   { id: "navidad", nombre: "Navidad" },
   { id: "taller", nombre: "Para el taller" },
   { id: "electronica", nombre: "Electrónica" },
   { id: "carpinteria", nombre: "Carpintería" },
   { id: "organizar", nombre: "Organizar" },
   { id: "casa", nombre: "Casa y oficina" },
+  { id: "escritorio", nombre: "Escritorio", consejo: "Imprímelo en PLA o PETG, con 3 perímetros y 15% de relleno, sin soportes." },
+  { id: "religiosos", nombre: "Cruces y religiosos", consejo: "Imprímelo acostado, con 3 perímetros y sin soportes." },
+  { id: "llaveros", nombre: "Llaveros y recuerdos", consejo: "Imprímelo acostado, con 3 perímetros. En PETG aguanta más los golpes que en PLA." },
+  {
+    id: "cocina",
+    nombre: "Cocina",
+    material: "PETG",
+    consejo: "Imprímelo en PETG, con 4 perímetros. Lávalo a mano con agua tibia: se deforma en lavavajillas, horno, microondas o sartén. Las rayitas entre capas guardan bacterias: úsalo con alimentos secos o contacto breve, nunca con carne cruda, o séllalo con resina epóxica para alimentos.",
+    consejoFlexible: "Imprímelo en TPU 95A (flexible). Lávalo a mano con agua tibia y jabón; las rayitas entre capas guardan bacterias, así que no lo dejes en contacto con comida húmeda ni carne cruda.",
+  },
+  {
+    id: "lentes",
+    nombre: "Armazones de lentes",
+    material: "PETG",
+    consejo: "Imprímelo en PETG o nylon, con 4 perímetros: el PLA se deforma dentro del coche. Los lentes graduados los corta y monta una óptica; para sol usa micas con filtro UV400, porque una mica oscura sin filtro puede dañar más la vista. No sirven como lentes de seguridad.",
+  },
+  {
+    id: "mascotas",
+    nombre: "Mascotas",
+    material: "PETG",
+    consejo: "Imprímelo en PETG, con 4 perímetros, y lija las orillas. No es para morder: si le arranca pedazos, retíralo. Lo que toca comida lávalo a diario con agua tibia, porque las rayitas entre capas guardan bacterias.",
+    consejoFlexible: "Imprímelo en TPU 95A (flexible), con 4 perímetros. Ningún juguete impreso aguanta todas las mordidas: úsalo mientras lo cuidas, revísalo cada vez y tíralo si se rompe. Lávalo después de usarlo.",
+  },
+  { id: "dron", nombre: "Piezas para dron", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se ablanda al sol y con el calor de los motores." },
   { id: "eventos", nombre: "Trofeos y eventos" },
+  // 27 dic 2026: juegos, auto, baño y refacciones, regalos con nombre
+  { id: "juegos", nombre: "Juegos de mesa y videojuegos", consejo: "Imprímelo en PLA o PETG, con 3 perímetros y 15% de relleno, sin soportes." },
+  { id: "auto", nombre: "Accesorios para el auto", material: "PETG", consejo: "Imprímelo en PETG o ABS, con 4 perímetros: el PLA se deforma con el calor dentro del coche. Ponlo donde no estorbe la palanca, los pedales, tu vista ni las bolsas de aire." },
+  { id: "hogar", nombre: "Casa y refacciones", material: "PETG", consejo: "Imprímelo en PETG, con 4 perímetros: aguanta el agua y el jabón mejor que el PLA." },
+  { id: "detalles", nombre: "Regalos con nombre", consejo: "Imprímelo en PLA, con capas de 0.16 a 0.2 mm para que las letras salgan limpias." },
 ]
+
+/** Material con el que se cotiza y se pide: las piezas que se doblan van en TPU; las que ven sol, calor o agua, en PETG. */
+export const materialImpresion = (m: Modelo3D): "TPU" | "PETG" | "PLA" => (m.flexible ? "TPU" : CATEGORIAS.find((c) => c.id === m.categoria)?.material ?? "PLA")
+
+/** Con qué material imprimirlo y qué cuidar: lo que diga el modelo, si no su categoría, si no lo general. */
+export const consejoImpresion = (m: Modelo3D) => {
+  const c = CATEGORIAS.find((x) => x.id === m.categoria)
+  return (
+    m.consejo ??
+    (m.flexible
+      ? c?.consejoFlexible ?? "Imprímelo en TPU 95A (flexible), con 3 perímetros y 30% de relleno: en PLA se rompe con el primer golpe."
+      : c?.consejo ?? "Imprímelo en PLA o PETG; para piezas de taller, 3 perímetros y 30% de relleno.")
+  )
+}
 
 const SEG = 48 // segmentos de los cilindros: suave sin hacer el STL pesado
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -1024,19 +1110,39 @@ export const MODELOS: Modelo3D[] = [
   // (Gridfinity, cadena portacables, florero y pantalla: en modelos3dCasa.ts)
   ...MODELOS_CASA_ORGANIZAR,
   ...MODELOS_FABRICACION,
+  ...MODELOS_DRON,
+  ...MODELOS_LENTES,
+  ...MODELOS_COCINA,
+  ...MODELOS_MASCOTAS,
+  ...MODELOS_PREMIOS,
+  ...MODELOS_ESCRITORIO,
+  ...MODELOS_REGALOS,
+  ...MODELOS_JUEGOS,
+  ...MODELOS_AUTO_HOGAR,
+  ...MODELOS_DETALLES,
+  ...MODELOS_JUGUETES,
+  ...MODELOS_UTILES,
   ...MODELOS_NAVIDAD,
 ]
 
 export const modeloPorId = (id: string) => MODELOS.find((m) => m.id === id)
 export const valoresIniciales = (m: Modelo3D): Record<string, number> => Object.fromEntries(m.params.map((p) => [p.k, p.def]))
 
+/** Letras que caben en el nombre, si el modelo no dice otra cosa. */
+export const LARGO_NOMBRE = 14
+/** El valor como se le dice a la gente: «45 mm», «68°» o el nombre de la opción. */
+export const valorDicho = (p: ParamModelo, v: number) => p.opciones?.[v] ?? `${Math.round(v * 10) / 10}${p.unidad ?? " mm"}`
+
 /** Ajusta cada valor a su rango (lo que escriba el cliente puede venir fuera). */
 export function limpiarValores(m: Modelo3D, v: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(m.params.map((p) => [p.k, lim(Number.isFinite(v[p.k]) ? v[p.k] : p.def, p.min, p.max)]))
+  return Object.fromEntries(m.params.map((p) => { const x = lim(Number.isFinite(v[p.k]) ? v[p.k] : p.def, p.min, p.max); return [p.k, p.opciones ? Math.round(x) : x] }))
 }
 
+/** Lo que se sabe del nombre ya puesto: sus sólidos y qué tan alto quedó (mm). */
+type NombrePuesto = { ids: Set<number>; alto: number }
+
 /** El kit de piezas sobre manifold-3d; guarda todo lo que crea para liberarlo después. */
-function hacerKit(w: Wasm, vivos: S[]): Kit {
+function hacerKit(w: Wasm, vivos: S[], nombre: P[][] | undefined, puesto: NombrePuesto, dibujos?: (id: string) => P[][]): Kit {
   const M = w.Manifold
   const v = (s: S) => (vivos.push(s), s)
   const cil = (d: number, h: number, x = 0, y = 0, z0 = 0, lados = 0) => v(v(M.cylinder(h, d / 2, d / 2, lados >= 3 ? lados : SEG, false)).translate([x, y, z0]))
@@ -1066,32 +1172,96 @@ function hacerKit(w: Wasm, vivos: S[]): Kit {
   const revolver = (perfil: [number, number][], lados = SEG * 2) => v(M.revolve([perfil], lados))
   const deformar = (s: S, f: (p: number[]) => void) => v(s.warp(f))
   const envolverPuntos = (puntos: [number, number, number][]) => v(M.hull(puntos))
-  return { bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos }
+  /** El dibujo centrado y a la medida. */
+  const ajustar = (cs: S, ancho: number, alto: number) => {
+    const { min, max } = cs.bounds(), k = Math.min(ancho / (max[0] - min[0]), alto / (max[1] - min[1]))
+    return v(v(cs.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2])).scale(k))
+  }
+  const letras = (ancho: number, alto: number, h: number) => {
+    if (!nombre?.length) return null
+    const cs = v(new w.CrossSection(nombre, "EvenOdd"))
+    if (cs.isEmpty()) return null
+    const justas = ajustar(cs, ancho, alto), { min, max } = justas.bounds()
+    puesto.alto = max[1] - min[1]
+    return v(justas.extrude(h))
+  }
+  const letrasEnPared = (radio: (z: number) => number, z0: number, ancho: number, alto: number, sale: number) => {
+    const HUNDE = 0.6 // lo que entra en la pared, para que queden en una sola pieza
+    const plano = letras(ancho, alto, sale + HUNDE)
+    // en tramos cortos, para que las letras sigan la curva en vez de cortarla
+    return plano && deformar(v(plano.refineToLength(2.5)), (p) => {
+      const [x, y, z] = p, r = radio(z0 + y) - HUNDE + z, a = x / radio(z0)
+      p[0] = r * Math.sin(a)
+      p[1] = -r * Math.cos(a)
+      p[2] = z0 + y
+    })
+  }
+  const pegarNombre = (pieza: S, l: S | null) => {
+    if (!l) return pieza
+    const marcado = v(l.asOriginal())
+    puesto.ids.add(marcado.originalID())
+    return unir(pieza, marcado)
+  }
+  const plano = (partes: P[][], h: number, z0 = 0, letra = false) => v(v(v(new w.CrossSection(partes, letra ? "EvenOdd" : "NonZero")).extrude(h)).translate([0, 0, z0]))
+  const cruzar = (a: S, b: S) => v(a.intersect(b))
+  const cuerpos = (s: S): S[] => (s.decompose() as S[]).map(v)
+  const contornos = () => nombre ?? []
+  // crece el contorno y lo regresa: así se cierran los espacios entre partes hasta quedar en una sola pieza
+  const respaldo = (cs: S, borde: number) => {
+    const sinHuecos = (c: S) => v(new w.CrossSection((c.toPolygons() as P[][]).filter((q) => q.reduce((a, [x, y], i) => { const [z, t] = q[(i + 1) % q.length]; return a + x * t - y * z }, 0) > 0), "NonZero"))
+    const lleno = sinHuecos(cs)
+    let r = borde, fin = lleno
+    for (let i = 0; i < 14; i++, r *= 1.3) {
+      fin = sinHuecos(v(v(lleno.offset(r, "Round", 2, 48)).offset(borde - r, "Round", 2, 48)))
+      const firmes: S[] = v(fin.offset(-Math.min(borde * 0.8, 1.6), "Round", 2, 24)).decompose()
+      firmes.forEach(v)
+      if (firmes.length === 1) break
+    }
+    return fin
+  }
+  const figura = (id: string, ancho: number, alto: number, h: number, borde = 0) => {
+    const cs = ajustar(v(new w.CrossSection(dibujos!(id), "EvenOdd")), ancho, alto)
+    return v((borde ? respaldo(cs, borde) : cs).extrude(h))
+  }
+  const letrasConBorde = (ancho: number, alto: number, borde: number, h: number) => {
+    if (!nombre?.length) return null
+    const cs = v(new w.CrossSection(nombre, "EvenOdd"))
+    return cs.isEmpty() ? null : v(respaldo(ajustar(cs, ancho, alto), borde).extrude(h))
+  }
+  return { plano, cruzar, cuerpos, contornos, figura, letrasConBorde, bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos, letras, letrasEnPared, pegarNombre }
 }
 
-export type MallaModelo = { tris: number[]; medidas: [number, number, number]; cerrado: boolean }
+export type MallaModelo = { /** Los triángulos del nombre (`deNombre`) van al final */ tris: number[]; deNombre: number; /** Alto del nombre en mm (0 = sin nombre) */ altoNombre: number; medidas: [number, number, number]; cerrado: boolean }
 
-/** Arma el modelo (carga manifold la primera vez) y lo deja apoyado en Z = 0 y centrado en X/Y. */
-export async function construirMalla(m: Modelo3D, valores: Record<string, number>, wasm?: Wasm): Promise<MallaModelo> {
+/** Arma el modelo (carga manifold la primera vez) y lo deja apoyado en Z = 0 y centrado en X/Y.
+ *  `nombre`: contornos del texto (contornosTexto), para los modelos con `conNombre`. */
+export async function construirMalla(m: Modelo3D, valores: Record<string, number>, wasm?: Wasm, nombre?: P[][]): Promise<MallaModelo> {
   const w = await cargarManifold(wasm)
-  const vivos: S[] = []
+  const vivos: S[] = [], puesto: NombrePuesto = { ids: new Set(), alto: 0 }
   try {
-    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos))
+    const dibujos = m.conFiguras ? (await import("./figuras3d")).figura3D : undefined
+    const s = m.construir(limpiarValores(m, valores), hacerKit(w, vivos, nombre, puesto, dibujos))
     const caja = s.boundingBox()
     const mesh = s.getMesh()
     const np = mesh.numProp
     const p = mesh.vertProperties as Float32Array
     const t = mesh.triVerts as Uint32Array
     const cx = (caja.min[0] + caja.max[0]) / 2, cy = (caja.min[1] + caja.max[1]) / 2, z0 = caja.min[2]
-    const tris: number[] = new Array(t.length * 3)
-    for (let i = 0; i < t.length; i++) {
-      const o = t[i] * np
-      tris[i * 3] = p[o] - cx
-      tris[i * 3 + 1] = p[o + 1] - cy
-      tris[i * 3 + 2] = p[o + 2] - z0
+    const tris: number[] = [], delNombre: number[] = []
+    // manifold agrupa los triángulos por el sólido del que salieron
+    const tramos: ArrayLike<number> = mesh.runIndex, origen: ArrayLike<number> = mesh.runOriginalID
+    for (let r = 0; r < origen.length; r++) {
+      const a = puesto.ids.has(origen[r]) ? delNombre : tris
+      for (let i = tramos[r]; i < tramos[r + 1]; i++) {
+        const o = t[i] * np
+        a.push(p[o] - cx, p[o + 1] - cy, p[o + 2] - z0)
+      }
     }
+    for (const n of delNombre) tris.push(n)
     return {
       tris,
+      deNombre: delNombre.length / 9,
+      altoNombre: delNombre.length ? puesto.alto : 0,
       medidas: [caja.max[0] - caja.min[0], caja.max[1] - caja.min[1], caja.max[2] - caja.min[2]],
       cerrado: s.status?.() === "NoError" || s.status?.() === undefined || String(s.status?.()?.value ?? s.status?.()) === "0",
     }

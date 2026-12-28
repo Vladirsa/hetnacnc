@@ -63,7 +63,7 @@ export const OFERTAS: Oferta[] = [
     rutas: /^\/(products|categories|collections|tienda|c|novedades|favoritos|planos)(\/|$)/,
     etiqueta: "Primera compra",
     titulo: "$100 de descuento",
-    texto: "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o PayPal.",
+    texto: "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o Stripe.",
     nota: "Escribe el código al pagar. Uno por cuenta.",
     codigo: "BIENVENIDA",
     boton: "Seguir comprando",

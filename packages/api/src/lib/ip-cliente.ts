@@ -20,3 +20,8 @@ export function ipDeCabecera(xff: string | string[] | null | undefined, respaldo
 // firmada (lib/ip-firmada.ts), se usa ésa; si no, la de nginx.
 export const ipCliente = (req: { headers: Record<string, any>; ip?: string }) =>
   ipDeFirma(req.headers["x-hetna-ip"]) || ipDeCabecera(req.headers["x-forwarded-for"], req.ip)
+
+/** Navegador del comprador. Cuando llama el servidor de la tienda lo manda en
+ *  x-hetna-agente; sólo se cree si la IP viene firmada por la tienda. */
+export const agenteCliente = (req: { headers: Record<string, any> }) =>
+  String((ipDeFirma(req.headers["x-hetna-ip"]) && req.headers["x-hetna-agente"]) || req.headers["user-agent"] || "").slice(0, 300)

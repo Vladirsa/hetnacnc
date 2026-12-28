@@ -300,7 +300,8 @@ def enviar(url: str, lista: list[dict]) -> None:
     talleres = [d for d in lista if d.get("tipo") != "planta"]
     plantas = [d for d in lista if d.get("tipo") == "planta"]
     req = urllib.request.Request(url, data=json.dumps({"talleres": talleres, "plantas": plantas, "avisos": AVISOS}).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": "cazador-talleres-hetna"})
+                                 headers={"Content-Type": "application/json", "User-Agent": "cazador-talleres-hetna",
+                                          **({"x-hetna-token": os.environ["N8N_REDES_TOKEN"]} if os.environ.get("N8N_REDES_TOKEN") else {})})
     with urllib.request.urlopen(req, timeout=60) as r:
         print(f"n8n respondió {r.status}")
 

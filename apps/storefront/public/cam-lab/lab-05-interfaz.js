@@ -4,6 +4,21 @@
    ========================================================= */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(sel.id==='m_preset'&&SOLO_3_Y_4)[...sel.options].forEach(o=>{const m=obj[o.value];if(m&&m.kin!=='xyz'&&m.kin!=='xyza')o.remove();});if(val)sel.value=val;}
+/* Guardia de los campos numéricos. Corre ANTES que el código de cada campo (fase de captura): si lo escrito se sale del
+   mínimo o máximo que el propio campo declara, lo lleva al límite y dice por qué. Así ningún campo, presente o futuro,
+   deja pasar al cálculo un valor imposible. Los campos vacíos no se tocan: en varios, vacío significa «automático». */
+function nombreDeCampo(el){
+  const l=el.closest('label');let t=el.getAttribute('aria-label')||'';
+  if(!t&&l)for(const n of l.childNodes)if(n.nodeType===3&&n.textContent.trim()){t=n.textContent.trim();break;}
+  if(!t&&l)t=(l.textContent||'').trim().split('\n')[0];
+  return (t||'Ese valor').replace(/\s+/g,' ').replace(/\s*\([^)]*\)\s*$/,'').replace(/[:·]\s*$/,'').slice(0,60); // sin la unidad entre paréntesis del final
+}
+document.addEventListener('change',e=>{
+  const el=e.target;if(!el||el.tagName!=='INPUT'||el.type!=='number'||el.value.trim()==='')return;
+  const r=ajustaRango(parseFloat(el.value),el.min===''?null:parseFloat(el.min),el.max===''?null:parseFloat(el.max));if(!r.limite)return;
+  el.value=r.v;toast(`${nombreDeCampo(el)}: lo ${r.limite==='min'?'menos':'más'} que se puede poner es ${r.v}. Se dejó en ${r.v}.`);
+  el.dispatchEvent(new Event('input',{bubbles:true})); // los campos que responden mientras se escribe vuelven a leer el valor ya corregido
+},true);
 function bindNum(id,get,set,onChange){const el=$('#'+id);el.value=get();el.addEventListener('change',()=>{const v=parseFloat(el.value);if(!Number.isFinite(v)){el.value=get();return;}set(v);onChange&&onChange();});return el;}
 function bindChk(id,get,set,onChange){const el=$('#'+id);el.checked=get();el.addEventListener('change',()=>{set(el.checked);onChange&&onChange();});return el;}
 function syncMachineUI(){
@@ -54,7 +69,10 @@ function renderRotTest(){
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
 /* Velocidad y aceleración de la máquina del usuario: se guardan en su navegador (son de su máquina, no del proyecto). */
 function syncDinUI(){const d=S.din||(S.din=dinLeer());for(const k of ['vxy','vz','va','axy','az','aa','tol'])$('#d_'+k).value=d[k];$('#d_k').value=+d.k.toFixed(3);$('#d_cv').value=d.cv?'1':'0';
-  const js=S.jobStats;$('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:''):'Calcula una trayectoria para ver el tiempo.';}
+  const js=S.jobStats;const mil=v=>Math.round(v).toLocaleString('es-MX');
+  $('#o_din').textContent=js&&js.total>0?`Con estos datos: ${fmtTime(js.total)}. Sólo distancia ÷ avance daría ${fmtTime(js.totalPapel)}.`+(Math.abs(d.k-1)>0.005?` Incluye tu ajuste de ×${nf(d.k,2)}.`:'')
+    +(js.rotPide>0?` Giro: en ${mil(js.rotPide)} tramos el programa pide hasta ${mil(js.rotMax)} °/min y el eje giratorio que tienes capturado da ${mil(js.rotTope)} °/min; ahí tu control lo frena solo y el tiempo de arriba ya lo cuenta. Si tu eje da más, escríbelo arriba.`:'')
+    +(js.rot&&js.rotPedido>GIRO_PEDIDO?` El programa aprovecha tu eje giratorio: pide hasta ${mil(js.rotPedido)} °/min.`:''):'Calcula una trayectoria para ver el tiempo.';}
 function initDinUI(){
   const cambio=()=>{dinGuardar(S.din);refreshPostIfAny();syncDinUI();};
   for(const k of ['vxy','vz','va','axy','az','aa','tol','k'])$('#d_'+k).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v)&&v>0)S.din[k]=v;dinGuardar(S.din);S.din=dinLeer();cambio();});
@@ -201,7 +219,7 @@ async function packJob(clase,descargar){
   const tls=[tool()],ix=new Map([[tool().id,0]]);
   for(const q of mv)if(q.tid!==undefined&&!ix.has(q.tid)&&tls.length<8){ix.set(q.tid,tls.length);tls.push(toolById(q.tid));}
   const soloFresa=clase==='gcode'&&parteG&&ix.has(parteG)?ix.get(parteG):undefined;
-  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:m,tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
+  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:{...m,rotVel:giroDelPrograma()},tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
   const P=new Float32Array(n*3),A=new Float64Array(n*rot),T=new Uint8Array(n);
   for(let i=0;i<n;i++){const q=mv[i];P[i*3]=q.p[0];P[i*3+1]=q.p[1];P[i*3+2]=q.p[2];for(let k=0;k<rot;k++)A[i*rot+k]=q.ang[k];T[i]=(q.t==='R'?0:q.t==='P'?1:2)|(q.kfail?4:0)|((ix.get(q.tid)||0)<<3);}
   const raw=new Blob([new Uint32Array([head.length]),head,P,A,T]);
@@ -276,7 +294,7 @@ async function refreshCupo(){
 }
 async function deliverOutput(copy){
   const k=S.post.out,pz=(S.partName||'hetna').replace(/\.[^.]+$/,''),pt=k==='gcode'&&parteG?partesDelTrabajo().find(p=>p.tid===parteG):null;
-  const name=(pt?`${pt.n}_${pt.rol}_`:'')+pz+'.'+outExt();showGate(null);let text;
+  const name=(pt?`${pt.n}_${pt.rol}_`:'')+pz+'.'+outExt(),q=comoEsta();showGate(null);let text;
   if(k==='json')text=genJSON();
   else{
     if(k==='gcode'&&(!S.moves||S.stale)){toast('Calcula la trayectoria primero');return;}
@@ -288,7 +306,7 @@ async function deliverOutput(copy){
     text=d.texto;
   }
   if(copy){try{await navigator.clipboard.writeText(text);toast('Copiado al portapapeles');}catch(err){toast('Tu navegador no dejó copiar: usa Descargar');}return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);trabajoASalvo(q);
   if(k==='gcode')askVerify();
 }
 function syncPostUI(){
@@ -315,7 +333,12 @@ function initPostUI(){
   refreshCupo();
 }
 /* pestañas y vista */
-function showTab(k){$$('.steps button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
+function showTab(k){
+  const antes=($$('.steps button').find(b=>b.classList.contains('on'))||{dataset:{}}).dataset.tab;
+  $$('.steps button').forEach(b=>{const on=b.dataset.tab===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);
+  // al cambiar de paso el panel empieza arriba: se quedaba a media página del paso anterior y no se veía por dónde empezar
+  if(antes!==k){const P=$('.panes');if(P)P.scrollTop=0;}
+  if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
 function initChrome(){
   $$('.steps button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();
@@ -329,7 +352,14 @@ function initChrome(){
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
-  $('#simEnd').addEventListener('click',async()=>{if(!S.moves)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;while(!advanceCut(pose.i,pose.f,20000)&&guard++<5000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}setBusy(null);});
+  {const b=$('#simCalc');if(b)b.addEventListener('click',()=>compute());} // barra de simulación sin trayectoria
+  // «Cancelar» en el letrero de cálculo: la estrategia se corta en su siguiente pausa (décimas de segundo)
+  $('#busyCancel').addEventListener('click',cancelaCalculo);
+  $('#simEnd').addEventListener('click',async()=>{if(!S.moves||SIM.alFinal)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;
+    SIM.alFinal=true; // mientras llega al final la pantalla se redibuja unas cuantas veces por segundo: el tiempo se va en cortar, no en dibujar
+    try{while(!advanceCut(pose.i,pose.f,240)&&guard++<20000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}}finally{SIM.alFinal=false;setBusy(null);}});
+  // calidad del material simulado: se guarda en este navegador
+  {const sq=$('#simCal');if(sq){sq.value=SIMQ.q;sq.addEventListener('change',()=>{simCalidad(sq.value);sq.blur();});}}
   // «Ir a la línea»: el número que marca el control o el editor de texto cuando el programa se detiene
   const gl=$('#simLine');const irLinea=()=>{const v=parseInt(String(gl.value).replace(/[^0-9]/g,''),10);if(!v)return;gl.classList.toggle('bad',!gotoLine(v));};
   gl.addEventListener('change',irLinea);gl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();irLinea();gl.blur();}});
@@ -341,14 +371,14 @@ function initChrome(){
   $('#simSpeed').addEventListener('change',e=>SIM.mult=+e.target.value);
   // archivos
   const fi=$('#fileIn'),drop=$('#drop');fi.addEventListener('change',()=>{if(fi.files[0])loadFile(fi.files[0]);fi.value='';});
-  const view=$('.view');
-  [drop,view].forEach(el=>{el.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});el.addEventListener('dragleave',()=>drop.classList.remove('over'));el.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)loadFile(f);});});
+  drop.addEventListener('dragover',()=>drop.classList.add('over'));['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over'))); // el archivo lo recibe initMontar, en toda la pantalla
   $('#samples').addEventListener('click',e=>{const b=e.target.closest('[data-sample]');if(b)loadSample(b.dataset.sample);});
-  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.rot==='reset')S.rotSeq=[];else S.rotSeq.push(b.dataset.rot);S.partDirty=true;reprep();}));
-  $('#p_units').addEventListener('change',e=>{S.units=+e.target.value;S.partDirty=true;reprep();});
-  $('#p_scale').addEventListener('change',e=>{S.scale=Math.max(0.01,+e.target.value||1);S.partDirty=true;reprep();});
+  $$('[data-rot]').forEach(b=>b.addEventListener('click',()=>montarCambio(()=>{if(b.dataset.rot==='reset'){S.rotSeq=[];S.scale=1;S.scl=[1,1,1];}else ponGiro(b.dataset.rot);})));
+  $('#p_units').addEventListener('change',e=>{const v=+e.target.value;montarCambio(()=>{S.units=v;});});
+  $('#p_scale').addEventListener('change',e=>{const v=Math.max(0.001,+e.target.value||1);montarCambio(()=>{S.scale=v;});});
 }
-async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
+async function reprep(){if(S.busy)return;S.busy=true;try{await preparePart();S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML=''; // las coordenadas de la trayectoria anterior ya no valen
+renderIssues([{sev:'info',title:'Pieza actualizada',cause:'Pulsa Calcular trayectoria para generar el programa.',fix:''}]);}finally{setBusy(null);S.busy=false;}}
 
 /* ---------------- Carga de archivos ---------------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('No se pudo cargar '+src));document.head.appendChild(s);});}
@@ -367,9 +397,26 @@ async function parseSTEP(buf,ext='step'){
   const out=[];for(const mesh of res.meshes){const p=mesh.attributes.position.array,ix=mesh.index.array;for(let i=0;i<ix.length;i++){out.push(p[ix[i]*3],p[ix[i]*3+1],p[ix[i]*3+2]);}}
   return new Float32Array(out);
 }
+/* Aviso de «no se pudo abrir»: sale donde está el usuario (junto a «Sube tu modelo 3D» y en un aviso emergente con el
+   motivo), y arriba de Verificación SIN borrar los avisos del trabajo que sigue en pantalla. Antes sólo decía «No se pudo
+   abrir el archivo» 2 segundos; el motivo quedaba en Verificación, que en celular está 2,700 px más abajo. */
+function avisoArchivo(nombre,causa){
+  const d=$('#dropErr');$$('#issues li.archivo').forEach(x=>x.remove());
+  if(!nombre){if(d){d.hidden=true;d.textContent='';}return;}
+  if(d){d.textContent=`No se pudo abrir «${nombre}». ${causa}`;d.hidden=false;}
+  const li=document.createElement('li'),b=document.createElement('b'),p=document.createElement('p');li.className='err archivo';b.textContent=`No se pudo abrir «${nombre}»`;p.textContent=causa;li.append(b,p);$('#issues').prepend(li);
+  toast(`No se pudo abrir «${nombre}». ${causa}`);
+}
+/* Un error del navegador («Invalid array length») no le dice nada a quien está frente a la máquina */
+function causaDeArchivo(e){
+  if(e&&e.name==='Error'&&e.message)return e.message; // los motivos que escribe el propio programa
+  if(e&&/^(NotFoundError|NotReadableError|SecurityError|AbortError)$/.test(e.name))return 'El navegador no pudo leer el archivo: quizá se movió, se borró o está abierto en otro programa. Vuelve a elegirlo.';
+  return 'El archivo se leyó, pero el programa no pudo prepararlo: puede ser demasiado grande o traer la malla dañada. Simplifícalo o expórtalo de nuevo desde tu programa de diseño.';}
 async function loadFile(file,pre){
   if(S.busy)return;const ext=file.name.split('.').pop().toLowerCase();
+  avisoArchivo(null);
   setBusy(`Leyendo ${file.name}…`,0.02);
+  let antes=null; // la pieza que estaba, por si la nueva falla ya a medio camino
   try{
     let pos;
     if(ext==='stl'){const buf=await file.arrayBuffer();let g;try{g=new THREE.STLLoader().parse(buf);}catch(e){throw new Error('El STL está dañado o incompleto. Expórtalo de nuevo desde tu programa de diseño.');}pos=new Float32Array((g.index?g.toNonIndexed():g).attributes.position.array);}
@@ -380,23 +427,42 @@ async function loadFile(file,pre){
         if(!HETNA_ON)throw new Error('No se pudo convertir el archivo en este navegador ('+e.message+'). Exporta la pieza como STL.');
         setBusy('Convirtiendo en el servidor…',0.1);pos=await convertOnServer(file);}
     }
+    else if(['dxf','svg','dwg','ai','pdf'].includes(ext))throw new Error('Ese archivo es un dibujo plano, no una pieza 3D. Ábrelo en «Diseñar» y de ahí mándalo a maquinar.');
     else throw new Error('Formato no soportado. Usa STL, OBJ o STEP.');
     if(!pos||pos.length<9)throw new Error('El archivo no contiene triángulos.');
+    // antes de aceptarla: ¿es una pieza que se puede maquinar? (un punto, una figura sin espesor o coordenadas dañadas pasaban como «pieza lista»)
+    {const e0=pre&&Number(pre.escala),mal=revisaMalla(pos,pre&&(pre.giros||pre.escala)?(Number.isFinite(e0)&&e0>=0.001&&e0<=1000?e0:1):0);if(mal)throw new Error(mal);}
+    antes={rawPos:S.rawPos,rawFile:S.rawFile,sampleKey:S.sampleKey,partName:S.partName,rotSeq:S.rotSeq,scale:S.scale,scl:S.scl,units:S.units,nombre:$('#jobName').textContent,pScale:$('#p_scale').value,pUnits:$('#p_units').value};
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
     // orientación y tamaño elegidos al importar desde «Nuevo trabajo»: el modelo ya viene en mm
     const preOk=pre&&(pre.giros||pre.escala);if(preOk){S.rotSeq=Array.isArray(pre.giros)?pre.giros.filter(r=>r==='x'||r==='y'||r==='z').slice(0,12):[];const e=Number(pre.escala);if(Number.isFinite(e)&&e>=0.001&&e<=1000){S.scale=e;$('#p_scale').value=+e.toFixed(4);}}
     const sz=[0,1,2].map(c=>{let a=Infinity,b=-Infinity;for(let i=c;i<pos.length;i+=3){if(pos[i]<a)a=pos[i];if(pos[i]>b)b=pos[i];}return b-a;});
     if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
-    setBusy(null);await compute();
-  }catch(e){console.error(e);setBusy(null);S.busy=false;renderIssues([{sev:'err',title:'No se pudo abrir el archivo',cause:e.message,fix:''}]);toast('No se pudo abrir el archivo');}
+    antes=null; // ya quedó la pieza nueva
+    setBusy(null);montarNueva();trabajoASalvo(); // recién abierta no hay nada que perder: el archivo lo tiene el usuario
+    // si la orientación ya se eligió en «Nuevo trabajo» se calcula de una vez; si no, primero se revisa cómo quedó montada
+    if(pre){await compute();return;}
+    markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';renderIssues([{sev:'info',title:'Pieza lista para montar',cause:'Revisa cómo quedó apoyada y su medida en la barra de abajo. Después pulsa Calcular trayectoria.',fix:''}]);
+    montarAbrio();
+  }catch(e){console.error(e);setBusy(null);S.busy=false;
+    if(antes){/* Falló después de empezar a cambiar la pieza: se regresa la anterior. Sin esto quedaba el nombre del archivo
+        nuevo con la trayectoria «lista» de la pieza anterior, y se podía descargar el programa equivocado. Se pide
+        calcular de nuevo: es lo único seguro después de un intento a medias. */
+      Object.assign(S,{rawPos:antes.rawPos,rawFile:antes.rawFile,sampleKey:antes.sampleKey,partName:antes.partName,rotSeq:antes.rotSeq,scale:antes.scale,scl:antes.scl,units:antes.units});
+      $('#jobName').textContent=antes.nombre;$('#p_scale').value=antes.pScale;$('#p_units').value=antes.pUnits;
+      S.moves=null;S.gcode=null;S.outs={};
+      try{S.busy=true;await preparePart();S.partDirty=false;buildPathObjects();}catch(e2){console.error(e2);}finally{setBusy(null);S.busy=false;}
+      markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';
+      renderIssues([{sev:'info',title:'Se quedó tu pieza anterior',cause:'El archivo nuevo no se pudo preparar. Pulsa Calcular trayectoria para seguir con la pieza que ya tenías.',fix:''}]);}
+    avisoArchivo(file.name,causaDeArchivo(e));}
 }
 async function loadSample(k){
   if(S.busy)return;const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
   $('#stk_margin').value=sm.margin??3;
   applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));
-  S.M=null;await compute();
+  S.M=null;montarNueva();montarModo(false);await compute();montarPinta();
 }
 
 /* ---------------- Pedido a la tienda ---------------- */
@@ -421,7 +487,7 @@ async function sendOrder(){
     const modelName=S.rawFile?S.rawFile.name:base+'.stl';
     const fd=new FormData();fd.append('model',modelBlob,modelName);
     const res=S.job?.res,s5=res?.stats5;
-    const coll=s5?s5.coll:(res?res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0):0);
+    const coll=s5?s5.coll:(res?res.choques:0);
     const stats={minutes:+(S.jobStats?.total||0).toFixed(2),points:S.moves?S.moves.filter(m=>m.t==='F').length:0,triangles:S.M?.nT||0,
       collisions:coll|0,adjusted:(s5?s5.adjusted:0)|0,cut_length_m:+((S.jobStats?.lenCut||0)/1000).toFixed(3),gcode_lines:S.gcode?.total||0};
     const payload={service,review:$('#o_review').checked,email:email||null,notes:$('#o_notes').value.trim()||null,model_name:modelName,
@@ -431,6 +497,7 @@ async function sendOrder(){
     const body=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(body.message||('Error '+r.status));
     const job=body.job;
+    trabajoASalvo(); // la pieza ya está en el servidor
     if(HETNA.embedded){window.parent.postMessage({type:'hetna-cam:job-created',job_id:job.id,access_token:job.access_token,review:payload.review},location.origin);orderStatus('Pieza recibida. Agregando al carrito…');}
     else{orderStatus('Pieza recibida. Folio '+job.id+'. Guarda este número para dar seguimiento.');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
   }catch(e){orderStatus('No se pudo enviar: '+e.message,'warn');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
@@ -473,6 +540,7 @@ function aplicarTrabajo(w){
 /* ---------------- Pieza que manda otra herramienta del sitio (molduras, tallados…) ---------------- */
 function initPiezaExterna(){
   if(window.parent===window)return;
+  document.body.classList.add('embed');
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent)return;const d=e.data||{};
     if(d.type!=='hetna-cam:load-file'||!d.datos||!d.nombre)return;
@@ -587,7 +655,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initDinUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  initPlantillas();initMisPlantillas();initPartes();
+  initPlantillas();initMisPlantillas();initPartes();initMontar();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}

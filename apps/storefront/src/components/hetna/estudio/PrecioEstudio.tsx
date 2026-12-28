@@ -5,8 +5,7 @@
 // las medidas del dibujo. Es una referencia: los talleres dan el precio final.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { type EntradaPrecioEnVivo, pesos, usePrecioEnVivo } from "@/components/hetna/cotizar/usePrecioEnVivo"
-import { useEffect, useRef } from "react"
-import { avisarUso } from "@/lib/generador/uso"
+import { useAvisarPrecio } from "./useAvisarPrecio"
 
 /**
  * Lo que la herramienta sabe del trabajo (vocabulario de precio-instantaneo).
@@ -28,23 +27,7 @@ const IVA = 1.16
 export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: EntradaPrecioEnVivo | null; unidad?: "piezas" | "hojas" }) {
   const { precio, cargando } = usePrecioEnVivo(entrada, 600)
   const minimo = precio?.calculo?.find((l) => /^pedido m[ií]nimo/i.test(l))
-  // embudo: vio el precio, cuando la cifra de verdad está en pantalla (en el
-  // celular queda más abajo). Cuenta una vez por herramienta y sesión.
-  const caja = useRef<HTMLDivElement>(null)
-  const hayPrecio = !!precio
-  useEffect(() => {
-    const el = caja.current
-    if (!hayPrecio || !el) return
-    if (typeof IntersectionObserver === "undefined") return avisarUso("precio")
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) {
-        avisarUso("precio")
-        io.disconnect()
-      }
-    }, { threshold: 0.6 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [hayPrecio])
+  const caja = useAvisarPrecio(!!precio)
   return (
     <div ref={caja} className={`mb-2 rounded-[10px] bg-[#121923] px-3 py-2 ${cargando ? "opacity-60" : ""}`} data-testid="precio-estudio">
       <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#9AA6B8]">

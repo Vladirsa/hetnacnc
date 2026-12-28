@@ -82,6 +82,7 @@ async function cargar<T = Datos>(dias: number, ruta = "/admin/hetna-licitaciones
 
 // --- Embudo de compra: herramientas del Estudio y tienda ---
 type Paso = { id: string; nombre: string; n: number }
+type Tienda = Embudo & { carritos?: number; pedidos_pagados?: number; de_whatsapp?: number; de_casa?: number }
 type Embudo = { pasos: Paso[]; perdida: { de: string; a: string; pct: number } | null }
 type FilaHerramienta = {
   herramienta: string; nombre: string; vista: number; diseno: number; precio: number
@@ -102,7 +103,7 @@ type DatosCompra = {
   asistente?: Asistente | null
   talleres?: Talleres | null
   herramientas: { total: Embudo; por_herramienta: FilaHerramienta[]; desde?: string } | null
-  tienda: Embudo | null
+  tienda: Tienda | null
 }
 
 /** Talleres: en qué paso del alta se quedan antes de poder cotizar. */
@@ -178,6 +179,15 @@ function Barras({ e, nota }: { e: Embudo; nota?: string }) {
 const desdeNota = (desde?: string) => (desde ? ` Cuenta desde el ${desde.split("-").reverse().join("/")}: a finales de dic 2026 cambió para no contar robots ni a quien sólo pasa por la página, y lo de antes no se suma.` : "")
 
 const PREGUNTAS = new Set(["visto", "empezo", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos", "enviada"])
+
+const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+/** Los números en piezas y lo que se dejó fuera, para que cuadre con la lista de pedidos. */
+function notaTienda(t: Tienda): string {
+  const partes = [cuantos(t.carritos ?? 0, "carrito con productos", "carritos con productos")]
+  if (t.de_whatsapp) partes.push(`${t.de_whatsapp} de WhatsApp`)
+  partes.push(cuantos(t.pedidos_pagados ?? 0, "pedido pagado", "pedidos pagados"))
+  return `${partes.join(", ")}.${t.de_casa ? ` No se ${t.de_casa === 1 ? "cuenta 1 carrito" : `cuentan ${t.de_casa} carritos`} de la casa (quien entra al panel o usa un aparato marcado).` : ""}`
+}
 
 /** Cotizador de /cotizar: a qué pregunta llega la gente y cuántos mandan la solicitud. */
 export function EmbudoAsistente({ a }: { a: Asistente }) {
@@ -257,10 +267,10 @@ export function EmbudoCompra({ d }: { d: DatosCompra }) {
           ) : <p style={tenue}>No se pudo leer el uso de herramientas.</p>}
         </div>
         <div style={caja}>
-          <p style={h2}>Tienda (carritos)</p>
+          <p style={h2}>Tienda (personas)</p>
           {d.tienda ? (
             <Barras e={d.tienda}
-              nota="Carritos creados en el periodo. «Escribieron sus datos» = guardaron correo y dirección (o correo y nombre, si es digital). Hasta el 22 dic 2026 este paso contaba de más: incluía carritos de clientes con sesión que nunca abrieron el checkout." />
+              nota={`Personas distintas, no carritos: ${notaTienda(d.tienda)} «Escribieron sus datos» = guardaron correo y dirección (o correo y nombre, si es digital). Hasta el 25 dic 2026 esto contaba carritos, también los de prueba.`} />
           ) : <p style={tenue}>No se pudo leer la tienda.</p>}
         </div>
       </div>
@@ -369,6 +379,11 @@ export default function Resultados() {
       {aviso && <p style={{ ...tenue, margin: "-6px 0 10px" }}>{aviso}</p>}
       <h2 style={{ margin: "4px 0 4px", fontSize: 18 }}>Embudo de compra</h2>
       <p style={{ ...tenue, margin: "0 0 10px", fontSize: 13 }}>De quien abre una herramienta o arma un carrito hasta quien paga, en los últimos {dias} días.</p>
+      <p style={{ ...tenue, margin: "0 0 10px", fontSize: 13 }}>
+        Para que tus propias visitas no cuenten, abre{" "}
+        <a href="https://hetnacnc.com/mx/no-contar" target="_blank" rel="noreferrer">hetnacnc.com/mx/no-contar</a>{" "}
+        en cada computadora y celular del equipo y toca «No contar este aparato».
+      </p>
       {errorCompra ? <p style={{ color: C.rojo }}>{errorCompra}</p> : !compra ? <p style={tenue}>Cargando…</p> : <EmbudoCompra d={compra} />}
       <h2 style={{ margin: "18px 0 10px", fontSize: 18 }}>Licitaciones</h2>
       {error ? <p style={{ color: C.rojo }}>{error}</p> : !d ? <p style={tenue}>Cargando…</p> : <Panel d={d} />}

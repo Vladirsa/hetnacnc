@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 
-import { fichaCliente, ideaPublica, partirDescripcion } from "./descripcion"
+import { conDatosParaCotizar, fichaCliente, ideaPublica, partirDescripcion } from "./descripcion"
 
 const HET11 = `Requiero de un diseño para un soporte de conectores para pared de fuego automotriz similar al de la imagen
 Qué es: Pieza de metal.
@@ -70,7 +70,34 @@ Archivo divisor.dxf: medidas 730 × 132 mm, corte total 1.72 m.`)
     })
   })
 
-  it("sin cuenta no se ven las medidas ni la cantidad que escribió el cliente", () => {
-    expect(ideaPublica("Divisores para racks.\nMedida exacta: 73 × 13.2 cm.\nCantidad: 10 piezas.\nSin grabado.")).toBe("Divisores para racks.\nSin grabado.")
+  it("sin cuenta se ven las medidas y la cantidad, no la fecha ni la frecuencia", () => {
+    expect(ideaPublica("Divisores para racks.\nMedida exacta: 73 × 13.2 cm.\nLo necesita para: mañana.\nFrecuencia: cada mes.\nSin grabado.")).toBe(
+      "Divisores para racks.\nMedida exacta: 73 × 13.2 cm.\nSin grabado."
+    )
+  })
+})
+
+describe("medidas y cantidad para poner precio", () => {
+  const base = [{ etiqueta: "Material", valor: "MDF" }]
+  const de = (x: ReturnType<typeof conDatosParaCotizar>, e: string) => x.find((f) => f.etiqueta === e)
+
+  it("agrega lo que venía en el formulario aunque el asistente no lo traiga", () => {
+    const f = conDatosParaCotizar(base, { medidas: "40 × 60 cm", cantidad: "5" }, "")
+    expect(de(f, "Medidas")).toEqual({ etiqueta: "Medidas", valor: "40 × 60 cm" })
+    expect(de(f, "Cantidad")).toEqual({ etiqueta: "Cantidad", valor: "5" })
+  })
+  it("no repite lo del asistente", () => {
+    const f = conDatosParaCotizar([{ etiqueta: "Medidas", valor: "10 cm" }], { medidas: "10 cm", cantidad: "1" }, "")
+    expect(f.filter((x) => x.etiqueta === "Medidas")).toHaveLength(1)
+  })
+  it("si el cliente no las dio, lo dice en vez de poner un candado", () => {
+    const f = conDatosParaCotizar(base, { medidas: "No sé", cantidad: "" }, "Quiero una repisa")
+    expect(de(f, "Medidas")).toMatchObject({ falta: true, valor: "El cliente todavía no las da" })
+    expect(de(f, "Cantidad")).toMatchObject({ falta: true })
+    expect(de(conDatosParaCotizar([{ etiqueta: "Medidas", valor: "No sé" }], { archivos: 1 }, ""), "Medidas")).toMatchObject({ falta: true, valor: "No las escribió, pero mandó archivo" })
+  })
+  it("si las escribió dentro de su texto, no dice que faltan", () => {
+    const f = conDatosParaCotizar(base, {}, "Necesito 10 piezas de 73 x 13.2 cm")
+    expect(f).toEqual(base)
   })
 })

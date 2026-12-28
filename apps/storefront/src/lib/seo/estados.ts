@@ -6,7 +6,7 @@
 // no tienen ninguna dan 404. Los conteos salen de los datos, nunca se inventan.
 import { unstable_cache } from "next/cache"
 
-import { directorioMexico, type EmpresaDirectorio } from "@/lib/hetna/directorio"
+import { directorioMexico, hayDirectorio, type EmpresaDirectorio } from "@/lib/hetna/directorio"
 import { listarTalleres, type Taller } from "@/lib/hetna/talleres"
 import { CIUDADES, enCiudad, type Ciudad } from "@/lib/seo/guias"
 
@@ -30,6 +30,7 @@ export type ClaveServicio = (typeof SERVICIOS_ESTADO)[number]["clave"]
 export const limpiarServicios = (s: string) =>
   s
     .replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*·\s*/, "")
+    .replace(/#{2,}\s*/g, "") // encabezados copiados de su sitio («### Corte láser»)
     .replace(/\s+/g, " ")
     .trim()
 
@@ -80,22 +81,73 @@ export async function datosEstado(c: Ciudad): Promise<DatosEstado> {
   return { ciudad: c, empresas, talleres, total: empresas.length + talleres.length, porServicio, municipios }
 }
 
+/** Los que cortan o maquinan (sin proveedores de máquinas ni escuelas): es el número que
+ *  va en títulos y descripciones, donde decimos «talleres» (26 dic 2026: Jalisco decía
+ *  «51 talleres» contando también proveedores y cursos). */
+export const contarTalleres = (d: Pick<DatosEstado, "empresas" | "talleres">) =>
+  d.empresas.filter((e) => e.tipo === "taller").length + d.talleres.length
+
+export type MunicipioEstado = { nombre: string; total: number; servicios: string[]; empresas: { nombre: string; ruta: string }[] }
+
+/** Municipios con al menos `min` talleres (la ciudad principal primero), con lo que hacen y quiénes son. «cnc guadalajara»,
+ *  «taller cnc zapopan»: así se busca, y la página sólo traía una lista de A a la Z. */
+export function talleresPorMunicipio(d: DatosEstado, min = 3, max = 6): MunicipioEstado[] {
+  const g = new Map<string, { nombre: string; ruta: string; texto: string }[]>()
+  const poner = (m: string, x: { nombre: string; ruta: string; texto: string }) => {
+    const k = m.trim()
+    if (k && k !== d.ciudad.estado) g.set(k, [...(g.get(k) ?? []), x])
+  }
+  // Primero los de la red: son los que pueden cotizar dentro de HETNA
+  for (const t of d.talleres) poner(t.perfil.ciudad || "", { nombre: t.nombre, ruta: `/talleres/${t.handle}`, texto: t.perfil.servicios.join(" ") })
+  for (const e of d.empresas) if (e.tipo === "taller") poner(e.ciudad || "", { nombre: e.empresa, ruta: `/talleres/directorio/${e.slug}`, texto: `${e.empresa} ${e.servicios}` })
+  return [...g.entries()]
+    .filter(([, xs]) => xs.length >= min)
+    .sort((a, b) => Number(b[0] === d.ciudad.nombre) - Number(a[0] === d.ciudad.nombre) || b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .slice(0, max)
+    .map(([nombre, xs]) => ({
+      nombre,
+      total: xs.length,
+      servicios: SERVICIOS_ESTADO.filter((s) => xs.some((x) => s.patron.test(x.texto))).map((s) => s.nombre),
+      empresas: xs.slice(0, 6).map(({ nombre, ruta }) => ({ nombre, ruta })),
+    }))
+}
+
+// Título a la medida cuando Search Console dice cómo se busca. {n} = talleres.
+// 26 dic 2026, Jalisco: 187 apariciones y 0 clics en 14 días. Lo que está cerca de la
+// primera página es «cnc guadalajara» (12.º) y «router cnc guadalajara» (15.º).
+export const TITULOS_ESTADO: Record<string, string> = {
+  jalisco: "CNC en Guadalajara: {n} talleres de maquinado, láser y router",
+}
+
 /** Estados que se indexan (para el mapa del sitio y los enlaces internos). */
 export async function estadosIndexables(): Promise<{ ciudad: Ciudad; total: number }[]> {
   const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
   return datos.filter((d) => d.total >= MIN_EMPRESAS).map((d) => ({ ciudad: d.ciudad, total: d.total }))
 }
 
+/** Guarda el cálculo 1 hora, menos cuando no hay directorio: recién desplegado se
+ *  guardaban vacíos los enlaces por estado y así se quedaban la hora completa. */
+function guardarUnaHora<A extends unknown[], R>(calcular: (...a: A) => Promise<R>, clave: string[]): (...a: A) => Promise<R> {
+  const guardado = unstable_cache(
+    async (...a: A) => {
+      if (!(await hayDirectorio())) throw new Error("Sin directorio: no se guarda")
+      return calcular(...a)
+    },
+    clave,
+    { revalidate: 3600, tags: ["directorio-talleres"] }
+  )
+  return (...a) => guardado(...a).catch(() => calcular(...a))
+}
+
 /** Para enlazar las páginas por estado (pestaña Talleres de /categories): nombre,
  *  ruta y número de empresas, guardado 1 hora. Calcularlo en cada visita leía y
  *  revisaba el directorio completo una vez por estado (≈0.5 s por visita). */
-export const estadosParaEnlaces = unstable_cache(
+export const estadosParaEnlaces = guardarUnaHora(
   async () =>
     (await estadosIndexables())
       .map((x) => ({ nombre: x.ciudad.estado, ruta: rutaEstado(x.ciudad), total: x.total }))
       .sort((a, b) => b.total - a.total),
-  ["estados-para-enlaces"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["estados-para-enlaces"]
 )
 
 // ── Páginas por servicio y estado: /mx/talleres/en/<estado>/<servicio> ──
@@ -105,7 +157,7 @@ export const estadosParaEnlaces = unstable_cache(
 // proveedores de máquinas ni los cursos) y se indexa con MIN_EMPRESAS o más.
 export const PAGINAS_SERVICIO: Record<
   ClaveServicio,
-  { slug: string; nombre: string; servicioSolicitud: string; cotizar: string | null; queHacen: string; enviar: string[] }
+  { slug: string; nombre: string; servicioSolicitud: string; cotizar: string | null; queHacen: string; enviar: string[]; busqueda?: string }
 > = {
   laser: {
     slug: "corte-laser",
@@ -134,6 +186,9 @@ export const PAGINAS_SERVICIO: Record<
   maquinado: {
     slug: "maquinado-cnc",
     nombre: "Maquinado CNC",
+    // Search Console, 28 dic 2026: «maquinados industriales en toluca» (65 apariciones, lugar 24 a 35),
+    // «maquinados cnc en monterrey»… y la página sólo decía «Maquinado CNC»
+    busqueda: "Maquinados industriales",
     servicioSolicitud: "Maquinado",
     cotizar: null,
     queHacen: "maquinado CNC en centro de maquinado, torno y fresadora: piezas de aluminio, acero, latón y plásticos de ingeniería, refacciones, prototipos y producción en serie",
@@ -192,7 +247,7 @@ export const servicioDeCategoria = (handle: string) =>
   SERVICIOS_ESTADO.find((s) => CATEGORIA_NACIONAL[s.clave] === handle)
 
 /** Talleres de un servicio en cada estado (todos los que tienen al menos uno). */
-export const servicioPorEstados = unstable_cache(
+export const servicioPorEstados = guardarUnaHora(
   async (clave: ClaveServicio) => {
     const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
     return datos
@@ -200,12 +255,11 @@ export const servicioPorEstados = unstable_cache(
       .filter((x) => x.total > 0)
       .sort((a, b) => b.total - a.total)
   },
-  ["servicio-por-estados"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["servicio-por-estados"]
 )
 
 /** Servicio × estado que se indexan (mapa del sitio y enlaces). */
-export const serviciosEstadoIndexables = unstable_cache(
+export const serviciosEstadoIndexables = guardarUnaHora(
   async () => {
     const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
     return datos.flatMap((d) =>
@@ -214,8 +268,7 @@ export const serviciosEstadoIndexables = unstable_cache(
       )
     )
   },
-  ["servicios-estado-indexables"],
-  { revalidate: 3600, tags: ["directorio-talleres"] }
+  ["servicios-estado-indexables"]
 )
 
 /** Google corta el título hacia los 60 caracteres: el primero que quepa, sin
@@ -224,4 +277,23 @@ export const serviciosEstadoIndexables = unstable_cache(
 export function tituloQueCabe(opciones: string[], max = 60): { absolute: string } {
   const t = opciones.find((o) => o.length <= max) ?? opciones[opciones.length - 1]
   return { absolute: t.length + " | HETNA".length <= max ? `${t} | HETNA` : t }
+}
+
+/** Título y descripción de /talleres/en/<estado>/<servicio>, con las palabras que la gente busca. Pura. */
+export function metaServicioEstado(clave: ClaveServicio, c: Ciudad, total: number): { title: { absolute: string }; description: string } {
+  const pag = PAGINAS_SERVICIO[clave]
+  const talleres = `${total} ${total === 1 ? "taller" : "talleres"}`
+  if (pag.busqueda)
+    return {
+      title: tituloQueCabe([`${pag.busqueda} en ${c.nombre}: ${talleres} CNC`, `${pag.busqueda} en ${c.nombre}: ${talleres}`, `${pag.busqueda} en ${c.nombre}`]),
+      description: `${talleres} de ${pag.busqueda.toLowerCase()} en ${lugarSeo(c)}: torno, fresado CNC, refacciones y lotes. Sube tu plano y compara precio y entrega. Gratis.`,
+    }
+  return {
+    title: tituloQueCabe([
+      `${pag.nombre} en ${lugarSeo(c)}: ${talleres}, cotiza gratis`,
+      `${pag.nombre} en ${c.nombre}: ${talleres}, cotiza gratis`,
+      `${pag.nombre} en ${c.nombre}: ${talleres}`,
+    ]),
+    description: `Compara ${talleres} de ${pag.nombre.toLowerCase()} en ${lugarSeo(c)}. Sube tu diseño una vez y recibe propuestas con precio y tiempo de entrega. Gratis y sin pagar por contacto.`,
+  }
 }

@@ -3,7 +3,7 @@ import { esMensajeAutomatico } from "../whatsapp-bot"
 // knex mínimo: cuenta en cuántos otros chats ya se mandó el mismo texto
 const knexCon = (n: number) =>
   ((_t: string) => {
-    const q: any = { where: () => q, whereNot: () => q, countDistinct: () => q, first: async () => ({ n }), catch: () => q }
+    const q: any = { where: () => q, whereIn: () => q, whereNot: () => q, countDistinct: () => q, first: async () => ({ n }), catch: () => q }
     return q
   }) as any
 ;(knexCon as any).raw = () => null

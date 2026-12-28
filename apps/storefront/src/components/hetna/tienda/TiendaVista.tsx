@@ -10,7 +10,7 @@ import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { trackCotizarBusqueda } from "@/lib/analytics/events"
-import { coincidencias, puntaje, relevantes, terminos } from "@/lib/hetna/busqueda"
+import { coincidencias, puntaje, relevantes, terminos } from "@/lib/hetna/busqueda-texto"
 import type { CatalogoTienda, CategoriaTienda, ProductoTienda } from "@/lib/hetna/tienda"
 import { BTN, BTN2, Etiqueta, Patron, mxn, textoConteo, textoDesde } from "./piezas"
 

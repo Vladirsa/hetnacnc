@@ -1,19 +1,43 @@
 "use client"
 
-// Proyectos del Estudio de Muebles: guardar el diseño con su nombre en este
-// navegador, abrir uno anterior, borrar, empezar uno nuevo y llevarlo a otro
-// equipo con un archivo. Antes de abrir otro o empezar uno nuevo, el diseño
-// actual se guarda solo si tiene cambios, así nunca se pierde.
+// Mis proyectos: con sesión, cada cambio se guarda solo en la cuenta y la lista (foto, costo y en
+// qué va cada uno) se abre desde cualquier equipo. Sin sesión se guardan en este navegador, como
+// siempre, y se pueden llevar a otro equipo con un archivo. Antes de abrir otro o empezar uno
+// nuevo, el diseño actual se guarda solo si tiene cambios, así nunca se pierde.
+import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
+import { ligaCuenta, rutaAqui } from "@/lib/muebles/regreso"
+
 import { CAMPO } from "./controles"
-import { aArchivo, deArchivo, DOC_INICIO, escribirProyectos, firma, guardarProyecto, leerProyectos, limpiarNombre, NOMBRE_NUEVO, type Doc, type Proyecto } from "./docEstudio"
+import { aArchivo, deArchivo, DOC_INICIO, firma, guardarProyecto, limpiarNombre, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { type EnLista, estadoDe } from "./nube"
+import type { EstadoProyectos, ProyectosCuenta } from "./useProyectosCuenta"
 
 const MAX_ARCHIVO = 2_000_000
-const fecha = (t: number) => (t ? new Date(t).toLocaleDateString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "")
-const BOTON = "rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A] hover:text-white"
+const fecha = (t: number) => {
+  if (!t) return ""
+  const d = new Date(t), hoy = new Date()
+  const hora = d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })
+  if (d.toDateString() === hoy.toDateString()) return `hoy, ${hora}`
+  if (d.toDateString() === new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1).toDateString()) return `ayer, ${hora}`
+  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short", ...(d.getFullYear() === hoy.getFullYear() ? {} : { year: "numeric" }) })
+}
+const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
+const BOTON = "inline-flex min-h-[44px] items-center rounded-[8px] border border-[#2A3546] px-2.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A] hover:text-white lg:min-h-[34px]"
+// colores fijos: se leen igual en fondo claro y oscuro
+const SENAL = { diseno: { background: "#E9E5DA", color: "#4A4943" }, cotizada: { background: "#FFE1CC", color: "#8A3B05" }, archivos: { background: "#D6F1E2", color: "#0B5E3B" } } as const
+const GUARDADO: Record<EstadoProyectos, string> = {
+  leyendo: "Buscando tus proyectos…",
+  "sin-cuenta": "",
+  guardando: "Guardando…",
+  guardado: "✓ Guardado en tu cuenta",
+  fallo: "Sin conexión con tu cuenta: por ahora está guardado aquí y sube solo al volver.",
+  lleno: "Sin espacio para guardar este proyecto.",
+}
 
 type Props = {
+  locale: string
   nombre: string
   cambiarNombre: (n: string) => void
   doc: Doc
@@ -22,21 +46,21 @@ type Props = {
   marcar: (id: string | null) => void
   /** cambia todo el diseño (abrir, nuevo o archivo) */
   abrir: (p: { id: string | null; nombre: string; doc: Doc }) => void
+  cuenta: ProyectosCuenta
 }
 
-export function Proyectos({ nombre, cambiarNombre, doc, proyectoId, marcar, abrir }: Props) {
+export function Proyectos({ locale, nombre, cambiarNombre, doc, proyectoId, marcar, abrir, cuenta }: Props) {
+  const { conCuenta, estado, lista, aviso, setAviso } = cuenta
   const [abierto, setAbierto] = useState(false)
-  const [lista, setLista] = useState<Proyecto[]>([])
   const [borrar, setBorrar] = useState<string | null>(null)
-  const [aviso, setAviso] = useState("")
   const caja = useRef<HTMLDivElement>(null)
   const archivo = useRef<HTMLInputElement>(null)
+  const { releer } = cuenta
 
   useEffect(() => {
     if (!abierto) return
-    setLista(leerProyectos())
+    releer()
     setBorrar(null)
-    setAviso("")
     const fuera = (e: PointerEvent) => caja.current && !caja.current.contains(e.target as Node) && setAbierto(false)
     const tecla = (e: KeyboardEvent) => e.key === "Escape" && setAbierto(false)
     document.addEventListener("pointerdown", fuera)
@@ -45,37 +69,47 @@ export function Proyectos({ nombre, cambiarNombre, doc, proyectoId, marcar, abri
       document.removeEventListener("pointerdown", fuera)
       document.removeEventListener("keydown", tecla)
     }
-  }, [abierto])
+  }, [abierto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // llegó por la liga de un correo sin haber entrado: aquí está cómo entrar
+  useEffect(() => {
+    if (estado === "sin-cuenta" && new URLSearchParams(window.location.search).has("abrir")) setAbierto(true)
+  }, [estado])
 
   // ¿hay cambios que no están en ningún proyecto?
-  const base = proyectoId ? lista.find((p) => p.id === proyectoId)?.doc : null
+  const base = proyectoId ? lista.find((p) => p.local?.id === proyectoId)?.local?.doc : null
   const sinGuardar = base ? firma(base) !== firma(doc) : doc.items.length > 0 && firma(doc) !== firma(DOC_INICIO())
 
-  // devuelve false si no se pudo guardar
-  const guardar = (callado = false) => {
-    const r = guardarProyecto(proyectoId, nombre, doc)
+  // sin sesión: devuelve false si no se pudo guardar
+  const guardar = async (callado = false) => {
+    const r = guardarProyecto(proyectoId, nombre, doc, await cuenta.ficha())
     if (!r.ok) {
       setAviso(r.error)
       return false
     }
     marcar(r.proyecto.id)
     if (r.proyecto.nombre !== nombre) cambiarNombre(r.proyecto.nombre)
-    setLista(leerProyectos())
+    releer()
     if (!callado) setAviso(r.proyecto.nombre !== limpiarNombre(nombre) ? `Ya había uno con ese nombre: se guardó como “${r.proyecto.nombre}”.` : `“${r.proyecto.nombre}” se guardó.`)
     return true
   }
-  const usar = (p: { id: string | null; nombre: string; doc: Doc }) => {
-    if (sinGuardar && !guardar(true) && !window.confirm("No se pudo guardar el diseño actual y se va a perder. ¿Abrir el otro de todas formas?")) return
+  const dejarActual = async () => {
+    if (conCuenta) await cuenta.guardarAhora()
+    else if (sinGuardar && !(await guardar(true)) && !window.confirm("No se pudo guardar el diseño actual y se va a perder. ¿Abrir el otro de todas formas?")) return false
+    return true
+  }
+  const empezar = async (p: { id: string | null; nombre: string; doc: Doc }) => {
+    if (!(await dejarActual())) return
     abrir(p)
     setAbierto(false)
   }
-  const quitar = (id: string) => {
-    if (borrar !== id) return setBorrar(id)
-    const l = leerProyectos().filter((p) => p.id !== id)
-    if (!escribirProyectos(l)) return setAviso("No se pudo borrar: el navegador no deja escribir.")
-    if (id === proyectoId) marcar(null)
-    setLista(l)
+  const usar = async (x: EnLista) => {
+    if (!conCuenta && !(await dejarActual())) return
+    if (await cuenta.abrirDeLista(x)) setAbierto(false)
+  }
+  const quitar = (x: EnLista) => {
+    if (borrar !== x.clave) return setBorrar(x.clave)
     setBorrar(null)
+    void cuenta.quitar(x)
   }
   const descargar = () => {
     const url = URL.createObjectURL(new Blob([aArchivo(nombre, doc)], { type: "application/json" }))
@@ -91,12 +125,13 @@ export function Proyectos({ nombre, cambiarNombre, doc, proyectoId, marcar, abri
     if (f.size > MAX_ARCHIVO) return setAviso("Ese archivo es demasiado grande.")
     const r = deArchivo(await f.text())
     if (!r) return setAviso("Ese archivo no es un proyecto del Estudio de Muebles.")
-    usar({ id: null, nombre: r.nombre, doc: r.doc })
+    void empezar({ id: null, nombre: r.nombre, doc: r.doc })
   }
+  const aqui = abierto ? rutaAqui() : ""
 
   return (
     <div ref={caja} className="relative">
-      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-haspopup="dialog" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431]">
+      <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-haspopup="dialog" data-testid="abrir-proyectos" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] max-sm:min-h-[44px]">
         <span className="hidden sm:inline">Proyectos </span>
         <svg viewBox="0 0 20 16" className="inline h-4 w-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth={1.6} aria-label="Proyectos">
           <path d="M1.5 3.5v10h17v-8.5h-8l-2-2h-7z" />
@@ -104,46 +139,74 @@ export function Proyectos({ nombre, cambiarNombre, doc, proyectoId, marcar, abri
         ▾
       </button>
       {abierto && (
-        <div role="dialog" aria-label="Proyectos" className="absolute left-0 top-full z-40 mt-1 w-[min(340px,calc(100vw-24px))] rounded-[12px] border border-[#2A3546] bg-[#121821] p-3 shadow-2xl">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Nombre</span>
-            <input value={nombre} onChange={(e) => cambiarNombre(e.target.value.slice(0, 60))} className={CAMPO} aria-label="Nombre del proyecto abierto" />
-          </label>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => guardar()} className="rounded-[8px] bg-[#FF6A1A] px-3 py-1.5 text-[12px] font-bold text-black hover:bg-[#FF8A3D]">
-              {proyectoId && base ? "Guardar cambios" : "Guardar"}
-            </button>
-            <button type="button" onClick={() => usar({ id: null, nombre: NOMBRE_NUEVO, doc: DOC_INICIO() })} className={BOTON}>Nuevo</button>
-            {sinGuardar && <span className="text-[11px] text-[#FFB27A]">Cambios sin guardar</span>}
+        <div role="dialog" aria-label="Mis proyectos" data-testid="mis-proyectos" className="z-[70] flex flex-col gap-2 border border-[#2A3546] bg-[#121821] p-3 shadow-2xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[78dvh] max-sm:rounded-t-[16px] max-sm:pb-[max(12px,env(safe-area-inset-bottom))] sm:absolute sm:left-0 sm:top-full sm:mt-1 sm:max-h-[calc(100dvh-130px)] sm:w-[372px] sm:rounded-[12px]">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="m-0 text-[16px] font-bold text-white">Mis proyectos</h3>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => void empezar({ id: null, nombre: NOMBRE_NUEVO, doc: DOC_INICIO() })} data-testid="proyecto-nuevo" className="min-h-[44px] rounded-[10px] bg-[#FF6A1A] px-3.5 text-[13px] font-bold text-black hover:bg-[#FF8A3D] lg:min-h-[38px]">+ Nuevo</button>
+              <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="h-[44px] w-[44px] text-[16px] text-[#C9D2E0] sm:hidden">✕</button>
+            </div>
           </div>
-          {aviso && <p role="status" className="mt-2 text-[12px] text-[#FFB27A]">{aviso}</p>}
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Guardados en este navegador</p>
+          {conCuenta || estado === "leyendo" ? (
+            <p role="status" data-testid="estado-proyectos" className={`m-0 text-[12.5px] font-semibold leading-snug ${estado === "guardado" ? "text-[#5FE0A6]" : estado === "fallo" || estado === "lleno" ? "text-[#FFB27A]" : "text-[#8A97AB]"}`}>
+              {estado === "guardado" && !proyectoId ? "Se guarda solo en cuanto cambies algo." : GUARDADO[estado]}
+              {estado === "fallo" && <button type="button" onClick={cuenta.reintentar} className="ml-1.5 min-h-[32px] underline underline-offset-2">Reintentar</button>}
+            </p>
+          ) : (
+            <div className="rounded-[10px] bg-[#2A1A0E] px-3 py-2.5 text-[12.5px] leading-snug text-[#FFCF9E]" data-testid="proyectos-sin-cuenta">
+              <b className="block text-[13px]">Que no se te pierda este diseño</b>
+              Con tu cuenta gratis se guarda solo y lo abres en tu celular o en otra computadora.
+              <span className="mt-1.5 flex flex-wrap items-center gap-x-4">
+                <Link href={ligaCuenta(locale, "register", aqui)} className="inline-flex min-h-[44px] items-center font-bold underline underline-offset-2 lg:min-h-[30px]" data-testid="proyectos-crear-cuenta">Crear cuenta gratis</Link>
+                <Link href={ligaCuenta(locale, "login", aqui)} className="inline-flex min-h-[44px] items-center underline underline-offset-2 lg:min-h-[30px]">Ya tengo cuenta</Link>
+              </span>
+            </div>
+          )}
+          {aviso && <p role="status" data-testid="aviso-proyectos" className="m-0 text-[12px] leading-snug text-[#FFB27A]">{aviso}</p>}
+          <div className="flex items-end gap-2">
+            <label className="block min-w-0 flex-1">
+              <span className="mb-1 block text-[11px] font-semibold text-[#8A97AB]">Nombre del proyecto abierto</span>
+              <input value={nombre} onChange={(e) => cambiarNombre(e.target.value.slice(0, 60))} className={`${CAMPO} max-sm:min-h-[44px] max-sm:text-[16px]`} aria-label="Nombre del proyecto abierto" />
+            </label>
+            {!conCuenta && estado !== "leyendo" && <button type="button" onClick={() => void guardar()} className={BOTON}>{proyectoId && base ? "Guardar cambios" : "Guardar aquí"}</button>}
+          </div>
           {lista.length ? (
-            <ul className="mt-1 max-h-[45vh] overflow-y-auto">
-              {lista.map((p) => (
-                <li key={p.id} className="flex items-center gap-2 border-b border-[#1F2937] py-1.5 last:border-0">
-                  <button type="button" onClick={() => usar(p)} disabled={p.id === proyectoId} className="min-w-0 flex-1 rounded-[6px] px-1 py-1 text-left hover:bg-[#1C2431] disabled:hover:bg-transparent" title={p.id === proyectoId ? "Es el que tienes abierto" : `Abrir ${p.nombre}`}>
-                    <span className="block truncate text-[13px] font-semibold text-white">
-                      {p.nombre}
-                      {p.id === proyectoId && <span className="ml-1 text-[11px] font-normal text-[#FF6A1A]">(abierto)</span>}
-                    </span>
-                    <span className="block text-[11px] text-[#8A97AB]">{p.doc.items.length} muebles · {fecha(p.fecha)}</span>
-                  </button>
-                  <button type="button" onClick={() => quitar(p.id)} className={`shrink-0 rounded-[6px] px-2 py-1 text-[11px] font-semibold ${borrar === p.id ? "bg-[#7F1D1D] text-white" : "text-[#8A97AB] hover:text-white"}`} aria-label={borrar === p.id ? `Confirmar: borrar ${p.nombre}` : `Borrar ${p.nombre}`}>
-                    {borrar === p.id ? "¿Borrar?" : "Borrar"}
-                  </button>
-                </li>
-              ))}
+            <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-0">
+              {lista.map((x) => {
+                const esActual = !!x.local && x.local.id === proyectoId
+                const e = estadoDe(x.ficha)
+                return (
+                  <li key={x.clave} data-testid="proyecto" className={`flex shrink-0 items-stretch rounded-[12px] border ${esActual ? "border-[#FF6A1A] bg-[#FF6A1A]/15" : "border-[#2A3546]"}`}>
+                    <button type="button" onClick={() => void usar(x)} disabled={esActual || !!cuenta.abriendo} aria-current={esActual || undefined} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[12px] p-1.5 text-left hover:bg-[#1C2431] disabled:hover:bg-transparent">
+                      {x.ficha?.foto ? (
+                        <img src={x.ficha.foto} alt="" className="h-[76px] w-[96px] shrink-0 rounded-[8px] object-cover" />
+                      ) : (
+                        <span className="grid h-[76px] w-[96px] shrink-0 place-items-center rounded-[8px] text-[11px]" style={{ background: "#E9E5DA", color: "#4A4943" }}>Sin foto</span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-bold text-white">{x.nombre}</span>
+                        <span className="block text-[11.5px] text-[#8A97AB]">{cuenta.abriendo === x.clave ? "Abriendo…" : `${x.muebles} ${x.muebles === 1 ? "mueble" : "muebles"} · ${esActual ? "abierto ahora" : fecha(x.fecha)}`}</span>
+                        <span className="mt-1 flex flex-wrap items-center justify-between gap-1">
+                          <b className="text-[13.5px] text-white">{x.ficha?.costo ? `${pesos(x.ficha.costo)}${x.ficha.faltan ? "+" : ""}` : ""}</b>
+                          {x.ficha && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={SENAL[e.tipo]}>{e.texto}</span>}
+                        </span>
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => quitar(x)} style={borrar === x.clave ? { background: "#B42318", color: "#FFFFFF" } : undefined} className="min-w-[44px] shrink-0 rounded-r-[11px] px-1.5 text-[11px] font-semibold text-[#8A97AB] hover:text-white" aria-label={borrar === x.clave ? `Confirmar: borrar ${x.nombre}` : `Borrar ${x.nombre}`}>
+                      {borrar === x.clave ? "¿Borrar?" : "✕"}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           ) : (
-            <p className="mt-1 text-[12px] text-[#8A97AB]">Aún no guardas ninguno.</p>
+            <p className="m-0 text-[12px] text-[#8A97AB]">Aún no tienes proyectos guardados.</p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#1F2937] pt-3">
+          <div className="flex flex-wrap gap-2 border-t border-[#1F2937] pt-2">
             <button type="button" onClick={descargar} className={BOTON}>Descargar archivo</button>
             <button type="button" onClick={() => archivo.current?.click()} className={BOTON}>Abrir archivo…</button>
             <input ref={archivo} type="file" accept=".json,application/json" className="hidden" onChange={(e) => subir(e.target.files?.[0])} aria-label="Abrir archivo de proyecto" />
           </div>
-          <p className="mt-2 text-[11px] leading-snug text-[#8A97AB]">Si abres otro o empiezas uno nuevo, lo que tengas sin guardar se guarda solo. Con el archivo lo pasas a otra computadora.</p>
         </div>
       )}
     </div>

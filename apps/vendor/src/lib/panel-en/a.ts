@@ -27,7 +27,6 @@ export const PANEL_EN_A: Record<string, string> = {
   "MXN que se devuelve al momento (puede tardar unos días en verse en tu estado de cuenta). Sólo comprueba que la tarjeta es real: HETNA no ve ni guarda el número y no se te cobra nada más.": "MXN is made and refunded right away (it may take a few days to show on your statement). It only checks that the card is real: HETNA doesn't see or store the number and you won't be charged anything else.",
   "Verificada con": "Verified with",
   "Verificar con Mercado Pago (México)": "Verify with Mercado Pago (Mexico)",
-  "Verificar con PayPal (otros países)": "Verify with PayPal (other countries)",
   "Los pagos no están disponibles ahora. Intenta más tarde.": "Payments aren't available right now. Try again later.",
   "Envíos": "Shipping",
   "No se pudo cargar. Recarga la página.": "Couldn't load. Reload the page.",

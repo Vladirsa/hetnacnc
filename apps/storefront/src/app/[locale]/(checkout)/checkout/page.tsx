@@ -76,7 +76,6 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // Sólo archivos o servicios: compra en un paso, sin dirección ni envío (tarea 4)
   const soloDigital = carritoSoloDigital(cart.items as any);
   // Logos de pago: sólo los que esta pasarela ofrece
-  const conPaypal = (paymentMethods ?? []).some((m: { id: string }) => isPaypal(m.id));
   // Talleres con opciones de envío: cada uno necesita su envío antes de pagar
   const talleres = new Set(((shippingMethods ?? []) as { seller_id?: string }[]).map((o) => o.seller_id).filter(Boolean)).size;
   // Sin envío elegido, el total de abajo aún no es el final (prueba 2 con 20
@@ -84,7 +83,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   const envioListo = soloDigital || ((cart.shipping_methods?.length ?? 0) > 0 && (cart.shipping_methods?.length ?? 0) >= talleres);
   // Barra de avance (diseño del checkout, 7 dic 2026)
   const direccionLista = soloDigital ? !!(cart.email && (cart.shipping_methods?.length ?? 0) > 0) : direccionCompleta(cart.shipping_address);
-  const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
+  const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending' && !isPaypal(s?.provider_id));
 
   return (
     <PaymentWrapper cart={cart} horaServidor={Date.now()}>
@@ -141,7 +140,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
             <ResumenCompra cart={cart} soloDigital={soloDigital} sinMiniaturas />
             <CuponCompra cart={cart} />
             <div id="pagar" data-testid="checkout-review-container">
-              <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} talleres={soloDigital ? 0 : talleres} />
+              <PagarCompra cart={cart} soloDigital={soloDigital} talleres={soloDigital ? 0 : talleres} />
             </div>
             <ConfianzaCompra soloDigital={soloDigital} />
           </aside>

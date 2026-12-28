@@ -13,11 +13,12 @@ const GRUESOS = ["3", "4", "6"]
 
 /** Máquina y grueso elegidos, ya limitados a lo que la herramienta admite. */
 /** `inicio`: con qué máquina y grueso arranca, y los gruesos de los botones (tablas de madera). */
-export function useMaquina(herramienta: keyof typeof PROCESOS_DE, inicio: { proceso?: ProcesoCorte; grueso?: string; calibre?: string; gruesos?: string[] } = {}) {
+/** `herramienta`: su clave en PROCESOS_DE, o la lista de máquinas. */
+export function useMaquina(herramienta: string | ProcesoCorte[], inicio: { proceso?: ProcesoCorte; grueso?: string; calibre?: string; gruesos?: string[] } = {}) {
   const [elegido, setProceso] = useState<ProcesoCorte>(inicio.proceso ?? "co2")
   const [grueso, setGrueso] = useState(inicio.grueso ?? "3")
   const [calibre, setCalibre] = useState(inicio.calibre ?? "14")
-  const permitidos = PROCESOS_DE[herramienta]
+  const permitidos = typeof herramienta === "string" ? PROCESOS_DE[herramienta] : herramienta
   const proceso = permitidos.includes(elegido) ? elegido : permitidos[0]
   const metal = esMetal(proceso)
   const v = numero(grueso)

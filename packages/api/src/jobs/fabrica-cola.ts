@@ -3,13 +3,14 @@
 // imagen o el video de los borradores del plan semanal (plan-material).
 import { MedusaContainer } from "@medusajs/framework/types"
 
-import { procesarCola, tarjetasAutomaticas } from "../lib/fabrica"
+import { procesarCola, rehacerImagenesDeProducto, tarjetasAutomaticas } from "../lib/fabrica"
 import { materialPlan } from "../lib/fabrica/plan-material"
 
 export default async function fabricaCola(container: MedusaContainer) {
   const logger = container.resolve("logger")
   try {
     await tarjetasAutomaticas(container, logger)
+    await rehacerImagenesDeProducto(container, logger)
     await procesarCola(container, logger)
     await materialPlan(container, logger)
   } catch (e) {

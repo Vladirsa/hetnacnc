@@ -23,6 +23,7 @@ import { PRINCIPIOS_VIDEO } from "./fabrica/render"
 import { MERCADOS, REDES, T_CONFIG_S, T_POST, asegurarSocial, crearPublicacion, horaEn, iaSocial, zonaDe } from "./social-hub"
 import { modeloIA } from "./ia-modelo"
 import { limpiarTextoRed, tieneBasura } from "./limpiar-texto"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_PLAN = "hetna_social_plan"
 
@@ -431,7 +432,7 @@ async function ideaPara(slot: any, cfg: ConfigEstrategia, contexto: string, logg
 /** Datos reales y públicos para que la IA no invente (licitaciones, productos, talleres). */
 async function contextoReal(knex: any) {
   const partes: string[] = []
-  const talleres = await knex("seller").whereNull("deleted_at").count({ n: "*" }).first().catch(() => null)
+  const talleres = await knex("seller").whereNull("deleted_at").whereRaw(sinPrueba()).count({ n: "*" }).first().catch(() => null)
   if (talleres) partes.push(`Talleres registrados: ${talleres.n}.`)
   const lic = await knex("hetna_solicitud").where("created_at", ">=", knex.raw("now() - interval '30 days'")).count({ n: "*" }).first().catch(() => null)
   if (lic) partes.push(`Solicitudes de fabricación en los últimos 30 días: ${lic.n}.`)

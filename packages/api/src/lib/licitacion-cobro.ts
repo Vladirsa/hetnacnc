@@ -36,10 +36,12 @@
 import { pctLicitacionPorCorreo } from "./comision-promo"
 import { cambiarEtapa } from "./seguimiento"
 import { sendEmail } from "./resend"
-import { paypal, paypalListo } from "./paypal-api"
+import { paypal, paypalSeOfrece } from "./paypal-api"
 import { supa } from "./cotizador-suscripciones"
+import { cuentaParaTransferir } from "./cuenta-taller-banco"
 import { stripe, stripeListo } from "./stripe-api"
 import { mpCon, mpDelNegocio, paypalDelNegocio, tokenDelTaller } from "./cotizacion-liga"
+import { cobraSiempreHetna } from "./fase4"
 import { leerPlanApp } from "./licitacion-plan"
 import {
   STORE_URL,
@@ -120,7 +122,7 @@ export const asegurarCobro = async (knex: any) => {
 //   - cobra HETNA: al liquidarle se le descuentan el 1% y lo que el procesador
 //     le cobró a HETNA por ese pago (costo_cobro).
 // Antes (7 nov) estaba en 0%. Se publica el 28 nov 2026 (términos 1.8) y, como
-// dicen los términos (cláusula 17: cambios de comisión con 15 días de aviso),
+// dicen los términos (cláusula 21: cambios de comisión con 15 días de aviso),
 // aplica a las licitaciones que se elijan desde el 13 dic 2026. Las fechas se
 // pueden mover con COMISION_LICITACION_DESDE y COSTO_COBRO_DESDE.
 export const PCT_POR_PLAN: Record<string, number> = { gratis: 1, taller: 1, pro: 1, industrial: 1 }
@@ -188,8 +190,8 @@ export async function cuentaTaller(correo: string | null | undefined, estricto =
     for (const n of negocios || []) {
       const [mp, pp] = await Promise.all([mpDelNegocio(n.id), paypalDelNegocio(n.id)])
       const cuenta = { negocioId: n.id, mp: Boolean(mp?.access_token), paypal: pp?.payer_id ? { payer_id: pp.payer_id, email: pp.email } : null }
-      if (cuenta.mp || cuenta.paypal) return cuenta
-      if (!elegido.negocioId) elegido = cuenta
+      if (cuenta.mp || (cuenta.paypal && paypalSeOfrece())) return cuenta
+      if (!elegido.negocioId || (cuenta.paypal && !elegido.paypal)) elegido = cuenta
     }
     return elegido
   } catch (e) {
@@ -255,7 +257,7 @@ export async function estadoCobro(knex: any, s: any, p?: any, cuenta?: CuentaTal
   if (modo === "taller") {
     cuenta = cuenta || (await cuentaTaller(p.taller_email))
     if (cuenta.mp) metodos.push("mercadopago")
-    if (cuenta.paypal && paypalListo()) metodos.push("paypal")
+    if (cuenta.paypal && paypalSeOfrece()) metodos.push("paypal")
     if (!metodos.length && mpDisponible()) {
       metodos = ["mercadopago"]
       respaldo = true
@@ -284,8 +286,8 @@ export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   const cuenta = await cuentaTaller(p.taller_email, true)
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y
   // cobra siempre (retiene y le paga al taller cuando el cliente confirma).
-  const fase4 = process.env.FASE4_ACTIVA === "1" && Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN)
-  const modo = !fase4 && (cuenta.mp || (cuenta.paypal && paypalListo())) ? "taller" : "hetna"
+  const fase4 = cobraSiempreHetna()
+  const modo = !fase4 && (cuenta.mp || (cuenta.paypal && paypalSeOfrece())) ? "taller" : "hetna"
   await knex(T_SOLICITUD).where({ id: s.id }).update({ cobro: modo, updated_at: knex.fn.now() })
   return { modo, pct, cuenta }
 }
@@ -602,6 +604,7 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
     fila(NOMBRE_TIPO[datos.tipo], pesos(datos.monto)) +
     fila("Pagado en total", `${pesos(pagado)} de ${pesos(total)}`) +
     `</table>`
+  const cuentaTransferir = adelanto > 0 ? await cuentaParaTransferir(knex, p?.seller_id) : ""
   const avisos = [
     process.env.HETNA_LEADS_EMAIL && {
       to: process.env.HETNA_LEADS_EMAIL,
@@ -610,7 +613,7 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
         "Pago confirmado",
         resumen +
           `<p style="color:#40403A">${esc(dondeLlega)}</p>` +
-          (adelanto > 0 ? `<p style="color:#40403A"><strong>Transferir al taller ahora: ${esc(pesos(adelanto))}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}. El resto se libera cuando el cliente confirme que recibió.</p>` : "")
+          (adelanto > 0 ? `<p style="color:#40403A"><strong>Transferir al taller ahora: ${esc(pesos(adelanto))}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}. El resto se libera cuando el cliente confirme que recibió.<br>${cuentaTransferir}</p>` : "")
       ),
     },
     p?.taller_email && {

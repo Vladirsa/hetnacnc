@@ -25,8 +25,8 @@ export type Pub = {
   notas?: string | null
   puntajes?: Record<string, { puntaje: number; revisiones: { ok: boolean; texto: string; consejo?: string }[] }>
 }
-export type Config = { redes: string[]; automatico: Record<string, boolean>; horario: { desde: number; hasta: number }; retraso_min: number; piloto?: { activo: boolean; minimo: number; redes: string[] }; aviso_hora?: number; primer_comentario?: boolean; youtube_auto?: boolean; auto_respuestas?: boolean; solo_imagenes?: boolean; video_animado?: boolean; imagen_pro?: boolean; imagen_nueva?: boolean; max_dia?: number; separacion_h?: number; mercados_redes?: string[]; cuentas_mercado?: Record<string, string[]>; borrar_medios_dias?: number }
-export type Datos = { publicaciones: Pub[]; redes: RedInfo[]; config: Config; n8n: boolean; mercados?: { clave: string; nombre: string }[] }
+export type Config = { redes: string[]; automatico: Record<string, boolean>; horario: { desde: number; hasta: number }; retraso_min: number; piloto?: { activo: boolean; minimo: number; redes: string[] }; aviso_hora?: number; primer_comentario?: boolean; youtube_auto?: boolean; auto_respuestas?: boolean; solo_imagenes?: boolean; video_animado?: boolean; imagen_pro?: boolean; imagen_nueva?: boolean; max_dia?: number; separacion_h?: number; ritmo_semanal?: { activo: boolean; videos: number; anuncios: number }; mercados_redes?: string[]; cuentas_mercado?: Record<string, string[]>; borrar_medios_dias?: number }
+export type Datos = { publicaciones: Pub[]; redes: RedInfo[]; config: Config; semana?: { anuncios: number; videos: number } | null; n8n: boolean; mercados?: { clave: string; nombre: string }[] }
 
 export const C = {
   borde: "var(--border-base, #e5e5e5)",
@@ -83,7 +83,38 @@ export async function api<T>(ruta: string, cuerpo?: unknown): Promise<T> {
   if (!r.ok) throw new Error(d?.message || `Error ${r.status}`)
   return d
 }
+// El servidor corta en 16 MB (error 413) lo que llega en una sola petición: los videos más pesados van
+// en partes, por la misma ruta de los videos largos. Una parte que falla se reintenta hasta 4 veces.
+const PARTES_DESDE = 8 * 1024 * 1024
+async function subirVideoEnPartes(a: File): Promise<string> {
+  const ruta = "/admin/hetna-fabrica/subida"
+  const pedir = async (liga: string, o: RequestInit, tipo: string) => {
+    const r = await fetch(liga, { ...o, credentials: "include", headers: { ...cabeceras(), "content-type": tipo } })
+    const x = (await r.json().catch(() => ({}))) as { id?: string; recibidos?: number; parte_bytes?: number; url?: string; message?: string }
+    if (r.status === 401) throw new Error(MSG_SESION)
+    // 409: el servidor ya tenía otra cantidad; se sigue desde la que diga
+    if (!r.ok && !(r.status === 409 && Number.isFinite(Number(x.recibidos)))) throw new Error(x.message || `Error ${r.status}`)
+    return x
+  }
+  const s = await pedir(ruta, { method: "POST", body: JSON.stringify({ accion: "iniciar", nombre: a.name, bytes: a.size }) }, "application/json")
+  const parte = Number(s.parte_bytes) || PARTES_DESDE
+  let hecho = 0, fallos = 0
+  while (hecho < a.size) {
+    try {
+      const x = await pedir(`${ruta}?id=${s.id}&desde=${hecho}`, { method: "PUT", body: a.slice(hecho, Math.min(a.size, hecho + parte)) }, "application/octet-stream")
+      hecho = Number(x.recibidos)
+      fallos = 0
+    } catch (e) {
+      if ((e as Error).message === MSG_SESION || ++fallos > 4) throw e
+      await new Promise((ok) => setTimeout(ok, 2000 * fallos))
+    }
+  }
+  const fin = await pedir(ruta, { method: "POST", body: JSON.stringify({ accion: "terminar", id: s.id }) }, "application/json")
+  if (!fin.url) throw new Error("No se pudo terminar la subida del video.")
+  return fin.url
+}
 export async function subirImagen(archivo: File): Promise<string> {
+  if (archivo.size > PARTES_DESDE && /\.(mp4|mov|m4v|webm)$/i.test(archivo.name)) return subirVideoEnPartes(archivo)
   const fd = new FormData()
   fd.append("files", archivo)
   const r = await fetch("/admin/uploads", { method: "POST", credentials: "include", headers: cabeceras(), body: fd })
@@ -100,4 +131,4 @@ export const aLocal = (s: string | null) => {
 }
 export const copiar = (t: string) => navigator.clipboard?.writeText(t).catch(() => {})
 
-export const nombreRed = (r: string) => ({ facebook: "Facebook", instagram: "Instagram" } as Record<string, string>)[r] || r
+export const nombreRed = (r: string) => ({ facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" } as Record<string, string>)[r] || r

@@ -39,7 +39,7 @@ export const PROGRAMAS: Programa[] = [
       "Parrilla con su recorte en la cubierta, refrigerador, estufa, lavavajillas y campana",
       "Minifix, confirmat, taquete o tu propio herraje con sus barrenos",
       "Frentes lisos, shaker, estriados o con vidrio; jaladera, Gola, uñero o push",
-      "Costo del material, presupuesto en PDF para tu cliente y planos de taller",
+      "Costo del material, cotización para tu cliente en tu Cotizador y planos de taller",
     ],
     precio: CREDITOS,
     preguntas: [
@@ -151,18 +151,18 @@ export const PROGRAMAS: Programa[] = [
   {
     slug: "planos-de-taller-y-presupuesto-de-muebles",
     titulo: "Planos de taller, etiquetas y presupuesto para muebles",
-    meta: "Saca los planos de taller con vistas acotadas, la lista de corte, etiquetas con QR y el presupuesto en PDF para tu cliente.",
+    meta: "Saca los planos de taller con vistas acotadas, la lista de corte, etiquetas con QR y la cotización para tu cliente, que queda en tu Cotizador.",
     intro:
-      "Del mismo diseño salen los planos de taller (vistas de frente, lado y planta acotadas, lista de corte y un plano por pieza con sus barrenos), etiquetas con QR para cada pieza y el presupuesto para tu cliente con tu margen.",
+      "Del mismo diseño salen los planos de taller (vistas de frente, lado y planta acotadas, lista de corte y un plano por pieza con sus barrenos), etiquetas con QR para cada pieza y la cotización para tu cliente con tu margen, que queda en tu Cotizador con su folio.",
     herramienta: { nombre: "Muebles y cocinas", href: "/cam/muebles?modo=avanzado", boton: "Hacer mi presupuesto" },
     pasos: [
       { t: "Diseña el mueble o la cocina", d: "Con tus medidas, material y herrajes." },
       { t: "Pon tus precios", d: "Precio por hoja, por metro de canto, herrajes, mano de obra y utilidad." },
-      { t: "Imprime o manda el PDF", d: "Presupuesto para tu cliente, planos para tu taller y etiquetas para las piezas." },
+      { t: "Manda la cotización e imprime los planos", d: "La cotización queda en tu Cotizador con folio y liga para tu cliente; los planos son para tu taller y las etiquetas para las piezas." },
     ],
-    incluye: ["Vistas acotadas y lista de corte", "Plano de cada pieza con barrenos", "Etiquetas A4 de 70 × 37 mm con QR", "Presupuesto con IVA, anticipo y entrega", "Envío al cotizador con tus tarifas"],
-    precio: "El presupuesto es gratis. Los planos y las etiquetas se activan al bajar el diseño ($50 MXN cada diseño; incluido con plan de taller).",
-    preguntas: [{ p: "¿El presupuesto lleva mi marca?", r: "Lleva el nombre y el teléfono de tu taller, y se guardan para la próxima vez." }],
+    incluye: ["Vistas acotadas y lista de corte", "Plano de cada pieza con barrenos", "Etiquetas A4 de 70 × 37 mm con QR", "Cotización con IVA, anticipo y entrega, en tu Cotizador", "Envío al cotizador con tus tarifas"],
+    precio: "La cotización se hace en tu Cotizador: el plan Gratis trae 5 al mes. Los planos y las etiquetas se activan al bajar el diseño ($50 MXN cada diseño; incluido con plan de taller).",
+    preguntas: [{ p: "¿La cotización lleva mi marca?", r: "Sale de tu Cotizador, con los datos de tu taller que ya tienes ahí." }],
     palabras: ["planos de taller", "presupuesto de muebles", "etiquetas de piezas"],
   },
 ]

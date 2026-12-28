@@ -10,6 +10,8 @@ import { HUECO, HUECO_ESCRITORIO, type ItemEscena, MODELOS_COCCION, PLANTILLAS, 
 import { type TipoModelo, paraBuscar, tiposDeModelo, tiposEn } from "@/lib/generador/tiposModelo"
 import { AccesoriosProveedor } from "./AccesoriosProveedor"
 import { CAMPO, IconoModelo, SUBTITULO } from "./controles"
+import type { Doc } from "./docEstudio"
+import { type CostoDe, LlenarPared } from "./LlenarPared"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
 
 // pestañas de la biblioteca: cocina (bajos, altos, columnas), closet, baño, oficina y casa
@@ -47,9 +49,13 @@ type Props = {
   usarPlantilla: (k: Plantilla, titulo: string) => void
   reiniciarVista: (nuevos: ItemEscena[]) => void
   verVisor: () => void
+  doc: Doc
+  /** lo que cuesta una cocina propuesta, con los materiales y precios del proyecto */
+  costoDe: CostoDe
 }
 
-export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor }: Props) {
+export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }: Props) {
+  const [llenando, setLlenando] = useState(false)
   const accesorios = useMemo(() => filtrarAccesorios({ ...(tab === "accesorios" ? filtroAcc : FILTRO_ACC_VACIO), texto: buscar }), [filtroAcc, buscar, tab])
   const verAccesorios = tab === "accesorios" || !!buscar.trim()
   // segundo filtro (Puertas, Cajones…): vale solo en la pestaña donde se eligió, así al
@@ -83,6 +89,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
         className="absolute -right-1 top-0 z-[3] hidden h-full w-2 cursor-col-resize touch-none hover:bg-[#FF6A1A]/40 focus-visible:bg-[#FF6A1A]/60 focus-visible:outline-none lg:block"
         title="Arrastra para ensanchar (doble clic: ancho normal)"
       />
+      {llenando ? <LlenarPared doc={doc} cambiarDoc={cambiarDoc} costoDe={costoDe} cerrar={() => setLlenando(false)} alPoner={reiniciarVista} /> : (<>
       <div className="flex flex-wrap gap-1 border-b border-[#1F2937] p-2" role="tablist" aria-label="Tipo de mueble">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] max-sm:min-h-[38px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
@@ -91,6 +98,12 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
         ))}
       </div>
       <div className="space-y-2 p-2">
+        {tab === "cocina" && !buscar.trim() && (
+          <button type="button" onClick={() => setLlenando(true)} className="min-h-[44px] w-full rounded-[10px] border border-[#FF6A1A] bg-[#FF6A1A]/15 px-3 py-1.5 text-left text-[13px] font-bold text-white hover:bg-[#FF6A1A]/25" data-testid="abrir-llenar-pared">
+            Llenar la pared
+            <span className="block text-[11px] font-normal text-[#C9D2E0]">Escribe el ancho y elige una cocina armada</span>
+          </button>
+        )}
         <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar mueble…" className={CAMPO} aria-label="Buscar en la biblioteca" />
         {!buscar.trim() && tiposBib.length > 1 && (
           <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar por tipo">
@@ -246,6 +259,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
           </div>
         </section>)}
       </div>
+      </>)}
     </aside>
   )
 }

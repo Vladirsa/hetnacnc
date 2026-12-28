@@ -1,6 +1,7 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Esta cama no se arma con caja y espiga: las espigas chocan con los frentes de los cajones. Se calculó con confirmat.": "This bed cannot be built with box joints: the tenons collide with the drawer fronts. It was calculated with confirmat screws.",
   "Este archivo es de un mueble": "This file is a piece of furniture",
   "Grosor del tablero": "Board thickness",
   "sin barrenos (¿el fondo?)": "no holes (the back?)",
@@ -265,6 +266,10 @@ export const REGLAS_REVISOR: [RegExp, string][] = [
   [/^No caben en la hoja elegida: (.+)\. Con la hoja (.+) sí cabe\.$/, "They do not fit on the chosen sheet: $1. They fit on the $2 sheet."],
   [/^No cabe en la hoja elegida: (.+)\. Ninguna hoja de la lista la acepta: divide la pieza o usa tablero más grande\.$/, "Does not fit on the chosen sheet: $1. No sheet on the list takes it: split the part or use larger board."],
   [/^No caben en la hoja elegida: (.+)\. Ninguna hoja de la lista la acepta: divide la pieza o usa tablero más grande\.$/, "They do not fit on the chosen sheet: $1. No sheet on the list takes them: split the parts or use larger board."],
+  [/^Una repisa mide (\d+) mm de largo y el tablero es de ([\d.]+) mm: con peso se dobla\. Ponle una división en medio\.$/, "A shelf is $1 mm long and the board is $2 mm thick: under load it bends. Add a divider in the middle."],
+  [/^(\d+) repisas miden más de (\d+) mm \(la más larga, (\d+) mm\) y el tablero es de ([\d.]+) mm: con peso se doblan\. Ponles una división en medio\.$/, "$1 shelves are longer than $2 mm (the longest, $3 mm) and the board is $4 mm thick: under load they bend. Add a divider in the middle."],
+  [/^Una repisa mide (\d+) mm de largo y el tablero es de ([\d.]+) mm: con peso se dobla\. Ponle un listón de 40 mm bajo la orilla del frente o haz el mueble más angosto\.$/, "A shelf is $1 mm long and the board is $2 mm thick: under load it bends. Add a 40 mm batten under the front edge or make the piece narrower."],
+  [/^(\d+) repisas miden más de (\d+) mm \(la más larga, (\d+) mm\) y el tablero es de ([\d.]+) mm: con peso se doblan\. Ponles un listón de 40 mm bajo la orilla del frente o haz el mueble más angosto\.$/, "$1 shelves are longer than $2 mm (the longest, $3 mm) and the board is $4 mm thick: under load they bend. Add a 40 mm batten under the front edge or make the piece narrower."],
   [/^Una repisa mide (\d+) mm de largo y el tablero es de ([\d.]+) mm: con peso se dobla\. Usa tablero de 18 mm o ponle una división en medio\.$/, "A shelf is $1 mm long and the board is $2 mm thick: under load it bends. Use 18 mm board or add a divider in the middle."],
   [/^(\d+) repisas miden más de (\d+) mm \(la más larga, (\d+) mm\) y el tablero es de ([\d.]+) mm: con peso se doblan\. Usa tablero de 18 mm o ponles una división en medio\.$/, "$1 shelves are longer than $2 mm (the longest, $3 mm) and the board is $4 mm thick: under load they bend. Use 18 mm board or add a divider in the middle."],
   [/^Si bajas (\d+) mm el ancho \(de (\d+) a (\d+) mm\) el mueble cabe en (\d+) hojas? en vez de (\d+) hojas?\.$/, "If you lower the width by $1 mm (from $2 to $3 mm) the piece fits on $4 sheet(s) instead of $5."],

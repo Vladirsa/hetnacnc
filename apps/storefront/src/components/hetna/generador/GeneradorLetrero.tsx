@@ -8,6 +8,7 @@ import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
 import { ListaNombresZip } from "./ListaNombresZip"
+import { useEscritorio } from "@/lib/hetna/useEscritorio"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
@@ -185,6 +186,27 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const nombreFuente = propia ? propia.nombre : FUENTES.find((x) => x.id === fuenteId)?.nombre || ""
   const archivo = `letrero-hetna-${(texto.split("\n")[0] || "texto").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30).toLowerCase() || "texto"}`
   const multilinea = texto.includes("\n")
+  const escritorio = useEscritorio()
+
+  // Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna
+  const barraPrecio = res && listo ? (
+    <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
+      <PrecioFabricar
+        barra
+        texto={texto}
+        dxf={vectorDXF(res.vector, res.ancho)}
+        nombreArchivo={archivo}
+        pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}
+        medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
+        maquina={maquina}
+        espesorMm={Number(espesor) || 6}
+        trabajo={tipo === "placa" ? `Corte ${maquina === "router" ? "CNC" : "láser"} + grabado: lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte.` : undefined}
+        // Placa: corte del contorno + grabado → llega como corte de la máquina elegida y la
+        // nota dice que lleva grabado (ronda 11, Paola: llegaba "Cortar piezas" con proceso "Grabado")
+        proceso={maquina === "router" ? "Corte CNC" : "Corte láser"}
+      />
+    </div>
+  ) : null
 
   return (
     <div className="w-full bg-[#FFFFFF]">
@@ -340,6 +362,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               )}
             </div>
           </CentroFabricacion>
+          {escritorio === false && barraPrecio}
 
           {res && listo && (
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 m-0">
@@ -370,23 +393,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
           <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis, sin cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
-              {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
-              <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
-                <PrecioFabricar
-                  barra
-                  texto={texto}
-                  dxf={vectorDXF(res.vector, res.ancho)}
-                  nombreArchivo={archivo}
-                  pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}
-                  medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
-                  maquina={maquina}
-                  espesorMm={Number(espesor) || 6}
-                  trabajo={tipo === "placa" ? `Corte ${maquina === "router" ? "CNC" : "láser"} + grabado: lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte.` : undefined}
-                  // Placa: corte del contorno + grabado → llega como corte de la máquina elegida y la
-                  // nota dice que lleva grabado (ronda 11, Paola: llegaba "Cortar piezas" con proceso "Grabado")
-                  proceso={maquina === "router" ? "Corte CNC" : "Corte láser"}
-                />
-              </div>
+              {/* En el celular va arriba, pegado a la vista previa (abajo quedaba a tres pantallas; dic 2026) */}
+              {escritorio && barraPrecio}
               <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>«Mandar a fabricar» abre la solicitud a talleres con tu archivo y estos datos ya puestos; ellos te dan su precio final.</T></p>
               {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
               <div className="grid grid-cols-2 gap-2">

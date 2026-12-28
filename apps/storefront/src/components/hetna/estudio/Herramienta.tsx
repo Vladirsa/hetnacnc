@@ -41,6 +41,84 @@ const GeneradorNavidad3D = dynamic(() =>
     return Navidad3D
   }),
 )
+// Piezas para dron: el mismo catálogo, abierto en su categoría
+const GeneradorDron3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Dron3D = () => <m.GeneradorModelos3D inicial="chasis-dron" titulo="Piezas para dron para imprimir en 3D" descripcion="Chasis, guarda-hélices, patas, monturas de cámara y antena, adaptadores y organizador de baterías. Mide tu dron, ajusta y descarga el STL, o pide que un taller te lo imprima." />
+    return Dron3D
+  }),
+)
+// Armazones de lentes y utensilios de cocina: el mismo catálogo, cada uno en su categoría
+const GeneradorLentes3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Lentes3D = () => <m.GeneradorModelos3D inicial="armazon-clasico" titulo="Armazones de lentes para imprimir en 3D" descripcion="Elige la forma y pon las medidas que traen grabadas tus lentes. Salen el frente y las dos varillas que se doblan, listos para imprimir, o pide que un taller te los imprima." />
+    return Lentes3D
+  }),
+)
+const GeneradorCocina3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Cocina3D = () => <m.GeneradorModelos3D inicial="taza-medidora" titulo="Utensilios de cocina para imprimir en 3D" descripcion="Medidores, embudo, abridor, organizadores y más. Ajusta las medidas a tus frascos, tapas y cajones, y descarga el STL, o pide que un taller te lo imprima." />
+    return Cocina3D
+  }),
+)
+const GeneradorMascotas3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Mascotas3D = () => <m.GeneradorModelos3D inicial="base-plato-mascota" titulo="Cosas para tu mascota para imprimir en 3D" descripcion="Base para su plato, pala de croquetas, porta bolsas, perchero, casita y más. Ponle su nombre y un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Mascotas3D
+  }),
+)
+// Medalleros, cajas y trofeos
+const GeneradorTrofeos3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Trofeos3D = () => <m.GeneradorModelos3D inicial="trofeo-copa" titulo="Trofeos y medalleros para imprimir en 3D" descripcion="Copas, trofeos de lugar, medalla que gira, medallero, caja y soporte. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Trofeos3D
+  }),
+)
+// Escritorio, religiosos y llaveros (27 dic 2026)
+const GeneradorEscritorio3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Escritorio3D = () => <m.GeneradorModelos3D inicial="porta-celular-nombre" titulo="Cosas de escritorio para imprimir en 3D" descripcion="Porta celular, lapicero, organizador, placa con tu puesto, soporte para audífonos, base para control, ordenador de cables y base vertical para laptop. Ponles tu nombre o un dibujo, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Escritorio3D
+  }),
+)
+const GeneradorReligiosos3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Religiosos3D = () => <m.GeneradorModelos3D inicial="cruz-rosario" titulo="Cruces y recuerdos religiosos para imprimir en 3D" descripcion="Cruces para rosario, denario, cruz de mesa, caja para rosario y medallas con figura. Escribe el nombre, elige el estilo y descarga el STL, o pide que un taller te lo imprima." />
+    return Religiosos3D
+  }),
+)
+const GeneradorLlaveros3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Llaveros3D = () => <m.GeneradorModelos3D inicial="llavero-nombre" titulo="Llaveros y recuerdos para imprimir en 3D" descripcion="Llavero con tu nombre, con figura, de pareja y con moneda para el carrito, imán de recuerdo de tu ciudad, etiqueta de mochila y tirador de cierre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Llaveros3D
+  }),
+)
+// juegos, auto, baño y refacciones, y regalos con nombre (27 dic 2026)
+const GeneradorJuegos3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Juegos3D = () => <m.GeneradorModelos3D inicial="torre-dados" titulo="Juegos de mesa y videojuegos para imprimir en 3D" descripcion="Torre y bandeja de dados, porta barajas, atril para cartas, caja para mazo con contador, bases para miniaturas, losetas de terreno, spinner, llavero giratorio, soporte para consola portátil, repisa para cajas de juegos y gancho para el control. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Juegos3D
+  }),
+)
+const GeneradorAuto3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Auto3D = () => <m.GeneradorModelos3D inicial="adaptador-portavasos" titulo="Accesorios para el auto para imprimir en 3D" descripcion="Adaptador de portavasos para tu termo, gancho para la cabecera, soporte de celular para la rejilla del aire y clip de lentes para la visera. Mide tu coche, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Auto3D
+  }),
+)
+const GeneradorHogar3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const Hogar3D = () => <m.GeneradorModelos3D inicial="jabonera-drenaje" titulo="Casa en 3D: baño, macetas, ayudas y refacciones" descripcion="Jabonera con drenaje, porta cepillos, macetas con autorriego o de pared, pastillero semanal, abridor de frascos, engrosador de mango, asa para bolsas, engrane, perilla, tapón o regatón y nivelador de mueble. Pon tus medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return Hogar3D
+  }),
+)
+const GeneradorRegalosNombre3D = dynamic(() =>
+  import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
+    const RegalosNombre3D = () => <m.GeneradorModelos3D inicial="dos-nombres" titulo="Regalos con nombre para imprimir en 3D" descripcion="Dos nombres en uno, base de exhibición con placa, luz de noche, anillo, dije con inicial, serpiente articulada y silbato con nombre. Escribe el nombre, ajusta las medidas y descarga el STL, o pide que un taller te lo imprima." />
+    return RegalosNombre3D
+  }),
+)
+const GeneradorFundas = dynamic(() => import("@/components/hetna/generador/GeneradorFundas").then((m) => m.GeneradorFundas))
 // rompecabezas y engranes: Juegos y mecanismos
 const GeneradorJuegos = dynamic(() => import("@/components/hetna/generador/GeneradorJuegos").then((m) => m.GeneradorJuegos))
 const MODO_JUEGOS: Record<string, "rompecabezas" | "engranes"> = { rompecabezas: "rompecabezas", engranes: "engranes" }
@@ -55,6 +133,7 @@ const GeneradorLlaverosPlacas = dynamic(() => import("@/components/hetna/generad
 const MODO_LLAVERO: Record<string, ModoLlaveroPlaca> = { llaveros: "llavero", "etiquetas-braille": "braille", "etiquetas-cajas": "etiqueta" }
 const GeneradorModelos3D = dynamic(() => import("@/components/hetna/generador/GeneradorModelos3D").then((m) => m.GeneradorModelos3D))
 const GeneradorPartir3D = dynamic(() => import("@/components/hetna/generador/GeneradorPartir3D").then((m) => m.GeneradorPartir3D))
+const GeneradorBloques3D = dynamic(() => import("@/components/hetna/generador/GeneradorBloques3D").then((m) => m.GeneradorBloques3D))
 const GeneradorMoldes = dynamic(() => import("@/components/hetna/generador/GeneradorMoldes").then((m) => m.GeneradorMoldes))
 // Patrones de corte (desde imagen, celosía, Voronoi, radial, bisagra): una sola herramienta con modos
 const GeneradorPatronesCorte = dynamic(() => import("@/components/hetna/generador/GeneradorPatronesCorte").then((m) => m.GeneradorPatronesCorte))
@@ -72,9 +151,23 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "plantillas-empaque": GeneradorEmpaques,
   "organizador-cajon": GeneradorOrganizador,
   "partir-3d": GeneradorPartir3D,
+  "stl-a-bloques": GeneradorBloques3D,
   "moldes-3d": GeneradorMoldes,
   "modelos-3d": GeneradorModelos3D,
   "navidad-3d": GeneradorNavidad3D,
+  "fundas-celular": GeneradorFundas,
+  "piezas-dron": GeneradorDron3D,
+  "armazones-lentes": GeneradorLentes3D,
+  "utensilios-cocina": GeneradorCocina3D,
+  "mascotas-3d": GeneradorMascotas3D,
+  "trofeos-3d": GeneradorTrofeos3D,
+  "escritorio-3d": GeneradorEscritorio3D,
+  "religiosos-3d": GeneradorReligiosos3D,
+  "llaveros-3d": GeneradorLlaveros3D,
+  "juegos-3d": GeneradorJuegos3D,
+  "auto-3d": GeneradorAuto3D,
+  "hogar-3d": GeneradorHogar3D,
+  "regalos-nombre-3d": GeneradorRegalosNombre3D,
 }
 
 export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_MESA), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])

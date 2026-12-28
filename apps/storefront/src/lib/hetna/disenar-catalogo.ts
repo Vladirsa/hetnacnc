@@ -48,6 +48,25 @@ const GRIS = "#64748B"
 
 export const SECCIONES: SeccionDiseno[] = [
   {
+    id: "disenos-2d",
+    titulo: "Diseños a tu medida",
+    subtitulo: "Letreros, herrería, juegos, mascotas, bodas, hogar y más · pon tu texto y tus medidas",
+    ver: { texto: "Ver los 163", href: "/disenar/disenos-2d" },
+    tarjetas: [
+      { nombre: "Letrero de mesa con QR", texto: "WhatsApp, pago o wifi, con tu nombre.", href: "/disenar/disenos-2d/letrero-qr", icono: "letrero", color: MORADO, acceso: "gratis", para: ["laser", "router"], claves: "menu restaurante negocio codigo" },
+      { nombre: "Lotería, dominó y memorama", texto: "Con los nombres y dibujos de tu familia.", href: "/disenar/disenos-2d/loteria", icono: "anidado", color: NARANJA, acceso: "gratis", para: ["laser"], claves: "juegos mesa domino tablero" },
+      { nombre: "Casa, cama y platos de mascota", texto: "Con su nombre y a su medida.", href: "/disenar/disenos-2d/casa-mascota", icono: "caja", color: NARANJA2, acceso: "gratis", para: ["router", "laser"], claves: "perro gato casita" },
+      { nombre: "Portones, protecciones y barandal", texto: "Paneles calados para herrería.", href: "/disenar/disenos-2d/panel-porton", icono: "letrero", color: GRIS, acceso: "gratis", para: ["plasma", "fibra"], claves: "reja ventana herrero celosia" },
+      { nombre: "Fogateros, asadores y veletas", texto: "Se arman sin soldar o con dos puntos.", href: "/disenar/disenos-2d/fogatero", icono: "caja", color: GRIS, acceso: "gratis", para: ["plasma", "fibra"], claves: "lamina rancho" },
+      { nombre: "Gabinetes, ductos y catarinas", texto: "Desarrollo de lámina con su descuento.", href: "/disenar/disenos-2d/gabinete", icono: "empaque", color: AZUL2, acceso: "gratis", para: ["fibra", "plasma"], claves: "doblez industria codo transicion" },
+      { nombre: "Bodas y XV", texto: "Bienvenida, plano de mesas, recuerdos y más.", href: "/disenar/disenos-2d/letrero-bienvenida", icono: "letrero", color: ROSA, acceso: "gratis", para: ["laser", "router"], claves: "evento invitacion medalla trofeo" },
+      { nombre: "Cajas de bocina", texto: "Con litros, hueco y puerto calculados.", href: "/disenar/disenos-2d/caja-bocina", icono: "caja", color: MARINO, acceso: "gratis", para: ["router"], claves: "subwoofer audio auto" },
+      { nombre: "Escritorio y oficina", texto: "Organizador, porta celular y base para laptop.", href: "/disenar/disenos-2d/organizador-armable", icono: "caja", color: AZUL2, acceso: "gratis", para: ["laser", "router"], claves: "monitor revistero audifonos nombre" },
+      { nombre: "Llaveros, cruces y recuerdos", texto: "En lote, con un nombre en cada uno.", href: "/disenar/disenos-2d/llavero-figura-nombre", icono: "vector", color: ROSA, acceso: "gratis", para: ["laser", "router"], claves: "rosario denario iman souvenir pareja religioso" },
+      { nombre: "Cartera, calcomanías y tarjetas", texto: "Piel, vinil, papel y tela.", href: "/disenar/disenos-2d/cartera-piel", icono: "vector", color: VERDE, acceso: "gratis", para: ["laser", "papel"], claves: "llavero correa patron tela aretes" },
+    ],
+  },
+  {
     id: "cajas",
     titulo: "Cajas de madera y acrílico",
     subtitulo: "Para láser y router · juntas de dedo, bisagras, cajones, tapas",
@@ -91,6 +110,7 @@ export const SECCIONES: SeccionDiseno[] = [
       { nombre: "Foto para grabado láser", texto: "Tramada al tamaño y DPI de tu láser.", href: "/disenar/grabado-foto", icono: "grabado", color: AZUL2, acceso: "gratis", para: ["laser"] },
       { nombre: "Foto a relieve o litofanía", texto: "STL para tallar o imprimir.", href: "/disenar/litofania-relieve", icono: "relieve", color: AZUL2, acceso: "gratis", para: ["3d", "router"], claves: "lámpara" },
       { nombre: "Partir modelo 3D", texto: "No cabe en tu impresora: en piezas con pernos.", href: "/disenar/partir-3d", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "dividir cortar stl grande piezas pernos imanes split cama impresora" },
+      { nombre: "De STL a bloques para armar", texto: "Tu modelo o tu foto en bloques, con instructivo.", href: "/disenar/stl-a-bloques", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "bloques ladrillos lego brick armar construir juguete mosaico pixel voxel stl foto imagen" },
       { nombre: "Generador de moldes 3D", texto: "Tu pieza en un molde de 2 partes o caja para silicona.", href: "/disenar/moldes-3d", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "molde moldes silicona resina yeso concreto jabón jabon vela chocolate colado vaciado stl negativo" },
       { nombre: "SVG o DXF a STL", texto: "Extruye logos y letras; llaveros con placa.", href: "/disenar/svg-a-stl", icono: "extruir", color: MORADO, acceso: "gratis", para: ["3d", "router"], claves: "llavero sello 3d" },
       { nombre: "Imagen a 3D con IA", texto: "Una foto → modelo 3D con textura.", href: "/disenar/imagen-a-3d", icono: "ia", color: AMARILLO, acceso: "creditos", beta: true, para: ["3d", "router"], claves: "escaneo refacción" },

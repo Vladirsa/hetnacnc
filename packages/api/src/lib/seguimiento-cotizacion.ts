@@ -52,6 +52,20 @@ export function textoSeguimiento(s: any, propuestas: number) {
   )
 }
 
+/**
+ * ¿Todavía se le puede buscar taller? No, si ya eligió, pagó o canceló, si es un
+ * precio firme con un solo taller, o si espera la aprobación de su empresa. Entre
+ * el seguimiento y la respuesta pasan hasta 72 h: se mira con los datos de ahora
+ * (falla 28 de la auditoría del 25 dic 2026).
+ */
+export const sePuedeEscalar = (s: any) =>
+  !!s &&
+  ["abierta", "cerrada"].includes(s.estado) &&
+  !s.propuesta_elegida &&
+  s.pago_estado !== "pagado" &&
+  s.modo !== "directa" &&
+  !["aceptada", "en_produccion", "entregada", "cancelada"].includes(String(s.etapa || ""))
+
 const horaMx = () => {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Mexico_City" }))
   return { h: d.getHours(), dia: d.getDay() }
@@ -74,6 +88,8 @@ export async function correrSeguimientos(knex: any, logger?: any, o: { forzarHor
   const filas = (await knex(T_SOLICITUD)
     .whereNull("seg_wa_en")
     .whereIn("estado", ["abierta", "cerrada"])
+    .whereNull("propuesta_elegida")
+    .whereNot({ modo: "directa" })
     .where("created_at", "<=", knex.raw(`now() - interval '${HORAS_ESPERA} hours'`))
     .where("created_at", ">=", knex.raw(`now() - interval '${DIAS_MAX} days'`))
     .whereRaw("coalesce(contacto->>'whatsapp', '') <> ''")
@@ -86,7 +102,7 @@ export async function correrSeguimientos(knex: any, logger?: any, o: { forzarHor
     if (cupo <= 0) break
     try {
       const numero = normalizarNumero(s.contacto?.whatsapp)
-      if (!numero) continue
+      if (!numero || !sePuedeEscalar(s)) continue
       const wa = await knex(T_WA).where({ numero }).first("avisos").catch(() => null)
       if (wa && wa.avisos === false) {
         await knex(T_SOLICITUD).where({ id: s.id }).update({ seg_wa_en: new Date(), seg_wa_resultado: "sin_avisos" })
@@ -154,7 +170,12 @@ export async function escalarSolicitud(knex: any, logger: any, s: any) {
   // Si ya cerró o cierra pronto, se reabre / amplía el plazo
   const cierra = s.cierra_en ? new Date(s.cierra_en).getTime() : 0
   const nuevoCierre = new Date(Math.max(cierra, Date.now()) + DIAS_EXTRA_PLAZO * 864e5)
-  await knex(T_SOLICITUD).where({ id: s.id }).update({ estado: "abierta", cierra_en: nuevoCierre, updated_at: knex.fn.now() })
+  // Sólo si nadie la cambió mientras tanto (el cliente pudo elegir taller en su liga)
+  const n = await knex(T_SOLICITUD)
+    .where({ id: s.id, estado: s.estado })
+    .whereNull("propuesta_elegida")
+    .update({ estado: "abierta", cierra_en: nuevoCierre, updated_at: knex.fn.now() })
+  if (!n) return 0
   const sAbierta = { ...s, estado: "abierta", cierra_en: nuevoCierre }
   let avisados = 0
   try {
@@ -196,7 +217,8 @@ export async function atenderRespuestaSeguimiento(knex: any, m: { numero: string
     .where("seg_wa_en", ">=", knex.raw(`now() - interval '${HORAS_RESPUESTA} hours'`))
     .orderBy("seg_wa_en", "desc")
     .first()
-  if (!s) return false
+  // Ya eligió taller o la canceló: lo contesta el Agente normal, no se busca a nadie más
+  if (!sePuedeEscalar(s)) return false
   let r: any
   try {
     r = await clasificarRespuesta(texto, s)
@@ -205,6 +227,8 @@ export async function atenderRespuestaSeguimiento(knex: any, m: { numero: string
     return false
   }
   if (r.resultado === "otro") return false
+  // La IA tarda unos segundos: antes de prometerle más talleres se vuelve a mirar
+  if (r.resultado === "no_resuelto" && !sePuedeEscalar(await knex(T_SOLICITUD).where({ id: s.id }).first())) return false
   const { asegurar, guardarMsg } = require("./whatsapp-bot")
   await asegurar(knex)
   await knex(T_SOLICITUD).where({ id: s.id }).update({ seg_wa_respuesta_en: new Date(), seg_wa_resultado: r.resultado })

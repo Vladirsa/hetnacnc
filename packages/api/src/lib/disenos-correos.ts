@@ -60,11 +60,11 @@ const p = (t: string) => `<p style="margin:0 0 12px;color:#40403A;line-height:1.
 const saludo = (n?: string | null) => (n ? `Hola ${esc(n)},` : "Hola,")
 // Para empezar: el diseñador guiado (un mueble) o el cuarto completo (cocina). Las ligas
 // viejas /disenar/despiece-muebles y /disenar/muebles-ensamble redirigen a /cam/muebles.
-const herramientaUrl = (h: string) => `${STORE_URL}/mx/cam/muebles${h === "cocina" ? "" : "?modo=guiado"}`
+const herramientaUrl = (h: string) => `${STORE_URL}/mx/cam/muebles${h === "cocina" ? "" : h === "cuarto" ? "?modo=cuarto" : "?modo=guiado"}`
 
 /** Abre el diseño guardado de la persona: «Mis diseños» lo carga solo con ?abrir=<id>. */
 export function ligaDiseno(herramienta?: string, id?: string) {
-  const base = herramienta === "moldura" ? `${STORE_URL}/mx/cam/accesorios?modo=molduras` : `${STORE_URL}/mx/cam/muebles?modo=avanzado`
+  const base = herramienta === "moldura" ? `${STORE_URL}/mx/cam/accesorios?modo=molduras` : `${STORE_URL}/mx/cam/muebles?modo=${herramienta === "cuarto" ? "cuarto" : "avanzado"}`
   return id && /^[A-Za-z0-9_-]{4,80}$/.test(id) ? `${base}&abrir=${encodeURIComponent(id)}` : base
 }
 

@@ -12,6 +12,7 @@ import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 
 import { direccionCompleta, ligaVencida } from "@/lib/hetna/sesion-pago"
+import { isPaypal } from "@/lib/constants"
 import PaymentButton from "./PaymentButton"
 import { ahorroPaquete } from "@/lib/paquetes/ahorro"
 
@@ -40,7 +41,7 @@ const datosDe = (cart: any, soloDigital: boolean, talleres = 0) => {
   const allSellersHaveShipping = cart.shipping_methods.length > 0 && cart.shipping_methods.length >= cartSellerCount
   // El pago sólo está listo si hay una sesión pendiente por el total de hoy (si
   // cambia el envío o el cupón, la forma de pago la renueva sola)
-  const sesion = cart.payment_collection?.payment_sessions?.find((s: any) => s.status === "pending")
+  const sesion = cart.payment_collection?.payment_sessions?.find((s: any) => s.status === "pending" && !isPaypal(s.provider_id))
   const montoSesion = Number(sesion?.amount ?? cart.payment_collection?.amount ?? NaN)
   const pagoAlDia = paidByGiftcard || (!!sesion && !ligaVencida(sesion) && Math.abs(montoSesion - Number(cart.total ?? 0)) < 0.01)
   // Medusa crea la dirección con sólo el país: antes nunca se avisaba que faltaba
@@ -208,7 +209,7 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
 }
 
 /** Pagar: total y botón (o lo que falta para poder pagar). */
-export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, talleres = 0 }: { cart: any; conPaypal?: boolean; soloDigital?: boolean; talleres?: number }) => {
+export const PagarCompra = ({ cart, soloDigital = false, talleres = 0 }: { cart: any; soloDigital?: boolean; talleres?: number }) => {
   const d = datosDe(cart, soloDigital, talleres)
   // Ronda 18 (Sofía): con Mercado Pago ya marcado seguía «Elige tu forma de
   // pago» hasta que el servidor respondía. La forma de pago avisa al elegir.
@@ -289,7 +290,7 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
           </p>
         </div>
       </section>
-      <ConfianzaCompra conPaypal={conPaypal} soloDigital={soloDigital} />
+      <ConfianzaCompra soloDigital={soloDigital} />
     </div>
   )
 }
@@ -304,11 +305,11 @@ const Fila = ({ termino, children }: { termino: React.ReactNode; children: React
 )
 
 // Todo junto (por si otra página lo usa así)
-const Review = ({ cart, conPaypal = false, soloDigital = false }: { cart: any; conPaypal?: boolean; soloDigital?: boolean }) => (
+const Review = ({ cart, soloDigital = false }: { cart: any; soloDigital?: boolean }) => (
   <div className="flex flex-col gap-4">
     <ResumenCompra cart={cart} soloDigital={soloDigital} />
     <CuponCompra cart={cart} />
-    <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} />
+    <PagarCompra cart={cart} soloDigital={soloDigital} />
   </div>
 )
 

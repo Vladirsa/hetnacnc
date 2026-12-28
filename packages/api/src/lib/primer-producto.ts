@@ -18,6 +18,7 @@ import { estaDeBaja, ligaBaja } from "./baja"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { VENDOR_URL, boton, esc, marco } from "./licitacion"
 import { sendEmail } from "./resend"
+import { esTallerDePrueba } from "./taller-prueba"
 
 const DIA = 86_400_000
 // Días desde el alta en que toca cada correo
@@ -92,7 +93,7 @@ export async function talleresSinProductos(container: MedusaContainer, ahora = n
     filters: { status: "open" } as any,
   })
   const casa = new Set(correosDeLaCasa().map((c) => c.toLowerCase()))
-  const talleres = ((data || []) as unknown as Taller[]).filter((t) => t.email && !casa.has(t.email.toLowerCase()))
+  const talleres = ((data || []) as unknown as Taller[]).filter((t) => t.email && !casa.has(t.email.toLowerCase()) && !esTallerDePrueba(t as any))
   if (!talleres.length) return []
 
   const { data: ofertas } = await query.graph({

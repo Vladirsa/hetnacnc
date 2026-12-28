@@ -16,6 +16,7 @@ describe("embudo de diseños", () => {
   })
   it("la liga abre el diseño guardado en su herramienta", () => {
     expect(ligaDiseno("mueble", "dis_abc123")).toMatch(/\/mx\/cam\/muebles\?modo=avanzado&abrir=dis_abc123$/)
+    expect(ligaDiseno("cuarto", "dis_abc123")).toMatch(/\/mx\/cam\/muebles\?modo=cuarto&abrir=dis_abc123$/)
     expect(ligaDiseno("moldura", "dis_abc123")).toContain("/mx/cam/accesorios?modo=molduras&abrir=dis_abc123")
     expect(ligaDiseno("cocina", "x y<z>")).not.toContain("abrir=")
     const c = correoDiseno("diseno_espera", { diseno: "Closet", herramienta: "mueble", ref: "dis_abc123" })

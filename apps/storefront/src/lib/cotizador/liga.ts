@@ -5,6 +5,8 @@ import type { VistaAjustable } from "@/lib/hetna/cotizacion-ajustable"
 
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
+export type BancoTaller = { banco: string; titular: string; clabe: string; cuenta: string; tarjeta: string }
+
 export type CotizacionPublica = {
   folio: string
   estado: string
@@ -34,12 +36,12 @@ export type CotizacionPublica = {
     pagado: number
     estado: "pendiente" | "pagado" | "sin_anticipo"
     se_puede_pagar: boolean
-    // Con qué se puede pagar (Mercado Pago sólo en pesos; PayPal en pesos o dólares)
-    metodos?: { mercadopago: boolean; paypal: boolean }
-    /** COP/PEN/CLP: PayPal cobra en dólares al tipo de cambio del día */
-    paypal_en_dolares?: boolean
+    // Con qué se puede pagar (Mercado Pago, sólo en pesos)
+    metodos?: { mercadopago: boolean }
     /** El cliente puede subir comprobante de transferencia o depósito */
     acepta_comprobante?: boolean
+    /** Datos del taller para transferir o depositar; null si no los puso o ya no se debe */
+    banco?: BancoTaller | null
   }
   pagos: { monto: number; metodo: string | null; fecha: string }[]
   comprobantes?: { monto: number; estado: "en_revision" | "confirmado" | "no_recibido"; fecha: string }[]

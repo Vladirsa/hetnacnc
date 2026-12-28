@@ -5,6 +5,7 @@
 // listo. Nada sale del navegador hasta que el cliente pida el servicio.
 import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
 import { trackHerramienta } from "@/lib/analytics/events"
+import { type HojaLote, limpiarHojas } from "@/lib/cam/lote-hojas"
 
 const IDB = "hetna-laboratorio"
 const ALMACEN = "piezas"
@@ -75,7 +76,7 @@ export async function tomarPiezaParaLaboratorio(): Promise<{ nombre: string; dat
 // Igual que la pieza 3D: el DXF se guarda un momento y el CAM 2D lo abre solo.
 // Extra (del diseñador de vectores): el espesor de la hoja y que el CAM arme una
 // operación por capa (corte, cajeado, grabado, barrenos).
-export type ExtraCam2D = { espesor?: number; porCapas?: boolean }
+export type ExtraCam2D = { espesor?: number; porCapas?: boolean; /** todas las hojas del diseño, para bajar un programa por hoja */ hojas?: HojaLote[] }
 
 export async function mandarACam2D(nombre: string, dxf: string, locale: string, extra?: ExtraCam2D): Promise<boolean> {
   try {
@@ -112,7 +113,7 @@ export async function tomarPiezaParaCam2D(): Promise<{ nombre: string; dxf: stri
     })
     db.close()
     if (!fila || typeof fila.datos !== "string" || Date.now() - fila.t > VIGENCIA) return null
-    const extra = fila.extra && typeof fila.extra === "object" ? { espesor: Number(fila.extra.espesor) > 0 ? Number(fila.extra.espesor) : undefined, porCapas: fila.extra.porCapas === true } : undefined
+    const extra = fila.extra && typeof fila.extra === "object" ? { espesor: Number(fila.extra.espesor) > 0 ? Number(fila.extra.espesor) : undefined, porCapas: fila.extra.porCapas === true, hojas: limpiarHojas(fila.extra.hojas) } : undefined
     return { nombre: fila.nombre, dxf: fila.datos, extra }
   } catch {
     return null

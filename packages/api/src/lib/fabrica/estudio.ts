@@ -537,7 +537,7 @@ export async function cuandoPublicar(knex: any) {
   const zona = zonaDe("mx")
   let d = new Date(Date.now() + 60 * 60_000)
   for (let i = 0; i < 30 && horaEn(d, zona) !== hora; i++) d = new Date(d.getTime() + 60 * 60_000)
-  return { estado: cfg.automatico.promociones ? "programada" : "borrador", fecha: dentroDeHorario(d, cfg.horario, zona), hora }
+  return { estado: cfg.automatico.promociones ? "programada" : "borrador", fecha: dentroDeHorario(d, cfg.horario, zona), hora, horario: cfg.horario, cortos_dia: cfg.cortos_dia }
 }
 
 // ---------------------------------------------------------------------
@@ -568,6 +568,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
     facebook: `${abre("facebook")}${g.titulo_seo}\n\n${g.descripcion}${etiqueta}${comenta}`,
     instagram: `${abre("instagram")}${g.titulo_seo}\n\n${String(g.descripcion).replace(/\{\{liga\}\}/g, "liga en el perfil")}${etiqueta}${comenta}\n\n${tags}`,
     instagram_historia: g.titulo_seo,
+    ...A.textosExtra(g, etiqueta),
     tiktok: `${abre("tiktok").trim() ? `${abre("tiktok").trim()} ` : ""}${g.titulo_seo} ${tags}${f.tipo === "novela" ? " (historia ficticia)" : ""}`,
   }
   // El primer medio es el video principal; los demás llevan las redes donde salen (social-hub.ts → publicar)
@@ -577,7 +578,7 @@ export async function publicarVideoEstudio(knex: any, f: { id: string; tipo: str
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${f.tipo === "novela" ? "🎬 El Taller" : "🎓 Estudio"} · ${g.tema}`, texto_base: textos.facebook,
     // Liga medida: utm_campaign=estudio y utm_content=<id del video>; la liga corta le pone la red
-    textos, url: A.ligaVideo(f.id), redes: [...A.REDES_VIDEO], medios,
+    textos, url: A.ligaVideo(f.id), redes: A.redesVideo({ threads: require("../threads").threadsListo() }), medios,
     estado: c.estado, programada_para: c.fecha, mercado: "mx",
   } as any, logger)
   await knex(T_ESTUDIO).where({ id: f.id }).update({ estado: "listo", post_id: post, video_url: f.video_url, error: null, updated_at: new Date() })
@@ -617,7 +618,12 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
   const conReales = async (nota?: string) => {
     if (!estudioRealListo()) return { hecho: false, motivo: !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
     if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
-    if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+    if (!o.forzar) {
+      const cfgS = await require("../social-hub").leerConfig(knex)
+      // Con el ritmo semanal, los videos con clips reales sí salen aunque esté «Sólo imágenes», en sus días
+      if (cfgS.solo_imagenes && !cfgS.ritmo_semanal.activo) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+      if (!require("../social-ritmo").tocaVideo(cfgS.ritmo_semanal, diaSemanaMx())) return { hecho: false, motivo: `Hoy no toca: son ${cfgS.ritmo_semanal.videos} videos por semana` }
+    }
     if (!o.forzar) {
       const ult = await knex(T_ESTUDIO).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(2).pluck("estado")
       if (ult.length === 2 && ult.every((x: string) => x === "error")) return { hecho: false, motivo: "Los dos últimos videos fallaron: el automático se detuvo. Revisa el error y aprieta 'Hacer el de hoy'." }
@@ -823,7 +829,7 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, ...(v.guion?.historia ? { historia: true, ninos: !!v.guion.ninos, descripcion: v.guion.ninos && v.guion.titulo_seo ? require("./historia-ninos").descripcionNinos(v.guion) : null, miniatura: v.guion.miniatura || null, opciones: v.guion.opciones || [], opcion: v.guion.opcion ?? null, opciones_error: v.guion.opciones_error || null, haciendo_opciones: require("./historia-opciones").haciendoOpciones(v.id), avisos: v.guion.segundos ? require("./historia").avisosHistoria(v.guion) || null : null } : {}), titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.guion?.ninos && !v.post_id && v.guion?.titulo_seo),
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,

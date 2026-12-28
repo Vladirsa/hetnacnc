@@ -22,8 +22,8 @@ export const EN_OFERTAS: Record<string, string> = {
   "Probar gratis": "Try it free",
   "Primera compra": "First purchase",
   "$100 de descuento": "MX$100 off",
-  "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o PayPal.":
-    "On your first purchase at HETNA CNC, on orders of MX$800 or more in products. Protected payment with Mercado Pago or PayPal.",
+  "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o Stripe.":
+    "On your first purchase at HETNA CNC, on orders of MX$800 or more in products. Protected payment with Mercado Pago or Stripe.",
   "Escribe el código al pagar. Uno por cuenta.": "Enter the code at checkout. One per account.",
   "Seguir comprando": "Keep shopping",
   "Piezas a la medida": "Custom parts",
@@ -97,6 +97,7 @@ export const EN_OFERTAS: Record<string, string> = {
   "Total de los": "Total for the",
   "✓ Agregados al carrito": "✓ Added to cart",
   "Agregando…": "Adding…",
+  "Precios aproximados a tu medida:": "Approximate prices for your size:",
   "Envío gratis a todo México.": "Free shipping anywhere in Mexico.",
   "Envío a todo México:": "Shipping anywhere in Mexico:",
   "gratis desde": "free from",
@@ -274,6 +275,14 @@ export const EN_OFERTAS: Record<string, string> = {
   "Ayuda por WhatsApp": "WhatsApp help",
   "Lunes a viernes, 9 a 18 h": "Monday to Friday, 9 am to 6 pm",
   // Comprobante de transferencia en la liga de la cotización
+  "Datos para transferencia o depósito": "Bank transfer or deposit details",
+  "Banco": "Bank",
+  "Titular": "Account holder",
+  "Número de cuenta": "Account number",
+  "Tarjeta de débito": "Debit card",
+  "Copiado": "Copied",
+  "El pago llega directo a": "The payment goes straight to",
+  "Ponte de acuerdo con el taller para el pago del anticipo.": "Arrange the deposit payment with the shop.",
   "Comprobante de": "Receipt for",
   "⏳ El taller lo está revisando": "⏳ The shop is reviewing it",
   "✅ El taller confirmó tu pago": "✅ The shop confirmed your payment",

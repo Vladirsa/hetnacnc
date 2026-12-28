@@ -6,7 +6,7 @@
 // cotizacion-panel.ts), así que también aparece en la app, con el folio y el
 // cupo de su plan. Al guardar recibe la liga pública hetnacnc.com/c/<token>,
 // donde el cliente acepta y paga el anticipo (lib/cotizacion-liga.ts: Mercado
-// Pago o PayPal del taller, o comprobante de transferencia).
+// Pago del taller, o comprobante de transferencia).
 //   GET  /vendor/hetna-cotizaciones   { app, taller, moneda, ultimas }
 //   POST /vendor/hetna-cotizaciones   -> { folio, liga, total, anticipo, whatsapp, mensaje }
 // Si el taller no tiene la app ligada a su correo, se le manda a activarla.
@@ -166,7 +166,7 @@ export default function CotizacionRapida() {
             <ul style={S.lista}>
               <li><T>Un PDF con tu logo y tus datos, sin marca de agua.</T></li>
               <li><T>Un mensaje de WhatsApp ya escrito con el desglose, que tú envías desde tu teléfono.</T></li>
-              <li><T>Una liga donde acepta la cotización y paga el anticipo a tu cuenta de Mercado Pago o PayPal, o sube su comprobante de transferencia.</T></li>
+              <li><T>Una liga donde acepta la cotización y paga el anticipo a tu cuenta de Mercado Pago, o sube su comprobante de transferencia.</T></li>
             </ul>
           </section>
           <section style={S.card}>
@@ -271,7 +271,7 @@ export default function CotizacionRapida() {
               {guardando ? <T>Guardando…</T> : <T>Crear cotización y liga</T>}
             </button>
           </div>
-          <p style={{ ...S.hint, marginTop: 10 }}><T>Se guarda también en tu app del Cotizador y cuenta para el cupo de tu plan. Para cobrar en línea, conecta Mercado Pago o PayPal en la app.</T></p>
+          <p style={{ ...S.hint, marginTop: 10 }}><T>Se guarda también en tu app del Cotizador y cuenta para el cupo de tu plan. Para cobrar en línea, conecta Mercado Pago en la app.</T></p>
         </section>
       )}
 

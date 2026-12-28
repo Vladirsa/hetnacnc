@@ -13,6 +13,7 @@ import type {
   MedusaResponse,
   MiddlewareRoute,
 } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { MercurModules } from "@mercurjs/types"
 
 import { leerMultipart } from "../../cam-multipart"
@@ -40,6 +41,7 @@ const PROTEGIDAS = [
   "correo_confirmado_email",
   // Requisitos para publicar (lib/requisitos-vendedor.ts)
   "terminos_version",
+  "terminos_nombre",
   "terminos_ip",
   "terminos_agente",
   "terminos_quien",
@@ -143,25 +145,22 @@ async function constanciaBancaria(req: MedusaRequest, _res: MedusaResponse, next
   next()
 }
 
+// Agrega sólo sus llaves, en una operación. Antes leía metadata y la guardaba
+// completa: corre al crearse el taller, a la vez que aceptarTerminos, y a veces
+// borraba la aceptación que se acababa de guardar (24 dic 2026).
 export async function registrarConstancia(
   container: MedusaRequest["scope"],
   sellerId: string,
   que: { bancario?: string; terminos?: boolean },
 ) {
-  const sellers = container.resolve(MercurModules.SELLER) as {
-    retrieveSeller: (id: string) => Promise<{ metadata?: Meta | null }>
-    updateSellers: (d: { id: string; metadata: Meta }) => Promise<unknown>
-  }
-  const actual = objeto((await sellers.retrieveSeller(sellerId))?.metadata)
+  const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
   const ahora = new Date().toISOString()
-  await sellers.updateSellers({
-    id: sellerId,
-    metadata: {
-      ...actual,
-      ...(que.terminos ? { terminos_vendedor_en: ahora } : {}),
-      ...(que.bancario ? { consentimiento_bancario_en: ahora, consentimiento_bancario_fuente: que.bancario } : {}),
-    },
-  })
+  // A la izquierda lo que no debe pisar lo que ya hay; a la derecha lo que sí se actualiza
+  await knex.raw(`update seller set metadata = ?::jsonb || coalesce(metadata, '{}'::jsonb) || ?::jsonb, updated_at = now() where id = ?`, [
+    JSON.stringify(que.terminos ? { terminos_vendedor_en: ahora } : {}),
+    JSON.stringify(que.bancario ? { consentimiento_bancario_en: ahora, consentimiento_bancario_fuente: que.bancario } : {}),
+    sellerId,
+  ])
 }
 
 export const vendorVerificacionMiddlewares: MiddlewareRoute[] = [

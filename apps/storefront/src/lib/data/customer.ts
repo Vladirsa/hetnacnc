@@ -15,6 +15,7 @@ import {
   removeCartId,
   setAuthToken
 } from './cookies';
+import { aceptarContratoCliente } from '@/lib/hetna/legal/aceptar';
 import { eventoSocial } from '@/lib/hetna/social-evento';
 import { idiomaServidor } from '@/i18n/servidor';
 import { avisarIdiomaCorreo } from './idioma-correo';
@@ -227,6 +228,7 @@ export async function signup(formData: FormData) {
     await setAuthToken(token);
     const { cliente, nuevo } = await asegurarCliente(email, password, datos);
     await vincularRecomendacion();
+    await aceptarContratoCliente({ origen: 'registro' });
     await eventoSocial('registro_cliente', email);
 
     // Cuenta nueva: sin sesión hasta que confirme su correo (la liga ya va en
@@ -540,6 +542,7 @@ export async function activarCuenta(
     });
     const res = (await r.json().catch(() => ({}))) as { numero?: string };
     await vincularRecomendacion();
+    await aceptarContratoCliente({ origen: 'registro' });
     await eventoSocial('registro_cliente', email);
 
     if (await faltaConfirmar()) {

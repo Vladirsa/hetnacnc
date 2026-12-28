@@ -24,7 +24,7 @@ const ErrorMessage = ({ error, "data-testid": testId }: { error?: string | null;
       </p>
     </div>
   ) : null
-import { isManual, isMercadoPago, isPaypal, isStripe, isTarjeta } from "../../../lib/constants"
+import { isManual, isMercadoPago, isStripe, isTarjeta } from "../../../lib/constants"
 import { placeOrder } from "@/lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -34,6 +34,10 @@ import { orderErrorFormatter } from "@/lib/helpers/order-error-formatter"
 import { toast } from "@/lib/helpers/toast"
 import { trackIrAPagar } from "@/lib/analytics/events"
 import { ligaVencida } from "@/lib/hetna/sesion-pago"
+
+// Junto al botón dice «Al pagar confirmas que leíste y aceptas…»: al tocarlo queda
+// la evidencia. No detiene el pago si falla (keepalive: sigue aunque cambie de página).
+const aceptarTerminos = () => void fetch("/api/contrato/aceptar", { method: "POST", keepalive: true }).catch(() => undefined)
 
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
@@ -62,17 +66,6 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           esDelProveedor={isMercadoPago}
           etiqueta="Pagar con Mercado Pago"
           proveedor="mercadopago"
-          notReady={notReady}
-          cart={cart}
-          data-testid={dataTestId}
-        />
-      )
-    case isPaypal(paymentSession?.provider_id):
-      return (
-        <BotonPagoExterno
-          esDelProveedor={isPaypal}
-          etiqueta="Pagar con PayPal"
-          proveedor="paypal"
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -111,7 +104,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
 }
 
 // Manda al cliente a la página segura del proveedor. Al terminar, lo regresa a
-// /checkout/mercadopago, /checkout/paypal o /checkout/tarjeta, donde se crea el pedido.
+// /checkout/mercadopago o /checkout/tarjeta, donde se crea el pedido.
 const BotonPagoExterno = ({
   cart,
   notReady,
@@ -157,6 +150,7 @@ const BotonPagoExterno = ({
       return
     }
     setSubmitting(true)
+    aceptarTerminos()
     trackIrAPagar(proveedor, cart.total ?? 0, cart.currency_code)
     window.location.href = checkoutUrl
   }
@@ -230,6 +224,7 @@ const StripePaymentButton = ({
       setSubmitting(false)
       return
     }
+    aceptarTerminos()
 
     await stripe
       .confirmCardPayment(session?.data.client_secret as string, {
@@ -319,6 +314,7 @@ const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
   }
 
   const handlePayment = () => {
+    aceptarTerminos()
     onPaymentCompleted()
   }
 

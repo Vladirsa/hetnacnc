@@ -55,13 +55,40 @@ for (const r of filas) {
     if (!uDirecto) sinTocar++;
   }
   if (est === 'BAJA') continue;
-  if (tiene(notas, MARCAS.no_interesa) || tiene(notas, MARCAS.no_contactar) || tiene(notas, MARCAS.numero_malo) || tiene(notas, 'Descartado')) continue;
+  if (tiene(notas, MARCAS.no_contactar) || tiene(notas, MARCAS.numero_malo) || tiene(notas, 'Descartado')) continue;
 
   const m = mensajes(r);
   const item = { id: r.id, empresa: String(r.empresa || r.id), lugar: [r.ciudad, r.region].filter(Boolean).join(', '), num, tipo: String(r.tipo || ''), oferta: m.nombrePerfil, texto: m.primero, motivo: '' };
 
+  // Dijo que no: descansa y vuelve una sola vez con otra oferta. Dos veces no = ya no sale.
+  const otra = ultima(notas, MARCA_OTRA);
+  // Cambió de opinión: le interesó o volvió a escribir después de su último «no»
+  const seAnimo = est === 'RESPONDIO' || [uInt, uLiga].sort().pop() > ultima(notas, MARCAS.no_interesa);
+  if (!otra && tiene(notas, MARCAS.no_interesa)) continue;
+  if (otra && !seAnimo) {
+    if (otra > HOY || fechasDe(notas, MARCAS.no_interesa).length >= 2 || est === 'REGISTRADO') continue;
+    if ([uWa, uLl, uSr].sort().pop() >= otra) continue; // ya se le ofreció: no se insiste
+    seguimientos.push({ ...item, motivo: 'Descansó desde que dijo que no: ofrécele algo gratis', oferta: 'Directorio gratis o foro', orden: otra });
+    continue;
+  }
+
   // Ya registrado en la app: de aquí en adelante lo cubre la sección de pruebas de la app
   if (tiene(notas, MARCAS.registrado)) continue;
+
+  // Escribió por WhatsApp después de tu último contacto (lo anota «Respuestas por WhatsApp»)
+  const uBot = ultima(notas, 'WA bot');
+  const uPend = ultima(notas, 'WA recibido');
+  const uEscribio = [uBot, uPend].sort().pop() || '';
+  if (est === 'RESPONDIO' && uEscribio && uEscribio >= uDirecto) {
+    const d = diasDesde(uEscribio);
+    if (uPend && uPend >= uBot && d >= 1 && d <= 14) seguimientos.push({ ...item, motivo: 'Te escribió el ' + corta(uPend) + ' y el bot no le contestó: revisa si ya le respondiste', texto: '', orden: uPend });
+    else if (d >= 2 && d <= 14) seguimientos.push({ ...item, motivo: 'Te escribió el ' + corta(uBot) + ' y el bot le mandó la liga: pregúntale si pudo entrar', texto: m.ayuda, orden: uBot });
+    continue;
+  }
+
+  // Salió hace menos de 7 días en la lista vieja («Llamadas del día»), o ahí no contestó 3 veces
+  const uVieja = ultima(notas, 'Lista de llamadas');
+  if (!uDirecto && est !== 'RESPONDIO' && ((uVieja && diasDesde(uVieja) < 7) || notas.split(': no contestó').length > 3)) continue;
 
   const clic = clicCorreo(notas);
   if (!uDirecto) {

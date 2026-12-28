@@ -8,12 +8,11 @@ import { iniciarCompraCreditos, type Paquete, type Proveedor } from "@/lib/credi
 import { convertToLocale } from "@/lib/helpers/money"
 import { toast } from "@/lib/helpers/toast"
 
-// Comprar créditos es directo: el botón abre el pago de Mercado Pago o PayPal
+// Comprar créditos es directo: el botón abre el pago de Mercado Pago
 // en ese momento, sin pasar por el carrito. Al pagar, el proveedor regresa a
 // /user/creditos/pago, que confirma el pago y suma los créditos.
 const NOMBRE: Record<Proveedor, string> = {
   mercadopago: "Pagar con Mercado Pago",
-  paypal: "Pagar con PayPal",
 }
 
 export const ComprarPaquetes = ({
@@ -124,7 +123,7 @@ export const ComprarPaquetes = ({
         })}
       </div>
       <p className="mt-3 text-[12px] leading-relaxed text-[#6B6A63]">
-        <T>Precios en pesos mexicanos. El pago se hace en la página segura de Mercado Pago o PayPal; HETNA
+        <T>Precios en pesos mexicanos. El pago se hace en la página segura de Mercado Pago; HETNA
         no ve ni guarda los datos de tu tarjeta.</T>
       </p>
     </>

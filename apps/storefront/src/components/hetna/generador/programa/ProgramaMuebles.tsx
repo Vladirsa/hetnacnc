@@ -16,16 +16,17 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
-import { PRESUPUESTO_GUARDADO, leerGuardado } from "@/lib/generador/presupuestoMueble"
-import { permisoPresupuesto } from "@/lib/muebles/acciones"
-import { ventaPdf } from "@/lib/muebles/precioCliente"
+import { opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
 
+import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
+import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { opcionesModelo } from "@/lib/generador/bibliotecaCocina"
-import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
+import { MATERIALES, materialDe, materialesPropios, muebleCompleto } from "@/lib/generador/componentes"
 import { armarEscena, filaDe, esHueco, sinCaja, esRelleno, esCampana, esCoccion, PLANTILLAS, idNuevo, itemDeNombre, nombreEnMueble, deslizar, estirar as estirarItem, cambiosDeslizar, DERECHA_PLANTA, sentidoS, itemNuevo, modeloDe, NOMBRE_PARED, paredDe, plantilla, ESCENA_INICIO, type Abertura, type Cuarto, type MedidaReal, type ParedReal, type ItemEscena, type AjustePieza, type Pared, type Plantilla, escenaInicio } from "@/lib/generador/escenaMuebles"
 import { FILTRO_ACC_VACIO, type FiltroAcc } from "@/lib/generador/accesorios"
 import { esCocinaDeMuestra } from "@/lib/generador/muebleACuarto"
@@ -33,16 +34,21 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
-import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "@/lib/generador/hojasFabricar"
-import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
+import { avisarUso } from "@/lib/generador/uso"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
+import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
-import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
+import type { AmbienteVista, ArrastreMueble, RectPantalla } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
-import { DOC_INICIO, FRENTES, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { useProyectosCuenta } from "./useProyectosCuenta"
+import { fotoChica } from "./fotoChica"
+import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc, type Ficha } from "./docEstudio"
+import { FaltaBarra, HojasBarra, PrecioBarra, usePrecioCuarto } from "./HojasCuarto"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
 import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
+import { TarjetaMueble } from "./TarjetaMueble"
 
 const Mueble3D = dynamic(() => import("../Mueble3D"), { ssr: false, loading: () => <div className="grid h-full place-items-center text-[13px] text-[#8A97AB]">Cargando el 3D…</div> })
 const PlanoEscena = dynamic(() => import("./PlanoEscena"), { ssr: false })
@@ -53,24 +59,21 @@ function tabDeItems(items: ItemEscena[]) {
   const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !sinCaja(m.id))?.grupo
   return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
 }
+/** Los diseños con archivos ya pagados, para soltar sus etiquetas. */
+function recordarPagado(h: string) {
+  try {
+    const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
+    localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
+  } catch {
+    // sin localStorage sólo dura esta visita
+  }
+}
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
-const HOJA_M2 = (1220 * 2440) / 1e6
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
-const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
+/** Tamaño de la tarjeta del mueble en computadora (px). */
+const TARJETA = { ancho: 312, alto: 415 }
 
-
-// precio por hoja de 122 × 244: el que dio el dueño y, para MDF y triplay, el de referencia
-// del cotizador. El MDF alto brillo y la madera maciza van aparte (el taller los cotiza).
-function precioHoja(material: string, grosor: number) {
-  if (material.startsWith("melamina")) return HOJA_MELAMINA_16
-  if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
-  if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
-    const ref = materialReferencia(material.startsWith("triplay") ? "Triplay" : "MDF", grosor)
-    return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
-  }
-  return 0
-}
 
 /**
  * El Estudio de Muebles (cuarto completo). Vive en el Laboratorio CAM (/cam/muebles, modo
@@ -79,18 +82,20 @@ function precioHoja(material: string, grosor: number) {
 /** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
 export type EntradaMueble = { n: number; item: ItemEscena }
 
-export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller & { separacionCorte?: number }; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
   const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
-  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas } = doc
+  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas, materialFrentes } = doc
+  // los tableros propios del taller («Mis materiales»): al cambiar, se arma y se pinta de nuevo
+  const vMat = useVersionMateriales()
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
   const grosor = grosorPara(material, doc.grosor ?? ESCENA_INICIO.grosor)
   const grosoresMat = materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g))
   // colores (con canto) que sí vienen en el grosor de la estructura
-  const coloresGrosor = useMemo(() => MATERIALES.filter((x) => x.canto && x.grosores.includes(grosor)), [grosor])
+  const coloresGrosor = useMemo(() => [...MATERIALES, ...materialesPropios()].filter((x) => x.canto && x.grosores.includes(grosor)), [grosor, vMat])
   // muebles o piezas con un color que no viene en ese grosor
   const avisosGrosor = useMemo(() => {
     const malos = new Set<string>()
@@ -99,16 +104,30 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         if (mt && !materialDe(mt).grosores.includes(grosor)) malos.add(materialDe(mt).nombre)
       }
     }
-    return [...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)
-  }, [items, grosor])
+    const deFrentes = materialFrentes && !materialDe(materialFrentes).grosores.includes(grosor) ? [`Frentes: ${materialDe(materialFrentes).nombre} no viene en ${grosor} mm. Escoge otro material para los frentes o cambia el grosor del cuerpo.`] : []
+    return [...deFrentes, ...[...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)]
+  }, [items, grosor, vMat, materialFrentes])
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
   // los de este navegador mandan (con sus medidas al día); los guardados en el proyecto, si este navegador no los tiene
   const herrajesDoc = useMemo(() => [...herrajesLista.todos, ...(doc.herrajes || []).filter((h) => !herrajesLista.todos.some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
   const [selId, setSelId] = useState<string | null>(null)
-  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
+  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un toque elige el mueble; doble clic o «Cambiar una pieza», la pieza
   const [pzSel, setPzSel] = useState<string | null>(null)
+  const [eligiendoPieza, setEligiendoPieza] = useState(false) // el próximo toque en el 3D elige una pieza
+  // tarjeta del mueble elegido: junto a él en computadora, hoja de abajo en celular y tablet
+  const [verTarjeta, setVerTarjeta] = useState(true)
+  const [angosto, setAngosto] = useState(false)
+  const [lugarTarjeta, setLugarTarjeta] = useState<{ x: number; y: number } | null>(null)
+  const ubicar = useRef<((indices: number[]) => RectPantalla | null) | null>(null)
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 1023px)")
+    const f = () => setAngosto(q.matches)
+    f()
+    q.addEventListener("change", f)
+    return () => q.removeEventListener("change", f)
+  }, [])
   const [nombre, setNombre] = useState(NOMBRE_INICIO)
   const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
@@ -118,6 +137,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [ajustar, setAjustar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
   const [paso, setPaso] = useState<1 | 2>(1)
+  // Resultados: «diseñó» es que la persona ya cambió algo del cuarto (hay qué deshacer)
+  const yaCambio = pasado.length > 0
+  useEffect(() => {
+    if (yaCambio) avisarUso("diseno")
+  }, [yaCambio])
   const [arrastrando, setArrastrando] = useState(false)
   const [paredActiva, setParedActiva] = useState<Pared>("A") // a dónde van los muebles nuevos
   const [paredFrente, setParedFrente] = useState<Pared>("A") // qué pared se ve en la vista de frente
@@ -140,6 +164,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   }, [paneles])
   // el diseño se guarda solo en el navegador y se recupera al volver
   const [cargado, setCargado] = useState(false)
+  useEffect(() => marcarPaso("cuarto", paso), [paso])
   useEffect(() => {
     try {
       const g = leerDoc(JSON.parse(localStorage.getItem(GUARDADO) || "null"))
@@ -151,6 +176,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         if (n) setNombre(n.slice(0, 60))
         const pid = localStorage.getItem(`${GUARDADO}-proyecto`)
         if (pid && /^p[a-z0-9]{1,39}$/.test(pid)) setProyectoId(pid)
+        // de vuelta de entrar a la cuenta o de pagar: directo a bajar los archivos
+        if (pasoPedido("cuarto") === 2 && g.items.some((x) => !sinCaja(x.modelo))) {
+          setPaso(2)
+          setTimeout(() => document.getElementById("descargar-mueble")?.scrollIntoView({ block: "center" }), 1500)
+        }
       }
     } catch {
       // dañado: se queda la cocina de inicio
@@ -197,15 +227,15 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
 
   // ---- escena, piezas y precio ----
   const escena = useMemo(() => {
-    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }))
+    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto, materialFrentes }))
     // los tableros llevan las reglas: el paso 2 rearma los barrenos con las mismas
     return reglas ? { ...e, tableros: e.tableros.map((x) => ({ ...x, reglas })) } : e
-  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas])
+  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas, materialFrentes])
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
     () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }),
-    [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
+    [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc, vMat],
   )
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // piezas (por su índice en el 3D) de cada mueble
@@ -226,30 +256,17 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   }, [selId, pzSel, itemPorId, m, escena])
   const piezaSel = idxPieza === null ? null : m.piezas.find((p) => p.indice === idxPieza) || null
   const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
-  const precio = useMemo(() => {
-    const areas = new Map<string, { material: string; grosor: number; area: number }>()
-    for (const p of m.piezas) {
-      const k = `${p.material}|${Math.round(p.grosor)}`
-      let a = 0
-      const c = p.contorno
-      for (let i = 0, j = c.length - 1; i < c.length; j = i++) a += (c[j][0] - c[i][0]) * (c[j][1] + c[i][1])
-      const g = areas.get(k) || { material: p.material, grosor: p.grosor, area: 0 }
-      g.area += Math.abs(a / 2) / 1e6
-      areas.set(k, g)
-    }
-    let tableros = 0, hojas = 0
-    const aparte: string[] = []
-    for (const g of areas.values()) {
-      const n = Math.max(1, Math.ceil(g.area / HOJA_M2 / 0.8))
-      const ph = precioHoja(g.material, g.grosor)
-      if (ph) {
-        hojas += n
-        tableros += n * ph
-      } else aparte.push(`${materialDe(g.material).nombre} ${Math.round(g.grosor)} mm`)
-    }
-    const herrajes = m.compras.reduce((t, c) => t + (c.precio ? c.precio * c.cantidad : 0), 0)
-    return { total: tableros + herrajes, tableros, herrajes, hojas, aparte }
-  }, [m])
+  // los precios del taller (los mismos de Un mueble); se releen al volver del paso 2, que también los cambia
+  const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
+  // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
+  const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
+  const { precio, calculando, alDia: precioAlDia } = usePrecioCuarto(m, precios, corte)
+  // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
+  const costoDe = (its: ItemEscena[], cu: Cuarto) => {
+    const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
+    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, corte)
+    return { muebles: its.filter((i) => !sinCaja(i.modelo)).length, hojas: x.hojas, total: x.total, faltan: x.faltan }
+  }
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
@@ -257,7 +274,10 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     (f: (d: Doc) => Partial<Doc>, nuevaSel?: string | null) => {
       setPasado((h) => [...h.slice(-60), doc])
       setFuturo([])
-      setDoc({ ...doc, ...f(doc) })
+      const nuevo = { ...doc, ...f(doc) }
+      // frentes iguales al cuerpo es lo mismo que no escogerlos (así lo deja también leerDoc)
+      if (!nuevo.materialFrentes || nuevo.materialFrentes === nuevo.material) delete nuevo.materialFrentes
+      setDoc(nuevo)
       if (nuevaSel !== undefined) setSelId(nuevaSel)
     },
     [doc],
@@ -312,6 +332,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const elegir = (id: string | null) => {
     setSelId(id)
     setPzSel(null)
+    setEligiendoPieza(false)
+    setVerTarjeta(true)
     const it = id ? items.find((x) => x.id === id) : null
     if (it && paredes.includes(paredDe(it))) {
       setParedActiva(paredDe(it))
@@ -377,9 +399,40 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     const r = v.getBoundingClientRect()
     if (r.bottom < 120 || r.top > window.innerHeight - 120) v.scrollIntoView({ behavior: "smooth", block: "start" })
   }
+  // dónde va la tarjeta: al lado del mueble donde quepa sin taparlo; se queda quieta mientras se edita
+  const sinLugar = !selId || vista !== "3d" || paso !== 1 || angosto
+  const piezasRef = useRef(piezasDe)
+  piezasRef.current = piezasDe
+  useEffect(() => {
+    if (sinLugar || !selId) return setLugarTarjeta(null)
+    const poner = () => {
+      const r = ubicar.current?.(piezasRef.current[selId] || [])
+      if (!r || r.ancho < TARJETA.ancho * 2) return setLugarTarjeta(null) // no cabe: se queda la barra de siempre
+      const der = r.ancho - r.x1, izq = r.x0
+      const x = der >= TARJETA.ancho + 24 || der >= izq ? Math.min(r.x1 + 14, r.ancho - TARJETA.ancho - 8) : Math.max(8, r.x0 - 14 - TARJETA.ancho)
+      const y = Math.max(x < 260 ? 52 : 8, Math.min((r.y0 + r.y1 - TARJETA.alto) / 2, r.alto - TARJETA.alto - 8))
+      setLugarTarjeta({ x, y })
+    }
+    const t = setTimeout(poner, 60) // el 3D ya con el mueble nuevo y la cámara en su lugar
+    window.addEventListener("resize", poner)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener("resize", poner)
+    }
+  }, [sinLugar, selId, paneles.verIzq, paneles.verDer])
+  const conTarjeta = verTarjeta && (angosto || !!lugarTarjeta)
+  const masOpciones = () => {
+    setVerTarjeta(false)
+    setPaneles((p) => ({ ...p, verDer: true }))
+    if (angosto) setTimeout(() => document.querySelector("[data-panel-propiedades]")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+  }
   const agregar = (modelo: string) => {
     const it = itemNuevo(modelo, paredAgregar)
     if (!it) return
+    // en celular la hoja taparía la biblioteca y no se podrían agregar varios seguidos
+    setVerTarjeta(!angosto)
+    setPzSel(null)
+    setEligiendoPieza(false)
     if (paredAgregar === "isla" && filaDe(it) === "pared") return
     // un alto nuevo toma el ancho del bajo que le queda abajo (si hay)
     if (filaDe(it) === "pared" && paredAgregar !== "izq") {
@@ -452,7 +505,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         e.preventDefault()
         mover(e.key === "ArrowLeft" ? -1 : 1)
       } else if (e.key === "Escape") {
-        if (pzSel) setPzSel(null)
+        if (eligiendoPieza) setEligiendoPieza(false)
+        else if (pzSel) setPzSel(null)
         else setSelId(null)
       }
     }
@@ -474,7 +528,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     verVisor()
   }
   // abrir otro proyecto: empieza su propio historial (lo de antes ya quedó guardado en Proyectos)
-  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc }) => {
+  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc; ficha?: Ficha }) => {
+    // lo que ya se pagó en otro equipo también suelta aquí sus etiquetas
+    if (p.ficha?.arch) recordarPagado(p.ficha.arch)
     setDoc(p.doc)
     setPasado([])
     setFuturo([])
@@ -491,18 +547,15 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     reiniciarVista(p.items)
   }
 
-  // ---- PDF para el cliente: el 3D como se ve, los muebles, acabados, herrajes y avisos ----
-  const [haciendoPdf, setHaciendoPdf] = useState(false)
   const captura = useRef<((opc?: { ancho: number }) => string | null) | null>(null)
   const [haciendoRender, setHaciendoRender] = useState(false)
-  const pdfEnCurso = useRef(false)
   // ---- mandar a maquilar: la cocina acomodada en hojas (un DXF por hoja) a la solicitud,
   // donde salen los talleres de su ciudad ordenados por cercanía y calificación ----
   const { locale } = useParams<{ locale: string }>()
   const [avisoMaquila, setAvisoMaquila] = useState("")
   const [armandoArchivos, setArmandoArchivos] = useState(false)
-  // con veta (encino, nogal…) las piezas no se giran contra la veta
-  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, conVeta: (mat) => materialDe(mat).veta, canto: gruesoCanto })
+  // el mismo acomodo del costo: cada tablero en su hoja de compra
+  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, ...opcionesCuarto(precios, corte) })
   const nombreArchivo = (fin: string) => `${slugArchivo(nombre, "proyecto")}-${fin}`
   const enviando = useRef(false) // un solo envío aunque le den doble clic
   // lista de corte y etiquetas con QR (el número de cada pieza es el que va en el DXF)
@@ -606,99 +659,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       setHaciendoRender(false)
     }
   }
-  const descargarPdf = async () => {
-    if (pdfEnCurso.current) return
-    pdfEnCurso.current = true
-    setHaciendoPdf(true)
-    const selAntes = selId
-    try {
-      // el PDF es el presupuesto del proyecto: 1 gratis al mes; libre si ya se pagó la descarga o con plan
-      if (!yaPagado(claveDisenoRef.current)) {
-        const r = await permisoPresupuesto(huellaDiseno(claveDisenoRef.current), clavePaso2 === claveDisenoRef.current ? claveCobroPaso2 : null)
-        if (!r.ok) {
-          setAvisoMaquila(r.noAutenticado ? "Inicia sesión para bajar el PDF: con tu cuenta gratis tienes 1 presupuesto al mes." : r.cupo ? "Ya usaste tu presupuesto gratis del mes. Baja los archivos del proyecto ($50 MXN) en «Piezas y fabricar» y el PDF queda libre; con plan Taller, Pro o Industrial es sin límite." : r.mensaje)
-          return
-        }
-      }
-      // Sin la pieza elegida resaltada en naranja: se quita, se deja pintar y luego se regresa.
-      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
-      if (selAntes) {
-        setSelId(null)
-        await espera(150)
-      }
-      // desde el paso 2 el 3D no está montado: se regresa al diseño y se espera a que aparezca
-      if (!captura.current) {
-        setPaso(1)
-        for (let i = 0; i < 40 && !captura.current; i++) await espera(100)
-        await espera(500)
-      }
-      let imagen: { bytes: Uint8Array; tipo: "jpg" } | undefined
-      const url = captura.current?.()
-      if (url?.startsWith("data:image/jpeg")) imagen = { bytes: Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)), tipo: "jpg" }
-      const nombreFrente = (f: string) => (f === "esquinero" ? "Esquinero" : FRENTES.find((x) => x.id === f)?.nombre || f)
-      const muebles = items
-        .filter((it) => !esHueco(it.modelo) && escena.prefijo[it.id])
-        // los muebles (M1, M2…) primero y luego los rellenos (R1…), cada uno en su orden
-        .sort((a, b) => {
-          const pa = escena.prefijo[a.id], pb = escena.prefijo[b.id]
-          return pa[0] !== pb[0] ? (pa[0] === "M" ? -1 : 1) : parseInt(pa.slice(1)) - parseInt(pb.slice(1))
-        })
-        .map((it) => {
-          const md = modeloDe(it.modelo)!
-          const op = opcionesModelo(md, it, grosor)
-          const f = it.frente || op.frente
-          // el detalle se cuenta de las piezas que de verdad salieron (lo que no cupo no aparece)
-          const pre = `${escena.prefijo[it.id]}${md.nombre}: ` // los tableros se llaman "M1 Closet esquinero: Repisa 1"
-          const nombres = escena.tableros.filter((tb) => tb.nombre.startsWith(pre)).map((tb) => tb.nombre.slice(pre.length))
-          const cuenta = (re: RegExp) => nombres.filter((n) => re.test(n)).length
-          const caj = cuenta(/^Cajón( \d+)?: frente interior$/)
-          const ci = cuenta(/^Cajón interior( \d+)?: frente interior$/)
-          const rep = cuenta(/^Repisa( \d+)?( \(hueco \d+\))?$/), mov = cuenta(/^Repisa movible( \d+)?( \(hueco \d+\))?$/), div = cuenta(/^División \d+$/)
-          const porHueco = (n: number) => (div ? n / (div + 1) : n) // con divisiones, cada hueco repite las mismas repisas
-          const det = esRelleno(it.modelo) ? [nombres.find((n) => n.startsWith("Frente")) || "Frente"] : [
-            nombreFrente(f),
-            caj ? `${caj} ${caj > 1 ? "cajones" : "cajón"}` : "",
-            rep ? `${porHueco(rep)} repisa${porHueco(rep) > 1 ? "s" : ""}${div ? " por hueco" : ""}` : "",
-            mov ? `${porHueco(mov)} repisa${porHueco(mov) > 1 ? "s movibles" : " movible"}${div ? " por hueco" : ""}` : "",
-            div ? `${div} división${div > 1 ? "es" : ""} vertical${div > 1 ? "es" : ""}` : "",
-            ci ? (ci > 1 ? `${ci} cajones por dentro` : "1 cajón por dentro") : "",
-            nombres.includes("Tubo de colgar") ? "tubo para colgar" : "",
-          ]
-          return { clave: escena.prefijo[it.id].trim(), nombre: md.nombre, medidas: `${it.ancho} × ${it.alto} × ${it.fondo} mm`, pared: NOMBRE_PARED[paredDe(it)], detalle: det.filter(Boolean).join(", ") }
-        })
-      const forma = cuarto.forma === "recta" ? "En línea" : cuarto.forma === "L" ? "En L" : "En U"
-      const { pdfProyecto } = await import("@/lib/generador/pdfProyecto")
-      const bytes = await pdfProyecto({
-        nombre,
-        fecha: new Date(),
-        imagen,
-        muebles,
-        acabados: [
-          ["Color", materialDe(material).nombre],
-          ["Para abrir", TIRADORES.find((x) => x.id === tirador)?.nombre || tirador],
-          ["Diseño de puertas", DISENOS_FRENTE.find((x) => x.id === disenoFrente)?.nombre || disenoFrente],
-          ["Cubierta", escena.cubiertas.length ? "Madera de encino 28 mm" : "Sin cubierta"],
-          ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
-        ],
-        venta: ventaPdf(leerGuardado(PRESUPUESTO_GUARDADO, {}), precio.total),
-        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
-        compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
-        avisos: [...avisosGrosor, ...escena.avisos],
-        leyenda: LEYENDA_REFERENCIA,
-        url: "hetnacnc.com/mx/cam/muebles",
-      })
-      const a = document.createElement("a")
-      a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }))
-      a.download = `${nombre.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-") || "proyecto"}-hetna.pdf`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    } catch {
-      alert("No se pudo hacer el PDF. Recarga la página e intenta de nuevo.")
-    } finally {
-      pdfEnCurso.current = false
-      setHaciendoPdf(false)
-      if (selAntes) setSelId((s) => s ?? selAntes)
-    }
+  // Cotizar: la cotización se crea en el Cotizador del taller, desde «Precio al cliente» (pestaña Costo).
+  // Ya no hay PDF de presupuesto propio. El número es la hora del toque: así el panel la atiende aunque se acabe de montar.
+  const [irACotizar, setIrACotizar] = useState(0)
+  const cotizar = () => {
+    setPaso(1)
+    setPaneles((x) => ({ ...x, verDer: true }))
+    setIrACotizar(Date.now())
   }
 
   // ---- ventanas y puertas ----
@@ -738,15 +705,29 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
-  const alPagarPaso2 = useCallback(() => {
+  // «Mis proyectos»: con sesión, cada cambio se guarda solo en la cuenta
+  const cuenta = useProyectosCuenta({
+    doc,
+    nombre,
+    proyectoId,
+    cargado,
+    marcar: setProyectoId,
+    cambiarNombre: setNombre,
+    abrir: abrirProyecto,
+    ficha: async () => {
+      const x = precioAlDia()
+      const foto = paso === 1 && vista === "3d" ? await fotoChica(captura.current?.()) : undefined
+      return { muebles: nMuebles, costo: x.total, faltan: !!x.faltan, h: huellaDiseno(claveDiseno), ...(foto ? { foto } : {}) }
+    },
+  })
+  const anotar = useRef(cuenta.anotar)
+  anotar.current = cuenta.anotar
+  const alPagarPaso2 = useCallback((incluidoEnPlan?: boolean) => {
     setPagadoClave(clavePaso2)
-    try {
-      const h = huellaDiseno(clavePaso2)
-      const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
-      localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
-    } catch {
-      // sin localStorage sólo dura esta visita
-    }
+    const h = huellaDiseno(clavePaso2)
+    recordarPagado(h)
+    // con plan esto pasa al abrir el paso 2, todavía sin bajar nada
+    if (!incluidoEnPlan) anotar.current({ arch: h })
     setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
   }, [clavePaso2])
 
@@ -767,8 +748,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
           </button>
         ))}
       </nav>
-      <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 max-sm:min-h-[40px]" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
-        {haciendoPdf ? "PDF…" : "PDF ↓"}
+      <button type="button" onClick={cotizar} disabled={!nMuebles} data-testid="ir-a-cotizar" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 max-sm:min-h-[40px]" title="Pon tu precio y manda la cotización a tu Cotizador: sale con folio y liga para tu cliente">
+        Cotizar<span className="max-sm:hidden"> al cliente</span>
       </button>
       <button type="button" data-testid="descargar-render" onClick={descargarRender} disabled={!nMuebles || haciendoRender} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Descarga una imagen PNG grande del 3D, limpia, para mostrar el diseño">
         {haciendoRender ? "Render…" : "Render ↓"}
@@ -776,13 +757,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.">
         Etiquetas ↓
       </button>
-      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
+      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} cuenta={cuenta} locale={locale || "mx"} />
       <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none xl:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
             <div className="hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
-            <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
+            <PrecioBarra precio={precio} calculando={calculando} />
           </div>
         )}
         {avisoMaquila && <span className={`${paso === 1 ? "max-sm:hidden " : ""}max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]`} role="status">{avisoMaquila}</span>}
@@ -811,11 +792,39 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       </div>
     )
 
+  const tarjeta = conTarjeta && sel && selModelo && efectivo && (
+    <TarjetaMueble
+      sel={sel}
+      modelo={selModelo}
+      efectivo={efectivo}
+      editar={editar}
+      colores={coloresGrosor}
+      material={material}
+      pieza={pzSel}
+      ajustarPieza={ajustarPieza}
+      soltarPieza={() => setPzSel(null)}
+      eligiendoPieza={eligiendoPieza}
+      elegirPieza={() => setEligiendoPieza((v) => !v)}
+      puedeMover={puedeMover}
+      mover={mover}
+      deshacer={pasado.length ? deshacer : null}
+      copiar={copiar}
+      quitar={quitar}
+      masOpciones={masOpciones}
+      cerrar={() => elegir(null)}
+    />
+  )
+
   return (
     // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
     // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
-    <div className={`flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
+    <div className={`relative flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
+      {paso === 1 && angosto && tarjeta && (
+        <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="absolute inset-x-0 bottom-0 z-[6] max-h-[50%] overflow-y-auto rounded-t-[16px] border-t border-[#2A3546] bg-[#0B0F15] p-3 shadow-lg md:max-h-[34%]">
+          {tarjeta}
+        </div>
+      )}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
@@ -863,7 +872,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* biblioteca */}
-        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor }} />
+        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }} />
 
         {/* 3D y planos */}
         <div
@@ -914,18 +923,23 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               colocacion={escena.colocacion}
               ambiente={ambiente}
               capturar={captura}
+              ubicar={ubicar}
               alSeleccionar={(i) => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
                 const id = p ? itemDeNombre(escena, p.nombre) : null
                 const it = id ? itemPorId.get(id) : null
+                // un toque: el mueble completo. La pieza, sólo si se pidió o si ya se estaba en una de ese mueble
+                const aPieza = eligiendoPieza || (!!pzSel && id === selId)
                 elegir(id)
-                // un clic: la pieza (si es del mueble; las que no son de ninguno, como la cubierta, eligen nada)
-                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
+                if (aPieza && it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
               }}
               arrastreMueble={arrastreMueble}
               alDobleClic={(i) => {
                 const p = m.piezas.find((x) => x.indice === i)
-                elegir(p ? itemDeNombre(escena, p.nombre) : null)
+                const id = p ? itemDeNombre(escena, p.nombre) : null
+                const it = id ? itemPorId.get(id) : null
+                elegir(id)
+                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
               }}
             />
           ) : (
@@ -946,7 +960,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
               />
             </div>
           )}
-          {sel && selModelo && (
+          {sel && selModelo && tarjeta && !angosto && lugarTarjeta && (
+            <div data-testid="tarjeta-mueble" role="dialog" aria-label="Mueble elegido" className="absolute z-[3] max-h-[calc(100%-16px)] overflow-y-auto rounded-[14px] border border-[#2A3546] bg-[#0B0F15] p-3 shadow-lg" style={{ left: lugarTarjeta.x, top: lugarTarjeta.y, width: TARJETA.ancho }}>
+              {tarjeta}
+            </div>
+          )}
+          {sel && selModelo && !tarjeta && (
             <div className="absolute left-1/2 top-12 z-[2] flex -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[12px] border border-[#2A3546] bg-[#0B0F15]/95 p-1 shadow-lg lg:top-2 [&>*]:shrink-0" role="toolbar" aria-label="Mueble elegido">
               <span className="px-2 text-[12px] font-semibold text-white">{selModelo.nombre}</span>
               <button type="button" onClick={() => mover(-1)} disabled={!puedeMover(-1)} className="rounded-[8px] px-2 py-1.5 text-[12px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-35">◀ Mover</button>
@@ -958,7 +977,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades gruesoCanto={gruesoCanto} precio={precio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
@@ -978,12 +997,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       <footer className="flex h-8 shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0B0F15] px-3 text-[12px] text-[#8A97AB]">
         <span><b className="text-white">{nMuebles}</b> muebles</span>
         <span><b className="text-white">{m.piezas.length}</b> piezas</span>
-        <span><b className="text-white">{precio.hojas}</b> hojas aprox.</span>
+        <HojasBarra precio={precio} calculando={calculando} />
         {m.cantoMetros > 0 && <span title="Canto de PVC de las orillas marcadas (sin desperdicio). El enchapado lo cotiza el taller aparte."><b className="text-white">{m.cantoMetros} m</b> de canto</span>}
         {paredes.map((p) => (
           <span key={p}>{CORTO_PARED[p]} <b className="text-white">{(escena.largo[p] / 1000).toFixed(2)} m</b></span>
         ))}
-        {precio.aparte.length > 0 && <span>Aparte: {precio.aparte.join(", ")}</span>}
+        <FaltaBarra precio={precio} />
         <span className="ml-auto">{LEYENDA_REFERENCIA}</span>
       </footer>
       </>

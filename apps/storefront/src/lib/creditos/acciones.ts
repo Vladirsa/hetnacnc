@@ -8,7 +8,7 @@
 // créditos y en lo que alcanzan a pagar, que es lo que el taller quiere saber.
 //
 // Comprarlos es directo: el cliente elige un paquete y paga en ese momento con
-// Mercado Pago o PayPal, sin pasar por el carrito. Al regresar del pago,
+// Mercado Pago, sin pasar por el carrito. Al regresar del pago,
 // /user/creditos/pago confirma con el backend, que pregunta al proveedor y
 // acredita. Ver packages/api/src/lib/creditos-compra.ts.
 
@@ -97,7 +97,7 @@ export async function saldoBreve(conPlan = false): Promise<{ saldo: number; ilim
   }
 }
 
-export type Proveedor = "mercadopago" | "paypal"
+export type Proveedor = "mercadopago"
 
 export type Paquete = {
   handle: string
@@ -131,7 +131,7 @@ export async function listarPaquetes(): Promise<CatalogoCreditos> {
 
 export type RespuestaCompra = { ok: true; url: string } | { ok: false; mensaje: string; noAutenticado?: boolean }
 
-// Crea la compra y devuelve la liga de pago de Mercado Pago o PayPal
+// Crea la compra y devuelve la liga de pago de Mercado Pago
 export async function iniciarCompraCreditos(handle: string, proveedor: Proveedor, pais: string): Promise<RespuestaCompra> {
   try {
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/creditos-3d/comprar`, {

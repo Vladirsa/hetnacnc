@@ -11,7 +11,7 @@ import { haySesion, leerEncuesta } from "@/lib/opinion/acciones"
 //   /opinion?t=..&p=7    encuesta de los 7 días: llega desde los botones del
 //                        correo con la calificación ya elegida; no pide sesión.
 const metadataEs: Metadata = {
-  title: "¿Qué mejorarías? | HETNA CNC",
+  title: "¿Qué mejorarías?",
   robots: { index: false, follow: false },
 }
 

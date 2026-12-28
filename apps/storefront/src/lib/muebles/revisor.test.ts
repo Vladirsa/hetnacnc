@@ -14,13 +14,46 @@ function entrada(estado = estadoDe("ropero"), hoja = MDF) {
   return { estado, mueble, avisos, acomodo: acomodarMueble(mueble, opciones(hoja)), hoja, conVeta: false }
 }
 
+test("con la hoja de cada tablero, la sugerencia sólo le cambia la hoja al tablero donde algo no cabe", () => {
+  const estado = estadoDe("ropero")
+  const { mueble, avisos } = armar(estado)
+  // la melamina marcada en una hoja muy chica (como si se cortara en la de láser); el fondo, en la suya
+  const chica = (material: string) => (material.startsWith("melamina") ? LASER : MDF)
+  const acomodo = acomodarMueble(mueble, { ...opciones(MDF), hojaDe: chica })
+  const apretados = acomodo.grupos.filter((g) => g.noCaben.length)
+  assert.deepEqual(apretados.map((g) => g.clave), [`${estado.material}|${estado.grosor}`], "sólo la melamina tiene piezas que no caben")
+  const n = revisarRapido({ estado, mueble, avisos, acomodo, hoja: MDF, conVeta: false, hojaDe: chica }).find((x) => x.id === "no-caben")
+  assert.ok(n?.aplicar, "propone otra hoja")
+  // la más chica de las de tablero donde sí cabe, y sólo para ese tablero (como lo conoce Mis materiales)
+  assert.deepEqual(n.aplicar.accion, { tipo: "hoja", id: "2440x1220", bases: [`${estado.material}|${estado.grosor}`] })
+  assert.match(n.detalle, /Con la hoja .*2440 × 1220 sí cabe/)
+  // con una sola hoja para todo (probando una medida) la sugerencia sigue siendo para todo el mueble
+  const todo = revisarRapido(entrada(estado, LASER)).find((x) => x.id === "no-caben")
+  assert.ok(todo?.aplicar && !("bases" in todo.aplicar.accion))
+})
+
+test("ahorrar una hoja se busca con la hoja de cada tablero", async () => {
+  const estado = { ...estadoDe("ropero"), ancho: 1000, alto: 2000 }
+  const { mueble } = armar(estado)
+  const grande = (material: string) => (material.startsWith("melamina") ? { id: "2440x1830", largo: 2440, ancho: 1830 } : MDF)
+  const base = acomodarMueble(mueble, { ...opciones(MDF), hojaDe: grande })
+  const r = await buscarAhorroHoja({ estado, hoja: MDF, conVeta: false, hojasActuales: base.hojas.length, hojaDe: grande })
+  // si propone una medida, con ESA medida y las mismas hojas de compra de verdad sale una hoja menos
+  if (r?.aplicar?.accion.tipo === "estado") {
+    const menos = acomodarMueble(armar({ ...estado, ...r.aplicar.accion.cambio }).mueble, { ...opciones(MDF), hojaDe: grande })
+    assert.ok(menos.hojas.length < base.hojas.length && !menos.noCaben.length)
+  }
+  // y lo que cuenta de inicio son las hojas de cada tablero, no todas en la de 1.22
+  assert.ok(base.hojas.length < acomodarMueble(mueble, opciones(MDF)).hojas.length)
+})
+
 test("un ropero normal no trae problemas, sólo notas", () => {
   const s = revisarRapido(entrada())
   assert.ok(s.every((x) => x.nivel === "info"))
   assert.ok(!s.some((x) => x.id === "pandeo" || x.id === "no-caben"))
 })
 
-test("repisa larga con tablero de 16 mm: avisa y propone el de 18 mm; con 18 ya no avisa", () => {
+test("repisa larga con tablero de 16 mm: avisa y propone el de 18 mm; con 18 avisa hasta pasar de 1 m", () => {
   const delgado = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 16 }))
   const p = delgado.find((x) => x.id === "pandeo")
   assert.ok(p, "debe avisar del pandeo")
@@ -34,8 +67,9 @@ test("repisa larga con tablero de 16 mm: avisa y propone el de 18 mm; con 18 ya 
   assert.deepEqual(sinDiv.aplicar?.accion, { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" })
   assert.ok(p.revisar && p.revisar.pieza !== undefined, "Revisar lleva a la primera repisa larga")
 
-  const grueso = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 18 }))
-  assert.ok(!grueso.some((x) => x.id === "pandeo"))
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1000, repisas: 4, grosor: 18 })).some((x) => x.id === "pandeo"), "0.96 m en 18 mm aguanta")
+  const grueso = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 18 })).find((x) => x.id === "pandeo")
+  assert.ok(grueso && !grueso.detalle.includes("18 mm o"), "1.16 m en 18 mm también se vence, y ya no se ofrece el de 18")
 
   const corto = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 700, repisas: 4, grosor: 16 }))
   assert.ok(!corto.some((x) => x.id === "pandeo"), "una repisa de menos de 800 mm no se pandea")

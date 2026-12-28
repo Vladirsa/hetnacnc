@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { FICHAS, type Armado, type Valores } from "../components/hetna/generador/armados"
+import { FICHAS, type Armado } from "../components/hetna/generador/armados"
+import type { Valores } from "../lib/generador/fichas"
 import type { Fuente } from "../lib/generador/letreros"
 import { PROCESOS_DE, REGLAS_PROCESO } from "../lib/generador/procesoCorte"
 import { HERRAMIENTAS_DISENO } from "../lib/hetna/disenar"

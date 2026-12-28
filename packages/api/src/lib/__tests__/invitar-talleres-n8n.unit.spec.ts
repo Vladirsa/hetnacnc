@@ -136,3 +136,36 @@ describe("invitar talleres con un trabajo real", () => {
     expect(JSON.stringify(r.resumen)).not.toMatch(/Secreta|@|9981234567/)
   })
 })
+
+// El nodo «Preparar aviso de clic» del flujo del directorio: avisa por Telegram y anota
+describe("aviso de que abrieron la liga", () => {
+  const CLIC = readFileSync(join(N8N, "directorio/clic.js"), "utf8")
+  const clic = (body: any, fila: any) => {
+    const r = runInNewContext(`(() => {${CLIC}\n})()`, {
+      $: () => ({ first: () => ({ json: { body } }) }),
+      $input: { all: () => [{ json: fila }] },
+      $now: { setZone: () => ({ toISODate: () => HOY }) },
+      encodeURIComponent,
+    })
+    return r[0].json
+  }
+  const fila = { id: "taller.mx", empresa: "Láser Uno", pais: "México", telefono: "9981234567", estatus: "SIN_EMAIL", notas: "Previa" }
+
+  it("la liga de WhatsApp lleva la empresa y se anota aparte de la del correo", () => {
+    const t = taller({ email: "", estatus: "SIN_EMAIL", telefono: "998 123 4567" })
+    const texto = decodeURIComponent(correr([trabajo()], [t]).texto.replace(/&amp;/g, "&"))
+    expect(texto).toContain(`utm_source=whatsapp&utm_medium=prospeccion&utm_campaign=trabajo_real&e=${t.id}`)
+
+    const r = clic({ e: "taller.mx", ruta: "/mx/trabajos/HET-00013", campana: "trabajo_real", canal: "whatsapp" }, fila)
+    expect(r.notas).toBe(`Previa | Abrió una liga de WhatsApp el ${HOY} (/mx/trabajos/HET-00013, trabajo_real)`)
+    expect(r.aviso).toContain("abrió la liga que le mandaste por WhatsApp")
+    expect(r.aviso).not.toContain("correo")
+  })
+  it("sin canal (la tienda de antes) sigue siendo correo; una vez al día por canal", () => {
+    const r = clic({ e: "taller.mx", ruta: "/" }, fila)
+    expect(r.notas).toContain(`Abrió una liga del correo el ${HOY}`)
+    expect(clic({ e: "taller.mx", ruta: "/" }, { ...fila, notas: r.notas }).anotar).toBe(false)
+    expect(clic({ e: "taller.mx", ruta: "/", canal: "whatsapp" }, { ...fila, notas: r.notas }).anotar).toBe(true)
+    expect(clic({ e: "taller.mx", canal: "whatsapp" }, { ...fila, estatus: "BAJA" }).anotar).toBe(false)
+  })
+})

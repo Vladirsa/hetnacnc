@@ -9,6 +9,7 @@ import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
 import { ComprobanteCliente } from "./ComprobanteCliente"
 import { CotizacionAjustable } from "./CotizacionAjustable"
+import { DatosTransferencia } from "./DatosTransferencia"
 import { PosventaCliente } from "./PosventaCliente"
 
 // Lo que ve el cliente del taller en hetnacnc.com/c/<token>: la cotización,
@@ -61,7 +62,7 @@ async function recargar(token: string): Promise<CotizacionPublica | null> {
 export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
   const [c, setC] = useState(inicial)
   const [nombre, setNombre] = useState(inicial.cliente?.nombre || "")
-  const [trabajando, setTrabajando] = useState<"" | "aceptar" | "pagar" | "paypal">("")
+  const [trabajando, setTrabajando] = useState<"" | "aceptar" | "pagar">("")
   monedaPagina = c.moneda || "MXN"
   const [error, setError] = useState("")
 
@@ -92,7 +93,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
     }
   }
 
-  const pagar = async (con: "pagar" | "paypal" = "pagar") => {
+  const pagar = async (con: "pagar" = "pagar") => {
     setError("")
     setTrabajando(con)
     try {
@@ -105,7 +106,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
   }
 
   // Páginas viejas (sin `metodos`) sólo tenían Mercado Pago
-  const metodos = c.anticipo.metodos || { mercadopago: c.anticipo.se_puede_pagar, paypal: false }
+  const metodos = c.anticipo.metodos || { mercadopago: c.anticipo.se_puede_pagar }
   const moneda = c.moneda || "MXN"
   // Base gravable que de verdad pagó IVA; si coincide con subtotal − descuento + envío, el IVA ya incluye el envío
   const totales = (() => {
@@ -155,7 +156,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
       {pago === "ok" && c.anticipo.estado !== "pagado" ? (
         <Aviso tono="info"><T>Recibimos tu pago. En unos segundos aparece aquí confirmado.</T></Aviso>
       ) : null}
-      {pago === "pendiente" ? <Aviso tono="info"><T>Tu pago quedó pendiente (por ejemplo, pago en efectivo). Cuando se acredite, aparecerá aquí.</T></Aviso> : null}
+      {pago === "pendiente" ? <Aviso tono="info"><T>Tu pago está en proceso (el efectivo y algunos pagos tardan). En cuanto se confirme aparecerá aquí; no hace falta pagar otra vez.</T></Aviso> : null}
       {pago === "error" ? <Aviso tono="error"><T>El pago no se completó. Puedes intentarlo de nuevo.</T></Aviso> : null}
 
       {/* Seguimiento del pedido */}
@@ -276,7 +277,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                   <>
                     <p className="m-0 mt-1 text-[22px] font-bold text-[#142033]">{mxn(resta)} <Tr>{moneda}</Tr></p>
                     {c.anticipo.pagado > 0 ? <p className="m-0 text-[13px] text-[#7A776E]"><T>Ya pagaste</T> {mxn(c.anticipo.pagado)} <T>de</T> {mxn(c.anticipo.monto)}.</p> : null}
-                    {metodos.mercadopago || metodos.paypal ? (
+                    {metodos.mercadopago ? (
                       <>
                         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                           {metodos.mercadopago ? (
@@ -284,27 +285,15 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                               <Tr>{trabajando === "pagar" ? "Abriendo Mercado Pago…" : "Pagar con Mercado Pago"}</Tr>
                             </button>
                           ) : null}
-                          {metodos.paypal ? (
-                            <button
-                              type="button"
-                              className="inline-flex items-center justify-center rounded-[10px] bg-[#FFC439] px-5 py-3 text-[15px] font-semibold text-[#111] hover:bg-[#F2B830] disabled:opacity-60"
-                              disabled={trabajando !== ""}
-                              onClick={() => pagar("paypal")}
-                            >
-                              <Tr>{trabajando === "paypal" ? "Abriendo PayPal…" : "Pagar con PayPal"}</Tr>
-                            </button>
-                          ) : null}
                         </div>
                         <p className="m-0 mt-2 text-[12px] text-[#7A776E]">
                           <Tr>{metodos.mercadopago ? "Mercado Pago: tarjeta, transferencia, efectivo o saldo. " : ""}</Tr>
-                          <Tr>{metodos.paypal ? "PayPal: tu cuenta PayPal o tarjeta. " : ""}</Tr>
-                          <Tr>{metodos.paypal && c.anticipo.paypal_en_dolares
-                            ? "PayPal cobra en dólares estadounidenses al tipo de cambio del día; verás el monto exacto antes de pagar. "
-                            : ""}</Tr>
                           <T>El pago llega directo a</T> <Tr>{c.taller.nombre}</Tr>.
                           <Tr>{!aceptada ? " Al pagar, la cotización queda aceptada." : ""}</Tr>
                         </p>
                       </>
+                    ) : c.anticipo.banco ? (
+                      <DatosTransferencia banco={c.anticipo.banco} taller={c.taller.nombre} />
                     ) : (
                       <p className="m-0 mt-2 text-[13px] text-[#40403A]"><T>Ponte de acuerdo con el taller para el pago del anticipo.</T></p>
                     )}
@@ -314,6 +303,8 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                         resta={resta}
                         comprobantes={c.comprobantes || []}
                         dinero={mxn}
+                        // Con Mercado Pago, la cuenta sale al abrir el comprobante; sin él ya está arriba
+                        datos={metodos.mercadopago && c.anticipo.banco ? <DatosTransferencia banco={c.anticipo.banco} taller={c.taller.nombre} /> : null}
                         alSubir={async () => {
                           const n = await recargar(token)
                           if (n) setC(n)

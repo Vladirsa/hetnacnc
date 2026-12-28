@@ -26,7 +26,7 @@ function postProcess(){
   const husillo=()=>{out(`S${fd.rpm} M3`);if(espera)out(`G4 P${+espera.toFixed(1)} ${cm('PAUSA: EL HUSILLO TOMA VELOCIDAD')||''}`.trim());};
   // Giro máximo de los ejes rotativos (grados/min). Sin este tope, un bloque que casi no avanza pero sí gira
   // (reorientar la fresa en un punto) saldría con una F altísima y el eje giraría de golpe a todo lo que da.
-  const wMax=m.rotVel>0?m.rotVel:10800;let limitados=0;
+  const wMax=giroPedido(m);let limitados=0;
   const name=(S.partName||'PIEZA').replace(/\.[^.]+$/,'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').slice(0,20)||'PIEZA';
   const dt=new Date().toISOString().slice(0,10);
   let tn=tl.num|0||1;const cool=c.cool==='none'||ctrl.noCool?null:c.cool;

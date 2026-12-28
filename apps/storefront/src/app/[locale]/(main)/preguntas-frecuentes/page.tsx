@@ -35,7 +35,7 @@ const PREGUNTAS: Pregunta[] = [
   },
   {
     p: "¿Qué formas de pago aceptan?",
-    r: "Las compras de la tienda se pagan con tarjeta, efectivo en OXXO, transferencia SPEI o saldo de Mercado Pago. Con OXXO y SPEI tu pedido se crea en cuanto se confirma el pago. Los créditos también se pueden pagar con PayPal. Para compras grandes o trabajos cotizados, escríbenos y te damos los datos de la cuenta.",
+    r: "Las compras de la tienda se pagan con tarjeta, efectivo en OXXO, transferencia SPEI o saldo de Mercado Pago. Con OXXO y SPEI tu pedido se crea en cuanto se confirma el pago. Para compras grandes o trabajos cotizados, escríbenos y te damos los datos de la cuenta.",
   },
   {
     p: "¿Cómo pido una cotización de maquila o corte?",

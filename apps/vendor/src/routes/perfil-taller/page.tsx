@@ -140,6 +140,8 @@ const TECNICA_VACIA = {
   urgentes: false, confidencialidad: false,
 }
 
+// Quien no está en México: se guarda perfil.fuera_mx y «estado» queda vacío
+const FUERA_DE_MEXICO = "Fuera de México"
 const ESTADOS = [
   "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua",
   "Ciudad de México", "Coahuila", "Colima", "Durango", "Estado de México", "Guanajuato", "Guerrero",
@@ -283,12 +285,12 @@ export default function PerfilTallerPage() {
         setF({
           lema: p.lema || "",
           ciudad: p.ciudad || "",
-          estado: p.estado || "",
+          estado: p.fuera_mx === true ? FUERA_DE_MEXICO : p.estado || "",
           cp: p.cp || "",
           ofrece: Array.isArray(p.ofrece) ? p.ofrece : [],
           entrega: p.entrega || "",
           factura: ["si", "no"].includes(p.factura) ? p.factura : "",
-          // Vende desde otro país (envío puerta a puerta con impuestos pagados; se le paga por PayPal)
+          // Vende desde otro país (envío puerta a puerta con impuestos pagados)
           imp_activo: !!(p.importacion && p.importacion.pais),
           imp_pais: (p.importacion && p.importacion.pais) || "",
           imp_min: (p.importacion && p.importacion.entrega_min) || "",
@@ -355,6 +357,13 @@ export default function PerfilTallerPage() {
       .finally(() => setCargando(false))
   }, [])
 
+  // La liga del correo (perfil-taller#ubicacion) abre directo en «Ubicación»
+  useEffect(() => {
+    if (cargando || window.location.hash !== "#ubicacion") return
+    const t = setTimeout(() => document.getElementById("ubicacion")?.scrollIntoView({ block: "start" }), 150)
+    return () => clearTimeout(t)
+  }, [cargando])
+
   const guardar = async () => {
     setGuardando(true)
     setMsg(null)
@@ -367,7 +376,8 @@ export default function PerfilTallerPage() {
       ...(metaBase.perfil || {}),
       lema: f.lema.trim(),
       ciudad: f.ciudad.trim(),
-      estado: f.estado,
+      estado: f.estado === FUERA_DE_MEXICO ? "" : f.estado,
+      fuera_mx: f.estado === FUERA_DE_MEXICO ? true : undefined,
       cp: /^\d{5}$/.test(f.cp.trim()) ? f.cp.trim() : "",
       ofrece: f.ofrece,
       lat: undefined,
@@ -505,7 +515,7 @@ export default function PerfilTallerPage() {
         <p style={S.hint}><T>Fotos de piezas terminadas, tu taller y tus máquinas. No pongas teléfonos ni datos de contacto en las imágenes. Recuerda guardar.</T></p>
       </section>
 
-      <section style={S.card}>
+      <section id="ubicacion" style={{ ...S.card, scrollMarginTop: 80 }}>
         <h2 style={S.h2}><T>Ubicación</T></h2>
         <div style={S.grid}>
           <div>
@@ -517,6 +527,7 @@ export default function PerfilTallerPage() {
             <select style={S.input} value={f.estado} onChange={(e) => set("estado", e.target.value)}>
               <option value="">Selecciona</option>
               {ESTADOS.map((x) => <option key={x}>{x}</option>)}
+              <option value={FUERA_DE_MEXICO}>{traducir("Fuera de México")}</option>
             </select>
           </div>
           <div>
@@ -577,9 +588,9 @@ export default function PerfilTallerPage() {
           <>
             <p style={{ fontSize: 13, color: "#40403A", margin: "8px 0" }}>
               <T>Envías</T> <b><T>puerta a puerta con impuestos de importación pagados (DDP)</T></b> <T>por DHL, FedEx, UPS o similar: el cliente no paga nada al recibir.
-              Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA te paga por</T> <b><T>PayPal</T></b>.
+              Tus productos se marcan «De importación» con el país y el tiempo de entrega. HETNA acuerda contigo cómo pagarte antes de tu primera venta.</T>
               <br />
-              <i><T>Ship door to door with import duties paid (DDP). Your products show an «Imported» label with the country and delivery time. HETNA pays you via PayPal.</T></i>
+              <i><T>Ship door to door with import duties paid (DDP). Your products show an «Imported» label with the country and delivery time. HETNA agrees the payout method with you before your first sale.</T></i>
             </p>
             <div style={S.grid}>
               <div>
@@ -595,9 +606,6 @@ export default function PerfilTallerPage() {
                 </div>
               </div>
             </div>
-            <label style={{ ...S.label, marginTop: 12 }}><T>Correo de tu cuenta PayPal (para pagarte) / PayPal email (for payouts)</T></label>
-            <input style={S.input} type="email" value={f.paypal || ""} onChange={(e) => set("paypal", e.target.value)} placeholder={traducir("sales@yourcompany.com")} maxLength={120} />
-            <p style={{ fontSize: 12, color: "#6B675C", margin: "4px 0 0" }}><T>Privado: sólo lo ve HETNA para pagarte. / Private: only HETNA sees it.</T></p>
           </>
         )}
       </section>
@@ -863,7 +871,7 @@ function VistaPrevia({ nombre, handle, logo, banner, f, galeria }) {
           <p style={{ margin: 0, fontSize: 19, fontWeight: 800, color: "#142033" }}><T>{nombre || "Tu taller"}</T></p>
           <p style={{ margin: "2px 0 0", fontSize: 13, color: "#55544D" }}>
             <T>{f.lema || "Escribe un lema corto que diga qué haces mejor"}</T>
-            <T>{f.ciudad ? ` · 📍 ${[f.ciudad, f.estado].filter(Boolean).join(", ")}` : ""}</T>
+            <T>{f.ciudad ? ` · 📍 ${[f.ciudad, f.estado === FUERA_DE_MEXICO ? "" : f.estado].filter(Boolean).join(", ")}` : ""}</T>
           </p>
         </div>
         {handle && (

@@ -1,7 +1,7 @@
 // Facturas (CFDI) de los pedidos de la tienda.
 //
 // En HETNA cada taller vende por su cuenta y emite el CFDI de sus ventas
-// (Términos para vendedores, cláusula 9). HETNA no timbra: junta los datos
+// (Términos para vendedores, cláusula 5). HETNA no timbra: junta los datos
 // fiscales del cliente, le pasa la solicitud al taller del pedido y guarda el
 // PDF y el XML que el taller sube, para que el cliente los descargue desde su
 // cuenta. Los archivos van al bucket privado (carpeta facturas/).

@@ -5,6 +5,7 @@
 import { useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import { avisarUso } from "@/lib/generador/uso"
 import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
 import { avisosDeHerrajes } from "@/lib/muebles/trabajoCam"
 import type { HojaCam } from "@/lib/muebles/hojasCam"
@@ -48,7 +49,9 @@ export function HojasAlCam({ hojas, nombre, fresa, antes, espera }: Props) {
   }
   const abrir = async (i: number) => {
     setAbriendo(i)
-    setFallo(!(await mandarHojaAlCam(hojas[i], { nombre, fresa, parada: !acostada })))
+    const ok = await mandarHojaAlCam(hojas[i], { nombre, fresa, parada: !acostada })
+    if (ok) avisarUso("cam")
+    setFallo(!ok)
     setAbriendo(null)
   }
   return (

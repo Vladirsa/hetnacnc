@@ -6,6 +6,7 @@
 // Después se usa elegirPropuesta (solicitud-taller.ts) para el cobro de siempre.
 
 import { getAuthHeaders } from "@/lib/data/cookies"
+import { cabeceraIpCliente } from "@/lib/seguridad/ip-firmada"
 
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
@@ -48,7 +49,13 @@ export async function pedirPrecioFirme(datos: {
   archivos?: { clave: string; nombre: string; tamano: number }[]
 }): Promise<{ ok: true; token: string; propuesta_id: string; folio: string } | { ok: false; mensaje: string }> {
   try {
-    const r = await fetch(`${MEDUSA_BACKEND_URL}/store/precio-firme/pedir`, { method: "POST", headers: await cabeceras(), body: JSON.stringify(datos), cache: "no-store" })
+    const r = await fetch(`${MEDUSA_BACKEND_URL}/store/precio-firme/pedir`, {
+      method: "POST",
+      headers: { ...(await cabeceras()), ...(await cabeceraIpCliente()) },
+      // PreciosFirmes.tsx muestra <AceptaTerminos /> junto al botón
+      body: JSON.stringify({ ...datos, acepta_terminos: true }),
+      cache: "no-store",
+    })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) return { ok: false, mensaje: j.message || "No se pudo registrar tu pedido." }
     return { ok: true, token: j.token, propuesta_id: j.propuesta_id, folio: j.folio }

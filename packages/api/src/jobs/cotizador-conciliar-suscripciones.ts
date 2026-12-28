@@ -1,5 +1,6 @@
-// Cada día: vuelve a consultar en Mercado Pago y PayPal las suscripciones
-// activas del Cotizador (auditoría del 14 nov 2026). Hasta ahora el plan sólo
+// Cada día: vuelve a consultar en Mercado Pago, PayPal y Stripe las suscripciones
+// del Cotizador: las activas y las que se pidieron en los últimos DIAS_PENDIENTES
+// días (si se perdió el aviso de que pagó, aquí recibe su plan) (auditoría del 14 nov 2026). Hasta ahora el plan sólo
 // cambiaba cuando llegaba el aviso (webhook) del proveedor; si un aviso de
 // cancelación o pausa se perdía, el taller conservaba el plan para siempre.
 //
@@ -11,11 +12,35 @@
 import { MedusaContainer } from "@medusajs/framework/types"
 
 import { sincronizarSuscripcionPaypal } from "../lib/cotizador-paypal"
+import { activasStripe, sincronizarSesionStripe, sincronizarSuscripcionStripe } from "../lib/cotizador-stripe"
 import { sincronizarSuscripcion, supa, type Negocio } from "../lib/cotizador-suscripciones"
 import { esc } from "../lib/licitacion"
 import { sendEmail } from "../lib/resend"
 
 const DIAS_GRACIA = 7
+const DIAS_PENDIENTES = 15
+
+/** Por la forma del id se sabe de quién es: I-… PayPal, cs_/sub_ Stripe, lo demás Mercado Pago. */
+export function sincronizarPorId(id: string, logger?: any) {
+  if (id.startsWith("I-")) return sincronizarSuscripcionPaypal(id, logger)
+  if (id.startsWith("cs_")) return sincronizarSesionStripe(id, logger)
+  if (id.startsWith("sub_")) return sincronizarSuscripcionStripe(id, logger)
+  return sincronizarSuscripcion(id, logger)
+}
+
+/**
+ * Suscripciones pedidas hace poco que nunca se activaron. Sólo la última de cada
+ * taller y sólo si después no activó otra: una liga vieja no debe quitarle la nueva.
+ */
+export async function pedidasSinActivar(): Promise<string[]> {
+  const desde = new Date(Date.now() - DIAS_PENDIENTES * 864e5).toISOString()
+  const eventos = await supa<{ negocio_id: string; preapproval_id: string | null; evento: string }[]>(
+    `/rest/v1/suscripciones_eventos?evento=in.(creada,activada)&creado=gte.${encodeURIComponent(desde)}&select=negocio_id,preapproval_id,evento,creado&order=creado.desc&limit=1000`
+  )
+  const ultimo = new Map<string, (typeof eventos)[number]>()
+  for (const e of eventos) if (!ultimo.has(e.negocio_id)) ultimo.set(e.negocio_id, e)
+  return [...ultimo.values()].filter((e) => e.evento === "creada" && e.preapproval_id).map((e) => e.preapproval_id!)
+}
 
 export default async function conciliarSuscripciones(container: MedusaContainer) {
   const logger = container.resolve("logger")
@@ -26,14 +51,18 @@ export default async function conciliarSuscripciones(container: MedusaContainer)
     )
     let revisadas = 0
     let fallidas = 0
-    for (const n of activas) {
+    const ids = new Set([
+      ...activas.map((n) => (n.mp_suscripcion_id || n.pp_suscripcion_id)!),
+      ...(await activasStripe()),
+      ...(await pedidasSinActivar()),
+    ])
+    for (const id of ids) {
       try {
-        if (n.mp_suscripcion_id) await sincronizarSuscripcion(n.mp_suscripcion_id, logger)
-        else if (n.pp_suscripcion_id) await sincronizarSuscripcionPaypal(n.pp_suscripcion_id, logger)
+        await sincronizarPorId(id, logger)
         revisadas++
       } catch (e) {
         fallidas++
-        logger.error(`[cotizador] no se pudo conciliar la suscripción del taller ${n.id}: ${(e as Error).message}`)
+        logger.error(`[cotizador] no se pudo conciliar la suscripción ${id}: ${(e as Error).message}`)
       }
       await new Promise((r) => setTimeout(r, 300)) // sin saturar a los proveedores
     }
@@ -49,7 +78,7 @@ export default async function conciliarSuscripciones(container: MedusaContainer)
         to: process.env.HETNA_LEADS_EMAIL,
         subject: `Cotizador: ${atrasadas.length} suscripción(es) sin renovar`,
         html:
-          `<p>Estos talleres siguen con plan de pago, pero su última renovación es de hace más de ${DIAS_GRACIA} días. Revísalos en Mercado Pago o PayPal:</p><ul>` +
+          `<p>Estos talleres siguen con plan de pago, pero su última renovación es de hace más de ${DIAS_GRACIA} días. Revísalos en Mercado Pago, PayPal o Stripe:</p><ul>` +
           atrasadas
             .map((a) => `<li>${esc(a.nombre || a.id)} · plan ${esc(a.plan)} · ${esc(a.pago_proveedor || "?")} · renovaba ${esc(String(a.plan_renueva || "").slice(0, 10))}</li>`)
             .join("") +

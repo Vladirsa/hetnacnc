@@ -22,6 +22,24 @@ export function normalizarEstado(v: unknown): string | null {
   return ESTADOS_MX.find((e) => sinAcentos(e) === t) || null
 }
 
+/** Opción del registro y del panel para quien no está en México (no sale en el mapa por estado). */
+export const FUERA_DE_MEXICO = "Fuera de México"
+
+/**
+ * Ciudad y estado del registro de talleres (/store/talleres-registro): obligatorios.
+ * El proveedor de otro país (/sell-in-mexico) no tiene estado de México: sólo se le
+ * guarda su ciudad y país como los escribió.
+ */
+export function ubicacionRegistro(b: Record<string, unknown>): { ciudad: string; estado_mx: string } | { error: string } {
+  const ciudad = String(b.ciudad ?? "").trim().slice(0, 120)
+  if (Array.isArray(b.servicios) && b.servicios.includes("proveedor_extranjero")) {
+    return { ciudad, estado_mx: String(b.estado_mx ?? "").trim().slice(0, 60) }
+  }
+  const estado = b.estado_mx === FUERA_DE_MEXICO ? FUERA_DE_MEXICO : normalizarEstado(b.estado_mx)
+  if (!ciudad || !estado) return { error: "Escribe la ciudad y elige el estado donde está tu taller o negocio." }
+  return { ciudad, estado_mx: estado }
+}
+
 // Rangos de los dos primeros dígitos del código postal (SEPOMEX)
 const CP: [number, number, string][] = [
   [1, 16, "Ciudad de México"], [20, 20, "Aguascalientes"], [21, 22, "Baja California"], [23, 23, "Baja California Sur"],
@@ -121,6 +139,19 @@ export function estadoDeTaller(d: DatosUbicacion): { estado: string; fuente: "cp
     if (e) return { estado: e, fuente: "lada" }
   }
   return null
+}
+
+/** Así guarda la tienda a un cliente de Estados Unidos: «Texas, EE. UU.»
+ *  (apps/storefront/src/lib/cotizador/estado-cliente.ts). */
+export const SUFIJO_EUA = ", EE. UU."
+export const esDeEua = (v: unknown) => String(v || "").trim().endsWith(SUFIJO_EUA)
+
+/** Estados de México pegados a la frontera de cada estado de Estados Unidos. */
+export const FRONTERA_EUA: Record<string, string[]> = {
+  "Texas, EE. UU.": ["Tamaulipas", "Nuevo León", "Coahuila", "Chihuahua"],
+  "New Mexico, EE. UU.": ["Chihuahua", "Sonora"],
+  "Arizona, EE. UU.": ["Sonora", "Baja California"],
+  "California, EE. UU.": ["Baja California"],
 }
 
 /** Estados con frontera (para buscar taller cerca cuando en el del cliente nadie cotiza). */

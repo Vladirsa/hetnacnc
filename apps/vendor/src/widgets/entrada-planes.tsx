@@ -199,7 +199,7 @@ function EntradaPlanes() {
             ))}
             <span style={{ color: "#6B675C" }}>
               <T>Para publicar o cotizar se verifica una tarjeta de débito o crédito con un cargo de $</T>{datos?.monto_verificacion || 10} <T>que se devuelve al
-              momento (Mercado Pago o PayPal).</T><T>{" "}</T>
+              momento (Mercado Pago).</T><T>{" "}</T>
               <a href={`${TIENDA}/terminos-vendedores#tarifas`} target="_blank" rel="noreferrer" style={{ color: "#C2560A" }}>
                 <T>Ver lista completa</T>
               </a>

@@ -341,7 +341,7 @@ export function trackHerramienta(accion: AccionHerramienta, herramienta?: string
 // Son visitas, no ventas: herramienta_maquilar y herramienta_descarga (los
 // eventos clave) siguen saliendo sólo de las acciones reales en las herramientas.
 const CLICS_MEDIDOS = new Set(['clic_menu_maquila', 'clic_tarjeta_descarga', 'clic_reclamar_perfil', 'clic_cta_herramienta',
-  'clic_cotizar_trabajo']);
+  'clic_cotizar_trabajo', 'clic_plano', 'clic_plano_fabricar']);
 
 export function escucharClicsMedidos() {
   if (typeof document === 'undefined') return () => {};

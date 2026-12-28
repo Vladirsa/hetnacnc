@@ -22,8 +22,9 @@ export function Resultados() {
   const leerAhora = async () => {
     setLeyendo(true)
     try {
-      const r = await api<{ leidas: number }>("/metricas", {})
-      setAviso(`Se leyeron ${r.leidas} estadísticas.`)
+      const r = await api<{ leidas: number; youtube?: { leidas: number; conectado: boolean; error: string | null } }>("/metricas", {})
+      const y = r.youtube
+      setAviso(`Se leyeron ${r.leidas} estadísticas.${!y ? "" : !y.conectado ? " YouTube: falta conectar Google en el Estudio." : y.error ? ` YouTube no contestó: ${y.error}` : ` De YouTube: ${y.leidas}.`}`)
       setM(await api<any>(`/metricas?dias=${dias}`))
     } catch (e) {
       setAviso((e as Error).message)
@@ -77,16 +78,16 @@ export function Resultados() {
 
       <section style={caja}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0, fontSize: 15 }}>🧠 Lo que estamos aprendiendo (Facebook e Instagram)</h3>
+          <h3 style={{ margin: 0, fontSize: 15 }}>🧠 Lo que estamos aprendiendo (Facebook, Instagram y YouTube)</h3>
           <span style={{ flex: 1 }} />
           <button type="button" style={boton("normal")} disabled={leyendo} onClick={leerAhora}>{leyendo ? "Leyendo…" : "Leer estadísticas ahora"}</button>
         </div>
         {aviso && <p style={{ fontSize: 12, color: C.tenue }}>{aviso}</p>}
         <p style={{ color: C.tenue, fontSize: 12, margin: "6px 0" }}>
-          Cada 6 horas se leen alcance, me gusta, comentarios, compartidos, guardados y vistas. Puntos de interacción = me gusta + comentarios×2 + compartidos×3 + guardados×3 (compartir y guardar es lo que más premian los algoritmos). El agente usa esto al llenar el plan de cada semana.
+          Cada 6 horas se leen alcance, me gusta, comentarios, compartidos, guardados y vistas (de YouTube: vistas, me gusta y comentarios). Puntos de interacción = me gusta + comentarios×2 + compartidos×3 + guardados×3 (compartir y guardar es lo que más premian los algoritmos). El agente usa esto al llenar el plan de cada semana.
         </p>
         {!ap || !ap.publicaciones ? (
-          <p style={{ color: C.tenue, fontSize: 13 }}>Todavía no hay estadísticas. Aparecen unas horas después de publicar en Facebook o Instagram.</p>
+          <p style={{ color: C.tenue, fontSize: 13 }}>Todavía no hay estadísticas. Aparecen unas horas después de publicar en Facebook, Instagram o YouTube.</p>
         ) : (
           <>
             {ap.resumen.length > 0 ? (
@@ -117,7 +118,7 @@ export function Resultados() {
                     {ap.mejores.map((x: any, i: number) => (
                       <tr key={i}>
                         <td style={td}>{x.titulo}</td><td style={td}>{nombreRed(x.red)} · {x.formato} · {String(x.mercado).toUpperCase()}</td>
-                        <td style={td}>❤ {x.me_gusta} · 💬 {x.comentarios} · ↗ {x.compartidos} · 🔖 {x.guardados}{x.alcance ? ` · 👁 ${x.alcance}` : ""}</td>
+                        <td style={td}>❤ {x.me_gusta ?? "—"} · 💬 {x.comentarios ?? "—"}{x.compartidos != null && <> · ↗ {x.compartidos}</>}{x.guardados != null && <> · 🔖 {x.guardados}</>}{x.alcance ? ` · 👁 ${x.alcance}` : ""}{x.vistas ? ` · ▶ ${Number(x.vistas).toLocaleString("es-MX")} vistas` : ""}</td>
                         <td style={td}>{x.url && <a href={x.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>ver ↗</a>}</td>
                       </tr>
                     ))}

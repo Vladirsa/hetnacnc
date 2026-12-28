@@ -2,6 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
+import { MisContratos } from "@/components/hetna/cuenta/MisContratos"
 import { FormFiscal } from "@/components/hetna/cuenta/Facturacion"
 import { TuNegocio } from "@/components/hetna/cuenta/TuNegocio"
 import { WhatsappCuenta } from "@/components/hetna/cuenta/WhatsappCuenta"
@@ -47,6 +48,7 @@ export default async function DatosCuenta() {
               <p className="m-0 text-[14px] text-[#B3261E]"><TS>No pudimos cargar tus datos fiscales. Recarga la página.</TS></p>
             )}
           </section>
+          <MisContratos />
         </div>
       </div>
     </main>

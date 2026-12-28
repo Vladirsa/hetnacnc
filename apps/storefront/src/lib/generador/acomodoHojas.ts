@@ -41,6 +41,7 @@ export type Acomodo = { hojas: HojaAcomodada[]; noCaben: string[]; aprovechamien
 export const HOJAS_TABLERO: { id: string; nombre: string; largo: number; ancho: number }[] = [
   { id: "2440x1220", nombre: "MDF / triplay 2440 × 1220", largo: 2440, ancho: 1220 },
   { id: "2440x1830", nombre: "Melamina 2440 × 1830", largo: 2440, ancho: 1830 },
+  { id: "2500x1830", nombre: "Melamina 2500 × 1830", largo: 2500, ancho: 1830 },
   { id: "2750x1830", nombre: "Melamina 2750 × 1830", largo: 2750, ancho: 1830 },
   { id: "2800x2070", nombre: "Aglomerado 2800 × 2070", largo: 2800, ancho: 2070 },
   { id: "1300x900", nombre: "Láser 1300 × 900", largo: 1300, ancho: 900 },

@@ -11,7 +11,7 @@ import { ProductListing } from "@/components/sections/ProductListing/ProductList
 export const revalidate = 300
 
 export const metadata: Metadata = {
-  title: "Productos nuevos en HETNA CNC",
+  title: "Productos nuevos para CNC, láser e impresión 3D",
   description: "Lo más nuevo de la tienda: diseños, piezas impresas en 3D y productos de los talleres de México. Activa el aviso y entérate primero.",
   alternates: { canonical: "https://hetnacnc.com/mx/novedades" },
 }

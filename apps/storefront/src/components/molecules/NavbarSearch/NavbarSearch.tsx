@@ -140,7 +140,7 @@ export const NavbarSearch = ({ className }: Props) => {
         <div className="relative">
           <button
             type="submit"
-            aria-label="Buscar"
+            aria-label={tr("Buscar")}
             className="absolute left-[8px] top-1/2 flex h-[32px] w-[32px] -translate-y-1/2 items-center justify-center rounded-sm"
           >
             <SearchIcon />

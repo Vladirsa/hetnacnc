@@ -12,6 +12,7 @@ import { VENDOR_URL, boton, esc, marco } from "./licitacion"
 import { pushATalleres } from "./push"
 import { sendEmail } from "./resend"
 import { T_CONFIG_S, asegurarSocial } from "./social-hub"
+import { sinPrueba } from "./taller-prueba"
 
 export const T_ENVIO = "hetna_campana_taller"
 const LOTE_DIA = Number(process.env.CAMPANA_TALLERES_LOTE || 60)
@@ -78,6 +79,7 @@ export async function iniciarInvitacionFecha(knex: any, clave: string, logger?: 
 async function pendientesDe(knex: any, campana: string, limite: number) {
   return knex("seller as s")
     .whereNull("s.deleted_at")
+    .whereRaw(sinPrueba("s"))
     .whereNotNull("s.email")
     .whereNotExists(function () { this.select(knex.raw("1")).from(`${T_ENVIO} as e`).where("e.campana", campana).whereRaw("lower(e.correo) = lower(s.email)") })
     .orderBy("s.created_at", "desc")

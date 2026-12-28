@@ -3,9 +3,11 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { ESTADOS_MX, NOMBRE_TIPO, type TipoDirectorio, directorioMexico } from "@/lib/hetna/directorio"
+import { NOMBRE_TIPO, type TipoDirectorio, directorioMexico } from "@/lib/hetna/directorio"
+import { ESTADOS_MX } from "@/lib/hetna/estados-mx"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { estadosIndexables, rutaEstado } from "@/lib/seo/estados"
+import { POR_PAGINA, paginaIndexable } from "@/lib/seo/paginado-directorio"
 
 // Directorio de empresas CNC de México que aún NO tienen cuenta en HETNA
 // (perfiles no reclamados, ver lib/hetna/directorio.ts). Siempre separado de los
@@ -25,7 +27,6 @@ const CHIP = "rounded-full px-3 py-1 text-sm"
 // 26 nov 2026: la lista completa (~880 empresas) pesaba 900 KB de HTML y tardaba en
 // responder al toque (Lighthouse 83). Por páginas de 60; todos los perfiles siguen
 // en el mapa del sitio (sitemaps/talleres.xml) y en las ligas de página.
-const POR_PAGINA = 60
 
 export default async function DirectorioPage({
   searchParams,
@@ -91,6 +92,7 @@ export default async function DirectorioPage({
           <LocalizedClientLink
             key={t}
             href={liga({ estado: estadoSel, tipo: t })}
+            rel="nofollow"
             className={`${CHIP} ${tipoSel === t ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#40403A]"}`}
           >
             <TS>{NOMBRE_TIPO[t]}</TS>
@@ -105,6 +107,7 @@ export default async function DirectorioPage({
           <LocalizedClientLink
             key={e}
             href={liga({ estado: e, tipo: tipoSel })}
+            rel="nofollow"
             className={`${CHIP} ${estadoSel === e ? "bg-[#C2560A] text-white" : "bg-white text-[#40403A] border border-[#E7E4DC]"}`}
           >
             <TS>{e}</TS>
@@ -197,6 +200,13 @@ export default async function DirectorioPage({
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
-export async function generateMetadata() {
-  return metaEnIdioma(metadataEs)
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ estado?: string; tipo?: string; pagina?: string }> }) {
+  const n = paginaIndexable(await searchParams, (await directorioMexico()).length)
+  if (n < 2) return metaEnIdioma(metadataEs)
+  return metaEnIdioma({
+    ...metadataEs,
+    alternates: { canonical: `https://hetnacnc.com/mx/talleres/directorio?pagina=${n}` },
+    title: { absolute: `Directorio de talleres CNC en México, página ${n}` },
+    description: `Página ${n} del directorio de talleres CNC, proveedores e instructores de México: servicios, ciudad y cotización gratis.`,
+  })
 }

@@ -24,7 +24,8 @@ export async function reciclar(knex: any, logger?: any, maximo = 2) {
     .whereRaw(`coalesce(jsonb_array_length(medios), 0) > 0`)
     .select("id", "titulo", "texto_base", "textos", "redes", "medios", "url_destino", "mercado", "estadisticas", "notas")
   const ya = new Set(await knex(T_POST).whereNotNull("reciclada_de").where("created_at", ">=", knex.raw("now() - interval '90 days'")).pluck("reciclada_de"))
-  const puntos = (p: any) => Object.values(p.estadisticas || {}).reduce((a: number, e: any) => a + Number(e?.interaccion || 0), 0)
+  // YouTube no cuenta aquí: volver a subir el mismo video al canal se ve como contenido repetido
+  const puntos = (p: any) => Object.entries(p.estadisticas || {}).reduce((a: number, [red, e]: any) => a + (red === "youtube" ? 0 : Number(e?.interaccion || 0)), 0)
   const mejores = candidatas.filter((p: any) => !ya.has(p.id) && puntos(p) > 0).sort((a: any, b: any) => puntos(b) - puntos(a)).slice(0, maximo)
   const cfg = await leerConfig(knex)
   const creadas: string[] = []

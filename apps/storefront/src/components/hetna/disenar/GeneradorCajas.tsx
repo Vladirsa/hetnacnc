@@ -330,7 +330,8 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
   const medidas = ["x", "y", "h"].map((k) => valores[k]).filter((v) => v !== undefined && v !== "").join(" × ")
   const fabricar = `/${locale}/cotizar?${new URLSearchParams({
     desde: "cajas",
-    pieza: esquema.nombre,
+    // en español también desde /us: lo lee el taller
+    pieza: esquema.nombreEs ?? esquema.nombre,
     medidas: medidas ? `${medidas} mm` : "",
     // sin material elegido: MDF del espesor puesto, para que el estimado de
     // /cotizar use un material de lista (decía "espesor 3 mm" y no daba precio)

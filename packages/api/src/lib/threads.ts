@@ -69,7 +69,7 @@ async function esperarListo(id: string, token: string, topeSeg: number) {
 }
 
 /** Publica en Threads. Devuelve { ok, id, url } o { ok:false, error }. */
-export async function publicarThreads(knex: any, d: { texto: string; imagen?: string; video?: string; imagenes?: string[] }) {
+export async function publicarThreads(knex: any, d: { texto: string; imagen?: string; video?: string; imagenes?: string[]; topeSeg?: number }) {
   const token = await tokenThreads(knex)
   if (!token) return { ok: false, error: "Threads no está conectado (falta THREADS_TOKEN)." }
   try {
@@ -78,7 +78,7 @@ export async function publicarThreads(knex: any, d: { texto: string; imagen?: st
     const imgs = (d.imagenes || []).filter(Boolean).slice(0, 20)
     if (d.video) {
       contenedor = (await llamar("POST", "/me/threads", token, { media_type: "VIDEO", video_url: d.video, text: texto })).id
-      await esperarListo(contenedor, token, 150)
+      await esperarListo(contenedor, token, d.topeSeg || 150)
     } else if (imgs.length >= 2) {
       const hijos: string[] = []
       for (const u of imgs) hijos.push((await llamar("POST", "/me/threads", token, { media_type: "IMAGE", image_url: u, is_carousel_item: "true" })).id)

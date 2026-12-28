@@ -14,7 +14,7 @@ import { DibujoGiratorio } from "./DibujoGiratorio"
 
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
 
-const MATERIALES = [
+export const MATERIALES = [
   ["mdf", "MDF"],
   ["pino", "Pino"],
   ["encino", "Encino"],
@@ -88,6 +88,7 @@ export function ResumenProyecto() {
 }
 
 export function BarraProyecto() {
+  const t = useT()
   const completa = usePantallaCompleta()
   const asomada = useProyectoAsomado()
   const p = useProyectoCam()
@@ -99,8 +100,10 @@ export function BarraProyecto() {
   const sobreTablero = (p.origenSobre ?? "pieza") === "tablero"
   return (
     <div data-barra-proyecto className={`relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80 ${completa && !asomada ? "hidden" : ""}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 lg:px-4">
-        <b className="text-[#F28A3C]"><T>Mi proyecto</T></b>
+      {/* En celular la franja ocupaba cuatro renglones (147 px) y dejaba el lienzo en un tercio de la pantalla: ahí va
+          compacta, en dos renglones (sin el rótulo y con la configuración resumida en sus medidas). */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 sm:gap-x-4 lg:px-4">
+        <b className="hidden text-[#F28A3C] sm:inline"><T>Mi proyecto</T></b>
         <label className="flex items-center gap-1.5">
           <T>Material</T>
           <select
@@ -108,7 +111,8 @@ export function BarraProyecto() {
             onChange={(e) => publicarProyecto({ material: e.target.value })}
             className="min-h-[30px] rounded-[6px] border border-[#2B3648] bg-[#0D1015] px-2 text-white"
           >
-            {!p.material && <option value="">—</option>}
+            {/* sin material elegido decía «—», que no se entendía: ahora invita a elegirlo */}
+            {!p.material && <option value="">{t("Elige…")}</option>}
             {MATERIALES.map(([id, nombre]) => (
               <option key={id} value={id}>{nombre}</option>
             ))}
@@ -134,9 +138,12 @@ export function BarraProyecto() {
           type="button"
           onClick={() => setAbierto((a) => !a)}
           aria-expanded={abierto}
+          aria-label={t("Configuración del material")}
+          title={t("Configuración del material")}
           className="min-h-[30px] rounded-[6px] border border-[#2B3648] bg-[#0D1015] px-2.5 text-white hover:border-[#F28A3C]"
         >
-          <T>Configuración del material</T> <span className="font-mono text-white/60">· {resumenMedidas(p)}</span> {abierto ? "▴" : "▾"}
+          <span className="hidden sm:inline"><T>Configuración del material</T> <span className="font-mono text-white/60">· {resumenMedidas(p)}</span></span>
+          <span className="font-mono sm:hidden" aria-hidden="true">⚙ {resumenMedidas(p).replace(/\s*×\s*/g, "×").replace(/\s*(mm|in)$/, "")}</span> {abierto ? "▴" : "▾"}
         </button>
         {/* aquí se acomodan los botones de envío del diseñador (Al CAM, Relieve 3D, Maquilar) */}
         <div id="hetna-envio-cam" className="ml-auto flex items-center gap-1" />

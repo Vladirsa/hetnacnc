@@ -8,6 +8,7 @@ import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
+import { LigasCuenta } from "@/components/hetna/cam/muebles/LigasCuenta"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -177,8 +178,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
         {lectura && (
           <p className={`m-0 text-[12.5px] ${lectura.tipo === "ok" ? "text-[#9FE0B5]" : lectura.tipo === "aviso" ? "text-[#F6D58E]" : "text-[#F6B8AE]"}`}>
             <T>{lectura.texto}</T><T>{" "}</T>
-            {lectura.login && <Link href={`/${locale}/login`} className="underline"><T>Iniciar sesión</T></Link>}
-            {lectura.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
+            <LigasCuenta locale={locale} login={lectura.login} creditos={lectura.creditos} />
             {lectura.otroMueble && <Link href={`/${locale}/cam/muebles?modo=foto`} className="underline"><T>Abrir Desde una imagen</T></Link>}
           </p>
         )}
@@ -348,8 +348,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
               {avisoCobro && (
                 <span className="text-[12px] text-[#F6B8AE]">
                   <T>{avisoCobro.texto}</T><T>{" "}</T>
-                  {avisoCobro.login && <Link href={`/${locale}/login`} className="underline"><T>Iniciar sesión</T></Link>}
-                  {avisoCobro.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
+                  <LigasCuenta locale={locale} login={avisoCobro.login} creditos={avisoCobro.creditos} />
                 </span>
               )}
               <span className="text-[12px] text-[#8A97AB]"><T>Ver el armado, las medidas y el material es gratis. Si no tienes máquina, Fabrícamelo es sin costo.</T></span>

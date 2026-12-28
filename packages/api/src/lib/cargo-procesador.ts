@@ -1,6 +1,6 @@
 // Lo que cobra el procesador de pago (Stripe o Mercado Pago) por cada venta.
 // Corre por cuenta del taller, igual que en las licitaciones (Términos para
-// vendedores, cláusula 8): si no, en una venta chica HETNA pone dinero, porque
+// vendedores, cláusula 4): si no, en una venta chica HETNA pone dinero, porque
 // el cargo fijo ($3 o $4 + IVA) es mayor que su comisión.
 //
 // Tarifas de México (con IVA 16 %): Stripe 3.6 % + $3.00; Mercado Pago 3.49 % + $4.00.

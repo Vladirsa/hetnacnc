@@ -6,6 +6,7 @@ import { UserNavigation } from "@/components/molecules/UserNavigation/UserNaviga
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { ComprarPaquetes } from "@/components/hetna/creditos/ComprarPaquetes"
 import { Movimientos } from "@/components/hetna/creditos/Movimientos"
+import { VolverAlDiseno } from "@/components/hetna/creditos/VolverAlDiseno"
 import { listarPaquetes, obtenerSaldo } from "@/lib/creditos/acciones"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
@@ -96,6 +97,7 @@ export default async function CreditosPage({
         molduras y tallados, escaneo 3D y cotizador. No son dinero, no caducan y no se
         pueden retirar.</TS>
       </p>
+      <VolverAlDiseno />
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-6">
@@ -124,7 +126,7 @@ export default async function CreditosPage({
           <section>
             <h2 className="text-[18px] font-bold text-[#1B1B18]"><TS>Comprar créditos</TS></h2>
             <p className="mt-1 text-[14px] text-[#4A4943]">
-              <TS>Eliges el paquete y pagas al momento con Mercado Pago o PayPal. Al confirmarse
+              <TS>Eliges el paquete y pagas al momento con Mercado Pago. Al confirmarse
               el pago, los créditos entran solos a tu cuenta.</TS>
             </p>
             <p className="mt-1 text-[14px] font-bold text-[#142033]"><TS>{`1 crédito = ${precioCreditosTexto(1)}`}</TS></p>

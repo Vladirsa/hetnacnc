@@ -29,7 +29,9 @@ export function BarraCam() {
     {/* Diseñar ya trae su propio botón para salir en su barra: ahí la pestañita sobra y tapaba «Mi proyecto» */}
     <GuardiaPantallaCompleta sinPestanita={/\/cam\/disenar\/?$/.test(ruta)} />
     <header data-barra-cam className={`sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur ${completa ? "hidden" : ""}`}>
-      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:py-0 lg:px-4">
+      {/* La barra puede acomodarse en dos renglones en cualquier ancho: si los botones de la derecha no caben (por ejemplo
+          cuando aparece «Instalar app» en una tableta), bajan al segundo renglón en vez de recortar las pestañas. */}
+      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:py-1.5 lg:px-4">
         {/* Logo oficial de HetNa CNC, igual que en el Estudio (nada de punto y letras sueltas) */}
         <LocalizedClientLink href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -37,7 +39,7 @@ export function BarraCam() {
           <span className="text-[#F07A1A]"><T>CAM</T></span>
         </LocalizedClientLink>
 
-        <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto">
+        <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto sm:shrink-0">
         <nav ref={nav} aria-label="Modo del CAM" className="flex min-w-0 flex-wrap justify-center gap-0.5 rounded-[10px] bg-white/[0.06] p-1 sm:flex-nowrap sm:justify-start sm:overflow-x-auto sm:overscroll-x-contain sm:[scrollbar-width:none]">
           {PESTANAS.map((p, i) => {
             const activa = entradaActiva(p, ruta)
@@ -48,12 +50,14 @@ export function BarraCam() {
                 href={p.href}
                 aria-current={activa ? "page" : undefined}
                 title={p.nombre}
-                className={`shrink-0 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-bold transition sm:px-3 ${
+                className={`shrink-0 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-bold transition md:px-3 ${
                   activa ? "bg-[#F07A1A] text-white" : "text-white/65 hover:text-white"
                 }`}
               >
                 <T>{p.corto}</T>
-                <span className="hidden font-medium md:inline lg:hidden 2xl:inline"> · <T>{p.nombre}</T></span>
+                {/* La descripción larga sólo donde de verdad cabe junto a los botones de la derecha (con «Instalar app» incluido).
+                    Antes salía también en tabletas (768 a 1023 px) y en 1536 px: las pestañas quedaban cortadas o escondidas. */}
+                <span className="hidden font-medium min-[1720px]:inline"> · <T>{p.nombre}</T></span>
               </LocalizedClientLink>
               </Fragment>
             )
@@ -62,10 +66,11 @@ export function BarraCam() {
                 </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 text-[13px] font-semibold">
-          <LocalizedClientLink href="/laboratorio-cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white md:block">
+          {/* en tableta se le deja el lugar a las pestañas: estas dos ligas vuelven en pantallas anchas */}
+          <LocalizedClientLink href="/laboratorio-cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white lg:block">
             <T>Cómo funciona</T>
           </LocalizedClientLink>
-          <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block">
+          <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white lg:block">
             <T>Diseñar</T>
           </LocalizedClientLink>
           <LocalizedClientLink href="/user/cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 min-[420px]:block hover:bg-white/10 hover:text-white">

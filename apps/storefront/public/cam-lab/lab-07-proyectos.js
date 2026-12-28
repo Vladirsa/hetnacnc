@@ -85,7 +85,7 @@ async function projApply(d){
   const KINDS=['top3','rot4','idx4','top5','rot5','pos5'];if(!d.strat||!KINDS.includes(d.strat.kind))return false;
   S.rawPos=pos;S.rawFile=null;S.sampleKey=d.sample&&SAMPLES[d.sample]?d.sample:null;S.partName=txt(d.partName,'Pieza',80).replace(/[<>]/g,'');
   S.units=d.units===25.4?25.4:1;S.scale=num(d.scale,1,0.001,1000);S.scl=[0,1,2].map(q=>num(d.scl?.[q],1,0.001,1000));
-  S.rotSeq=Array.isArray(d.rotSeq)?d.rotSeq.filter(r=>r==='x'||r==='y'||r==='z').slice(0,40):[];
+  S.rotSeq=Array.isArray(d.rotSeq)?d.rotSeq.filter(giroValido).slice(0,40):[];
   S.stk=projMerge(STK_DEF(),d.stk);S.sup=projMerge(SUP_DEF(),d.sup);projMerge(S.zero,d.zero);
   delete mach.user;S.machine=mach;if(MACHINES[d.presetKey])S.presetKey=d.presetKey;
   Object.assign(S.post,post,{out:'gcode'});
@@ -98,7 +98,7 @@ async function projApply(d){
   if(typeof asegurar3y4==='function'&&asegurar3y4())toast('Este proyecto era de 5 ejes: se abrió con la estrategia de 3 o 4 ejes más parecida');
   $('#m_preset').value=S.presetKey;$$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===S.sampleKey));
   syncMachineUI();syncPostUI();syncPostExtras();renderToolList();syncToolForm();updateFeedsUI();syncStratUI();syncExtrasUI();buildToolMesh();libSave();
-  S.M=null;S.moves=null;S.gcode=null;await compute();
+  S.M=null;S.moves=null;S.gcode=null;montarNueva();montarModo(false);await compute();montarPinta();trabajoASalvo();
   return true;
 }
 
@@ -113,7 +113,7 @@ function projRender(){
 }
 async function projLoadList(){
   const r=await projApi('?herramienta=3d');
-  if(r&&r.ok)PROY.list=r.proyectos;else if(r&&r.codigo==='sesion')PROY.session=false;
+  if(r&&r.ok){PROY.list=r.proyectos;PROY.session=true;}else if(r&&r.codigo==='sesion')PROY.session=false;
   projRender();
 }
 const projIdle=async()=>{for(let i=0;i<600&&S.busy;i++)await new Promise(r=>setTimeout(r,200));};
@@ -132,10 +132,11 @@ async function projSave(asNew){
   if(PROY.busy)return;PROY.busy=true;projMsg('Guardando…');
   let datos;try{datos=await projGet();}catch(e){console.error(e);datos='No se pudo preparar la pieza para guardarla.';}
   if(typeof datos==='string'){PROY.busy=false;projMsg(datos);return;}
+  const q=comoEsta();
   const r=await projApi('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:asNew?null:PROY.current,herramienta:'3d',nombre:$('#pj_name').value.trim()||S.partName||'Proyecto sin nombre',datos})});
   PROY.busy=false;
   if(!r||!r.ok){if(r&&r.codigo==='sesion'){PROY.session=false;projRender();}projMsg((r&&r.mensaje)||'No se pudo guardar.');return;}
-  PROY.current=r.proyecto.id;projMsg(datos.exact?'Guardado en tu cuenta.':'Guardado en tu cuenta. La malla era pesada y se guardó con un redondeo de milésimas.');projLoadList();
+  trabajoASalvo(q);PROY.current=r.proyecto.id;projMsg(datos.exact?'Guardado en tu cuenta.':'Guardado en tu cuenta. La malla era pesada y se guardó con un redondeo de milésimas.');projLoadList();
 }
 function projLink(id){let path=PAIS_LAB+'/cam/lab';try{if(window.parent!==window)path=window.parent.location.pathname;}catch(e){/* otro origen: se usa la ruta normal */}return location.origin+path+'?proyecto='+encodeURIComponent(id);}
 async function projAct(id,act){

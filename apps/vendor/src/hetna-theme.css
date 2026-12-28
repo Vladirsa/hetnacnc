@@ -211,6 +211,7 @@ main .rounded-md[role='combobox'] {
 [data-testid='sidebar-nav-item-servicios']    { order: 30; }
 [data-testid='sidebar-nav-item-verificacion'] { order: 31; }
 [data-testid='sidebar-nav-item-promocion']    { order: 32; }
+[data-testid='sidebar-nav-item-tiktok']       { order: 32; }
 [data-testid='sidebar-nav-item-nube']         { order: 33; }
 /* Finanzas y envíos */
 [data-testid='sidebar-nav-item-payouts']      { order: 40; }

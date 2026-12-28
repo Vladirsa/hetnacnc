@@ -25,7 +25,7 @@ const metadataEs: Metadata = {
 }
 
 const HORAS_REPORTE = 48 // horas desde la entrega para reportar daño, faltantes o algo distinto
-const DIAS_RESPUESTA = 3 // días hábiles que tiene el vendedor para contestar (Términos para vendedores, cláusula 11)
+const DIAS_RESPUESTA = 3 // días hábiles que tiene el vendedor para contestar (Términos para vendedores, cláusula 7)
 
 export default function Devoluciones() {
   return (

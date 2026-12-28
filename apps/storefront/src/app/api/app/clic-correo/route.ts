@@ -1,5 +1,5 @@
-// Aviso de clic en un correo de prospección (scripts/prospectos): las ligas de los
-// correos llevan &e=<id de la empresa en la hoja>. La tienda lo manda aquí y esto
+// Aviso de clic en una liga de prospección (scripts/prospectos): las de los correos
+// y las de los WhatsApp de invitación llevan &e=<id de la empresa en la hoja>. La tienda lo manda aquí y esto
 // lo pasa al flujo de n8n «Clic en correo», que te avisa por Telegram para que le
 // llames mientras tiene la página abierta. Vive en /api/app/ porque nginx manda
 // /api/v... a otro servicio.
@@ -12,7 +12,7 @@ const WEBHOOK = process.env.N8N_PROSPECTO_CLIC_URL || "https://n8n.hetnacnc.com/
 const ultimos = new Map<string, number>()
 
 export async function POST(req: NextRequest) {
-  const b = (await req.json().catch(() => ({}))) as { e?: string; ruta?: string; campana?: string }
+  const b = (await req.json().catch(() => ({}))) as { e?: string; ruta?: string; campana?: string; canal?: string }
   const e = String(b.e || "").trim().toLowerCase()
   if (!/^[a-z0-9][a-z0-9.-]{2,120}$/.test(e)) return NextResponse.json({ ok: false }, { status: 400 })
   const ahora = Date.now()
@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
         e,
         ruta: String(b.ruta || "/").replace(/[^\w/.-]/g, "").slice(0, 120),
         campana: String(b.campana || "").replace(/[^\w-]/g, "").slice(0, 40),
+        canal: b.canal === "whatsapp" ? "whatsapp" : "correo",
       }),
       signal: AbortSignal.timeout(5000),
     })

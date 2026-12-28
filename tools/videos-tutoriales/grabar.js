@@ -10,7 +10,9 @@ const URL_BASE = process.env.URL_BASE || "https://hetnacnc.com"
 const GUIONES = Object.assign({}, ...fs.readdirSync(path.join(__dirname, "guiones")).map((f) => require("./guiones/" + f)))
 if (!GUIONES[guion]) throw new Error("guiones disponibles: " + Object.keys(GUIONES).join(", "))
 // base: otra dirección (el panel del taller se graba en local); datos: respuestas de ejemplo
-const { ruta, escenas, preparar, mini, video, tour, base, datos } = GUIONES[guion]
+// corto: video vertical; pantalla más angosta y alta para que el dibujo salga grande (lo arma armar-corto.py)
+const { menu, columnas, lienzo, ruta, escenas, preparar, mini, video, tour, base, datos, corto } = GUIONES[guion]
+const [ANCHO, ALTO] = { estudio: [1280, 1100], celular: [500, 672] }[corto] || [1600, 790]
 const BASE = base || `${URL_BASE}/mx`
 
 ;(async () => {
@@ -19,14 +21,26 @@ const BASE = base || `${URL_BASE}/mx`
     proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost" } : undefined,
     args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"],
   })
-  const c = await b.newContext({ viewport: { width: 1600, height: 790 }, deviceScaleFactor: 2, locale: "es-MX" })
+  const c = await b.newContext({ viewport: { width: ANCHO, height: ALTO }, deviceScaleFactor: corto ? 3 : 2, locale: "es-MX" })
   await c.route(/google|facebook|clarity|talkjs|doubleclick|tiktok/, (x) => x.abort())
   if (datos) await datos(c)
+  // LIMPIO=1: sin logotipo en pantalla, para cortar el video y subirlo a otras redes
+  if (process.env.LIMPIO) await c.addInitScript(() => {
+    const css = 'header a[href$="/mx"],header a[href$="/mx/"],header a[href="/"],header img,header svg[aria-label*="HETNA" i],a[aria-label*="HETNA" i],img[alt*="HETNA" i][src*="ogo" i]{visibility:hidden!important}'
+    const pon = () => { if (document.getElementById("limpio")) return; const e = document.createElement("style"); e.id = "limpio"; e.textContent = css; document.head.append(e) }
+    document.readyState === "loading" ? addEventListener("DOMContentLoaded", pon) : pon(); setInterval(() => {
+      if (document.head) pon()
+      // el estimado de precio cambia: no debe quedar grabado en un video
+      for (const e of document.querySelectorAll("main p,main div,main span")) if (/^precio aprox/i.test(e.textContent.trim()) && e.textContent.length < 260) e.style.display = "none"
+    }, 300)
+  })
   const p = await c.newPage()
   p.setDefaultTimeout(8000)
   await p.goto(`${BASE}/${ruta}`, { waitUntil: "domcontentloaded", timeout: 40000 })
   await p.waitForTimeout(5000)
   await p.getByRole("button", { name: "Solo necesarias" }).click().catch(() => {})
+  // En los cortos no se graba el globo de ayuda: tapa lo que se está enseñando.
+  if (corto) await p.addStyleTag({ content: 'a[href*="wa.me"],a[href*="whatsapp"],[aria-label*="WhatsApp" i]{visibility:hidden!important}' })
   if (preparar) await preparar(p)
 
   let n = 0
@@ -77,8 +91,20 @@ const BASE = base || `${URL_BASE}/mx`
       const r = await caja(l)
       await g.scroll(Math.max(0, (await p.evaluate(() => scrollY)) + r.y - a))
     },
+    /** Cortos: zona de la pantalla [x0, y0, x1, y1] que se agranda, en vez de buscar sola el dibujo. */
+    encuadra: (caja) => ev.push({ t: "encuadre", caja }),
+    /** Cortos: enseña una imagen del repositorio en lugar de la pantalla; null la quita. */
+    imagen(ruta) {
+      if (ruta) fs.copyFileSync(path.resolve(__dirname, "../..", ruta), path.join(salida, path.basename(ruta)))
+      ev.push({ t: "dibujo", img: ruta && path.basename(ruta) })
+    },
+    /** Desliza hasta dejar el elemento a la altura `a` de la pantalla. */
+    async seccionAlta(l, a = 130) {
+      const r = await caja(l.first())
+      await g.scroll(Math.max(0, (await p.evaluate(() => scrollY)) + r.y - a))
+    },
     /** Baja o sube lo justo para que se vea el elemento a la altura `a`; respeta las columnas con desplazamiento propio. */
-    async ver(l, a = 380) {
+    async ver(l, a = Math.min(380, ALTO * 0.5)) {
       const libre = await l.evaluate((e) => {
         let n = e.parentElement
         while (n && n !== document.body && n !== document.documentElement) {
@@ -102,9 +128,13 @@ const BASE = base || `${URL_BASE}/mx`
         }
       }
       const r = await caja(l)
-      if (r.y > 150 && r.y + r.height < 770) return
+      if (r.y > 150 && r.y + r.height < ALTO - (corto === "celular" ? 75 : 20)) return
       await g.scroll(Math.max(0, (await p.evaluate(() => scrollY)) + r.y - a))
     },
+    /** Lleva el cursor a un punto de la pantalla en `d` segundos. */
+    apuntaXY: (x, y, d) => ev.push({ t: "cursor", x, y, ...(d && { d }) }),
+    /** Ruta de un archivo de la carpeta EJEMPLOS. */
+    ejemplo: (n) => path.join(process.env.EJEMPLOS || ".", n),
     async apunta(l, dx = 0.5, dy = 0.5) {
       const r = await caja(l)
       ev.push({ t: "cursor", x: r.x + r.width * dx, y: r.y + r.height * dy })
@@ -182,6 +212,6 @@ const BASE = base || `${URL_BASE}/mx`
     lista.push(s)
     console.log("ok", e.titulo || e.tarjeta)
   }
-  fs.writeFileSync(path.join(salida, "escenas.json"), JSON.stringify({ ruta: tour || ruta, ejemplo: Boolean(datos), mini, video, escenas: lista }, null, 1))
+  fs.writeFileSync(path.join(salida, "escenas.json"), JSON.stringify({ ruta: tour || ruta, ejemplo: Boolean(datos), corto, menu, columnas, lienzo, mini, video, escenas: lista }, null, 1))
   await b.close()
 })().catch((e) => { console.error("ERROR", e.message.split("\n").slice(0, 3).join(" | ")); process.exit(1) })

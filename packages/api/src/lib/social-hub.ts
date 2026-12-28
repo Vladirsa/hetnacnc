@@ -27,6 +27,7 @@ import { pinterestConectado, publicarPinterest } from "./pinterest"
 import { sendEmail } from "./resend"
 import { modeloIA } from "./ia-modelo"
 import { limpiarTextoRed, sinLigasCrudas, tieneBasura } from "./limpiar-texto"
+import type { RitmoSemanal } from "./social-ritmo"
 
 export const T_POST = "hetna_social_post"
 export const T_LIGA = "hetna_social_liga"
@@ -72,6 +73,7 @@ export type ConfigSocial = {
   borrar_medios_dias: number // días para borrar del servidor las imágenes y videos generados (0 = nunca)
   max_dia: number // publicaciones de feed al día por mercado (las historias no cuentan)
   separacion_h: number // horas mínimas entre publicaciones
+  ritmo_semanal: RitmoSemanal // videos de taller y tope de anuncios por semana en Instagram y Facebook (lib/social-ritmo)
   mercados_redes: string[] // mercados que salen en las cuentas de HETNA (por omisión sólo México)
   // 28 nov 2026 (con permiso del dueño): cuentas propias por mercado. Lo que no es de México
   // sólo sale en las redes de su mercado que estén aquí (p. ej. { us: ["facebook", "instagram"] }),
@@ -81,6 +83,7 @@ export type ConfigSocial = {
   solo_imagenes: boolean // 1 dic 2026: el dueño pidió no hacer videos automáticos (cuestan y salían malos); sólo imágenes. Los videos los hace él a mano
   video_animado: boolean // videos del plan con HyperFrames (estilo «¿Máquina parada?»); apagado hasta que el dueño lo apruebe
   youtube_auto: boolean // YouTube conectado en n8n: los videos verticales salen solos como Shorts
+  cortos_dia: number // cortos del Estudio al día (1 a 3), en su propio turno
   auto_respuestas: boolean // la IA contesta sola las preguntas frecuentes y los elogios en comentarios
 }
 const CONFIG_INICIAL: ConfigSocial = {
@@ -98,11 +101,13 @@ const CONFIG_INICIAL: ConfigSocial = {
   borrar_medios_dias: 30,
   max_dia: 3,
   separacion_h: 3,
+  ritmo_semanal: { activo: true, videos: 4, anuncios: 1 },
   mercados_redes: ["mx"],
   cuentas_mercado: {},
   solo_imagenes: true,
   video_animado: false,
   youtube_auto: false,
+  cortos_dia: 1,
   auto_respuestas: false,
 }
 
@@ -137,6 +142,8 @@ export async function asegurarSocial(knex: any) {
   // De dónde salió el borrador (plan | promo | fabrica) y si lo programó el piloto automático
   await knex.raw(`alter table ?? add column if not exists fuente text`, [T_POST]).catch(() => {})
   await knex.raw(`alter table ?? add column if not exists piloto boolean`, [T_POST]).catch(() => {})
+  // La aprobó o programó una persona: el tope semanal de anuncios no la detiene (lib/social-ritmo)
+  await knex.raw(`alter table ?? add column if not exists aprobada boolean`, [T_POST]).catch(() => {})
   // Revisor con IA: si ya se revisó y la versión anterior de los textos (para deshacer)
   await knex.raw(`alter table ?? add column if not exists revisada_ia boolean`, [T_POST]).catch(() => {})
   await knex.raw(`alter table ?? add column if not exists version_anterior jsonb`, [T_POST]).catch(() => {})
@@ -177,6 +184,9 @@ export async function asegurarSocial(knex: any) {
 // Configuración
 // ---------------------------------------------------------------------
 
+/** Cortos al día: 1, 2 o 3. */
+export const limpiarCortosDia = (x: unknown) => Math.max(1, Math.min(3, Math.round(Number(x)) || 1))
+
 export async function leerConfig(knex: any): Promise<ConfigSocial> {
   await asegurarSocial(knex)
   const r = await knex(T_CONFIG_S).where({ clave: "general" }).first()
@@ -198,11 +208,13 @@ export async function leerConfig(knex: any): Promise<ConfigSocial> {
     borrar_medios_dias: Number.isFinite(Number(v.borrar_medios_dias)) ? Math.max(0, Math.min(365, Number(v.borrar_medios_dias))) : 30,
     max_dia: Number.isFinite(Number(v.max_dia)) ? Math.max(0, Math.min(12, Number(v.max_dia))) : 3,
     separacion_h: Number.isFinite(Number(v.separacion_h)) ? Math.max(0, Math.min(12, Number(v.separacion_h))) : 3,
+    ritmo_semanal: require("./social-ritmo").limpiarRitmo(v.ritmo_semanal),
     mercados_redes: Array.isArray(v.mercados_redes) && v.mercados_redes.length ? v.mercados_redes.filter((x: string) => x in MERCADOS) : ["mx"],
     cuentas_mercado: limpiarCuentas(v.cuentas_mercado),
     solo_imagenes: v.solo_imagenes != null ? !!v.solo_imagenes : true,
     video_animado: !!v.video_animado,
     youtube_auto: !!v.youtube_auto,
+    cortos_dia: limpiarCortosDia(v.cortos_dia),
     auto_respuestas: !!v.auto_respuestas,
   }
 }
@@ -264,10 +276,12 @@ export async function guardarConfig(knex: any, c: Partial<ConfigSocial>) {
     borrar_medios_dias: c.borrar_medios_dias != null ? Math.max(0, Math.min(365, Number(c.borrar_medios_dias) || 0)) : actual.borrar_medios_dias,
     max_dia: c.max_dia != null ? Math.max(0, Math.min(12, Number(c.max_dia) || 0)) : actual.max_dia,
     separacion_h: c.separacion_h != null ? Math.max(0, Math.min(12, Number(c.separacion_h) || 0)) : actual.separacion_h,
+    ritmo_semanal: require("./social-ritmo").limpiarRitmo(c.ritmo_semanal, actual.ritmo_semanal),
     mercados_redes: Array.isArray(c.mercados_redes) && c.mercados_redes.length ? (c.mercados_redes as string[]).filter((x) => x in MERCADOS) : actual.mercados_redes,
     cuentas_mercado: c.cuentas_mercado != null ? limpiarCuentas(c.cuentas_mercado) : actual.cuentas_mercado,
     solo_imagenes: c.solo_imagenes != null ? !!c.solo_imagenes : actual.solo_imagenes,
     video_animado: c.video_animado != null ? !!c.video_animado : actual.video_animado,
+    cortos_dia: c.cortos_dia != null ? limpiarCortosDia(c.cortos_dia) : actual.cortos_dia,
     youtube_auto: c.youtube_auto != null ? !!c.youtube_auto : actual.youtube_auto,
     auto_respuestas: c.auto_respuestas != null ? !!c.auto_respuestas : actual.auto_respuestas,
   }
@@ -648,9 +662,25 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
       resultado[red] = { ...(await terminarContenedorIg(resultado[red].contenedor, resultado[red].creado)), en: new Date().toISOString() }
       continue
     }
+    // Un video completo tarda más en llegar y procesarse que un corto
+    const largo = esLargo(p) && !!videoRed
+    let videoN8n = videoRed
+    if (red === "telegram" && videoRed && require("./fabrica/cortos-video").pesoLocal(videoRed) > TELEGRAM_MAX) {
+      videoN8n = ""
+      const yt = resultado.youtube?.ok && resultado.youtube.url
+      if (yt) texto = `${texto}\n\n▶️ ${yt}`
+    }
+    // LinkedIn no recibe videos por n8n: sale el texto con la liga del video en YouTube
+    if (red === "linkedin" && videoRed) {
+      videoN8n = ""
+      const yt = resultado.youtube?.ok && resultado.youtube.url
+      if (yt) texto = `${texto}\n\n▶️ ${yt}`
+    }
     let r: any =
       red === "threads"
-        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes })
+        ? await publicarThreads(knex, { texto, imagen, video: videoRed, imagenes, ...(largo ? { topeSeg: 600 } : {}) })
+        : red === "tiktok" && esCorto(p)
+        ? await require("./fabrica/cortos-video").tiktokProgramado(knex, p.id)
         : red === "tiktok"
         ? await borradorTikTok(knex, videoRed)
         : red === "pinterest"
@@ -659,7 +689,8 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
         ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, videoRed, { largo: medioRed?.formato === "horizontal" }), mercado: p.mercado || "mx" })
         : red === "instagram_historia"
         ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: videoRed ? "" : imagen || imagenes[0] || "", video: videoRed, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
-        : await enviarAN8n({ red, texto, imagen, video: videoRed, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
+        : await enviarAN8n({ red, texto, imagen, video: videoN8n, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" }, largo ? { topeMs: 5 * 60_000 } : {})
+    if (largo && r.sin_respuesta) r = { ...r, error: `No llegó respuesta (${String(r.error || "sin detalle").slice(0, 120)}). El video pudo haber salido: revisa ${REDES[red].nombre} antes de reintentar.` }
     if (esIg && r.pendiente && r.contenedor) {
       // Instagram procesa el archivo: fotos en segundos, reels hasta unos minutos.
       // Se espera un poco aquí; si no termina, el job lo publica después.
@@ -740,6 +771,17 @@ export async function descartarVencidas(knex: any, logger?: any) {
   return n
 }
 
+/** Título con el que los cortos del Estudio llegan al Social Hub (lib/fabrica/cortos-video.ts). */
+export const PREFIJO_CORTO = "✂️ Corto"
+/** Título con el que un video completo llega al Social Hub para las otras redes. */
+export const PREFIJO_LARGO = "🎥 Video completo"
+
+export const esCorto = (p: { fuente?: string | null; titulo?: string | null }) => p.fuente === "estudio" && String(p.titulo || "").startsWith(PREFIJO_CORTO)
+export const esLargo = (p: { fuente?: string | null; titulo?: string | null }) => p.fuente === "estudio" && String(p.titulo || "").startsWith(PREFIJO_LARGO)
+
+/** Telegram baja por liga videos de hasta 20 MB; si pesa más, sale el texto con su liga. */
+export const TELEGRAM_MAX = 20 * 1024 * 1024
+
 /** Job: publica las programadas que ya tocan. */
 export async function publicarPendientes(knex: any, logger?: any) {
   await asegurarSocial(knex)
@@ -748,13 +790,14 @@ export async function publicarPendientes(knex: any, logger?: any) {
   await knex(T_POST).where({ estado: "publicando" }).where("updated_at", "<", knex.raw("now() - interval '30 minutes'")).update({ estado: "programada" })
   await descartarVencidas(knex, logger)
   // Las solicitudes de cotización van primero: tienen fecha de cierre y cada hora cuenta
-  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc").orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen")
+  const listas = await knex(T_POST).where({ estado: "programada" }).where("programada_para", "<=", knex.fn.now()).orderByRaw("(origen = 'licitacion') desc, (titulo like ?) desc", [`${PREFIJO_CORTO}%`]).orderBy("programada_para").limit(10).select("id", "mercado", "redes", "medios", "fuente", "origen", "titulo", "aprobada", "notas")
+  const Ritmo = require("./social-ritmo")
   // Las cuentas de HETNA son de México: lo de otros mercados (EE. UU., Colombia…) no
   // sale en las mismas cuentas salvo que se active en Configuración (mercados_redes)
   const mercadosOk: string[] = Array.isArray(cfg.mercados_redes) && cfg.mercados_redes.length ? cfg.mercados_redes : ["mx"]
   const ritmo = { max: Number(cfg.max_dia ?? 3), separacion: Number(cfg.separacion_h ?? 3) }
   let n = 0
-  for (const { id, mercado, redes, medios, fuente, origen } of listas) {
+  for (const { id, mercado, redes, medios, fuente, origen, titulo, aprobada, notas } of listas) {
     const m = mercado || "mx"
     // Con cuentas propias (cuentas_mercado), sólo ahí; inglés y portugués, nunca en las de México
     const cuentasM = m === "mx" ? null : redesDelMercado(cfg, m)
@@ -766,13 +809,40 @@ export async function publicarPendientes(knex: any, logger?: any) {
       await knex(T_POST).where({ id }).update({ estado: "borrador", notas: `Es para el mercado ${String(m).toUpperCase()}; las cuentas son de México. Actívalo en Configuración si quieres publicarlo.`, updated_at: knex.fn.now() })
       continue
     }
+    // Tope semanal de anuncios en Instagram y Facebook: ya con el cupo lleno, sale sólo en las demás redes
+    if (!cuentasM && cfg.ritmo_semanal.activo && !aprobada && Ritmo.esAnuncio({ origen, fuente, redes })) {
+      const quedan = Ritmo.redesConCupo({ origen, fuente, redes, aprobada }, cfg.ritmo_semanal, (await Ritmo.salidasSemana(knex, cfg)).anuncios)
+      if (quedan) {
+        const nota = quedan.length
+          ? "No salió en Instagram ni Facebook: ya se publicaron los anuncios de esta semana."
+          : "No se publicó: ya salieron los anuncios de esta semana en Instagram y Facebook (Configuración → Ritmo semanal)."
+        await knex(T_POST).where({ id, estado: "programada" }).update({
+          ...(quedan.length ? { redes: JSON.stringify(quedan) } : { estado: "descartada" }),
+          notas: [notas, nota].filter(Boolean).join(" · "), updated_at: knex.fn.now(),
+        })
+        // Con menos redes vuelve a pasar en la siguiente corrida (cada 5 min)
+        continue
+      }
+    }
     // Ritmo: pocas publicaciones al día y separadas (muchas seguidas se ven como spam y el algoritmo las castiga).
     // Las historias no cuentan.
     // Las historias y las solicitudes de cotización no esperan turno ni cuentan para el tope:
     // una solicitud que sale al día siguiente ya llegó tarde (los talleres cotizan en horas).
     const soloHistoria = Array.isArray(redes) && redes.length > 0 && redes.every((r: string) => r === "instagram_historia")
-    if (!soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
-      const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
+    // Los cortos se programan con semanas de anticipación, uno por día: si esperaran turno con
+    // lo demás, casi todos se descartarían por «viejos». Tienen su propio turno (cortos_dia) y nunca se descartan.
+    // Los videos completos los programa el dueño uno por uno: tampoco esperan turno ni se descartan.
+    const corto = esCorto({ fuente, titulo })
+    if (corto) {
+      const zonaCorto = zonaDe(mercado)
+      const salidos = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaCorto, zonaCorto])).whereIn("estado", ["publicada", "parcial"]).where({ fuente: "estudio" }).where("titulo", "like", `${PREFIJO_CORTO}%`).select("id")
+      if (salidos.length >= cfg.cortos_dia) {
+        await knex(T_POST).where({ id }).update({ programada_para: dentroDeHorario(new Date(Date.now() + 24 * 3600_000), cfg.horario, zonaCorto) })
+        continue
+      }
+    }
+    if (!corto && !esLargo({ fuente, titulo }) && !soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
+      const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").where((q: any) => q.whereNull("titulo").orWhere("titulo", "not like", `${PREFIJO_CORTO}%`)).whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
       const ultima = hoy[0]?.publicada_en ? new Date(hoy[0].publicada_en).getTime() : 0
       const espera = ultima + ritmo.separacion * 3600_000 - Date.now()
       if (hoy.length >= ritmo.max || espera > 0) {

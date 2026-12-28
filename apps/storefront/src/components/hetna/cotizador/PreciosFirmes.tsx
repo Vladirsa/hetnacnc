@@ -4,6 +4,7 @@
 // ya leído, pide al backend el precio de los talleres inscritos (cada uno con
 // sus tarifas) y deja elegir y pagar en ese momento. Si ningún taller puede
 // calcularlo, no se muestra nada: queda el rango y la licitación de siempre.
+import { AceptaTerminos } from "@/components/hetna/AceptaTerminos"
 import { useEffect, useState } from "react"
 
 import { T } from "@/components/hetna/i18n/Idioma"
@@ -152,7 +153,8 @@ export function PreciosFirmes({
           <button type="button" onClick={pagar} disabled={paso !== ""} className="mt-1 rounded-xl bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-60">
             <Tr>{paso === "subiendo" ? "Subiendo tu archivo…" : paso === "pidiendo" ? "Preparando tu pago…" : `Pagar ${pesos(elegida.total)} a ${elegida.taller.nombre}`}</Tr>
           </button>
-          <p className="text-xs text-[#6B675C]"><T>Pagas dentro de HETNA (Mercado Pago, PayPal o tarjeta). Tu archivo sólo lo ve el taller que elegiste.</T></p>
+          <p className="text-xs text-[#6B675C]"><T>Pagas dentro de HETNA (Mercado Pago o tarjeta). Tu archivo sólo lo ve el taller que elegiste.</T></p>
+          <AceptaTerminos />
         </div>
       )}
     </div>

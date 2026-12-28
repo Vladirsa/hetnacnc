@@ -14,8 +14,8 @@ import { listarTalleres, ubicacion, type Taller } from "@/lib/hetna/talleres"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
 import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, tallerDeGuia, type Ciudad, type Guia } from "@/lib/seo/guias"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
-import { rutaEstado } from "@/lib/seo/estados"
-import { directorioDeGuia } from "@/lib/seo/directorio-guia"
+import { limpiarServicios, rutaEstado, rutaServicioEstado, serviciosEstadoIndexables } from "@/lib/seo/estados"
+import { directorioDeGuia, directorioNacional } from "@/lib/seo/directorio-guia"
 
 const SITIO = "https://hetnacnc.com"
 
@@ -29,11 +29,14 @@ export async function talleresDeGuia(g: Guia): Promise<Taller[]> {
 }
 
 export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad }) {
-  const [talleres, trabajos, directorio] = await Promise.all([
+  const [talleres, trabajos, directorio, enMexico, porEstado] = await Promise.all([
     talleresDeGuia(g),
     trabajosAbiertos({ servicio: g.servicio, limit: 4 }).catch(() => ({ trabajos: [] as never[] })),
     ciudad ? directorioDeGuia(g, ciudad) : Promise.resolve([]),
+    ciudad ? Promise.resolve([]) : directorioNacional(g),
+    !ciudad && g.enMexico === "estados" ? serviciosEstadoIndexables().catch(() => []) : Promise.resolve([]),
   ])
+  const estados = porEstado.filter((x) => x.clave === "maquinado").sort((a, b) => b.total - a.total)
   const locales = ciudad ? talleres.filter((t) => enCiudad(ciudad, t.perfil.estado, t.perfil.ciudad)) : []
   const mostrar = (ciudad ? [...locales, ...talleres.filter((t) => !locales.includes(t))] : talleres).slice(0, 6)
   const ruta = `/mx/cnc/${g.slug}${ciudad ? `/${ciudad.slug}` : ""}`
@@ -102,7 +105,9 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl"><TS>{h1}</TS></h1>
         {ciudad && (
           <p className="mt-3 max-w-2xl text-[#F2C9A5]">
-            <TS>{locales.length
+            <TS>{directorio.length
+              ? `${locales.length + directorio.length} talleres y empresas en ${ciudad.estado}, y más con envío a ${ciudad.nombre}.`
+              : locales.length
               ? `${locales.length === 1 ? "Un taller" : `${locales.length} talleres`} de la red en ${ciudad.estado}, y más con envío a ${ciudad.nombre}.`
               : `Talleres de la red con envío a ${ciudad.nombre}.`}</TS>
           </p>
@@ -127,6 +132,31 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
           )}
         </div>
       </section>
+
+      {/* 26 dic 2026: quién hay en la ciudad va arriba (en el celular quedaba hasta el final) */}
+      {ciudad && directorio.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-4 sm:p-5">
+          <h2 className="m-0 text-xl font-extrabold text-[#142033]"><TS>Talleres y empresas en</TS> <TS>{ciudad.estado}</TS></h2>
+          <p className="m-0 mt-1 text-sm text-[#6B675C]"><TS>Entra a su perfil para ver qué hacen y pedirles cotización.</TS></p>
+          <ul className="m-0 mt-3 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ...locales.map((t) => ({ ruta: `/talleres/${t.handle}`, nombre: t.nombre, lugar: ubicacion(t.perfil) || ciudad.estado, red: true })),
+              ...directorio.map((e) => ({ ruta: `/talleres/directorio/${e.slug}`, nombre: e.empresa, lugar: [e.ciudad, e.estado].filter(Boolean).join(", "), red: false })),
+            ].slice(0, 12).map((x) => (
+              <li key={x.ruta} className="min-w-0">
+                <LocalizedClientLink href={x.ruta} className="block h-full rounded-xl border border-[#EEECE6] px-3 py-2 hover:border-[#C2560A]">
+                  <span className="block truncate text-sm font-bold text-[#142033]">{x.nombre}</span>
+                  {x.lugar && <span className="block truncate text-xs text-[#6B675C]"><TS>{x.lugar}</TS></span>}
+                  {x.red && <span className="mt-1 inline-block rounded-full bg-[#FDEEE1] px-2 py-0.5 text-[11px] font-semibold text-[#B34D07]"><TS>Cotiza y vende en HETNA</TS></span>}
+                </LocalizedClientLink>
+              </li>
+            ))}
+          </ul>
+          <LocalizedClientLink href={rutaEstado(ciudad)} className="mt-3 inline-flex min-h-[32px] items-center text-sm font-semibold text-[#B34D07]">
+            <TS>{`Todas las empresas CNC en ${ciudad.estado} →`}</TS>
+          </LocalizedClientLink>
+        </section>
+      )}
 
       {g.calculadora && (
         <section id="precio" className="mt-8 scroll-mt-[120px]">
@@ -158,6 +188,40 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
             </section>
           ))}
 
+          {estados.length > 0 && (
+            <section data-testid="guia-estados">
+              <h2 className="text-xl font-extrabold text-[#142033]"><TS>{g.tipo}</TS> <TS>por estado</TS></h2>
+              <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
+                {estados.map((x) => (
+                  <li key={x.ciudad.slug}>
+                    <LocalizedClientLink href={rutaServicioEstado(x.ciudad, x.clave)} className="inline-block rounded-full border border-[#E7E4DC] bg-white px-3 py-1.5 text-sm text-[#142033] hover:border-[#C2560A]">
+                      <TS>{`${g.tipo} en ${x.ciudad.nombre}`}</TS> <span className="text-[#6B675C]">({x.total})</span>
+                    </LocalizedClientLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {enMexico.length > 0 && (
+            <section data-testid="guia-empresas">
+              <h2 className="text-xl font-extrabold text-[#142033]"><TS>Empresas que lo hacen en México</TS></h2>
+              <p className="mt-1 text-sm text-[#6B675C]">
+                <TS>Empresas que todavía no forman parte de HETNA, con datos públicos de su sitio web. Si pides cotización desde su perfil, tu solicitud llega a la red de talleres y además invitamos a esa empresa a responderte.</TS>
+              </p>
+              <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
+                {enMexico.slice(0, 16).map((e) => (
+                  <li key={e.slug} className="min-w-0 rounded-2xl border border-[#E7E4DC] bg-white p-4">
+                    <LocalizedClientLink href={`/talleres/directorio/${e.slug}`} className="font-bold text-[#142033] hover:text-[#C2560A]">{e.empresa}</LocalizedClientLink>
+                    {(e.ciudad || e.estado) && <p className="mt-0.5 text-[13px] text-[#6B675C]">{[...new Set([e.ciudad, e.estado].filter(Boolean))].join(", ")}</p>}
+                    {e.servicios && <p className="mt-2 line-clamp-2 text-sm text-[#40403A]"><TS>{limpiarServicios(e.servicios)}</TS></p>}
+                    <span className="mt-2 inline-block text-[11px] font-semibold text-[#6B675C]"><TS>Perfil no reclamado</TS></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {trabajos.trabajos.length > 0 && (
             <section>
               <h2 className="text-xl font-extrabold text-[#142033]"><TS>Trabajos que se están cotizando ahora</TS></h2>
@@ -179,27 +243,6 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
         </article>
 
         <aside className="grid min-w-0 grid-cols-1 content-start gap-6">
-          {ciudad && directorio.length > 0 && (
-            <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
-              <h2 className="text-base font-extrabold text-[#142033]"><TS>Empresas en</TS> <TS>{ciudad.estado}</TS></h2>
-              <p className="mt-1 text-xs text-[#6B675C]"><TS>Del directorio de HETNA: en su perfil ves qué hacen y les pides cotización.</TS></p>
-              <ul className="mt-3 grid gap-1">
-                {directorio.slice(0, 12).map((e) => (
-                  <li key={e.slug}>
-                    <LocalizedClientLink href={`/talleres/directorio/${e.slug}`} className="block rounded-lg px-2 py-1.5 hover:bg-[#F3F2EE]">
-                      <span className="block truncate text-sm font-bold text-[#142033]"><TS>{e.empresa}</TS></span>
-                      {(e.ciudad || e.estado) && <span className="block truncate text-xs text-[#6B675C]"><TS>{[e.ciudad, e.estado].filter(Boolean).join(", ")}</TS></span>}
-                    </LocalizedClientLink>
-                  </li>
-                ))}
-              </ul>
-              {directorio.length > 12 && (
-                <LocalizedClientLink href={rutaEstado(ciudad)} className="mt-2 inline-block text-sm font-semibold text-[#C2560A]">
-                  <TS>Ver las</TS> <TS>{directorio.length}</TS> <TS>empresas →</TS>
-                </LocalizedClientLink>
-              )}
-            </section>
-          )}
           {mostrar.length > 0 && (
             <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
               <h2 className="text-base font-extrabold text-[#142033]"><TS>{ciudad && locales.length ? `Talleres en ${ciudad.estado} y con envío` : "Talleres de la red"}</TS></h2>

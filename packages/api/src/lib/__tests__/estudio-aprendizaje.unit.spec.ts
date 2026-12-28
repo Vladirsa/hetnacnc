@@ -53,6 +53,18 @@ describe("estudio: medición por video", () => {
   })
 })
 
+describe("estudio: vistas de YouTube", () => {
+  it("se suman a las de Instagram y sirven aunque el video sólo haya salido en YouTube", () => {
+    const m = medirVideos([{ id: "e1", guion: {}, post_id: "a" }, { id: "e2", guion: {}, post_id: "b" }] as any, {
+      posts: [
+        { id: "a", publicada_en: "2026-12-20", estadisticas: { instagram: { vistas: 100 }, youtube: { vistas: 250 } } },
+        { id: "b", publicada_en: "2026-12-20", estadisticas: { youtube: { vistas: 40 } } },
+      ],
+    } as any)
+    expect(m.map((x) => x.vistas)).toEqual([350, 40])
+  })
+})
+
 describe("estudio: puntaje y elección del tema", () => {
   it("las conversiones pesan más que las visitas, y éstas más que retención y vistas", () => {
     const conv = puntosVideo({ cotizaciones: 1, registros: 0, visitas: 0, retencion: null, vistas: null })
@@ -128,5 +140,20 @@ describe("estudio: qué está funcionando", () => {
     expect(r.muestra).toBe(5)
     expect(r.mejor).toMatchObject({ clave: "falla", videos: 2, cotizaciones: 2, registros: 1, visitas: 14 })
     expect(r.peor).toMatchObject({ clave: "consejo", videos: 2, cotizaciones: 0, registros: 0, visitas: 0 })
+  })
+})
+
+describe("Estudio: el video sale en todas las redes", () => {
+  const { REDES_VIDEO, redesVideo, textosExtra } = require("../fabrica/estudio-aprendizaje")
+  it("agrega historia, Telegram y LinkedIn; Threads sólo conectado", () => {
+    expect(redesVideo({ threads: false })).toEqual([...REDES_VIDEO, "instagram_historia", "telegram", "linkedin"])
+    expect(redesVideo({ threads: true })).toContain("threads")
+    expect(redesVideo({ threads: true })[0]).toBe("youtube")
+  })
+  it("los textos llevan una sola liga y Threads cabe en 500", () => {
+    const t = textosExtra({ titulo_seo: "T".repeat(90), descripcion: `${"palabra ".repeat(120)}{{liga}}` }, "\n\n(Historia ficticia)")
+    for (const x of Object.values(t) as string[]) expect(x.split("{{liga}}")).toHaveLength(2)
+    expect(t.threads.length).toBeLessThanOrEqual(450)
+    expect(textosExtra({ titulo_seo: "Hola", descripcion: "Corta {{liga}}" }).threads).toBe("Hola\n\nCorta\n\n{{liga}}")
   })
 })

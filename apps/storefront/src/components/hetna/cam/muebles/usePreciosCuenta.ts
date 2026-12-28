@@ -144,6 +144,12 @@ export function preciosCambiaron() {
   }, PAUSA)
 }
 
+/** Otra pantalla de esta misma pestaña cambió los precios («Mis materiales»): las demás los vuelven a leer y se mandan a la cuenta. */
+export function preciosCambiadosAqui() {
+  alPrecios.forEach((f) => f())
+  preciosCambiaron()
+}
+
 /** El editor pieza por pieza se abrió: mientras, no se le cambian los precios por debajo. */
 export function editorAbierto(): () => void {
   editores++

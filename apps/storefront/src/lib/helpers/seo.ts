@@ -3,6 +3,7 @@ import { Metadata } from "next"
 import { headers } from "next/headers"
 
 import { listRegions } from "@/lib/data/regions"
+import { planoDeProducto } from "@/lib/planos/tienda"
 import {
   buildHreflangAlternates,
   getStorefrontLocales,
@@ -24,9 +25,13 @@ export const generateProductMetadata = async (
     locales = [locale]
   }
 
+  // El plano y su producto en la tienda son la misma pieza: la página completa
+  // (medidas, lista de corte, precio y ofertas de los talleres) es la del plano, y
+  // es la que debe quedarse Google (27 dic 2026: 53 fichas, 0 clics en 90 días).
+  const plano = planoDeProducto(product?.metadata)
   const { canonical, languages } = buildHreflangAlternates({
     baseUrl,
-    path: `/products/${product?.handle}`,
+    path: plano ? `/planos/${plano}` : `/products/${product?.handle}`,
     locale,
     locales,
   })

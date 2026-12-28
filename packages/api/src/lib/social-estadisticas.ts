@@ -2,7 +2,8 @@
 // Marketing HETNA — estadísticas de cada publicación y aprendizaje.
 // Cada pocas horas se leen de Facebook e Instagram (vía n8n, ruta "metricas")
 // el alcance, me gusta, comentarios, compartidos, guardados y vistas de lo
-// publicado en los últimos 30 días. Con eso se calcula qué formato, mercado y
+// publicado en los últimos 30 días; de YouTube, las vistas, me gusta y
+// comentarios (con el Google conectado en el Estudio). Con eso se calcula qué formato, mercado y
 // hora funcionan mejor en cada red; el agente de estrategia lo usa al llenar
 // el plan semanal y el panel lo muestra en Resultados.
 import { REDES, T_EVENTO_S, T_LIGA, T_POST, asegurarSocial, enviarAN8n, horaEn, zonaDe } from "./social-hub"
@@ -31,6 +32,14 @@ export function idDe(red: string, r: any): string | null {
 const metrica = (datos: any, nombre: string) => {
   const m = (datos?.insights?.data || []).find((x: any) => x.name === nombre)
   return n(m?.values?.[0]?.value ?? m?.total_value?.value)
+}
+
+/** YouTube (videos.list › statistics) al formato común. Un número oculto queda en null, nunca en cero. */
+export function normalizarYoutube(s: any) {
+  const o = (x: any) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x))
+  const e: any = { me_gusta: o(s?.likeCount), comentarios: o(s?.commentCount), compartidos: null, guardados: null, alcance: null, vistas: o(s?.viewCount) }
+  e.interaccion = n(e.me_gusta) + n(e.comentarios) * 2
+  return e
 }
 
 /** Convierte lo que regresa Graph a un formato común. */
@@ -88,7 +97,31 @@ export async function actualizarEstadisticas(knex: any, logger?: any, limite = 4
     }
     if (cambio) await knex(T_POST).where({ id: p.id }).update({ estadisticas: JSON.stringify(est) })
   }
-  return { leidas }
+  const youtube = await actualizarYoutube(knex, posts, logger)
+  return { leidas: leidas + youtube.leidas, youtube }
+}
+
+/** Vistas de YouTube de lo publicado: una sola consulta por cada 50 videos. Si falla, lo ya guardado se queda. */
+export async function actualizarYoutube(knex: any, posts: { id: string; resultado?: any }[], logger?: any): Promise<{ leidas: number; conectado: boolean; error: string | null }> {
+  const D = require("./fabrica/estudio-datos")
+  try {
+    if (!(await D.estadoGoogle(knex)).conectado) return { leidas: 0, conectado: false, error: null }
+    const videos = posts.map((p) => ({ id: p.id, video: p.resultado?.youtube?.ok ? D.idYoutube(p.resultado.youtube) : null })).filter((x) => x.video)
+    const numeros = videos.length ? await D.numerosYoutube(knex, videos.map((x) => x.video)) : {}
+    let leidas = 0
+    for (const { id, video } of videos) {
+      const e = numeros[video] ? normalizarYoutube(numeros[video]) : null
+      if (!e || e.vistas == null) continue
+      // Se suma a lo de las otras redes sin pisarlo
+      await knex(T_POST).where({ id }).update({ estadisticas: knex.raw(`coalesce(estadisticas, '{}'::jsonb) || ?::jsonb`, [JSON.stringify({ youtube: { ...e, en: new Date().toISOString() } })]) })
+      leidas++
+    }
+    return { leidas, conectado: true, error: null }
+  } catch (e) {
+    const error = (e as Error).message.slice(0, 200)
+    logger?.warn?.(`[social] estadísticas de YouTube: ${error}`)
+    return { leidas: 0, conectado: true, error }
+  }
 }
 
 /** Promedios por red y formato, mercado y hora; y frases con lo aprendido. */
@@ -123,7 +156,7 @@ export async function aprendizaje(knex: any, dias = 60) {
   const de = (tipo: string) => lista.filter((g) => g.tipo === tipo).sort((a, b) => b.interaccion_media - a.interaccion_media)
   // Frases: sólo con al menos 3 publicaciones por grupo, para no sacar conclusiones de un caso
   const resumen: string[] = []
-  for (const red of ["instagram", "facebook"]) {
+  for (const red of ["instagram", "facebook", "youtube"]) {
     const f = de("formato").filter((g) => g.red === red && g.n >= 3)
     if (f.length >= 2 && f[f.length - 1].interaccion_media > 0) {
       const x = f[0].interaccion_media / f[f.length - 1].interaccion_media

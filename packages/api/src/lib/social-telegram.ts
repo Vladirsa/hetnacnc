@@ -201,7 +201,7 @@ export async function atender(knex: any, b: { tipo: string; chat_id: string; tex
       case "a": {
         const min = new Date(Date.now() + 3 * 60_000)
         const cuando = dentroDeHorario(p.programada_para && new Date(p.programada_para) > min ? new Date(p.programada_para) : min, cfg.horario, zonaDe(p.mercado))
-        await knex(T_POST).where({ id }).update({ estado: "programada", programada_para: cuando, updated_at: knex.fn.now() })
+        await knex(T_POST).where({ id }).update({ estado: "programada", programada_para: cuando, aprobada: true, updated_at: knex.fn.now() })
         return `✅ Aprobada: sale el ${fechaLocal(cuando, p.mercado)}.\n${p.titulo}`
       }
       case "y":

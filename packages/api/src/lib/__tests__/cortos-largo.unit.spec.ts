@@ -4,7 +4,8 @@ import os from "os"
 import path from "path"
 
 import {
-  LARGOS, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, resultadoLargo, resumenCortos, siguienteLargo, textoConLargo, urlYoutube,
+  REDES_LARGO, horasCortos, huecoCorto, modoLargo, ordenCortos,
+  COLA, LARGOS, MAX_COLA, TRABAJO, atenderCola, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, hacerLugar, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, recuperarColgadas, redesCorto, rehacerCorto, resultadoLargo, resumenCortos, siguienteEnCola, siguienteLargo, sumarRedesCorto, textoConLargo, textosCorto, urlYoutube,
 } from "../fabrica/cortos-video"
 
 const YT = "dQw4w9WgXcQ"
@@ -268,5 +269,219 @@ describe("cortos: línea «Video completo»", () => {
     expect(await textoConLargo(knex, "post_otro", texto)).toBe(texto)
     const sin = knexFalso([fuente({ cortos: [corto], largo: null })])
     expect(await textoConLargo(sin.knex, "post_1", texto)).toBe(texto)
+  })
+})
+
+describe("cortos a todas las redes", () => {
+  const c = { titulo: "Corta acero limpio", descripcion: "Baja la velocidad.\n\n#cnc #Shorts #láser" }
+  it("sin elegir salen en las tres de siempre (nunca TikTok); hay que marcar al menos una", () => {
+    expect(redesCorto(undefined)).toEqual(["youtube", "instagram", "facebook"])
+    expect(redesCorto(["facebook", "tiktok"])).toEqual(["facebook", "tiktok"])
+    expect(() => redesCorto([])).toThrow(/al menos una red/)
+    expect(() => redesCorto(["reddit"])).toThrow(/al menos una red/)
+  })
+  it("cada red lleva su texto: liga medida en YouTube y Facebook, sin liga ni #shorts en Instagram", () => {
+    const t = textosCorto(c, urlYoutube(YT))
+    expect(t.youtube).toBe(`Corta acero limpio\nBaja la velocidad.\n\nVideo completo: ${urlYoutube(YT)}\n\n#cnc #Shorts #láser\n\n{{liga}}`)
+    expect(t.facebook).toBe("Corta acero limpio\n\nBaja la velocidad.\n\n#cnc #láser\n\n{{liga}}")
+    expect(t.instagram).toBe("Corta acero limpio\n\nBaja la velocidad.\n\n#cnc #láser\n\n🔗 Liga en el perfil")
+    // La liga que el dueño puso en su lugar no se repite
+    expect(textosCorto({ titulo: "A", descripcion: "Entra a {{liga}} hoy" }).facebook).toBe("A\n\nEntra a {{liga}} hoy")
+    expect(textosCorto({ titulo: "A" }).facebook).toBe("A\n\n{{liga}}")
+  })
+  it("programar crea una sola publicación con las redes elegidas", async () => {
+    const corto = { id: "c1", ini: 0, fin: 30, estado: "listo", ...c, gancho: "", falta_texto: false, video_url: "https://hetnacnc.com/static/1-corto-c1.mp4" }
+    const { knex } = knexFalso([fuente({ cortos: [corto] })])
+    const crear = jest.fn(async (..._a: any[]) => "spost_1")
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", crearPublicacion: crear }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19 }) }))
+    const { programarCorto } = require("../fabrica/cortos-video")
+    try {
+      await expect(programarCorto(knex, "fuente_1", "c1", undefined, { redes: [] })).rejects.toThrow(/al menos una red/)
+      await programarCorto(knex, "fuente_1", "c1", undefined, { redes: ["instagram", "youtube"] })
+      expect(crear).toHaveBeenCalledTimes(1)
+      const d: any = crear.mock.calls[0][1]
+      expect(d.redes).toEqual(["youtube", "instagram"])
+      expect(Object.keys(d.textos)).toEqual(["youtube", "instagram"])
+      expect((await leer(knex))[0].cortos[0]).toMatchObject({ estado: "programado", post_id: "spost_1" })
+    } finally { jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules() }
+  })
+  it("sumar redes a uno programado respeta lo editado y no toca lo que ya salió", async () => {
+    const base = knexFalso([fuente({ cortos: [{ id: "c1", estado: "programado", ...c, post_id: "spost_1" }] })])
+    const { T_POST } = require("../social-hub")
+    let post: any = { id: "spost_1", estado: "programada", redes: ["youtube"], textos: { youtube: "Editado por el dueño" } }
+    const k: any = (t: string) => t !== T_POST ? base.knex(t) : { where: () => ({ first: async () => post, whereIn: (_: string, e: string[]) => ({ update: async (d: any) => (e.includes(post.estado) ? (Object.assign(post, d), 1) : 0) }) }) }
+    await sumarRedesCorto(k, "fuente_1", "c1")
+    expect(JSON.parse(post.redes)).toEqual(["youtube", "instagram", "facebook"])
+    expect(JSON.parse(post.textos)).toMatchObject({ youtube: "Editado por el dueño", facebook: expect.stringContaining("{{liga}}") })
+    post = { id: "spost_1", estado: "publicada", redes: ["youtube"], textos: {} }
+    await expect(sumarRedesCorto(k, "fuente_1", "c1")).rejects.toThrow(/ya salió/)
+    expect(post.redes).toEqual(["youtube"])
+  })
+})
+
+describe("programar todos y cortos al día", () => {
+  const H = { desde: 9, hasta: 20 }
+  // 1 mar 2027, 10:00 en México
+  const lunes = new Date("2027-03-01T16:00:00Z")
+  it("reparte las horas dentro del horario, con la mejor hora primero", () => {
+    expect(horasCortos(19, H, 1)).toEqual([19])
+    expect(horasCortos(19, H, 2)).toEqual([19, 13])
+    expect(horasCortos(19, H, 3)).toEqual([19, 11, 14])
+    expect(horasCortos(23, H, 1)).toEqual([19])
+  })
+  it("nunca pasa del tope del día ni repite hora", () => {
+    const puestos: Date[] = []
+    for (let i = 0; i < 7; i++) puestos.push(huecoCorto(lunes, puestos, horasCortos(19, H, 3), 3))
+    expect(puestos.map((d) => d.toISOString().slice(0, 13))).toEqual(["2027-03-01T17", "2027-03-01T20", "2027-03-02T01", "2027-03-02T17", "2027-03-02T20", "2027-03-03T01", "2027-03-03T17"])
+    // Con uno al día se respeta lo que ya estaba, aunque sea a otra hora
+    expect(huecoCorto(lunes, ["2027-03-01T17:00:00Z"], [19], 1).toISOString()).toBe("2027-03-03T01:00:00.000Z")
+  })
+  it("intercala videos y salta los que no tienen título", async () => {
+    const k = (id: string, titulo = id) => ({ id, ini: 0, fin: 30, estado: "listo", titulo, descripcion: "", gancho: "", falta_texto: !titulo, video_url: `https://hetnacnc.com/static/${id}.mp4` })
+    const filas = [fuente({ id: "nuevo", cortos: [k("n1"), k("n2", "")] }), fuente({ id: "viejo", cortos: [k("v1"), k("v2")] })]
+    expect(ordenCortos(filas as any).map((x) => x.corto)).toEqual(["v1", "n1", "v2"])
+    const { knex } = knexFalso(filas)
+    let n = 0
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", crearPublicacion: async () => `spost_${++n}` }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19, horario: H, cortos_dia: 2 }) }))
+    try {
+      const { programarTodos } = require("../fabrica/cortos-video")
+      expect(await programarTodos(knex, undefined, { redes: ["youtube", "telegram"] })).toMatchObject({ programados: 3, sin_titulo: 1, errores: 0 })
+      const todos = (await leer(knex)).flatMap((f: any) => f.cortos)
+      expect(todos.map((c: any) => c.estado)).toEqual(["programado", "listo", "programado", "programado"])
+      expect(new Set(todos.map((c: any) => c.programada_para).filter(Boolean)).size).toBe(3)
+      await expect(programarTodos(knex)).rejects.toThrow(/falta el título/)
+    } finally { jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules() }
+  })
+  it("Threads y Telegram no pierden la liga por un texto largo; TikTok va sin liga", () => {
+    const t = textosCorto({ titulo: "T".repeat(100), descripcion: "palabra ".repeat(180) })
+    expect(t.threads.length).toBeLessThan(450)
+    expect(t.telegram.length).toBeLessThan(930)
+    for (const r of ["threads", "telegram"] as const) expect(t[r].endsWith("{{liga}}")).toBe(true)
+    expect(t.tiktok).not.toContain("{{liga}}")
+  })
+})
+
+describe("video completo a las otras redes", () => {
+  const MB = 1024 * 1024
+  it("cada red recibe el video si cabe; si no, la liga de YouTube o el motivo", () => {
+    const corto = { seg: 200, bytes: 15 * MB, ancho: 1920 }, clase = { seg: 1200, bytes: 700 * MB, ancho: 1920 }
+    const m = (x: any, yt: boolean) => Object.fromEntries(REDES_LARGO.map((r) => [r, modoLargo(r, x, yt).modo]))
+    expect(m(corto, false)).toEqual({ facebook: "video", instagram: "video", threads: "video", telegram: "video", linkedin: null, tiktok: "video" })
+    expect(m(clase, true)).toEqual({ facebook: "video", instagram: null, threads: "liga", telegram: "liga", linkedin: "liga", tiktok: null })
+    expect(m(null, true)).toEqual({ facebook: null, instagram: null, threads: "liga", telegram: "liga", linkedin: "liga", tiktok: null })
+    expect(modoLargo("instagram", { ...corto, ancho: 3840 }, true).motivo).toMatch(/1920/)
+  })
+  it("crea una publicación con el archivo y otra con la liga, y no repite redes", async () => {
+    const { knex: cfg } = knexFalso([fuente({ medidas: { seg: 1200, bytes: 700 * MB, ancho: 1920 }, largo: { estado: "publicado", titulo: "Clase", descripcion: "", etiquetas: "", visibilidad: "public", url: urlYoutube(YT) }, cortos: [] })])
+    const hechos: any[] = []
+    const k: any = Object.assign((t: string) => (t !== "posts" ? cfg(t) : { whereIn: (_: string, ids: string[]) => ({ select: async () => hechos.filter((p) => ids.includes(p.id)) }) }), { raw: cfg.raw })
+    jest.resetModules()
+    jest.doMock("../social-hub", () => ({ T_CONFIG_S: "cfg", T_POST: "posts", PREFIJO_LARGO: "🎥 Video completo", crearPublicacion: async (_: any, d: any) => { const id = `p${hechos.length + 1}`; hechos.push({ id, ...d }); return id } }))
+    jest.doMock("../fabrica/estudio", () => ({ cuandoPublicar: async () => ({ estado: "programada", fecha: new Date(), hora: 19 }) }))
+    const fs = require("fs"), os = require("os"), path = require("path")
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "largo-"))
+    const antes = { d: process.env.FILE_UPLOAD_DIR, b: process.env.FILE_BACKEND_URL }
+    process.env.FILE_UPLOAD_DIR = dir
+    process.env.FILE_BACKEND_URL = "https://hetnacnc.com/static"
+    fs.writeFileSync(path.join(dir, path.basename(fuente({}).url)), "x")
+    try {
+      const { programarLargoRedes } = require("../fabrica/cortos-video")
+      await expect(programarLargoRedes(k, "fuente_1", { redes: ["instagram"], titulo: "Clase" })).rejects.toThrow(/15 minutos/)
+      expect(hechos).toHaveLength(0)
+      await programarLargoRedes(k, "fuente_1", { redes: ["facebook", "telegram", "linkedin"], titulo: "Clase" })
+      expect(hechos.map((p) => [p.redes, p.medios.length])).toEqual([[["facebook"], 1], [["telegram", "linkedin"], 0]])
+      expect(hechos[1].url).toBe(urlYoutube(YT))
+      expect(hechos[1].textos.telegram).toContain("Míralo completo: {{liga}}")
+      await expect(programarLargoRedes(k, "fuente_1", { redes: ["facebook"], titulo: "Clase" })).rejects.toThrow(/ya está programado/)
+    } finally {
+      jest.dontMock("../social-hub"); jest.dontMock("../fabrica/estudio"); jest.resetModules()
+      for (const [n, v] of [["FILE_UPLOAD_DIR", antes.d], ["FILE_BACKEND_URL", antes.b]] as const) v === undefined ? delete process.env[n] : (process.env[n] = v)
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("cola de varios videos", () => {
+  const viejo = new Date(Date.now() - 20 * 60_000).toISOString()
+  const enCola = (id: string, x: any = {}) => fuente({ id, url: `https://hetnacnc.com/static/${id}.mp4`, estado: "en_cola", largo: null, ...x })
+  const k1 = (x: any = {}) => ({ id: "c1", ini: 0, fin: 30, estado: "listo", titulo: "A", descripcion: "", ...x })
+  // Hace lo que procesarFuente al terminar, sin FFmpeg
+  const arma = (knex: any, orden: string[], filas: any, alPaso?: (id: string) => any) => async (_s: any, id: string, _l: any, o: any = {}) => {
+    orden.push(o.solo ? `${id}/${o.solo}` : id)
+    await alPaso?.(id)
+    const f = filas.estudio_cortos.find((x: any) => x.id === id)
+    if (!f) return
+    f.estado = "listo"
+    for (const c of f.cortos) if (c.id === o.solo) c.rehacer = null
+  }
+  afterEach(() => { COLA.activa = false; TRABAJO.fuente = null })
+
+  it("van de uno en uno por orden de llegada, y los cortos por rehacer pasan antes", async () => {
+    // La lista guarda el más nuevo arriba
+    const { knex, scope, filas } = knexFalso([enCola("tres"), enCola("dos"), enCola("uno"), fuente({ id: "viejo", cortos: [k1({ rehacer: viejo })] })])
+    const orden: string[] = []
+    await atenderCola(scope, null, arma(knex, orden, filas))
+    expect(orden).toEqual(["viejo/c1", "uno", "dos", "tres"])
+    expect(COLA.activa).toBe(false)
+  })
+  it("lo que se agrega mientras trabaja también se atiende, y nunca hay dos a la vez", async () => {
+    const { knex, scope, filas } = knexFalso([enCola("uno")])
+    const orden: string[] = []
+    let dentro = 0, maximo = 0
+    const procesar: any = arma(knex, orden, filas, async (id) => {
+      maximo = Math.max(maximo, ++dentro)
+      if (id === "uno") { filas.estudio_cortos.unshift(enCola("dos")); await atenderCola(scope, null, procesar) }
+      dentro--
+    })
+    await atenderCola(scope, null, procesar)
+    expect(orden).toEqual(["uno", "dos"])
+    expect(maximo).toBe(1)
+  })
+  it("si algo no avanza no se queda dando vueltas; con otro armándose, espera", async () => {
+    const { scope } = knexFalso([enCola("uno")])
+    const nada = jest.fn(async () => {})
+    await atenderCola(scope, null, nada)
+    expect(nada).toHaveBeenCalledTimes(1)
+    expect(siguienteEnCola([enCola("b"), fuente({ id: "a", estado: "procesando" })])).toBeNull()
+    expect(siguienteEnCola([enCola("b"), fuente({ id: "a", estado: "procesando", updated_at: viejo })])).toEqual({ id: "b" })
+  })
+  it("tras un reinicio vuelve a la cola una sola vez, y nunca repite sola una transcripción", async () => {
+    const p = { estado: "procesando", updated_at: viejo, largo: null }
+    const { knex } = knexFalso([
+      fuente({ id: "medias", ...p, cortos: [k1(), k1({ id: "c2", estado: "procesando" })] }),
+      fuente({ id: "analisis", ...p }),
+      fuente({ id: "con_costo", ...p, transcribir: true }),
+      fuente({ id: "segunda", ...p, reintentos: 1, cortos: [k1({ estado: "procesando" })] }),
+      fuente({ id: "viva", ...p, updated_at: new Date().toISOString() }),
+    ])
+    await recuperarColgadas(knex)
+    const e = Object.fromEntries((await leer(knex)).map((f) => [f.id, f]))
+    expect(Object.fromEntries(Object.entries(e).map(([i, f]: any) => [i, f.estado]))).toEqual({ medias: "en_cola", analisis: "en_cola", con_costo: "error", segunda: "error", viva: "procesando" })
+    expect(e.medias.cortos.map((c: any) => c.estado)).toEqual(["listo", "procesando"])
+    expect(e.segunda.cortos[0].estado).toBe("error")
+  })
+  it("con la lista llena sale el más viejo ya terminado, nunca uno con trabajo pendiente", () => {
+    const lista = [enCola("nuevo"), fuente({ id: "hecho1", largo: null }), fuente({ id: "hecho2", largo: null }), fuente({ id: "por_programar", largo: null, cortos: [k1()] }), fuente({ id: "sube", largo: { estado: "subiendo" } })]
+    expect(hacerLugar(lista, 6)).toHaveLength(5)
+    expect(hacerLugar(lista, 5).map((f) => f.id)).toEqual(["nuevo", "hecho1", "por_programar", "sube"])
+    expect(() => hacerLugar([lista[0], lista[3], lista[4]], 3)).toThrow(/lista está llena/)
+  })
+  it("rehacer se forma aunque haya otro video armándose; uno programado ya no se rehace", async () => {
+    const { knex, scope } = knexFalso([fuente({ id: "otro", estado: "procesando" }), fuente({ id: "f", cortos: [k1(), k1({ id: "c2", estado: "programado" })] })])
+    COLA.activa = true
+    await rehacerCorto(scope, "f", "c1")
+    expect((await leer(knex))[1].cortos[0].rehacer).toBeTruthy()
+    await expect(rehacerCorto(scope, "f", "c2")).rejects.toThrow(/ya no se puede/)
+    await expect(rehacerCorto(scope, "f", "nada")).rejects.toThrow(/No encontré/)
+  })
+  it("el panel ve el turno de cada uno y cuántos caben", async () => {
+    const { knex } = knexFalso([enCola("dos"), enCola("uno"), fuente({ id: "a", estado: "procesando", largo: null })])
+    const r: any = await resumenCortos(knex)
+    expect(r.fuentes.map((f: any) => f.turno)).toEqual([2, 1, null])
+    expect(r).toMatchObject({ ocupado: true, cola_libre: MAX_COLA - 2 })
   })
 })

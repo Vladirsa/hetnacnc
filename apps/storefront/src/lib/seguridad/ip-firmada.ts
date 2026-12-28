@@ -5,7 +5,8 @@ import 'server-only';
 import { createHmac } from 'crypto';
 import { headers } from 'next/headers';
 
-/** Cabecera x-hetna-ip para pasarla en fetchOptions.headers; {} si no se puede. */
+/** Cabeceras x-hetna-ip (y el navegador, x-hetna-agente) para pasarlas en
+ *  fetchOptions.headers; {} si no se puede. */
 export async function cabeceraIpCliente(): Promise<Record<string, string>> {
   const s = process.env.REVALIDATE_SECRET || '';
   if (!s || s === 'supersecret' || s.length < 16) return {};
@@ -18,7 +19,8 @@ export async function cabeceraIpCliente(): Promise<Record<string, string>> {
     if (!/^[0-9a-fA-F:.]{2,64}$/.test(ip)) return {};
     const ts = Math.floor(Date.now() / 1000);
     const firma = createHmac('sha256', s).update(`${ip}|${ts}`).digest('base64url');
-    return { 'x-hetna-ip': `${ip}.${ts}.${firma}` };
+    const agente = (h.get('user-agent') || '').replace(/[^\x20-\x7e]/g, '').slice(0, 300);
+    return { 'x-hetna-ip': `${ip}.${ts}.${firma}`, ...(agente ? { 'x-hetna-agente': agente } : {}) };
   } catch {
     return {}; // fuera de una petición (build, tareas): sin IP
   }

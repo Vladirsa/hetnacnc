@@ -6,6 +6,8 @@
 //    descargan / mandan a cotizar o fabricar → solicitudes de fabricación.
 //  - Tienda (carritos de Medusa): carrito con productos → escribió sus datos →
 //    eligió envío → eligió forma de pago → pedido hecho → pedido pagado.
+//    Son personas distintas, sin contar a la casa (dic 2026: 134 «carritos»
+//    mezclaban los de prueba y varios de la misma persona).
 //
 // No se guarda nada personal: son conteos.
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -44,6 +46,9 @@ export function embudoHerramientas(filas: FilaUso[]): Embudo {
 }
 
 type Carrito = {
+  id?: string
+  customer_id?: string | null
+  metadata?: Record<string, unknown> | null
   email?: string | null
   completed_at?: unknown
   items?: unknown[] | null
@@ -61,21 +66,58 @@ type Carrito = {
  */
 const escribioDatos = (c: Carrito) => !!c.email && !!c.shipping_address?.address_1
 
-/** Embudo de la tienda a partir de los carritos y pedidos del periodo. */
-export function embudoTienda(carritos: Carrito[], pedidos: any[]): Embudo {
-  const conProductos = carritos.filter((c) => (c.items || []).length > 0)
+export type EmbudoTienda = Embudo & {
+  /** En piezas, para cuadrar con Medusa: carritos con productos y pedidos pagados que sí cuentan */
+  carritos: number
+  pedidos_pagados: number
+  /** De esos carritos, los que armó el asistente de WhatsApp */
+  de_whatsapp: number
+  /** Carritos con productos de la casa: correos del panel o aparatos marcados en /no-contar */
+  de_casa: number
+}
+
+const correoDe = (c: { email?: string | null }) => (c.email || "").trim().toLowerCase()
+
+/**
+ * Embudo de la tienda a partir de los carritos y pedidos del periodo, en
+ * personas: el mismo correo (o la misma cuenta) cuenta una vez aunque tenga
+ * varios carritos. Sin correo ni cuenta no hay cómo juntarlos: cada carrito es
+ * alguien. `casa`: correos de quienes entran al panel; no se cuentan.
+ */
+export function embudoTienda(carritos: Carrito[], pedidos: any[], casa: string[] = []): EmbudoTienda {
+  const deCasa = new Set(casa.map((x) => x.trim().toLowerCase()).filter(Boolean))
+  const marcado = (c: { metadata?: Record<string, unknown> | null }) => c.metadata?.sin_contar === true
+  for (const c of [...carritos, ...pedidos]) if (marcado(c) && correoDe(c)) deCasa.add(correoDe(c))
+  const cuenta = (c: any) => !marcado(c) && !deCasa.has(correoDe(c))
+  // Una cuenta puede tener carritos de antes de que Medusa les pusiera su correo
+  const correoDeCuenta = new Map<string, string>()
+  for (const c of [...carritos, ...pedidos]) if (c.customer_id && correoDe(c)) correoDeCuenta.set(c.customer_id, correoDe(c))
+  const personas = (filas: any[]) =>
+    new Set(filas.map((c, i) => correoDe(c) || (c.customer_id && (correoDeCuenta.get(c.customer_id) || c.customer_id)) || c.id || `sin-id-${i}`)).size
+
+  const todos = carritos.filter((c) => (c.items || []).length > 0)
+  const conProductos = todos.filter(cuenta)
   const conDatos = conProductos.filter(escribioDatos)
   const conEnvio = conDatos.filter((c) => (c.shipping_methods || []).length > 0)
   const conPago = conEnvio.filter((c) => (c.payment_collection?.payment_sessions || []).length > 0)
+  const hechos = pedidos.filter((o) => o.status !== "canceled" && cuenta(o))
+  const pagados = hechos.filter((o) => pedidoPagado(o))
   const pasos: Paso[] = [
-    { id: "carrito", nombre: "Carritos con productos", n: conProductos.length },
-    { id: "datos", nombre: "Escribieron sus datos en el checkout", n: conDatos.length },
-    { id: "envio", nombre: "Eligieron envío", n: conEnvio.length },
-    { id: "pago", nombre: "Eligieron forma de pago", n: conPago.length },
-    { id: "pedido", nombre: "Pedidos hechos", n: pedidos.filter((o) => o.status !== "canceled").length },
-    { id: "pagado", nombre: "Pedidos pagados", n: pedidos.filter((o) => o.status !== "canceled" && pedidoPagado(o)).length },
+    { id: "carrito", nombre: "Pusieron productos en el carrito", n: personas(conProductos) },
+    { id: "datos", nombre: "Escribieron sus datos en el checkout", n: personas(conDatos) },
+    { id: "envio", nombre: "Eligieron envío", n: personas(conEnvio) },
+    { id: "pago", nombre: "Eligieron forma de pago", n: personas(conPago) },
+    { id: "pedido", nombre: "Hicieron un pedido", n: personas(hechos) },
+    { id: "pagado", nombre: "Pagaron", n: personas(pagados) },
   ]
-  return { pasos, perdida: mayorPerdida(pasos) }
+  return {
+    pasos,
+    perdida: mayorPerdida(pasos),
+    carritos: conProductos.length,
+    pedidos_pagados: pagados.length,
+    de_whatsapp: conProductos.filter((c) => c.metadata?.origen === "whatsapp_agente").length,
+    de_casa: todos.length - conProductos.length,
+  }
 }
 
 export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
@@ -106,21 +148,23 @@ export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
     logger?.warn?.(`[embudo] talleres: ${(e as Error).message}`)
   }
 
-  let tienda: Embudo | null = null
+  let tienda: EmbudoTienda | null = null
   try {
     const { data: carritos } = await query.graph({
       entity: "cart",
-      fields: ["id", "email", "completed_at", "items.id", "shipping_address.address_1", "shipping_methods.id", "payment_collection.payment_sessions.id"],
+      fields: ["id", "email", "customer_id", "metadata", "completed_at", "items.id", "shipping_address.address_1", "shipping_methods.id", "payment_collection.payment_sessions.id"],
       filters: { created_at: { $gte: desde } },
       pagination: { take: 20000 },
     })
     const { data: pedidos } = await query.graph({
       entity: "order",
-      fields: ["id", "status", ...CAMPOS_PAGO],
+      fields: ["id", "status", "email", "customer_id", "metadata", ...CAMPOS_PAGO],
       filters: { created_at: { $gte: desde } },
       pagination: { take: 20000 },
     })
-    tienda = embudoTienda(carritos || [], pedidos || [])
+    // Quienes entran al panel de administración: sus compras son pruebas
+    const { data: usuarios } = await query.graph({ entity: "user", fields: ["email"], pagination: { take: 500 } })
+    tienda = embudoTienda(carritos || [], pedidos || [], (usuarios || []).map((u: any) => u.email || ""))
   } catch (e) {
     logger?.warn?.(`[embudo] tienda: ${(e as Error).message}`)
   }

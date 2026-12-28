@@ -14,7 +14,8 @@ import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/genera
 
 import { Titulo } from "./PiezasUi"
 import { PrecioCliente } from "./PrecioCliente"
-import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
+import { abrirMisMateriales } from "./useMisMateriales"
+import { alCambiarPrecios, preciosCambiadosAqui, useCuentaPrecios } from "./usePreciosCuenta"
 import type { EstadoCuenta } from "./useTallerCuenta"
 
 type Precios = Record<string, unknown>
@@ -37,7 +38,8 @@ export function usePrecios(al: string) {
     } catch {
       // sin permiso de guardar: vale mientras la página siga abierta
     }
-    preciosCambiaron()
+    // las demás pantallas de esta pestaña (el otro modo, el editor del paso 2) los vuelven a leer: un solo precio en todas
+    preciosCambiadosAqui()
   }, [])
   return { precios, poner }
 }
@@ -47,7 +49,8 @@ export const sinPrecio = (rs: RenglonCosto[]) => rs.filter((r) => r.origen === "
 
 /** El precio de HETNA para un tablero sin precio (MDF, fibracel y triplay), sólo como sugerencia. */
 function sugerido(r: RenglonCosto): number {
-  if (r.unidad !== "hoja") return 0
+  // la referencia es de la hoja de 1.22 × 2.44: en otra medida (clave con medida) no se sugiere
+  if (r.unidad !== "hoja" || r.k.split("|").length > 2) return 0
   const grosor = Number(r.k.split("|")[1])
   const ref = materialReferencia(r.nombre, grosor)
   return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
@@ -97,7 +100,7 @@ function Renglon({ r, poner }: { r: RenglonCosto; poner: (k: string, v: string) 
   )
 }
 
-function Lista({ renglones, poner }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void }) {
+export function ListaPrecios({ renglones, poner }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void }) {
   // lo que no tenía precio al abrir va primero y ahí se queda: que no salte mientras se llenan los precios
   const [primero] = useState(() => new Set(renglones.filter((r) => r.origen === "falta").map((r) => r.k)))
   const orden = [...renglones.filter((r) => primero.has(r.k)), ...renglones.filter((r) => !primero.has(r.k))]
@@ -112,7 +115,7 @@ const NOTA_CUENTA: Record<EstadoCuenta, string> = {
   fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
 }
 
-export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void }) {
+export function CostoMueble({ renglones, poner, abierto, alAbrir, enProyecto, cotizar, metros = 0 }: { /** lo que mide el mueble de ancho, en metros */ metros?: number;  renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void; /** los tableros del mueble (claves de precio), para «Mis materiales» */ enProyecto?: string[]; /** qué se cotiza en el Cotizador: con esto sale el botón «Cotizar» */ cotizar?: { nombre: string; detalle: string; pendiente?: string } }) {
   const cuenta = useCuentaPrecios()
   const { locale } = useParams<{ locale: string }>()
   if (!renglones.length) return null
@@ -126,12 +129,17 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
       {faltan > 0 && (
         <p className="m-0 text-[12px] leading-snug text-[#F6B8AE]"><T>{`${faltan} ${faltan === 1 ? "cosa no tiene precio y no está sumada" : "cosas no tienen precio y no están sumadas"}.`}</T></p>
       )}
-      <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">
-        <T>{abierto ? "Ocultar precios" : "Ver y cambiar precios"}</T> {abierto ? "▴" : "▾"}
-      </button>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" aria-expanded={abierto} onClick={() => alAbrir(!abierto)} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]">
+          <T>{abierto ? "Ocultar precios" : "Ver y cambiar precios"}</T> {abierto ? "▴" : "▾"}
+        </button>
+        <button type="button" onClick={() => abrirMisMateriales({ enProyecto, volver: `/${locale}/cam/muebles?modo=guiado` })} className="min-h-[40px] flex-1 whitespace-nowrap rounded-[9px] border border-white/15 px-3 text-[12px] font-semibold text-white/85 transition hover:border-white/40 lg:min-h-[34px]" data-testid="costo-mis-materiales">
+          <T>Mis materiales</T>
+        </button>
+      </div>
       {abierto && (
         <>
-          <Lista renglones={renglones} poner={poner} />
+          <ListaPrecios renglones={renglones} poner={poner} />
           <p role="status" data-testid="precios-cuenta" className={`m-0 text-[12px] leading-snug ${cuenta === "fallo" ? "text-[#F6B8AE]" : "text-white/75"}`}>
             <T>{NOTA_CUENTA[cuenta]}</T>{" "}
             {cuenta === "sin-cuenta" && <Link href={`/${locale}/login?volver=${encodeURIComponent(`/${locale}/cam/muebles?modo=guiado`)}`} className="font-semibold text-[#F7A45C] underline underline-offset-2"><T>Entra a tu cuenta para no perderlos</T></Link>}
@@ -139,7 +147,7 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
           <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
-      <PrecioCliente material={totalCosto(renglones)} />
+      <PrecioCliente material={totalCosto(renglones)} faltan={faltan} base={{ muebles: 1, metros, metrosCubierta: 0 }} cotizar={cotizar && { ...cotizar, locale, alFaltar: () => alAbrir(true) }} />
     </section>
   )
 }

@@ -9,6 +9,9 @@
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
+//                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
+//                                   | { accion: "corto_historia", id } (3 a 5 cortos verticales de una historia larga; cuesta centavos en imágenes)
+//                                   | { accion: "historia_opciones", id } (3 títulos y miniaturas de una historia ya hecha) | { accion: "historia_elegir", id, n: 0..2 }
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -21,16 +24,19 @@ import { agregarReferencia, ligaConectarGoogle, resumenDatos, revisarRetencion, 
 import { limpiarMedios } from "../../../../lib/limpieza-medios"
 import { posterPro } from "../../../../lib/fabrica/poster-pro"
 import { subir } from "../../../../lib/fabrica/index"
-import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
+import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO, VUELTA } from "../../../../lib/fabrica/estudio"
 import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
-import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, quitarFuente, rehacerCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
+import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, programarLargoRedes, programarTodos, quitarFuente, rehacerCorto, sumarRedesCorto, tiktokCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
 import { accionIdea, generarIdeas, resumenIdeas } from "../../../../lib/fabrica/estudio-ideas"
 import { vistaPlantilla } from "../../../../lib/fabrica/motor-diseno"
 import { motivoSinIa } from "../../../../lib/social-hub"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
+import { hacerHistoria } from "../../../../lib/fabrica/historia"
+import { cortosDeHistoria } from "../../../../lib/fabrica/historia-cortos"
+import { elegirOpcion, hacerOpciones } from "../../../../lib/fabrica/historia-opciones"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -79,10 +85,18 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       // corto_nuevo y corto_rehacer tardan minutos: arrancan en segundo plano y el panel va preguntando
       if (b.accion === "corto_nuevo") await nuevaFuente(req.scope, { url: b.url, nombre: b.nombre, fotos: b.fotos, permiso: b.permiso === true, transcribir: b.transcribir === true, cortos: b.cortos !== false, largo: b.largo && typeof b.largo === "object" ? b.largo : null }, logger)
       // El video completo a YouTube: arranca y sigue en segundo plano (tarda minutos); el panel va preguntando
+      else if (b.accion === "corto_historia") await cortosDeHistoria(req.scope, knex, String(b.id || ""), logger)
       else if (b.accion === "corto_largo_publicar") await publicarLargo(req.scope, fuente, logger, { confirmado: b.confirmado === true })
       else if (b.accion === "corto_largo_liga") await ligaLargo(knex, fuente, String(b.liga || ""))
       else if (b.accion === "corto_texto") await guardarTextoCorto(knex, fuente, corto, { titulo: b.titulo, descripcion: b.descripcion })
-      else if (b.accion === "corto_programar") extra = await programarCorto(knex, fuente, corto, logger)
+      else if (b.accion === "corto_programar") extra = await programarCorto(knex, fuente, corto, logger, { redes: b.redes })
+      else if (b.accion === "corto_sumar_redes") await sumarRedesCorto(knex, fuente, corto, b.redes)
+      else if (b.accion === "corto_programar_todos") extra = await programarTodos(knex, logger, { redes: b.redes })
+      else if (b.accion === "corto_al_dia") await require("../../../../lib/social-hub").guardarConfig(knex, { cortos_dia: Number(b.n) })
+      // El video completo en Facebook, Instagram, Threads, Telegram, LinkedIn y TikTok (YouTube va aparte)
+      else if (b.accion === "corto_largo_redes") extra = await programarLargoRedes(knex, fuente, { redes: b.redes, titulo: b.titulo, descripcion: b.descripcion }, logger)
+      // Borrador en la bandeja de TikTok; el dueño lo confirma en el panel y lo termina en la app
+      else if (b.accion === "corto_tiktok") await tiktokCorto(req.scope, fuente, corto, { confirmado: b.confirmado === true, repetir: b.repetir === true })
       else if (b.accion === "corto_descartar") await descartarCorto(knex, fuente, corto)
       else if (b.accion === "corto_rehacer") await rehacerCorto(req.scope, fuente, corto, logger)
       else if (b.accion === "corto_quitar") await quitarFuente(knex, fuente)
@@ -101,6 +115,17 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "referencia") return res.json(await agregarReferencia(knex, String(b.url || ""), String(b.nota || "").slice(0, 200)))
     if (b.accion === "tendencias") return res.json(await revisarTendencias(knex, logger))
     if (b.accion === "retencion") return res.json(await revisarRetencion(knex, logger))
+    if (b.accion === "historia_opciones") {
+      await hacerOpciones(req.scope, knex, String(b.id || ""), logger)
+      return res.json({ ok: true })
+    }
+    if (b.accion === "historia_elegir") return res.json({ ok: true, ...(await elegirOpcion(knex, String(b.id || ""), Number(b.n))) })
+    if (b.accion === "historia_larga") {
+      if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
+      if (VUELTA.activa) return res.status(400).json({ message: "Ya se está haciendo un video. Espera a que termine." })
+      hacerHistoria(req.scope, logger, { tema: String(b.tema || "").slice(0, 200) || undefined, ninos: b.ninos === true }).catch((e) => logger.warn(`[historia] ${(e as Error).message}`))
+      return res.json({ ok: true })
+    }
     if (b.accion === "explicativo" || b.accion === "explicativo_largo") {
       if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
       // Tarda de 3 a 8 minutos (el largo, de 30 a 60): se hace en segundo plano y llega a Pendientes y a Telegram

@@ -136,7 +136,7 @@ export default async function PanelDistribuidores({ params }: { params: Promise<
           <Tarjeta>
             <Titulo extra={<span className="text-[11px] text-[#6B675C]"><TS>talleres que ya pagan</TS></span>}><TS>Meses a favor</TS></Titulo>
             <p className="mb-2 text-[12px] text-[#6B675C]">
-              <TS>Ganaron estos meses invitando talleres. Como su cobro lo lleva Mercado Pago o PayPal, aplícalos en su siguiente renovación (o como cortesía) y márcalos aquí.</TS>
+              <TS>Ganaron estos meses invitando talleres. Como su cobro lo lleva Mercado Pago o Stripe, aplícalos en su siguiente renovación (o como cortesía) y márcalos aquí.</TS>
             </p>
             {d.meses_a_favor.length === 0 && <Vacio><TS>Nadie tiene meses pendientes.</TS></Vacio>}
             <ul className="divide-y divide-[#EFEDE6]">

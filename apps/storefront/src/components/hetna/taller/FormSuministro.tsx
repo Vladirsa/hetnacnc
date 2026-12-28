@@ -3,6 +3,7 @@
 // Licitación de suministro (Licitaciones 3.0, Fase 2): el cliente pide
 // material, herramientas o insumos y los PROVEEDORES de HETNA le cotizan.
 // Usa el mismo motor que la fabricación (privacidad, propuestas, comparación).
+import { AceptaTerminos } from "@/components/hetna/AceptaTerminos"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
 
@@ -193,6 +194,7 @@ export default function FormSuministro() {
         </button>
         <span className="text-xs text-[#6B675C]"><T>Gratis y sin compromiso. Tus datos los ve sólo HETNA, salvo lo que tú autorices.</T></span>
       </div>
+      <AceptaTerminos />
       {estado === "error" && <p className="text-sm text-[#B3261E]"><T>{mensaje}</T></p>}
     </form>
   )

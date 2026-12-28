@@ -119,15 +119,16 @@ export default function VistaModelo3D({ datos, giros, escala, material }: { dato
       g.add(new THREE.Mesh(caja, cristal()), new THREE.LineSegments(new THREE.EdgesGeometry(caja), linea()))
       L = Math.max(L, m.ancho, m.alto)
       centroZ = -m.espesor / 2
-    } else if (m.tipo === "giratorio" && m.diametro) {
-      const largo = m.largo && m.largo > 0 ? m.largo : tam.x
-      const barra = new THREE.CylinderGeometry(m.diametro / 2, m.diametro / 2, largo, 48, 1, false)
-      barra.rotateZ(Math.PI / 2)
+    } else if (m.tipo === "giratorio" && (m.diametro || m.lado)) {
+      const largo = m.largo && m.largo > 0 ? m.largo : tam.x, ancho = (m.lado || m.diametro)!
+      // barra cuadrada: una caja; redonda: un cilindro
+      const barra: THREE.BufferGeometry = m.lado ? new THREE.BoxGeometry(largo, m.lado, m.lado) : new THREE.CylinderGeometry(ancho / 2, ancho / 2, largo, 48, 1, false)
+      if (!m.lado) barra.rotateZ(Math.PI / 2)
       g.add(new THREE.Mesh(barra, cristal()), new THREE.LineSegments(new THREE.EdgesGeometry(barra, 30), linea()))
       // el eje de giro
       const eje = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-largo * 0.6, 0, 0), new THREE.Vector3(largo * 0.6, 0, 0)])
       g.add(new THREE.LineSegments(eje, new THREE.LineBasicMaterial({ color: 0xdc2626 })))
-      L = Math.max(L, largo, m.diametro)
+      L = Math.max(L, largo, ancho)
     }
     s.grupo = g
     s.escena.add(g)

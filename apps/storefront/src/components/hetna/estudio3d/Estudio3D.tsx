@@ -11,6 +11,7 @@
 // Carga un STL desde `urlStl` (una ruta del propio sitio: no se exponen
 // enlaces firmados de almacenamiento) o una malla ya armada en `tris`.
 import { mensajeAmable } from "@/lib/hetna/accion-vieja"
+import { useEscritorio } from "@/lib/hetna/useEscritorio"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
@@ -20,7 +21,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 
-import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
+import { type TramoColor, type TramoTono, coloresPorVertice, conColorBase } from "@/lib/generador/colores-vista"
 import { useMesaEscena } from "./MesaEscena"
 
 type Unidad = "mm" | "in"
@@ -136,6 +137,7 @@ export function Estudio3D({
   pie,
   notaPrecio = "Bajar el archivo: gratis con tu cuenta · no gasta créditos.",
   barraFabricar,
+  precio,
 }: {
   titulo: string
   subtitulo?: string
@@ -156,7 +158,8 @@ export function Estudio3D({
   // otra malla encima, translúcida (p. ej. el frente de acrílico)
   segunda?: { tris: number[]; color: number; opacidad: number }
   // piezas de varios colores: tramos de `tris` en orden (triángulos y color #rrggbb)
-  colores?: TramoColor[]
+  // o tramos con `tono`: el color que elija el cliente en el visor, aclarado u oscurecido
+  colores?: (TramoColor | TramoTono)[]
   // controles propios de la herramienta, arriba del panel
   panel?: React.ReactNode
   // controles secundarios (extras, avanzado): en pantallas anchas van en una columna a la
@@ -184,7 +187,11 @@ export function Estudio3D({
   notaPrecio?: string
   // barra debajo de la vista, sólo en computadora (p. ej. precio y "Mandar a fabricar")
   barraFabricar?: React.ReactNode
+  // precio y "Mandar a fabricar" (PrecioTrabajo): debajo de la vista en computadora y
+  // al empezar el panel en el celular. Una sola copia, para pedir el precio una vez
+  precio?: React.ReactNode
 }) {
+  const escritorio = useEscritorio()
   const contRef = useRef<HTMLDivElement>(null)
   const marcoRef = useRef<HTMLDivElement>(null)
   const estado = useRef<{
@@ -601,13 +608,13 @@ export function Estudio3D({
   // ---- Ajustes que no rearman la escena --------------------------------
   // Colores por parte: se pintan los vértices (la malla no es indexada: el
   // vértice i es del triángulo i / 3) sin rearmar la escena ni mover la cámara
-  const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
+  const claveColores = colores?.map((c) => `${c.triangulos}${"hex" in c ? c.hex : c.tono}`).join(",") || ""
   useEffect(() => {
     const m = MATERIALES.find((x) => x.id === material) || MATERIALES[0]
     const mat = estado.current.material
     const geo = estado.current.malla?.geometry
     if (!mat) return
-    const col = geo ? coloresPorVertice(colores, geo.getAttribute("position").count / 3) : null
+    const col = geo ? coloresPorVertice(conColorBase(colores, m.muestra ? parseInt(m.muestra.slice(1), 16) : m.color), geo.getAttribute("position").count / 3) : null
     if (col && geo) {
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
       mat.vertexColors = true
@@ -805,6 +812,9 @@ export function Estudio3D({
             <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
           </div>
         </div>
+
+        {/* En el celular el precio abre el panel (no va en la vista, que se queda pegada y taparía los controles) */}
+        {precio && escritorio === false && <div className="-mx-4 -mt-1 border-b border-[#1F2937]">{precio}</div>}
 
         {panel}
 
@@ -1071,6 +1081,7 @@ export function Estudio3D({
           {barra}
         </div>
         {barraFabricar && <div className="hidden lg:block">{barraFabricar}</div>}
+        {precio && escritorio && precio}
       </div>
 
       {/* ---- Columna derecha (pantallas anchas): extras, avanzado y ajustes de la vista ---- */}
