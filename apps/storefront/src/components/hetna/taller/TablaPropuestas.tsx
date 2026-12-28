@@ -4,6 +4,7 @@
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import type { Propuesta } from "@/lib/cotizar/solicitud-taller"
+import { certificadoCorto } from "@/lib/hetna/certificados"
 import { partesConMonto } from "@/lib/cotizador/partes-proyecto"
 
 // Comparación lado a lado: una columna por taller y una fila por dato. En cada fila
@@ -51,6 +52,7 @@ const FILAS: Fila[] = [
     num: (p) => (p.taller.calificacion ? Number(p.taller.calificacion) : null),
     mejor: "mayor",
   },
+  { etiqueta: "Certificados revisados", valor: (p) => (p.taller.certificaciones?.length ? <>{p.taller.certificaciones.map((c) => <span key={c.nombre} className="block"><T>{certificadoCorto(c.nombre)}</T></span>)}</> : "—") },
   { etiqueta: "Verificado por HETNA", valor: (p) => (p.taller.verificado ? "✓ Sí" : "—"), num: (p) => (p.taller.verificado ? 1 : 0), mejor: "mayor" },
   {
     etiqueta: "Capacidad",

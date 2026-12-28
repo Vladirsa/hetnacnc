@@ -2187,7 +2187,7 @@ Variables de entorno:
 
 Aquí revisas los documentos que mandan los talleres para ganarse la insignia **"✓ Taller verificado"**. Esa insignia sale en su página y en sus productos. La misma página tiene otras tres secciones:
 
-- **Certificaciones por revisar**: certificados que suben los talleres (por ejemplo, ISO).
+- **Certificaciones de los talleres**: certificados que suben los talleres (por ejemplo, ISO). Tiene tres listas: **Por revisar**, **Aprobadas** y **No aprobadas**.
 - **Membresía Empresarial de clientes**: la activas a mano para clientes empresa.
 - **Reclamaciones de evaluaciones**: calificaciones que alguien pidió revisar.
 
@@ -2237,10 +2237,16 @@ Los documentos son privados. Sólo los ves tú, con tu sesión, y no se guardan 
 
 **3. Revisar una certificación**
 
-1. Baja a **Certificaciones por revisar**.
-2. Da clic en **Ver documento ↗**. Revisa que se lea, que el nombre coincida con el taller y que esté vigente.
-3. Da clic en **✓ Aprobar**, o escribe un motivo y da clic en **Rechazar**.
-4. Al aprobarla, sale en el perfil del taller y lo sube en el orden de búsqueda. No cambia su calificación.
+1. Cuando un taller sube un certificado, te sale el aviso **"certificado(s) de talleres esperan tu revisión"** en el Centro de control.
+2. Baja a **Certificaciones de los talleres**, lista **Por revisar**.
+3. Da clic en **Ver documento ↗**. Revisa que se lea y que el nombre coincida con el taller.
+4. Compara la fecha **Vigente hasta** con la del documento y corrígela si no es igual. En las normas ISO, AS9100 e IATF la fecha es obligatoria.
+5. Da clic en **✓ Aprobar**, o escribe un motivo y da clic en **Rechazar**.
+6. Al aprobarla, el cliente la ve en la página del taller, en el directorio (con el filtro **Con certificados**) y junto a sus propuestas. Nunca ve el documento. Sube al taller en el orden, pero no cambia su calificación.
+
+Para quitar una que ya aprobaste: entra a la lista **Aprobadas**, escribe el motivo y da clic en **Quitar del perfil**. Al taller le llega el motivo.
+
+Aprobar significa que revisaste el documento, no que HETNA certifica al taller. Así lo dice la página. Si tienes duda, busca el número de certificado en la página del organismo que lo emitió.
 
 **4. Activar o quitar la Membresía Empresarial a un cliente**
 
@@ -2267,6 +2273,7 @@ Aquí también llegan evaluaciones que el sistema retuvo porque parecían autoev
 | Cuándo | Qué hace |
 |---|---|
 | Diario, 4:41 | Borra los documentos de verificación que ya no se necesitan, como promete el Aviso de privacidad. Rechazados o nunca enviados, sin cambios en 180 días: se borran los archivos. Talleres dados de baja hace más de 90 días: se borra todo. Talleres que ya no existen: se borra todo de inmediato. Verificados: a los 90 días de aprobados se borran los archivos; el expediente y la insignia se quedan. |
+| Diario, 10:12 | Certificados: 30 días antes de que venza uno, le avisa al taller para que suba el nuevo. El día que vence lo quita de su página y le avisa. Cada aviso sale una vez y no sale si ya subió la renovación. |
 
 Esta página no tiene variables de entorno propias.
 

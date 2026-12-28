@@ -15,7 +15,7 @@ import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } f
 import { ligarCliente, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
 import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente } from "../../../../lib/licitacion-propuesta"
 import { getSignedDownloadUrls } from "../../../../lib/backblaze"
-import { puntajePosicion } from "../../../../lib/confianza"
+import { certificadosDelPerfil, puntajePosicion } from "../../../../lib/confianza"
 import { evaluacionesDe } from "../../../../lib/trust"
 import { accesosDe } from "../../../../lib/archivo-acceso"
 import { DIAS_CONSERVACION, etapaTerminada } from "../../../../lib/conservacion-archivos"
@@ -131,6 +131,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
               }
             : null,
           verificado: p.metadata?.verificado === true || p.metadata?.verificado === "true",
+          // Certificados que HETNA revisó y siguen vigentes (lib/confianza.ts)
+          certificaciones: certificadosDelPerfil(p.metadata).map((c) => ({ nombre: c.nombre, emisor: c.emisor, vigencia: c.vigencia })),
           // Estrategia 3.4: tiene máquina libre esta semana (y el descuento que dice dar)
           capacidad_libre: capacidadVigente(p.metadata),
           // Capacidad declarada en su perfil: máquinas por tipo y el área de trabajo más grande

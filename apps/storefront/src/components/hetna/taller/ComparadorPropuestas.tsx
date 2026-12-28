@@ -1,6 +1,7 @@
 "use client"
 
 import { T } from "@/components/hetna/i18n/Idioma"
+import { certificadoCorto } from "@/lib/hetna/certificados"
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
@@ -201,6 +202,9 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
                     ) : (
                       <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-xs font-bold text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><T>Registrado · sin verificar</T></span>
                     )}
+                    {p.taller.certificaciones?.map((c) => (
+                      <span key={c.nombre} className="rounded-full border border-[#CFE3D6] bg-white px-2 py-0.5 text-xs font-bold text-[#1E7B3A]">🎖 <T>{certificadoCorto(c.nombre)}</T></span>
+                    ))}
                     {p.taller.capacidad_libre && (
                       <span className="rounded-full bg-[#FFF6E0] px-2 py-0.5 text-xs font-bold text-[#8A5A00]" title={p.taller.capacidad_libre.nota || "Tiene máquina libre esta semana"}>
                         <T>⚡ Máquina libre</T>{p.taller.capacidad_libre.descuento_pct ? ` · ofrece hasta ${p.taller.capacidad_libre.descuento_pct}%` : ""}

@@ -241,44 +241,60 @@ function Tarjeta({ e, alCambiar }: { e: Expediente; alCambiar: () => void }) {
   )
 }
 
-type Cert = { id: string; taller: string; handle: string; tipo: string; nombre: string | null; emisor: string | null; numero: string | null; vigencia: string | null; archivo: string | null; url: string | null; estado: string; motivo: string | null }
+type Cert = { id: string; taller: string; handle: string; tipo: string; nombre: string | null; emisor: string | null; numero: string | null; vigencia: string | null; archivo: string | null; url: string | null; estado: string; motivo: string | null; pide_vigencia?: boolean; vencida?: boolean }
+
+const ESTADOS_CERT = [
+  { v: "pendiente", t: "Por revisar", vacio: "No hay certificaciones pendientes." },
+  { v: "aprobada", t: "Aprobadas", vacio: "Todavía no apruebas ninguna." },
+  { v: "rechazada", t: "No aprobadas", vacio: "No hay certificaciones rechazadas." },
+]
 
 function Certificaciones() {
+  const [estado, setEstado] = useState("pendiente")
+  const [fechas, setFechas] = useState<Record<string, string>>({})
   const [lista, setLista] = useState<Cert[] | null>(null)
   const [error, setError] = useState("")
   const [motivos, setMotivos] = useState<Record<string, string>>({})
   const cargar = useCallback(async () => {
     try {
-      const d = await apiAdmin<{ certificaciones: Cert[] }>("/hetna-certificaciones?estado=pendiente")
+      const d = await apiAdmin<{ certificaciones: Cert[] }>(`/hetna-certificaciones?estado=${estado}`)
       setLista(d.certificaciones)
     } catch (e) {
       setError((e as Error).message)
       setLista([])
     }
-  }, [])
+  }, [estado])
   useEffect(() => {
     void cargar()
   }, [cargar])
   const decidir = async (id: string, accion: "aprobar" | "rechazar") => {
     setError("")
     try {
-      await apiAdmin(`/hetna-certificaciones/${id}`, { accion, motivo: motivos[id] || "" })
+      await apiAdmin(`/hetna-certificaciones/${id}`, { accion, motivo: motivos[id] || "", vigencia: fechas[id] || undefined })
       void cargar()
     } catch (e) {
       setError((e as Error).message)
     }
   }
   return (
-    <section style={{ marginTop: 32 }}>
-      <h2 style={{ fontSize: 18, margin: 0 }}>Certificaciones por revisar</h2>
+    <section id="certificados" style={{ marginTop: 32 }}>
+      <h2 style={{ fontSize: 18, margin: 0 }}>Certificaciones de los talleres</h2>
       <p style={{ color: C.tenue, fontSize: 13, margin: "4px 0 12px" }}>
-        Revisa que el documento sea legible, que el nombre coincida con el taller y que esté vigente. Al aprobar aparece en su perfil y sube su posicionamiento (no su calificación).
+        Revisa que el documento sea legible, que el nombre coincida con el taller y que la fecha sea la del documento. Al aprobar aparece en su perfil y sube su posicionamiento (no su calificación). Al vencer se quita sola.
       </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        {ESTADOS_CERT.map((x) => (
+          <button key={x.v} aria-pressed={estado === x.v} onClick={() => { if (x.v !== estado) { setLista(null); setError(""); setEstado(x.v) } }}
+            style={{ ...boton("normal"), ...(estado === x.v ? { borderColor: C.naranja, color: C.naranja } : {}) }}>
+            {x.t}
+          </button>
+        ))}
+      </div>
       {error && <p style={{ color: C.rojo }}>{error}</p>}
       {lista === null ? (
         <p>Cargando...</p>
       ) : lista.length === 0 ? (
-        <p style={{ color: C.tenue }}>No hay certificaciones pendientes.</p>
+        <p style={{ color: C.tenue }}>{ESTADOS_CERT.find((x) => x.v === estado)?.vacio}</p>
       ) : (
         lista.map((c) => (
           <article key={c.id} style={caja}>
@@ -286,23 +302,34 @@ function Certificaciones() {
               {c.taller} · {c.nombre || c.tipo}
             </p>
             <p style={{ margin: "4px 0", fontSize: 13, color: C.tenue }}>
-              {[c.tipo, c.emisor && `Emisor: ${c.emisor}`, c.numero && `No. ${c.numero}`, c.vigencia && `Vigente hasta ${c.vigencia}`].filter(Boolean).join(" · ")}
+              {[c.tipo, c.emisor && `Emisor: ${c.emisor}`, c.numero && `No. ${c.numero}`, c.vigencia && `${c.vencida ? "Venció el" : "Vigente hasta"} ${c.vigencia}`].filter(Boolean).join(" · ")}
             </p>
+            {c.vencida && <p style={{ margin: "4px 0", fontSize: 13, color: C.rojo }}>Vencida: ya no sale en su perfil.</p>}
+            {c.estado === "rechazada" && c.motivo && <p style={{ margin: "4px 0", fontSize: 13 }}>Motivo: {c.motivo}</p>}
             {c.url && (
               <a href={c.url} target="_blank" rel="noreferrer" style={{ color: C.naranja, fontSize: 13 }}>
                 Ver documento ({c.archivo}) ↗
               </a>
             )}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+            {estado !== "rechazada" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
+              {estado === "pendiente" && (
+                <label style={{ fontSize: 13 }}>
+                  Vigente hasta{c.pide_vigencia ? " (obligatoria)" : ""}{" "}
+                  <input type="date" value={fechas[c.id] ?? c.vigencia ?? ""} onChange={(ev) => setFechas({ ...fechas, [c.id]: ev.target.value })}
+                    style={{ borderRadius: 8, border: `1px solid ${C.borde}`, padding: 6 }} />
+                </label>
+              )}
               <input
-                placeholder="Motivo (sólo si la rechazas)"
+                placeholder={estado === "pendiente" ? "Motivo (sólo si la rechazas)" : "Motivo para quitarla (el taller lo ve)"}
                 value={motivos[c.id] || ""}
                 onChange={(ev) => setMotivos({ ...motivos, [c.id]: ev.target.value })}
                 style={{ flex: 1, minWidth: 200, borderRadius: 8, border: `1px solid ${C.borde}`, padding: 6 }}
               />
-              <button style={boton("primario")} onClick={() => void decidir(c.id, "aprobar")}>✓ Aprobar</button>
-              <button style={boton("peligro")} onClick={() => void decidir(c.id, "rechazar")}>Rechazar</button>
+              {estado === "pendiente" && <button style={boton("primario")} onClick={() => void decidir(c.id, "aprobar")}>✓ Aprobar</button>}
+              <button style={boton("peligro")} onClick={() => void decidir(c.id, "rechazar")}>{estado === "pendiente" ? "Rechazar" : "Quitar del perfil"}</button>
             </div>
+            )}
           </article>
         ))
       )}

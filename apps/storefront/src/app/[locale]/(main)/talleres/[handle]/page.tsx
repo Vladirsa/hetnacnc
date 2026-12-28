@@ -5,6 +5,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import { textoCapacidad } from "@/lib/hetna/capacidad-libre"
 import CasosReales from "@/components/hetna/CasosReales"
+import { CertificadosTaller } from "@/components/hetna/taller/CertificadosTaller"
 import { resenasDeTaller, type ResenaTaller } from "@/lib/hetna/resenas-taller"
 import { cotizadorDeTaller } from "@/lib/hetna/perfil-unico"
 import { IMAGEN_OG, descripcionCorta } from "@/lib/helpers/seo"
@@ -143,15 +144,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
           </div>
           <div className="min-w-0 flex-1 pt-2">
             <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-extrabold text-[#142033] sm:text-3xl"><TS>{t.nombre}</TS></h1>{t.verificado ? (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su identificación y su taller"><TS>✓ Taller verificado</TS></span>) : (<span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><TS>Registrado · sin verificar</TS></span>)}{t.empresaVerificada && (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su constancia de situación fiscal"><TS>🏢 Empresa verificada</TS></span>)}{t.fundador && (<span className="rounded-full bg-[#FFF1E6] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#C2560A]"><TS>★ Taller fundador</TS></span>)}{t.capacidadLibre && (<span className="rounded-full bg-[#FFF6E0] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#8A5A00]" title={t.capacidadLibre.nota || "Tiene máquina libre esta semana"}>{textoCapacidad(t.capacidadLibre)}</span>)}{t.embajador && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Invitó a otro taller de confianza que ya vende en HETNA"><TS>🤝 Taller embajador</TS></span>)}{t.perfil.tipo_cuenta && t.perfil.tipo_cuenta !== "taller" && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]"><TS>{t.perfil.tipo_cuenta === "ambos" ? "🏭📦 Taller y proveedor" : "📦 Proveedor"}</TS></span>)}{t.perfil.importacion && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Envía puerta a puerta con impuestos de importación incluidos"><TS>🌏 Importación desde</TS> <TS>{t.perfil.importacion.pais}</TS></span>)}</div>
-            {t.certificaciones.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-2" aria-label="Certificaciones acreditadas">
-                {t.certificaciones.map((c) => (
-                  <li key={c.tipo + c.nombre} className="rounded-full border border-[#CFE3D6] bg-white px-3 py-1 text-xs font-semibold text-[#1E7B3A]" title={[c.emisor && `Emitida por ${c.emisor}`, c.vigencia && `vigente hasta ${c.vigencia}`, "Documento revisado por HETNA"].filter(Boolean).join(" · ")}>
-                    🎖 <TS>{c.nombre}</TS>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <CertificadosTaller certificados={t.certificaciones} taller={t.nombre} handle={t.handle} />
             {p.lema && <p className="mt-0.5 text-[#40403A]"><TS>{p.lema}</TS></p>}
             {/* Artesanos y oficios (2 dic 2026) */}
             {(p.tipo_cuenta === "artesano" || (p.oficios && p.oficios.length > 0)) && (

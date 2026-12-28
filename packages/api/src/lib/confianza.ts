@@ -128,6 +128,12 @@ export const TIPOS_CERT: Record<string, string> = {
   otra: "Otra certificación",
 }
 
+/** Estas normas siempre se certifican por un plazo: sin fecha no se pueden aprobar. */
+export const CERT_CON_VIGENCIA = ["iso9001", "iso14001", "as9100", "iatf16949", "iso13485"]
+
+export const nombreCert = (c: { tipo: string; nombre?: string | null }) =>
+  c.tipo === "otra" || c.tipo === "distribuidor" ? c.nombre || TIPOS_CERT[c.tipo] : TIPOS_CERT[c.tipo] || c.tipo
+
 let listaCert = false
 export async function asegurarCertificaciones(knex: any) {
   if (listaCert) return
@@ -149,21 +155,43 @@ export async function asegurarCertificaciones(knex: any) {
       t.timestamp("created_at", { useTz: true }).notNullable().defaultTo(knex.fn.now())
     })
   }
+  // 28 dic 2026: avisos de vencimiento (lib/certificados-vencimiento.ts), una vez cada uno
+  await knex.raw(`alter table ${T_CERT} add column if not exists aviso_por_vencer_en timestamptz, add column if not exists aviso_vencida_en timestamptz`)
   listaCert = true
 }
 
-export const certVigente = (c: any) => c.estado === "aprobada" && (!c.vigencia || new Date(c.vigencia).getTime() >= Date.now() - 86_400_000)
+const sinVencer = (c: any) => !c?.vigencia || new Date(c.vigencia).getTime() >= Date.now() - 86_400_000
+export const certVigente = (c: any) => c.estado === "aprobada" && sinVencer(c)
+
+/**
+ * Las que van en el perfil: aprobadas, vigentes y una sola por certificado. Al
+ * renovar conviven la vieja y la nueva; se queda la que vence más tarde. Pura.
+ */
+export function certificadosPublicos(filas: any[]) {
+  const mejores = new Map<string, any>()
+  for (const c of filas.filter(certVigente)) {
+    const clave = `${c.tipo}|${nombreCert(c).trim().toLowerCase()}`
+    const otra = mejores.get(clave)
+    const hasta = (x: any) => (x.vigencia ? new Date(x.vigencia).getTime() : Infinity)
+    if (!otra || hasta(c) > hasta(otra)) mejores.set(clave, c)
+  }
+  return [...mejores.values()].map((c) => ({
+    tipo: c.tipo,
+    nombre: nombreCert(c),
+    emisor: c.emisor || null,
+    vigencia: c.vigencia ? new Date(c.vigencia).toISOString().slice(0, 10) : null,
+  }))
+}
+
+/** Las vigentes que ya están publicadas en el perfil (metadata). Pura. */
+export const certificadosDelPerfil = (metadata: any): { tipo: string; nombre: string; emisor: string | null; vigencia: string | null }[] =>
+  (Array.isArray(metadata?.certificaciones) ? metadata.certificaciones : []).filter((c: any) => c && sinVencer(c))
 
 /** Copia en el perfil del taller las certificaciones aprobadas y vigentes (lo que ve el público). */
 export async function sincronizarCertificacionesPerfil(knex: any, sellerId: string) {
   await asegurarCertificaciones(knex)
   const filas = await knex(T_CERT).where({ seller_id: sellerId, estado: "aprobada" }).orderBy("created_at", "asc")
-  const publicas = filas.filter(certVigente).map((c: any) => ({
-    tipo: c.tipo,
-    nombre: c.tipo === "otra" || c.tipo === "distribuidor" ? c.nombre || TIPOS_CERT[c.tipo] : TIPOS_CERT[c.tipo] || c.tipo,
-    emisor: c.emisor || null,
-    vigencia: c.vigencia ? new Date(c.vigencia).toISOString().slice(0, 10) : null,
-  }))
+  const publicas = certificadosPublicos(filas)
   await guardarMeta(knex, sellerId, { certificaciones: publicas })
   return publicas
 }
@@ -179,7 +207,7 @@ export async function sincronizarCertificacionesPerfil(knex: any, sellerId: stri
  */
 export function puntajePosicion(metadata: any): number {
   const m = (typeof metadata === "string" ? JSON.parse(metadata || "{}") : metadata) || {}
-  const certs = Array.isArray(m.certificaciones) ? m.certificaciones.length : 0
+  const certs = certificadosDelPerfil(m).length
   return (
     pesoPlan(m) * 3 +
     (m.verificado === true || m.verificado === "true" ? 2 : 0) +
