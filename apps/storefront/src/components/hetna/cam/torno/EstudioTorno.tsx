@@ -286,7 +286,7 @@ export function EstudioTorno() {
   const [control, setControl] = useState<ControlTorno>("mach3")
   const avance = CONTROLES_TORNO.find((c) => c.id === control)!.avance
   // Mach3 con «Use Radius for Feedrate» encendido (así trabaja el taller): el programa se calcula con el
-  // «Rotation Radius» que esté puesto en Mach3. Campo vacío = el radio máximo de la pieza.
+  // «Rotation Radius» que esté puesto en Mach3 (distancia del cero de Z al centro del giro). Vacío = 0.001: Z0 va en el centro.
   const [usarRadioMach3, setUsarRadioMach3] = useState(true)
   const [radioMach3Txt, setRadioMach3Txt] = useState("")
 
@@ -391,7 +391,7 @@ export function EstudioTorno() {
     return v.length ? radioMaximo(v) : 0
   }, [segmentos])
 
-  const radioMach3 = control === "mach3" && usarRadioMach3 ? (Number(radioMach3Txt) > 0 ? Number(radioMach3Txt) : Math.round(radioMaxPieza * 100) / 100) : 0
+  const radioMach3 = control === "mach3" && usarRadioMach3 ? (Number(radioMach3Txt) > 0 ? Number(radioMach3Txt) : 0.001) : 0
 
   // Al encender un tallado sin tramo, se propone del 15 % al 85 % de la pieza
   const tramoInicial = () => ({
@@ -1265,11 +1265,11 @@ export function EstudioTorno() {
                     <>
                       <span className="flex items-center gap-2 text-[13px]">
                         <T>Rotation Radius del eje A en Mach3</T>
-                        <input inputMode="decimal" value={radioMach3Txt} placeholder={String(Math.round(radioMaxPieza * 100) / 100)} onChange={(e) => { setRadioMach3Txt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 8)); limpiarResultado() }} className="h-[34px] w-[90px] rounded-[8px] border border-[#D9D5CB] bg-white px-2 text-[14px]" />
+                        <input inputMode="decimal" value={radioMach3Txt} placeholder="0.001" onChange={(e) => { setRadioMach3Txt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 8)); limpiarResultado() }} className="h-[34px] w-[90px] rounded-[8px] border border-[#D9D5CB] bg-white px-2 text-[14px]" />
                         mm
                       </span>
                       <span className="text-[12px] leading-snug text-[#6B6A63]">
-                        <T>Escribe aquí el mismo número que tienes en Mach3 (Config → Toolpath → Rotation Radius). Vacío = el radio máximo de esta pieza:</T> <b data-testid="radio-mach3-valor">{radioMach3} mm</b>. <T>El programa se calcula con ese radio; si en Mach3 hay otro, el avance sale distinto.</T>
+                        <T>Es la distancia del cero de Z al centro del giro. Aquí el cero va en el centro, así que en Mach3 pon 0.001 (pantalla Settings, arriba a la derecha; con 0 se apaga). Si ahí tienes otro número y no lo quieres mover, escríbelo aquí. Se está usando:</T> <b data-testid="radio-mach3-valor">{radioMach3}</b>.
                       </span>
                     </>
                   )}

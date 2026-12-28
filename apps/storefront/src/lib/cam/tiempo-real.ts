@@ -124,7 +124,7 @@ export function planear(tramos: Tramo[], din: Dinamica): Float64Array {
 }
 
 export type OpcionesGcode = {
-  /** Mach3 con «Use Radius for Feedrate»: radio (mm) con el que el control convierte grados a mm. 0 o vacío = apagado. */
+  /** Mach3 con «Use Radius for Feedrate»: su «Rotation Radius» (mm). El control le suma la Z y con ese radio convierte grados a mm. 0 o vacío = apagado. */
   radioMach3?: number
 }
 export type TiempoGcode = { minutos: number; minutosSinAjuste: number; minutosPapel: number; tramos: number }
@@ -203,7 +203,7 @@ export function tiempoRealDeGcode(gcode: string, dinEntrada: Dinamica, op: Opcio
       t0 = Math.max(Math.abs(d[0]) / din.vxy, Math.abs(d[1]) / din.vxy, Math.abs(d[2]) / din.vz, Math.abs(d[3]) / din.va)
     } else if (g93) t0 = f > 0 ? 1 / f : 0
     else {
-      const dist = radio > 0 ? Math.hypot(d[0], d[1], d[2], (radio * d[3] * Math.PI) / 180) : Math.hypot(d[0], d[1], d[2], d[3])
+      const dist = radio > 0 ? Math.hypot(d[0], d[1], d[2], (Math.max(radio + q[2] - d[2] / 2, 0.001) * d[3] * Math.PI) / 180) : Math.hypot(d[0], d[1], d[2], d[3])
       t0 = f > 0 ? dist / f : 0
     }
     if (!(t0 > 0)) continue

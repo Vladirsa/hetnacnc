@@ -342,6 +342,8 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Reiniciar simulación": "Restart simulation",
   "Reproducir": "Play",
   "Ir al final": "Go to end",
+  "Avance del eje A en Mach3": "A-axis feed in Mach3",
+  "En Mach3: «Use Radius for Feedrate» apagado": "In Mach3: “Use Radius for Feedrate” off",
   "Borrador sin guardar": "Unsaved draft",
   "Sigue donde te quedaste": "Pick up where you left off",
   "Recuperar mi trabajo": "Recover my work",

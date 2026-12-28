@@ -84,9 +84,11 @@ export interface EntradaGCode {
   /** Control de destino: decide el avance (G94/G93) y el formato del archivo que se entrega */
   control?: ControlTorno;
   /**
-   * Mach3 con «Use Radius for Feedrate» ENCENDIDO: el radio (mm) capturado en Mach3 como
-   * «Rotation Radius» del eje A. Con él, Mach3 mide el giro como arco (radio × ángulo) y la F se
-   * calcula igual. Sin dato o 0 = apagado: los grados se cuentan como milímetros.
+   * Mach3 con «Use Radius for Feedrate» ENCENDIDO: el «Rotation Radius» del eje A capturado en Mach3
+   * (pantalla Settings), que es la distancia del cero de Z al centro del giro. Mach3 le SUMA la Z del
+   * momento y mide el giro como arco a ese radio; la F se calcula igual. Aquí Z0 va en el centro, así
+   * que lo correcto en Mach3 es casi cero (0.001; con 0 exacto se apaga la función).
+   * Sin dato o 0 = apagado: los grados se cuentan como milímetros.
    */
   radioMach3?: number;
   numPasadasDesbaste?: number;
@@ -372,12 +374,12 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   const g93 = entrada.avance === "G93";
   // F equivalente en G94: Mach3/Mach4 miden el bloque como hipot(mm, grados),
   // así que para que dure `tMin` minutos la F debe ser esa "distancia" / tMin.
-  // Con «Use Radius for Feedrate» encendido, Mach3 mide el giro como arco sobre su «Rotation Radius»:
-  // la "distancia" del bloque es hipot(mm, radio × ángulo en radianes) y la F se calcula con esa misma.
+  // Con «Use Radius for Feedrate» encendido, Mach3 mide el giro como arco a su «Rotation Radius» MÁS la Z:
+  // la "distancia" del bloque es hipot(mm, (radio + Z) × ángulo en radianes) y la F se calcula con esa misma.
   const rMach3 = entrada.control !== "mach3" ? 0 : entrada.radioMach3 ?? 0;
-  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number) => {
+  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number, zMedia: number) => {
     if (rMach3 > 0) {
-      const f = Math.hypot(dLargo, dRadio, (rMach3 * dAng * Math.PI) / 180) / Math.max(tMin, 1e-6);
+      const f = Math.hypot(dLargo, dRadio, (Math.max(rMach3 + zMedia, 0.001) * dAng * Math.PI) / 180) / Math.max(tMin, 1e-6);
       return Math.min(99999, Math.max(0.0001, f)).toFixed(f < 100 ? 4 : 1);
     }
     return Math.min(99999, Math.max(1, Math.round(Math.hypot(dLargo, dRadio, dAng) / Math.max(tMin, 1e-6))));
@@ -565,7 +567,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
         aAcum += 360;
         minutos += tV;
         minEtapa[etapa] += tV;
-        lines.push(`G1 A${aAcum.toFixed(2)} F${g93 ? (1 / tV).toFixed(4) : String(fEquivalente(0, 0, 360, tV))} (vuelta completa junto al escalon)`);
+        lines.push(`G1 A${aAcum.toFixed(2)} F${g93 ? (1 / tV).toFixed(4) : String(fEquivalente(0, 0, 360, tV, zPrev))} (vuelta completa junto al escalon)`);
       };
       for (const y of puntos) {
         const dy = y - yPrev;
@@ -589,7 +591,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
         aAcum += dA;
         minutos += t;
         minEtapa[etapa] += t;
-        const f = g93 ? (1 / t).toFixed(4) : String(fEquivalente(dy, z - zPrev, dA, t));
+        const f = g93 ? (1 / t).toFixed(4) : String(fEquivalente(dy, z - zPrev, dA, t, (z + zPrev) / 2));
         lines.push(`G1 ${L}${y.toFixed(3)} Z${z.toFixed(3)} A${aAcum.toFixed(2)} F${f}`);
         yPrev = y;
         zPrev = z;
@@ -632,7 +634,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
     g93
       ? "(*** Avance G93 tiempo inverso: LinuxCNC, grblHAL o Syntec. En Mach3 usa G94 ***)"
       : rMach3 > 0
-        ? `(*** Avance G94 para Mach3 con Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = ${rMach3} mm ***)`
+        ? `(*** Avance G94 para Mach3 con Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = ${rMach3} ***)`
         : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 con Use Radius for Feedrate APAGADO ***)"
   );
   if (giroAuto) lines.push(`(*** Giro automatico: mas vueltas donde la pieza es mas delgada, hasta ${giroAuto.rpmTope} rpm ***)`);
@@ -843,7 +845,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
             const tMin = Math.max(largoTramo / feedTallado, 1e-5);
             aActual += dA;
             minutos += tMin;
-            const f = g93 ? (1 / tMin).toFixed(4) : String(fEquivalente(y - yPrev, r - rPrev, Math.abs(dA), tMin));
+            const f = g93 ? (1 / tMin).toFixed(4) : String(fEquivalente(y - yPrev, r - rPrev, Math.abs(dA), tMin, (r + rPrev) / 2));
             lines.push(`G1 ${L}${yMaq(y).toFixed(3)} Z${r.toFixed(3)} A${aActual.toFixed(3)} F${f}`);
             yPrev = y;
             rPrev = r;
@@ -878,7 +880,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
         const tMin = Math.max(Math.hypot(p.y - q.y, p.z - q.z, arco) / feedTallado, 1e-5);
         minutos += tMin;
         aActual = p.a + base;
-        const f = g93 ? (1 / tMin).toFixed(4) : String(fEquivalente(p.y - q.y, p.z - q.z, Math.abs(dA), tMin));
+        const f = g93 ? (1 / tMin).toFixed(4) : String(fEquivalente(p.y - q.y, p.z - q.z, Math.abs(dA), tMin, (p.z + q.z) / 2));
         lines.push(`G1 ${L}${yMaq(p.y).toFixed(3)} Z${p.z.toFixed(3)} A${aActual.toFixed(3)} F${f}`);
       }
       if (g93) lines.push("G94");

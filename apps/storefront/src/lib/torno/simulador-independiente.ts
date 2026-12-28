@@ -139,8 +139,9 @@ export function simular(c: CasoSim): ResultadoSim {
         if (nf === undefined) errores.push(`G93 sin F en la línea ${n + 1}`)
         t = 1 / f
       } else {
+        // Mach3 suma su «Rotation Radius» y la Z del momento para saber a qué radio va la punta
         const radio = "radio" in c.avance ? c.avance.radio : 0
-        const dist = radio > 0 ? Math.hypot(dL, dZ, (radio * dA * Math.PI) / 180) : Math.hypot(dL, dZ, dA)
+        const dist = radio > 0 ? Math.hypot(dL, dZ, (Math.max(radio + (nz + z) / 2, 0.001) * dA * Math.PI) / 180) : Math.hypot(dL, dZ, dA)
         t = f > 0 ? dist / f : Infinity
       }
       if (!Number.isFinite(t)) errores.push(`Avance cero o inválido en la línea ${n + 1}`)

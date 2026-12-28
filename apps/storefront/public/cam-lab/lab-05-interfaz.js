@@ -30,11 +30,18 @@ function syncMachineUI(){
   $('#m_r1min').value=m.rot[0][0];$('#m_r1max').value=m.rot[0][1];$('#m_r2min').value=m.rot[1][0];$('#m_r2max').value=m.rot[1][1];
   $('#m_r1inv').checked=m.inv[0];$('#m_r2inv').checked=m.inv[1];$('#m_pivot').value=m.pivot;$('#pivotWrap').hidden=!isHeadKin(m.kin);$('#m_tcp').checked=m.tcp;
   if($('#rotTest')&&$('#rotTest').open)setTimeout(renderRotTest,0);
-  $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;
+  $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;syncRadioMach3();
   $('#m_cx').value=m.rc[0];$('#m_cy').value=m.rc[1];$('#m_cz').value=m.rc[2];
   $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#m_spD').value=m.spD===undefined?80:m.spD;$('#m_spL').value=m.spL===undefined?120:m.spL;$('#m_gantryZ').value=+m.gantryZ||0;$('#m_axisH').value=+m.axisH||0;$('#w_axisH').hidden=m.kin!=='xyza'&&m.kin!=='ab_mixed';$('#p_ctrl').value=S.post.ctrl;
 }
+// «Use Radius for Feedrate» de Mach3: sólo con Mach3 y 4.º eje
+function syncRadioMach3(){
+  const m=S.machine,ve=S.post.ctrl==='mach3'&&m.kin==='xyza',r=radioMach3();$('#w_radm').hidden=!ve;if(!ve)return;
+  $('#m_radon').checked=m.radOn!==false;$('#w_radr').hidden=m.radOn===false;const e=$('#m_radr');if(document.activeElement!==e)e.value=+m.radMach>0?m.radMach:'';e.placeholder=RADIO_MACH3;$('#m_radv').textContent=r;
+}
 function initMachineUI(){
+  $('#m_radon').addEventListener('change',e=>{S.machine.radOn=e.target.checked;syncRadioMach3();refreshPostIfAny();});
+  $('#m_radr').addEventListener('change',e=>{const v=parseFloat(e.target.value);S.machine.radMach=Number.isFinite(v)&&v>0?clamp(v,RADIO_MACH3,2000):0;e.target.blur();syncRadioMach3();refreshPostIfAny();});
   fillSelect($('#m_preset'),MACHINES,S.presetKey);fillSelect($('#m_ctrl'),CTRL,S.post.ctrl);fillSelect($('#p_ctrl'),CTRL,S.post.ctrl);
   $('#m_preset').addEventListener('change',e=>{applyPreset(e.target.value);markStale();refreshPostIfAny();});
   $('#m_kin').addEventListener('change',e=>{S.machine.kin=e.target.value;syncMachineUI();markStale();refreshPostIfAny();});
