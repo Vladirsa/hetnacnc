@@ -340,6 +340,10 @@ label.c input{width:17px;height:17px}
 .issues li{padding:11px 12px 11px 15px}
 .issues li::before{top:10px;bottom:10px;width:4px}
 .disc{border-top-color:var(--edge)}
+.atajos{margin-top:12px;font-size:12.5px;color:var(--ink-2)}.atajos summary{cursor:pointer;color:var(--ink-3);padding:6px 0}
+.atajos dl{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:6px 0 0;align-items:center}.atajos dt{white-space:nowrap}.atajos dd{margin:0}
+.atajos kbd{display:inline-block;min-width:20px;text-align:center;padding:2px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--field);font:600 11px/1.4 var(--f-label);color:var(--ink)}
+@media (hover:none) and (pointer:coarse){.atajos{display:none}}
 
 /* escritorio: visor a pantalla completa con los paneles encima */
 @media (min-width:1241px){
@@ -1062,10 +1066,10 @@ body.sinruta .dro,body.sinruta .legend{display:none}
     </div>
     <div class="soltar" aria-hidden="true"><b>Suelta tu archivo aquí</b><span>STL, OBJ, STEP o IGES</span></div>
     <div class="simbar vacia">
-      <button class="ib" id="simReset" aria-label="Reiniciar simulación"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
-      <button class="ib play" id="simPlay" aria-label="Reproducir"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2l10 6-10 6z"/></svg></button>
-      <button class="ib" id="simEnd" aria-label="Ir al final"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
-      <input type="range" id="simScrub" min="0" max="1000" value="0" aria-label="Posición de la simulación">
+      <button class="ib" id="simReset" title="Volver al principio (tecla Inicio)" aria-label="Reiniciar simulación"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
+      <button class="ib play" id="simPlay" title="Reproducir o pausar (barra espaciadora)" aria-label="Reproducir"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2l10 6-10 6z"/></svg></button>
+      <button class="ib" id="simEnd" title="Ir al final (tecla Fin)" aria-label="Ir al final"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
+      <input type="range" id="simScrub" min="0" max="1000" value="0" title="Arrastra, o usa las flechas ← → para ir movimiento por movimiento" aria-label="Posición de la simulación">
       <select id="simSpeed" aria-label="Velocidad"><option value="5">×5</option><option value="20">×20</option><option value="60" selected>×60</option><option value="200">×200</option><option value="600">×600</option></select>
       <select id="simCal" aria-label="Calidad del material simulado" title="Qué tan fino se dibuja el material que va quedando. «Máxima» enseña las crestas entre pasadas; si tu equipo se pone lento, baja a «Rápida»."><option value="rapida">Rápida</option><option value="alta">Alta</option><option value="maxima">Máxima</option></select>
       <label class="goline" title="Escribe el número de línea donde se detuvo el programa y la simulación salta a ese punto">Línea<input id="simLine" inputmode="numeric" autocomplete="off" aria-label="Ir a la línea del programa"></label>
@@ -1080,6 +1084,14 @@ body.sinruta .dro,body.sinruta .legend{display:none}
     <div class="kpis" id="kpis"></div>
     <ul class="issues" id="issues"></ul>
     <p class="disc">Simulación de referencia. No garantiza el resultado en la máquina real: verifica cero de pieza, longitudes de herramienta, sujeción y límites, y corre el programa primero en vacío con avance reducido. Ten a mano el paro de emergencia.</p>
+    <details class="atajos"><summary>Teclas del simulador</summary><dl>
+      <dt><kbd>Espacio</kbd></dt><dd>Reproducir o pausar</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Un movimiento atrás o adelante</dd>
+      <dt><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></dt><dd>Saltar 1 % del trabajo</dd>
+      <dt><kbd>Inicio</kbd> <kbd>Fin</kbd></dt><dd>Ir al principio o al final</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Más rápido o más lento</dd>
+      <dt><kbd>C</kbd></dt><dd>Comparar con la pieza</dd>
+    </dl></details>
   </section>
 </div>
 
@@ -1091,10 +1103,11 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 <script src="lab-01-motor.js?v=r17"></script>
 <script src="lab-02-estrategias.js?v=r34"></script>
 <script src="lab-04-escena.js?v=r35"></script>
-<script src="lab-05-interfaz.js?v=r35"></script>
+<script src="lab-05-interfaz.js?v=r36"></script>
 <script src="lab-08-montar.js?v=r1"></script>
 <script src="lab-06-bibliotecas.js?v=r19"></script>
-<script src="lab-07-proyectos.js?v=r6"></script>
+<script src="lab-07-proyectos.js?v=r7"></script>
+<script src="lab-09-atajos.js?v=r1"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */
 (function(){

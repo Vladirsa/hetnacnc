@@ -1,6 +1,6 @@
 "use client"
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
@@ -43,6 +43,7 @@ export function MarcoLaboratorio({
   const soltarTraduccion = useRef<(() => void) | null>(null)
   useEffect(() => () => soltarTraduccion.current?.(), [])
   const router = useRouter()
+  const t = useT()
   const [src, setSrc] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ tono: "info" | "error"; texto: string } | null>(null)
 
@@ -124,6 +125,29 @@ export function MarcoLaboratorio({
     window.addEventListener("message", alRecibir)
     return () => window.removeEventListener("message", alRecibir)
   }, [locale, router])
+
+  // Salir por un enlace del sitio (otra sección del CAM, la tienda…) quita el marco sin que el navegador avise de nada, y
+  // la pieza se perdía. Se pregunta sólo si el laboratorio dice que hay trabajo sin guardar. Cerrar o recargar la pestaña
+  // lo avisa el propio laboratorio.
+  useEffect(() => {
+    const alPulsar = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.origin !== window.location.origin) return
+      if (a.pathname === window.location.pathname) return // misma página (un ancla)
+      const lab = marco.current?.contentWindow as (Window & { hetnaSinGuardar?: () => boolean; hetnaSalir?: () => void }) | null | undefined
+      if (!lab?.hetnaSinGuardar?.()) return
+      if (window.confirm(t("Tienes trabajo sin guardar en el laboratorio y se pierde si sales. ¿Salir de todos modos?"))) {
+        lab.hetnaSalir?.() // ya contestó: que el navegador no le pregunte otra vez
+        return
+      }
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    // en captura: antes de que el enlace cambie de página
+    document.addEventListener("click", alPulsar, true)
+    return () => document.removeEventListener("click", alPulsar, true)
+  }, [t])
 
   return (
     <div className={`relative w-full ${pantallaCompleta ? "flex min-h-0 flex-1 flex-col" : ""}`}>

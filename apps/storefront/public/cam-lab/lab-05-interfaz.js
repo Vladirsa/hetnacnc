@@ -294,7 +294,7 @@ async function refreshCupo(){
 }
 async function deliverOutput(copy){
   const k=S.post.out,pz=(S.partName||'hetna').replace(/\.[^.]+$/,''),pt=k==='gcode'&&parteG?partesDelTrabajo().find(p=>p.tid===parteG):null;
-  const name=(pt?`${pt.n}_${pt.rol}_`:'')+pz+'.'+outExt();showGate(null);let text;
+  const name=(pt?`${pt.n}_${pt.rol}_`:'')+pz+'.'+outExt(),q=comoEsta();showGate(null);let text;
   if(k==='json')text=genJSON();
   else{
     if(k==='gcode'&&(!S.moves||S.stale)){toast('Calcula la trayectoria primero');return;}
@@ -306,7 +306,7 @@ async function deliverOutput(copy){
     text=d.texto;
   }
   if(copy){try{await navigator.clipboard.writeText(text);toast('Copiado al portapapeles');}catch(err){toast('Tu navegador no dejó copiar: usa Descargar');}return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);trabajoASalvo(q);
   if(k==='gcode')askVerify();
 }
 function syncPostUI(){
@@ -440,7 +440,7 @@ async function loadFile(file,pre){
     if(preOk){S.units=1;$('#p_units').value='1';}else if(Math.max(...sz)<12){S.units=25.4;$('#p_units').value='25.4';toast('La pieza es muy pequeña: se interpretó en pulgadas');}else{S.units=1;$('#p_units').value='1';}
     S.busy=true;await preparePart();S.busy=false;S.partDirty=false;S.moves=null;S.gcode=null;buildPathObjects();
     antes=null; // ya quedó la pieza nueva
-    setBusy(null);montarNueva();
+    setBusy(null);montarNueva();trabajoASalvo(); // recién abierta no hay nada que perder: el archivo lo tiene el usuario
     // si la orientación ya se eligió en «Nuevo trabajo» se calcula de una vez; si no, primero se revisa cómo quedó montada
     if(pre){await compute();return;}
     markStale();$('#kpis').innerHTML='';$('#droTable').innerHTML='';renderIssues([{sev:'info',title:'Pieza lista para montar',cause:'Revisa cómo quedó apoyada y su medida en la barra de abajo. Después pulsa Calcular trayectoria.',fix:''}]);
@@ -497,6 +497,7 @@ async function sendOrder(){
     const body=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(body.message||('Error '+r.status));
     const job=body.job;
+    trabajoASalvo(); // la pieza ya está en el servidor
     if(HETNA.embedded){window.parent.postMessage({type:'hetna-cam:job-created',job_id:job.id,access_token:job.access_token,review:payload.review},location.origin);orderStatus('Pieza recibida. Agregando al carrito…');}
     else{orderStatus('Pieza recibida. Folio '+job.id+'. Guarda este número para dar seguimiento.');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
   }catch(e){orderStatus('No se pudo enviar: '+e.message,'warn');ORDER.busy=false;$('#btnOrderSend').disabled=false;}
