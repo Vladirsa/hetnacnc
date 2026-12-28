@@ -16,7 +16,7 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { metrosDeCubierta } from "@/lib/muebles/cobros"
+import { metrosDeCubierta, metrosLineales } from "@/lib/muebles/cobros"
 import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
@@ -709,6 +709,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
+  // de qué tamaño es el cuarto, para cobrar por mueble y por metro (sin aparatos ni huecos): una sola cuenta para los dos pasos
+  const baseCobro = {
+    muebles: nMuebles,
+    metros: metrosLineales(items.filter((x) => !sinCaja(x.modelo) || esRelleno(x.modelo)).flatMap((x) => escena.lugar[x.id] ?? [])),
+    metrosCubierta: metrosDeCubierta(escena.cubiertas),
+  }
   // «Mis proyectos»: con sesión, cada cambio se guarda solo en la cuenta
   const cuenta = useProyectosCuenta({
     doc,
@@ -839,6 +845,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
             enfoque="cocina"
             sinBiblioteca
             gruesoCanto={gruesoCanto}
+            baseCobro={baseCobro}
+            visible={paso === 2}
             inicial={inicialPaso2!}
             cabecera={
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
@@ -981,7 +989,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} sinCubierta={sinCubierta} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} sinCubierta={sinCubierta} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} baseCobro={baseCobro} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}

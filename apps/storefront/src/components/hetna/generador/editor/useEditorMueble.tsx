@@ -20,7 +20,7 @@ import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, partidasPresupuesto } from "@/lib/generador/planosTaller"
-import { metrosDe, partidasCobros, sumarCobros } from "@/lib/muebles/cobros"
+import { type BaseCobro, cobraCubierta, metrosDe, partidasCobros, sumarCobros } from "@/lib/muebles/cobros"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import { CATALOGO, miniaturaSVG } from "@/lib/generador/catalogoMuebles"
 import { type Abertura, COCINA_INICIO, HABITACION_INICIO, type Modulo, type OpcionesHabitacion, proponerModulos } from "@/lib/generador/cocina"
@@ -39,8 +39,8 @@ import { useHerrajes } from "../BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "../PanelCuenta"
 import { TEXTO_PRECIO_DESCARGA_MUEBLES, creditosDescarga } from "@/lib/hetna/precios-diseno"
 import { alCambiarPrecios } from "@/components/hetna/cam/muebles/usePreciosCuenta"
-import { CADA_TABLERO, hojasDeCompra, leerGuardado, marcasDeHoja, medidasDeHoja } from "@/lib/generador/presupuestoMueble"
-import { renglonesConReferencia } from "@/lib/muebles/precioCuarto"
+import { CADA_TABLERO, hojasDeCompra, leerGuardado, marcasDeHoja } from "@/lib/generador/presupuestoMueble"
+import { costoEditor, partidasDeCosto } from "@/lib/muebles/costoEditor"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import type { AmbienteVista, ColocacionVista, VistaEstandar } from "../Mueble3D"
 import { useFresas } from "../SelectorFresa"
@@ -52,9 +52,9 @@ import { type DisenoInicial, EJEMPLO, type Pt, TABLERO, bajarArchivo, nombreArch
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
 // claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
-export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: (incluidoEnPlan?: boolean) => void; claveAlias?: string; alClave?: (clave: string) => void; /** regla del taller: mm que descuenta en cada orilla con canto (0: no descuenta) */ gruesoCanto?: number }
+export type PropsEditor = { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; bibliotecaPrimero?: boolean; alPagar?: (incluidoEnPlan?: boolean) => void; claveAlias?: string; alClave?: (clave: string) => void; /** regla del taller: mm que descuenta en cada orilla con canto (0: no descuenta) */ gruesoCanto?: number; /** Cuarto completo: cuántos muebles y metros se cobran, la misma cuenta de «Diseñar»; sin dato es un mueble solo */ baseCobro?: BaseCobro; /** Cuarto completo deja este editor montado y escondido mientras se diseña */ visible?: boolean }
 
-export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave, gruesoCanto = 0 }: PropsEditor) {
+export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, bibliotecaPrimero = false, alPagar, claveAlias, alClave, gruesoCanto = 0, baseCobro, visible = true }: PropsEditor) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -520,42 +520,34 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     bajarArchivo(`mueble-${m.medidas.ancho}x${m.medidas.alto}-piezas.zip`, hacerZip(archivos) as BlobPart, "application/zip")
   }
 
-  // ---- costo: tablero por hoja (por material, grosor y medida de hoja), canto por metro y herrajes ----
+  // ---- lo que el taller cobra: mano de obra, cubierta, instalación, flete y ganancia ----
+  const [presu, setPresu, releerPresu] = useGuardado<Omit<DatosPresupuesto, "material" | "partidas" | "cliente" | "nota"> & { manoObraTxt: string; margenTxt: string }>("hetna-presupuesto", {
+    taller: "",
+    telefono: "",
+    manoObra: 0,
+    manoObraTxt: "",
+    margen: 30,
+    margenTxt: "30",
+    iva: true,
+    vigencia: 15,
+    anticipo: 50,
+    entrega: "10 días hábiles",
+    desglose: false,
+  })
+  // «Diseñar» y Un mueble cambian lo mismo con este editor escondido: al volver se lee otra vez; si no, se cobraría con lo de antes y el siguiente cambio lo guardaría encima
+  useEffect(() => {
+    if (visible && activa) releerPresu()
+  }, [visible, activa]) // eslint-disable-line react-hooks/exhaustive-deps
+  // los mismos cobros que Cuarto completo en «Diseñar»; un mueble solo es uno, con su ancho y sin cubierta aparte
+  const tamano = baseCobro ?? { muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 }
+  const cobros = sumarCobros(presu, tamano)
+  const sinCubierta = cobraCubierta(presu) && tamano.metrosCubierta > 0
+  // ---- costo: tablero por hoja (por material, grosor y medida de hoja), canto por metro y herrajes (lib/muebles/costoEditor.ts) ----
   const costo = useMemo(() => {
-    const grupos = new Map<string, { nombre: string; area: number }>()
-    for (const p of m.piezas) {
-      const g = Math.round(p.grosor * 10) / 10
-      const k = `${p.material}|${g}`
-      if (!grupos.has(k)) grupos.set(k, { nombre: `${materialDe(p.material).nombre} ${g} mm`, area: 0 })
-      let a = 0
-      const c = p.contorno
-      for (let i = 0, j = c.length - 1; i < c.length; j = i++) a += (c[j][0] - c[i][0]) * (c[j][1] + c[i][1])
-      grupos.get(k)!.area += Math.abs(a / 2) / 1e6
-    }
-    const veces = acomodo ? copias : 1
-    const hojaM2 = (acomodoReal ? hoja.largo * hoja.ancho : TABLERO.ancho * TABLERO.largo) / 1e6 || 2.98
-    // las hojas de cada grupo: las del acomodo real (si el mueble tiene errores no hay acomodo: por superficie)
-    const hojasDe: Record<string, number> = {}
-    for (const [k, g] of grupos) hojasDe[g.nombre] = acomodoReal?.grupos.find((x) => x.k === k)?.r.hojas.length ?? Math.max(1, Math.ceil((g.area * veces) / hojaM2 / 0.8))
     // una medida propia (escrita a mano) no tiene precio aparte: usa el de la hoja de 1.22 × 2.44
     const medidaDe = (k: string) => (cadaTablero ? compra.deGrupo(k) : hojaId === "propia" ? undefined : hojaId)
-    // los mismos renglones y los mismos precios que Cuarto completo en «Diseñar» (lib/muebles/precioCuarto.ts)
-    const rs = renglonesConReferencia({ piezas: m.piezas, compras: m.compras.map((c) => ({ ...c, cantidad: c.cantidad * veces })) }, hojasDe, 0, precios, medidaDe)
-    const filas = rs.filter((r) => r.unidad === "hoja").map((r) => {
-      const h = medidasDeHoja(r.k.split("|")[2] ?? "")
-      return { k: r.k, nombre: r.nombre, hojas: r.cantidad, exacto: !!acomodoReal, precio: r.precio, total: r.importe, inicio: r.origen === "inicio" ? String(r.precio) : undefined, m2: (h.largo * h.ancho) / 1e6 }
-    })
-    // el canto: un renglón general y, si el taller le puso precio al canto de un tablero, el suyo aparte
-    const cantos = rs.filter((r) => r.unidad === "m").map((r) => ({ k: r.k, nombre: r.nombre, metros: r.cantidad, precio: r.precio, total: r.importe }))
-    const piezas = rs.filter((r) => r.unidad === "pieza")
-    const herr = piezas.filter((r) => r.origen === "herraje").map((r) => ({ nombre: r.nombre, cantidad: r.cantidad, total: r.importe }))
-    // Ronda 7 (Héctor): bisagras, jaladeras y demás compras sin precio quedaban fuera del costo.
-    // Ahora cada una lleva su precio unitario editable; sin precio cuenta como "falta precio".
-    const otras = piezas.filter((r) => r.origen !== "herraje").map((r) => ({ k: r.k, nombre: r.nombre, cantidad: r.cantidad, unit: r.precio, total: r.importe }))
-    const total = rs.reduce((t, r) => t + r.importe, 0)
-    const faltan = rs.some((r) => r.origen === "falta")
-    return { filas, cantos, herr, otras, total, faltan, veces }
-  }, [m, acomodo, acomodoReal, copias, hoja.largo, hoja.ancho, precios, cadaTablero, compra, hojaId])
+    return costoEditor(m, precios, { acomodo: acomodoReal, veces: acomodo ? copias : 1, medidaDe, sinCubierta })
+  }, [m, acomodo, acomodoReal, copias, precios, cadaTablero, compra, hojaId, sinCubierta])
   const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 2 })}`
 
   // ---- cotizador: mandar el mueble acomodado en hojas (área y metros de corte reales) con su resumen ----
@@ -613,31 +605,11 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
   }
 
   // ---- planos de taller, etiquetas y presupuesto ----
-  const [presu, setPresu] = useGuardado<Omit<DatosPresupuesto, "material" | "partidas" | "cliente" | "nota"> & { manoObraTxt: string; margenTxt: string }>("hetna-presupuesto", {
-    taller: "",
-    telefono: "",
-    manoObra: 0,
-    manoObraTxt: "",
-    margen: 30,
-    margenTxt: "30",
-    iva: true,
-    vigencia: 15,
-    anticipo: 50,
-    entrega: "10 días hábiles",
-    desglose: false,
-  })
   const [cliente, setCliente] = useState("")
   const [avisoDoc, setAvisoDoc] = useState("")
   const datosDoc = () => ({ nombre, m, union: nombreUnion, taller: presu.taller || undefined, vetaLarga: (n: string) => vetaDe(n) !== "ancho", gruesoCanto: cantoCorte })
   const abrir = (html: string) => setAvisoDoc(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver el documento.")
-  const partidasMateriales = () => [
-      ...costo.filas.filter((f) => f.precio).map((f) => ({ concepto: `${f.nombre} (${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"})`, importe: f.total })),
-      ...costo.cantos.filter((c) => c.precio).map((c) => ({ concepto: `${c.nombre} (${c.metros} m)`, importe: c.total })),
-      ...(costo.herr.length || costo.otras.some((o) => o.unit) ? [{ concepto: "Herrajes", importe: costo.herr.reduce((t, h) => t + h.total, 0) + costo.otras.reduce((t, o) => t + o.total, 0) }] : []),
-  ]
-  // los mismos cobros que Cuarto completo y Un mueble (mano de obra por mueble o por metro, instalación y flete)
-  const cobros = sumarCobros(presu, { muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 })
-  const datosPresupuesto = (): DatosPresupuesto => ({ ...presu, manoObra: cobros.manoObra, cliente, nota: "", material: costo.total, partidas: partidasMateriales() })
+  const datosPresupuesto = (): DatosPresupuesto => ({ ...presu, manoObra: cobros.manoObra, cliente, nota: "", material: costo.total, partidas: partidasDeCosto(costo) })
   // Ya no hay PDF de presupuesto propio: la cotización se crea en el Cotizador y de ahí sale su PDF.
   // Registrar el presupuesto como cotización formal en el Cotizador (app) vinculado
   const [whatsCliente, setWhatsCliente] = useState("")
@@ -651,6 +623,9 @@ export function useEditorMueble({ cabecera, enfoque = "imagen", inicial, vistaIn
     if (!cliente.trim()) return setAvisoRegistro({ texto: "Escribe el nombre del cliente." })
     const sinTarifa = cobros.lineas.filter((l) => l.falta).map((l) => l.nombre.toLowerCase())
     if (sinTarifa.length) return setAvisoRegistro({ texto: `Pon tu precio de ${sinTarifa.join(", ")}, o apaga ese cobro.` })
+    // Cuarto completo pide lo mismo que en «Diseñar»: con avisos del proyecto o piezas que no caben, el precio sale corto
+    if (baseCobro && m.errores.length) return setAvisoRegistro({ texto: "Corrige los avisos del proyecto antes de cotizar." })
+    if (baseCobro && costo.noCaben.length) return setAvisoRegistro({ texto: "Hay piezas que no caben en su hoja y no están en el precio: corrígelas antes de cotizar." })
     setEnviandoCotiz(true)
     const r = await mandarAlCotizador({
       cliente: { nombre: cliente.trim(), ...(whatsCliente.trim() ? { whatsapp: whatsCliente.trim() } : {}) },

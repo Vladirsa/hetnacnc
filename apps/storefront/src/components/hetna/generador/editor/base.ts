@@ -55,17 +55,19 @@ export const VISTAS: [VistaEstandar, string][] = [["iso", "Iso"], ["arriba", "Ar
 // botón de la barra de atajos del visor 3D
 export const BTN_ATAJO = "rounded-[8px] bg-[#1C2431] px-1 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40"
 
-// valor guardado en el navegador (precios, capas): se lee al abrir y se guarda al cambiar
-export function useGuardado<T>(clave: string, inicio: T): [T, (f: (x: T) => T) => void] {
+// valor guardado en el navegador (precios, capas): se lee al abrir y se guarda al cambiar; `releer` lo
+// vuelve a leer, por si otra pantalla lo cambió mientras ésta seguía abierta
+export function useGuardado<T>(clave: string, inicio: T): [T, (f: (x: T) => T) => void, () => void] {
   const [v, setV] = useState<T>(inicio)
-  useEffect(() => {
+  const releer = () => {
     try {
       const x = localStorage.getItem(clave)
       if (x) setV({ ...inicio, ...JSON.parse(x) })
     } catch {
       // nada guardado
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  useEffect(releer, []) // eslint-disable-line react-hooks/exhaustive-deps
   const cambiar = (f: (x: T) => T) =>
     setV((x) => {
       const n = f(x)
@@ -76,7 +78,7 @@ export function useGuardado<T>(clave: string, inicio: T): [T, (f: (x: T) => T) =
       }
       return n
     })
-  return [v, cambiar]
+  return [v, cambiar, releer]
 }
 
 export function bajarArchivo(nombre: string, datos: BlobPart, tipo: string) {
