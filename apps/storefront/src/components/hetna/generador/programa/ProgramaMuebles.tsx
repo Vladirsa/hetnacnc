@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { marcarPaso, pasoPedido } from "@/lib/muebles/regreso"
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
 import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
-import { opcionesCuarto } from "@/lib/muebles/precioCuarto"
+import { opcionesCuarto, precioCuarto } from "@/lib/muebles/precioCuarto"
 
 import { usePrecios } from "@/components/hetna/cam/muebles/CostoMueble"
 import { useVersionMateriales } from "@/components/hetna/cam/muebles/useMisMateriales"
@@ -250,6 +250,12 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
   const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
   const { precio, calculando } = usePrecioCuarto(m, precios, corte)
+  // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
+  const costoDe = (its: ItemEscena[], cu: Cuarto) => {
+    const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
+    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, corte)
+    return { muebles: its.filter((i) => !sinCaja(i.modelo)).length, hojas: x.hojas, total: x.total, faltan: x.faltan }
+  }
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
@@ -839,7 +845,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* biblioteca */}
-        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor }} />
+        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe }} />
 
         {/* 3D y planos */}
         <div
