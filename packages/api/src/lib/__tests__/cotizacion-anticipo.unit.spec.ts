@@ -102,4 +102,18 @@ describe("el taller cambia el total después de cobrar el anticipo", () => {
     Object.assign(cot(), { total: 2320 })
     expect((await liga()).anticipo).toMatchObject({ estado: "pagado", pagado: 580 })
   })
+
+  it("un aviso repetido de Mercado Pago no le quita lo pagado; una devolución sí", async () => {
+    con({})
+    await paga(580)
+    Object.assign(cot(), { total: 2320 })
+    avisos.length = 0
+    await paga(580) // el mismo pago, avisado otra vez
+    expect(cot()).toMatchObject({ anticipo_pagado: 580, anticipo_estado: "pagado" })
+    expect(avisos).toHaveLength(0)
+    pagoMp.transaction_amount_refunded = 200
+    await registrarPago("77", "9")
+    expect(cot()).toMatchObject({ anticipo_pagado: 380, anticipo_estado: "pendiente" })
+    expect(avisos[0].cuerpo).toContain("El anticipo ya no está completo (lleva $380.00 de $1,160.00)")
+  })
 })

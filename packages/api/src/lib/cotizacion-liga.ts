@@ -767,11 +767,12 @@ export async function trasPago(
       cambios.aceptada_por = p.pagador || "Pago en línea"
     }
     if (c.estado !== "Pedido") cambios.estado = "Aprobada"
-  } else if (anticipo > 0 && c.anticipo_estado === "pagado") {
+  } else if (anticipo > 0 && bajo > 0 && c.anticipo_estado === "pagado") {
     // Un reembolso o contracargo dejó el anticipo incompleto: vuelve a
     // pendiente (el cliente lo puede pagar de nuevo desde su liga) y se avisa al
     // taller abajo. El pedido no se borra: el taller decide si lo detiene
-    // (auditoría Thermos, 15 nov 2026).
+    // (auditoría Thermos, 15 nov 2026). Sólo si bajó lo pagado: si el taller subió
+    // el total, un aviso repetido del mismo pago no se lo quita (28 dic 2026).
     cambios.anticipo_estado = "pendiente"
   }
   await patchCotizacion(c.id, cambios)
