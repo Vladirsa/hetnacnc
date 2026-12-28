@@ -1009,9 +1009,8 @@ test("cilindro: el material cortado coincide con la geometría real de la fresa,
           for (let q = 0; q < 60; q++) { const m = (lo + hi) / 2; if (g(m) < 0) lo = m; else hi = m; }
           if (orilla || Math.abs(Math.hypot(x, hi * sf) - R) < 0.03) { dudosa[c] = 1; continue; }
           if (hi < H[c]) H[c] = hi; } } };
-    const paso = Math.max(cell * 0.7, 0.2);
     // entre dos puntos, como lo mueve la máquina: X, giro y altura en línea recta (la punta va en arco, no por la cuerda)
-    const cutSeg = (a, b, tl) => { const n = Math.max(1, Math.ceil(V.dist(a, b) / paso)), ra = Math.hypot(a[1], a[2]), rb = Math.hypot(b[1], b[2]), ta = Math.atan2(a[1], a[2]), dt = Math.atan2(Math.sin(Math.atan2(b[1], b[2]) - ta), Math.cos(Math.atan2(b[1], b[2]) - ta));
+    const cutSeg = (a, b, tl) => { const n = Math.max(1, Math.ceil(V.dist(a, b) / T.paso(tl))), ra = Math.hypot(a[1], a[2]), rb = Math.hypot(b[1], b[2]), ta = Math.atan2(a[1], a[2]), dt = Math.atan2(Math.sin(Math.atan2(b[1], b[2]) - ta), Math.cos(Math.atan2(b[1], b[2]) - ta));
       for (let q = 1; q <= n; q++) { const u = q / n, r = ra + (rb - ra) * u, th = ta + dt * u; cut([a[0] + (b[0] - a[0]) * u, r * Math.sin(th), r * Math.cos(th)], tl); } };
     const fresas = [{ id: "a", type: "ball", D: 6, fluteLen: 30 }, { id: "b", type: "flat", D: 6, fluteLen: 22 }, { id: "c", type: "bull", D: 8, r: 1.5, fluteLen: 25 },
       { id: "d", type: "vbit", D: 12.7, angle: 60, fluteLen: 11 }, { id: "f", type: "taperball", D: 6, tipD: 1.5, taper: 5.2, fluteLen: 30 }];
