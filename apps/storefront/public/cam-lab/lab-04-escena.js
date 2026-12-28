@@ -534,12 +534,12 @@ function dosGuardarOArmar(G){ // G: rejilla del material que dejó esta cara
   const bt=document.querySelector('#viewToggles [data-v="dos"]');const fin=()=>{if(bt){bt.hidden=!dosMesh;if(!dosMesh){VIS.dos=false;bt.classList.remove('on');}}applyVisibility();};
   const dos=S.strat.kind==='top3'&&S.dosInfo?dosOf(S.strat):null;if(!dos||!G||!S.stock||S.stock.type!=='box'){if(!dos)S.dosA=null;return fin();}
   const firma=dosFirma(dos);
-  if(dos.lado==='A'){S.dosA={H:Float32Array.from(G.H),nx:G.nx,ny:G.ny,firma};return fin();}
+  if(dos.lado==='A'){S.dosA={H:Float32Array.from(G.Hx||G.H),nx:G.nx,ny:G.ny,firma};return fin();}
   const A=S.dosA;if(!A||A.firma!==firma||A.nx!==G.nx||A.ny!==G.ny)return fin();
   const nx=G.nx,ny=G.ny,n=nx*ny,zT=S.stock.max[2],zB=S.stock.min[2],ejeY=dos.eje==='y';
   const top=new Float32Array(n),bot=new Float32Array(n),hay=new Uint8Array(n);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,ca=ejeY?j*nx+(nx-1-i):(ny-1-j)*nx+i;
-    let t=Math.min(zT,Math.max(zB,G.H[c])),b=Math.min(zT,Math.max(zB,zT+zB-A.H[ca])); // los barrenos de registro pasan del material hacia la cama: aquí sólo cuenta lo que queda dentro del bloque
+    let t=Math.min(zT,Math.max(zB,(G.Hx||G.H)[c])),b=Math.min(zT,Math.max(zB,zT+zB-A.H[ca])); // los barrenos de registro pasan del material hacia la cama: aquí sólo cuenta lo que queda dentro del bloque
     if(t>b+0.05)hay[c]=1;else t=b=(t+b)/2; // donde las dos caras se encontraron no queda material: las dos pieles se juntan ahí
     top[c]=t;bot[c]=b;}
   const pos=new Float32Array(n*6),idx=[];
