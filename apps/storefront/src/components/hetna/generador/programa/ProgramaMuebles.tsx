@@ -34,6 +34,7 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { avisarUso } from "@/lib/generador/uso"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
@@ -76,7 +77,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
-  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas } = doc
+  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas, materialFrentes } = doc
   // los tableros propios del taller («Mis materiales»): al cambiar, se arma y se pinta de nuevo
   const vMat = useVersionMateriales()
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
@@ -92,8 +93,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         if (mt && !materialDe(mt).grosores.includes(grosor)) malos.add(materialDe(mt).nombre)
       }
     }
-    return [...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)
-  }, [items, grosor, vMat])
+    const deFrentes = materialFrentes && !materialDe(materialFrentes).grosores.includes(grosor) ? [`Frentes: ${materialDe(materialFrentes).nombre} no viene en ${grosor} mm. Escoge otro material para los frentes o cambia el grosor del cuerpo.`] : []
+    return [...deFrentes, ...[...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)]
+  }, [items, grosor, vMat, materialFrentes])
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
@@ -124,6 +126,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const [ajustar, setAjustar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
   const [paso, setPaso] = useState<1 | 2>(1)
+  // Resultados: «diseñó» es que la persona ya cambió algo del cuarto (hay qué deshacer)
+  const yaCambio = pasado.length > 0
+  useEffect(() => {
+    if (yaCambio) avisarUso("diseno")
+  }, [yaCambio])
   const [arrastrando, setArrastrando] = useState(false)
   const [paredActiva, setParedActiva] = useState<Pared>("A") // a dónde van los muebles nuevos
   const [paredFrente, setParedFrente] = useState<Pared>("A") // qué pared se ve en la vista de frente
@@ -209,10 +216,10 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
 
   // ---- escena, piezas y precio ----
   const escena = useMemo(() => {
-    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }))
+    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto, materialFrentes }))
     // los tableros llevan las reglas: el paso 2 rearma los barrenos con las mismas
     return reglas ? { ...e, tableros: e.tableros.map((x) => ({ ...x, reglas })) } : e
-  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas])
+  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas, materialFrentes])
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
@@ -250,7 +257,10 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     (f: (d: Doc) => Partial<Doc>, nuevaSel?: string | null) => {
       setPasado((h) => [...h.slice(-60), doc])
       setFuturo([])
-      setDoc({ ...doc, ...f(doc) })
+      const nuevo = { ...doc, ...f(doc) }
+      // frentes iguales al cuerpo es lo mismo que no escogerlos (así lo deja también leerDoc)
+      if (!nuevo.materialFrentes || nuevo.materialFrentes === nuevo.material) delete nuevo.materialFrentes
+      setDoc(nuevo)
       if (nuevaSel !== undefined) setSelId(nuevaSel)
     },
     [doc],
@@ -934,7 +944,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
