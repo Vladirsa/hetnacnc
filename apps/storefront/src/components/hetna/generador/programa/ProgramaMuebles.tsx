@@ -42,7 +42,9 @@ import type { AmbienteVista, ArrastreMueble, RectPantalla } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
-import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { useProyectosCuenta } from "./useProyectosCuenta"
+import { fotoChica } from "./fotoChica"
+import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc, type Ficha } from "./docEstudio"
 import { FaltaBarra, HojasBarra, PrecioBarra, usePrecioCuarto } from "./HojasCuarto"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
 import { CORTO_PARED, PanelPropiedades } from "./PanelPropiedades"
@@ -56,6 +58,15 @@ const GeneradorTableros = dynamic(() => import("../GeneradorConPrecios").then((x
 function tabDeItems(items: ItemEscena[]) {
   const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !sinCaja(m.id))?.grupo
   return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
+}
+/** Los diseños con archivos ya pagados, para soltar sus etiquetas. */
+function recordarPagado(h: string) {
+  try {
+    const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
+    localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
+  } catch {
+    // sin localStorage sólo dura esta visita
+  }
 }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
@@ -249,7 +260,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const { precios, poner: ponerPrecio } = usePrecios(`cuarto-${paso}`)
   // una sola cuenta: las hojas del acomodo real, con las reglas de corte del taller
   const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte }
-  const { precio, calculando } = usePrecioCuarto(m, precios, corte)
+  const { precio, calculando, alDia: precioAlDia } = usePrecioCuarto(m, precios, corte)
   // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
   const costoDe = (its: ItemEscena[], cu: Cuarto) => {
     const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
@@ -517,7 +528,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     verVisor()
   }
   // abrir otro proyecto: empieza su propio historial (lo de antes ya quedó guardado en Proyectos)
-  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc }) => {
+  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc; ficha?: Ficha }) => {
+    // lo que ya se pagó en otro equipo también suelta aquí sus etiquetas
+    if (p.ficha?.arch) recordarPagado(p.ficha.arch)
     setDoc(p.doc)
     setPasado([])
     setFuturo([])
@@ -692,15 +705,29 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
-  const alPagarPaso2 = useCallback(() => {
+  // «Mis proyectos»: con sesión, cada cambio se guarda solo en la cuenta
+  const cuenta = useProyectosCuenta({
+    doc,
+    nombre,
+    proyectoId,
+    cargado,
+    marcar: setProyectoId,
+    cambiarNombre: setNombre,
+    abrir: abrirProyecto,
+    ficha: async () => {
+      const x = precioAlDia()
+      const foto = paso === 1 && vista === "3d" ? await fotoChica(captura.current?.()) : undefined
+      return { muebles: nMuebles, costo: x.total, faltan: !!x.faltan, h: huellaDiseno(claveDiseno), ...(foto ? { foto } : {}) }
+    },
+  })
+  const anotar = useRef(cuenta.anotar)
+  anotar.current = cuenta.anotar
+  const alPagarPaso2 = useCallback((incluidoEnPlan?: boolean) => {
     setPagadoClave(clavePaso2)
-    try {
-      const h = huellaDiseno(clavePaso2)
-      const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
-      localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
-    } catch {
-      // sin localStorage sólo dura esta visita
-    }
+    const h = huellaDiseno(clavePaso2)
+    recordarPagado(h)
+    // con plan esto pasa al abrir el paso 2, todavía sin bajar nada
+    if (!incluidoEnPlan) anotar.current({ arch: h })
     setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
   }, [clavePaso2])
 
@@ -730,7 +757,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
       <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.">
         Etiquetas ↓
       </button>
-      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
+      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} cuenta={cuenta} locale={locale || "mx"} />
       <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none xl:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
@@ -950,7 +977,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+        <PanelPropiedades alCotizar={() => cuenta.anotar({ cot: huellaDiseno(claveDiseno) })} irACotizar={irACotizar} nombreProyecto={nombre} gruesoCanto={gruesoCanto} separacion={corte.separacion} precio={precio} precios={precios} calculando={calculando} ponerPrecio={ponerPrecio} nMuebles={nMuebles} alDescargar={() => setPaso(2)} {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}

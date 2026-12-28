@@ -7,15 +7,21 @@ import { z } from "@medusajs/framework/zod"
 import { ErrorDiseno, HERRAMIENTAS, guardarDiseno, listarDisenos } from "../../../../lib/disenos-guardados"
 import { MAX_DISENOS_GUARDADOS } from "../../../../lib/precios-diseno"
 import { avisarN8n } from "../../../../lib/disenos-correos"
+import { senaCuenta } from "../../../../lib/taller-muebles"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const h = typeof req.query.herramienta === "string" && (HERRAMIENTAS as readonly string[]).includes(req.query.herramienta) ? req.query.herramienta : undefined
   const disenos = await listarDisenos(req.scope, req.auth_context.actor_id, h)
-  res.json({ ok: true, disenos, maximo: MAX_DISENOS_GUARDADOS })
+  res.json({ ok: true, cuenta: senaCuenta(req.auth_context.actor_id), disenos, maximo: MAX_DISENOS_GUARDADOS })
 }
 
 const Cuerpo = z.object({
   id: z.string().regex(/^dis_[a-f0-9]{20}$/).optional(),
+  clave: z.string().regex(/^p[a-z0-9]{1,39}$/).optional(),
+  version: z.string().datetime().optional(),
+  cuenta: z.string().max(40).optional(),
+  // proyectos que ya estaban en el navegador y suben al entrar: no son clientes nuevos para el CRM
+  sin_aviso: z.boolean().optional(),
   herramienta: z.enum(HERRAMIENTAS),
   nombre: z.string().trim().min(1).max(120),
   resumen: z.string().max(300).optional(),
@@ -40,13 +46,16 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const d = Cuerpo.safeParse(req.body)
   if (!d.success) return res.status(400).json({ ok: false, mensaje: "Datos del diseño inválidos." })
   if (JSON.stringify(d.data.datos).length > 1_500_000) return res.status(413).json({ ok: false, mensaje: "El diseño es muy grande para guardarlo." })
+  const { cuenta, sin_aviso, ...diseno } = d.data
+  // entraron con otra cuenta en otra pestaña: lo de una no se guarda en la otra
+  if (cuenta && cuenta !== senaCuenta(req.auth_context.actor_id)) return res.status(409).json({ ok: false, motivo: "otra_cuenta", mensaje: "La sesión es de otra cuenta." })
   try {
-    const id = await guardarDiseno(req.scope, req.auth_context.actor_id, d.data)
+    const g = await guardarDiseno(req.scope, req.auth_context.actor_id, diseno)
     // un diseño nuevo es un cliente interesado: al CRM (n8n), sin esperar respuesta
-    if (!d.data.id) void avisarDisenoNuevo(req, d.data)
-    res.json({ ok: true, id })
+    if (g.nuevo && !sin_aviso) void avisarDisenoNuevo(req, d.data)
+    res.json({ ok: true, id: g.id, actualizado: g.actualizado })
   } catch (e) {
-    if (e instanceof ErrorDiseno) return res.status(e.status).json({ ok: false, mensaje: e.message })
+    if (e instanceof ErrorDiseno) return res.status(e.status).json({ ok: false, mensaje: e.message, motivo: e.motivo })
     throw e
   }
 }

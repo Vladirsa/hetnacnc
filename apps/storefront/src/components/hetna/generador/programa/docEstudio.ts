@@ -1,5 +1,6 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
+import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador, esIdPropio, materialDe } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, maxAncho, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
 import { esAccesorio, hexValido, leerOfertaItem } from "@/lib/generador/accesorios"
@@ -144,7 +145,25 @@ export function leerDoc(g: unknown): Doc | null {
 }
 
 // ---- proyectos con nombre (en este navegador) y archivo para llevarlos a otro equipo ----
-export type Proyecto = { id: string; nombre: string; fecha: number; doc: Doc }
+export type Proyecto = { id: string; nombre: string; fecha: number; doc: Doc; /** su copia en la cuenta */ nube?: Nube; ficha?: Ficha }
+/** De qué cuenta es, qué versión se subió o se bajó y cómo estaba entonces (para saber si hay algo sin subir). */
+export type Nube = { id: string; cuenta: string; version: string; huella: string }
+/** Lo que se ve en la lista sin abrir el proyecto. `h` es el diseño de ese momento; `cot` y `arch`, el que se cotizó y el de los archivos. */
+export type Ficha = { muebles: number; costo: number; faltan?: boolean; h?: string; cot?: string; arch?: string; foto?: string }
+
+const texto = (x: unknown, max: number) => (typeof x === "string" && x && x.length <= max ? x : undefined)
+export function fichaValida(x: unknown): Ficha | undefined {
+  if (!x || typeof x !== "object") return undefined
+  const f = x as Record<string, unknown>
+  const n = (v: unknown) => (typeof v === "number" && isFinite(v) && v >= 0 ? v : 0)
+  const h = texto(f.h, 60), cot = texto(f.cot, 60), arch = texto(f.arch, 60), foto = texto(f.foto, 60_000)
+  return { muebles: Math.round(n(f.muebles)), costo: n(f.costo), ...(f.faltan === true ? { faltan: true } : {}), ...(h ? { h } : {}), ...(cot ? { cot } : {}), ...(arch ? { arch } : {}), ...(foto && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto) ? { foto } : {}) }
+}
+function nubeValida(x: unknown): Nube | undefined {
+  const n = (x && typeof x === "object" ? x : {}) as Record<string, unknown>
+  const id = texto(n.id, 40), cuenta = texto(n.cuenta, 40), version = texto(n.version, 40), huella = texto(n.huella, 40)
+  return id && cuenta && version && huella ? { id, cuenta, version, huella } : undefined
+}
 const PROYECTOS = "hetna-programa-proyectos"
 export const MAX_PROYECTOS = 30
 const FORMATO = "hetna-estudio-muebles"
@@ -158,6 +177,9 @@ export const firma = ({ grosor, reglas, materialFrentes, ...d }: Doc) =>
   // los opcionales, siempre al final y en el mismo orden: si no, un proyecto igual parecería «sin guardar»
   JSON.stringify({ ...d, items: d.items.map(({ id: _i, ...r }) => r), cuarto: { ...d.cuarto, aberturas: d.cuarto.aberturas.map(({ id: _a, ...r }) => r) }, grosor, reglas, materialFrentes })
 
+/** Seña corta del diseño y su nombre, tal como queda al guardarlo y volverlo a leer. */
+export const huella = (nombre: string, doc: Doc) => claveDiseno(limpiarNombre(nombre) + firma(leerDoc(JSON.parse(JSON.stringify(doc))) || doc))
+
 export function leerProyectos(): Proyecto[] {
   try {
     const g = JSON.parse(localStorage.getItem(PROYECTOS) || "[]")
@@ -170,7 +192,8 @@ export function leerProyectos(): Proyecto[] {
         const id = typeof p.id === "string" && p.id.length <= 40 ? p.id : ""
         if (!doc || !id || vistos.has(id)) return null
         vistos.add(id)
-        return { id, nombre: limpiarNombre(p.nombre), fecha: typeof p.fecha === "number" && isFinite(p.fecha) ? p.fecha : 0, doc }
+        const nube = nubeValida(p.nube), ficha = fichaValida(p.ficha)
+        return { id, nombre: limpiarNombre(p.nombre), fecha: typeof p.fecha === "number" && isFinite(p.fecha) ? p.fecha : 0, doc, ...(nube ? { nube } : {}), ...(ficha ? { ficha } : {}) }
       })
       .filter((p): p is Proyecto => !!p)
       .sort((a, b) => b.fecha - a.fecha)
@@ -182,15 +205,20 @@ export function leerProyectos(): Proyecto[] {
 
 // devuelve false si el navegador no tiene espacio
 export function escribirProyectos(lista: Proyecto[]): boolean {
-  try {
-    localStorage.setItem(PROYECTOS, JSON.stringify(lista.slice(0, MAX_PROYECTOS)))
-    return true
-  } catch {
-    return false
+  const l = lista.slice(0, MAX_PROYECTOS)
+  // si no cabe, primero se sueltan las fotos: los diseños son lo que importa
+  for (const x of [l, l.map(({ ficha, ...p }) => (ficha ? { ...p, ficha: { ...ficha, foto: undefined } } : p))]) {
+    try {
+      localStorage.setItem(PROYECTOS, JSON.stringify(x))
+      return true
+    } catch {
+      // sin espacio
+    }
   }
+  return false
 }
 
-const idProyecto = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+export const idProyecto = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 
 // el archivo .json que se descarga: se marca para reconocerlo al subirlo
 export const aArchivo = (nombre: string, doc: Doc) => JSON.stringify({ formato: FORMATO, version: 1, nombre: limpiarNombre(nombre), doc }, null, 1)
@@ -219,11 +247,16 @@ function nombreLibre(lista: Proyecto[], nombre: string, salvo: string | null) {
 
 /** Guarda el diseño: actualiza el proyecto abierto (id) o crea uno nuevo. Lee la lista al momento
  *  (otra pestaña pudo cambiarla) y nunca pisa otro proyecto por tener el mismo nombre. */
-export function guardarProyecto(id: string | null, nombre: string, doc: Doc): { ok: true; proyecto: Proyecto } | { ok: false; error: string } {
-  const lista = leerProyectos()
+export function guardarProyecto(id: string | null, nombre: string, doc: Doc, ficha?: Ficha): { ok: true; proyecto: Proyecto } | { ok: false; error: string } {
+  let lista = leerProyectos()
   const previo = id ? lista.find((p) => p.id === id) : undefined
+  if (!previo && lista.length >= MAX_PROYECTOS) {
+    // el más viejo que ya está completo en la cuenta deja su lugar aquí: se vuelve a bajar al abrirlo
+    const sale = [...lista].reverse().find((p) => p.nube && p.nube.huella === huella(p.nombre, p.doc))
+    if (sale) lista = lista.filter((p) => p !== sale)
+  }
   if (!previo && lista.length >= MAX_PROYECTOS) return { ok: false, error: `Ya tienes ${MAX_PROYECTOS} proyectos. Borra uno para guardar otro.` }
-  const proyecto: Proyecto = { id: previo?.id || idProyecto(), nombre: nombreLibre(lista, nombre, previo?.id || null), fecha: Date.now(), doc }
+  const proyecto: Proyecto = { id: previo?.id || idProyecto(), nombre: nombreLibre(lista, nombre, previo?.id || null), fecha: Date.now(), doc, ...(previo?.nube ? { nube: previo.nube } : {}), ...(ficha || previo?.ficha ? { ficha: { ...previo?.ficha, ...ficha } as Ficha } : {}) }
   if (!escribirProyectos([proyecto, ...lista.filter((p) => p.id !== proyecto.id)])) return { ok: false, error: "El navegador no tiene espacio. Borra un proyecto o descarga el archivo." }
   return { ok: true, proyecto }
 }
