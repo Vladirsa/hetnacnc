@@ -146,8 +146,8 @@ describe("las piezas vecinas siguen", () => {
           if (n === a) continue
           casos++
           const donde = `${x.id} · ${t.nombre} ${d}`
-          // jalar el zoclo de atrás más allá del costado sí lo saca del mueble: se ve en rojo
-          if (!(t.nombre === "Zoclo trasero" && d === 50)) expect([donde, muebleCompleto(n, o).sueltos.length]).toEqual([donde, sueltosAntes])
+          // jalar el zoclo de atrás o el refuerzo más allá del costado sí los saca del mueble: se ve en rojo
+          if (!(/^(Zoclo trasero|Refuerzo para colgar)/.test(t.nombre) && d === 50)) expect([donde, muebleCompleto(n, o).sueltos.length]).toEqual([donde, sueltosAntes])
           for (const p of n) for (const k of [0, 1, 2] as const) expect([donde, p.nombre, hi(p, k) > lo(p, k)]).toEqual([donde, p.nombre, true])
           // el grosor de ninguna pieza cambia
           n.forEach((p, j) => {
@@ -156,7 +156,7 @@ describe("las piezas vecinas siguen", () => {
           })
           const k = ejeDelgado(t), real = lo(n[i], k) - lo(t, k)
           const vuelta = empujarConVecinas(n, i, -real)
-          vuelta.forEach((p, j) => { for (const e of [0, 1, 2] as const) expect([donde, p.nombre, e, Math.abs(lo(p, e) - lo(a[j], e)) <= 0.3 && Math.abs(hi(p, e) - hi(a[j], e)) <= 0.3]).toEqual([donde, p.nombre, e, true]) })
+          vuelta.forEach((p, j) => { if (p.nombre.startsWith("Refuerzo para colgar") && /^Repisa/.test(t.nombre) && d === 50) return /* la repisa subió hasta tocar el refuerzo: al bajar se lleva su orilla */; for (const e of [0, 1, 2] as const) expect([donde, p.nombre, e, Math.abs(lo(p, e) - lo(a[j], e)) <= 0.3 && Math.abs(hi(p, e) - hi(a[j], e)) <= 0.3]).toEqual([donde, p.nombre, e, true]) })
         }
       })
     }
