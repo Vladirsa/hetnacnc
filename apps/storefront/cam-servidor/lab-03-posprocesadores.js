@@ -27,6 +27,8 @@ function postProcess(){
   // Giro máximo de los ejes rotativos (grados/min). Sin este tope, un bloque que casi no avanza pero sí gira
   // (reorientar la fresa en un punto) saldría con una F altísima y el eje giraría de golpe a todo lo que da.
   const wMax=giroPedido(m);let limitados=0;
+  // cómo mide el control un grado de giro al calcular el avance: 1 (grados tal cual) o los mm que recorre a ese radio
+  const rMach=radioMach3(),porGrado=rMach?rMach*DEG:1;
   const name=(S.partName||'PIEZA').replace(/\.[^.]+$/,'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').slice(0,20)||'PIEZA';
   const dt=new Date().toISOString().slice(0,10);
   let tn=tl.num|0||1;const cool=c.cool==='none'||ctrl.noCool?null:c.cool;
@@ -50,6 +52,7 @@ function postProcess(){
     if(used.length>1)out(cm(`${used.length} HERRAMIENTAS: MIDE EL LARGO DE CADA UNA ANTES DE CORRER`),false);
     if(tcp&&axes.length&&c.ctrl==='linuxcnc')out(cm('TCP: ACTIVA LA CINEMATICA TCP DE TU CONFIGURACION LINUXCNC ANTES DE EJECUTAR'),false);
     out(cm('CERO DE PIEZA: '+ZERO_NAME[zeroKey()]),false);
+    if(c.ctrl==='mach3'&&m.kin==='xyza')out(cm(rMach?`MACH3: USE RADIUS FOR FEEDRATE ENCENDIDO - ROTATION RADIUS DEL EJE ${ejes[0]} = ${rMach} MM`:'MACH3: USE RADIUS FOR FEEDRATE APAGADO'),false);
     if(rotY)out(cm(`ROTATIVO PARALELO A Y - GIRO EN LETRA ${ejes[0]} - LA PIEZA CORRE A LO LARGO DE Y`),false);
     out(cm('VERIFICAR EN VACIO CON AVANCE REDUCIDO ANTES DE CORTAR'),false);
     if(c.ctrl==='siemens'){out('G17 G90 G71 G94');out('G54');out(`T${tn} D1`);out('M6');}
@@ -113,12 +116,13 @@ function postProcess(){
       const t=Math.max(tCorte,tGiro);if(multi&&tGiro>tCorte*1.001)limitados++;
       if(multi&&inv){const Fi=Math.min(1/t,99999);if(!g93){pre+='G93 ';g93=true;}feedWord=' F'+Fi.toFixed(3);lastF=null;}
       else if(multi){
-        // G94 con eje rotativo: Mach3/Mach4/GRBL miden el bloque como hipot(mm, grados).
+        // G94 con eje rotativo: Mach3/Mach4/GRBL miden el bloque como hipot(mm, grados); Mach3 con «Use Radius for
+        // Feedrate» encendido, como hipot(mm, mm de arco a su Rotation Radius).
         // Para que dure lo que dura el corte real (len / f), la F del bloque es esa
         // "distancia" entre ese tiempo. Es lo mismo que hacen los posts "wrap" de Vectric.
         if(g93){pre+='G94 ';g93=false;}
         const dLin=Math.hypot(pm[0]-pv.pm[0],pm[1]-pv.pm[1],pm[2]-pv.pm[2]);
-        const Fe=Math.round(Math.min(99999,Math.max(1,Math.hypot(dLin,dAng)/t)));
+        const Fe=Math.round(Math.min(99999,Math.max(1,Math.hypot(dLin,dAng*porGrado)/t)));
         if(lastF!==Fe){feedWord=' F'+Fe;lastF=Fe;}
       }
       else{if(g93){pre+='G94 ';g93=false;lastF=null;}if(lastF!==f){feedWord=' F'+f;lastF=f;}}
