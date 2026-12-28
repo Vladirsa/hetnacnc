@@ -20,6 +20,12 @@ const HERRAJES: [RegExp, number][] = [
   [/^Pija para madera 3\.5 × (10|13|16) mm/, 0.5],
   // la lista pide UNA CAJA (100 tornillos), no un tornillo: lo mismo que el de la biblioteca de herrajes, $0.40 cada uno
   [/^Tornillo para madera 4 × 40$/, 40],
+  // pija de 1/4 × 3 1/2 ($1.10), rondana y taquete de 3/8 ($1.60 a $3.50)
+  [/^Tornillo de pared 1\/4 × 3 1\/2 in con taquete/, 4],
+  [/^Tornillo de pared 1\/4 × 2 in con taquete/, 3],
+  // paquete de 100 en $299 con IVA
+  [/^Tornillo de unión M4/, 3],
+  [/^Escuadra de 1 1\/2 in contra volteo$/, 5],
   [/^Tubo de closet de 1 in con 2 soportes$/, 90],
 ]
 

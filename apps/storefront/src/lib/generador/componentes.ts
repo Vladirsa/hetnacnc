@@ -15,6 +15,7 @@
 // material del mueble. Patas y jaladeras son de catálogo: se compran, se ven en
 // el 3D y salen en la lista de compra.
 
+import { herrajesDeInstalar } from "./herrajesInstalar"
 import { orillaCazoleta, posicionesBisagras } from "./bisagras"
 import { type ReglasTaller, conReglas, reglasTaller } from "./reglasTaller"
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
@@ -550,8 +551,11 @@ function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
   const escuadras = extras.some((t) => t.rol === "cubierta") ? 4 + 2 * Math.max(0, Math.floor((m.medidas.ancho - 600) / 600)) : 0
   if (escuadras) compras.push({ nombre: "Escuadra de fijación para cubierta", cantidad: escuadras, nota: "Se atornilla por abajo; las pijas van en la lista (4 por escuadra)." })
   if (extras.some((t) => t.rol === "cajon")) compras.push({ nombre: "Tornillo para madera 4 × 40", cantidad: 1, nota: "Una caja: armado de los cajones y frentes." })
+  // colgarlo, unirlo al de junto y que no se voltee
+  const instalar = herrajesDeInstalar(todos)
+  compras.push(...instalar.compras)
   // sólo los tableros donde se atornillan herrajes (no el fondo ni el HDF)
-  const pija = pijaHerrajes(piezas.filter((p) => p.rol !== "fondo" && p.material !== "hdf").map((p) => p.grosor), { bisagras, paresCorredera, escuadras, patas: patas > 0 ? patasPuestas : 0, soportesTubo: tubos.length * 2 })
+  const pija = pijaHerrajes(piezas.filter((p) => p.rol !== "fondo" && p.material !== "hdf").map((p) => p.grosor), { bisagras, paresCorredera, escuadras, patas: patas > 0 ? patasPuestas : 0, soportesTubo: tubos.length * 2, contraVolteo: instalar.escuadras })
   if (pija) compras.push(pija)
 
   // canto: orillas del frente de la estructura y todo el contorno de puertas y frentes (en materiales que se cantean)
@@ -735,13 +739,14 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
  *  (#6 × 5/8 in); 15–17 mm, 3.5 × 13 (#6 × 1/2 in); 12–14 mm, 3.5 × 10 (#6 × 3/8 in).
  *  Más delgado que 12 mm avisa que se revise.
  *  Se pide 10 % extra porque se pierden o se barren. null si no hay herrajes que atornillar. */
-export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCorredera: number; escuadras: number; patas: number; soportesTubo: number }): { nombre: string; cantidad: number; nota: string } | null {
+export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCorredera: number; escuadras: number; patas: number; soportesTubo: number; contraVolteo?: number }): { nombre: string; cantidad: number; nota: string } | null {
   const partes = [
     [n.bisagras * 4, `${n.bisagras} ${n.bisagras === 1 ? "bisagra" : "bisagras"} × 4`],
     [n.paresCorredera * 12, `${n.paresCorredera} ${n.paresCorredera === 1 ? "par de correderas" : "pares de correderas"} × 12`],
     [n.escuadras * 4, `${n.escuadras} ${n.escuadras === 1 ? "escuadra" : "escuadras"} × 4`],
     [n.patas * 4, `${n.patas} ${n.patas === 1 ? "pata" : "patas"} × 4`],
     [n.soportesTubo * 3, `${n.soportesTubo} ${n.soportesTubo === 1 ? "soporte de tubo" : "soportes de tubo"} × 3`],
+    [(n.contraVolteo || 0) * 2, `${n.contraVolteo} escuadras contra volteo × 2`],
   ] as const
   const usadas = partes.filter(([c]) => c > 0)
   const total = usadas.reduce((a, [c]) => a + c, 0)

@@ -617,7 +617,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         g.tableros = g.tableros.map((b) => {
           const w = b.x1 - b.x0, d = b.y1 - b.y0
           if (b.nombre === "Piso" && w > 120 && d > 120) return (pisoCampana = { ...b, aberturas: [{ u0: M, v0: M, u1: r1(w - M), v1: r1(d - M) }] })
-          if (b.nombre === "Techo" && w > DUCTO + 50 && d > DUCTO + 50) return { ...b, aberturas: [{ u0: r1(w / 2 - DUCTO / 2), v0: r1(d - 30 - DUCTO), u1: r1(w / 2 + DUCTO / 2), v1: r1(d - 30) }] }
+          if (b.nombre === "Techo" && w > DUCTO + 50 && d > DUCTO + 50) return { ...b, aberturas: [{ u0: r1(w / 2 - DUCTO / 2), v0: r1(d - 40 - DUCTO), u1: r1(w / 2 + DUCTO / 2), v1: r1(d - 40) }] }
           return b
         })
         if (!pisoCampana) avisos.push(`${pre} ${m.nombre}: no tiene piso donde hacer el recorte de la campana.`)

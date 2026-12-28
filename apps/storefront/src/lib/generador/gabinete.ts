@@ -6,6 +6,7 @@
 
 import { reglasTaller } from "./reglasTaller"
 import { DIAM_TUBO, type TableroC } from "./componentes"
+import { REFUERZO, altoRefuerzo } from "./herrajesInstalar"
 
 export type TipoGabinete = "bajo" | "alto" | "columna"
 export type Techo = "completo" | "travesanos" | "sin"
@@ -191,6 +192,16 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
         )
       })
     })
+  }
+  // muebles de pared: una tira de tablero arriba, por dentro y pegada al fondo. Por ahí se atornilla
+  // a la pared: el fondo de 3 mm no aguanta el peso. Con divisiones va una en cada hueco
+  if (o.tipo === "alto" && o.techo === "completo") {
+    const arriba = Math.max(zInt0, ...t.filter((x) => /^Repisa/.test(x.nombre)).map((x) => x.z1))
+    const hR = altoRefuerzo(zInt1 - zInt0, zInt1 - arriba)
+    const yR = o.fondoTipo === "ranura" ? yFondo0 - 1 : F
+    if (!hR) avisos.push("No cabe el refuerzo para colgarlo: baja la repisa de arriba o haz el mueble más alto. El fondo de 3 mm no aguanta los tornillos de pared.")
+    else
+      segs.forEach(([sx0, sx1], j) => t.push({ nombre: segs.length > 1 ? `${REFUERZO} (hueco ${j + 1})` : REFUERZO, plano: "frontal", rol: "estructura", x0: sx0, x1: sx1, y0: yR - e, y1: yR, z0: zInt1 - hR, z1: zInt1, canto: ["v0"] }))
   }
   // fondo
   if (o.fondoTipo === "ranura") {
