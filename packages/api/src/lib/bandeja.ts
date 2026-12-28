@@ -7,6 +7,7 @@
 //     malas, reclamos de compra que ya le tocan a HETNA y solicitudes de clientes
 //     que nadie ha cotizado.
 //   - De n8n (POST /hooks/bandeja): correos y WhatsApp que el agente no contestó.
+//   - Del Agente de WhatsApp (lib/whatsapp-bot.ts) cuando te pasa a un cliente.
 //   - Del catálogo de maquinaria: cotizaciones a un vendedor sin correo.
 //   - A mano, desde el dashboard › Casos.
 //
@@ -212,6 +213,36 @@ export async function moverCaso(knex: any, id: string, b: { accion?: unknown; di
     if ((e as { code?: string }).code === "23505") throw new ErrorBandeja(409, "Ya hay otro caso abierto de este mismo asunto.")
     throw e
   }
+}
+
+/**
+ * WhatsApp: los casos avanzan con la plática. Le contestaste desde el celular:
+ * pasan a «Esperando respuesta» y te lo recuerda en 2 días. Escribió el cliente
+ * mientras esperabas: te toca otra vez.
+ */
+async function casosDeWhatsapp(knex: any, numero: string, estados: string[]) {
+  await asegurarBandeja(knex)
+  return knex(T_BANDEJA)
+    .where({ origen: "whatsapp" })
+    .whereIn("estado", estados)
+    // Del bot de talleres pueden venir como 521… y aquí como 52…
+    .whereRaw("right(regexp_replace(coalesce(contacto_tel, ''), '\\D', '', 'g'), 10) = ?", [numero.replace(/\D/g, "").slice(-10)])
+}
+
+export async function contestasteWhatsapp(knex: any, numero: string) {
+  for (const c of await casosDeWhatsapp(knex, numero, ["nuevo", "en_proceso"])) await moverCaso(knex, c.id, { accion: "espera", dias: 2, nota: "le escribiste desde el celular" })
+}
+
+/** «Gracias», «ok», «👍»: el cliente cierra la plática, no espera respuesta. */
+export const esDespedida = (t: string) =>
+  !/\?/.test(t) &&
+  /^(ok(ay|ey)?|va|vale|listo|perfecto|excelente|enterad[oa]|de acuerdo|muy amables?|igualmente|(muchas |mil )?gracias|\s)*$/.test(
+    t.toLowerCase().normalize("NFD").replace(/[^a-z0-9\s?]/g, " ").trim()
+  )
+
+export async function escribioWhatsapp(knex: any, numero: string, mensaje: string) {
+  if (esDespedida(mensaje)) return
+  for (const c of await casosDeWhatsapp(knex, numero, ["espera"])) await sumarMensaje(knex, c, { origen: "whatsapp", clave: c.clave, titulo: c.titulo, detalle: mensaje })
 }
 
 const resolverSolos = (knex: any, ids: string[], que: string) =>

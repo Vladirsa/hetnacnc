@@ -7,6 +7,16 @@ process.env.ANTHROPIC_API_KEY = "x"
 const enviados: string[] = []
 const alaIA: any[] = []
 const avisos: string[] = []
+const sistemas: any[] = []
+const casos: any[] = []
+const telegram: string[] = []
+const contesta: any = { tipo: "responder", respuesta: "Con gusto le cotizamos sus piezas.", perfil: null, temperatura: null }
+jest.mock("../bandeja", () => ({
+  ...jest.requireActual("../bandeja"),
+  registrarCaso: async (_k: any, d: any) => (casos.push(d), { caso: { folio: 7 }, nuevo: true }),
+  contestasteWhatsapp: async (_k: any, n: string) => void casos.push({ contestaste: n }),
+}))
+jest.mock("../social-telegram", () => ({ ...jest.requireActual("../social-telegram"), mandarPrivado: async (_k: any, m: any) => void telegram.push(m.texto) }))
 jest.mock("@anthropic-ai/sdk", () => ({
   __esModule: true,
   default: class {
@@ -14,7 +24,8 @@ jest.mock("@anthropic-ai/sdk", () => ({
       messages: {
         create: async (x: any) => {
           alaIA.push(x.messages)
-          return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ tipo: "responder", respuesta: "Con gusto le cotizamos sus piezas.", perfil: null, temperatura: null }) }] }
+          sistemas.push(x.system)
+          return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(contesta) }] }
         },
       },
     }
@@ -46,6 +57,8 @@ const nuevoChat = () => {
       const donde = q.where
       q.where = (a: any, op?: any, b?: any) => (a === "created_at" ? q : donde(a, op, b))
     }
+    const cuando = q.where
+    q.where = (...a: any[]) => Object.assign(cuando(...a), { increment: async () => 1 }) // el knex falso no lo trae
     if (/config/.test(t)) q.first = async () => ({ valor: { activo: true } }) // el Agente está encendido
     return q
   }
@@ -53,7 +66,7 @@ const nuevoChat = () => {
 }
 
 beforeEach(() => {
-  enviados.length = alaIA.length = 0
+  enviados.length = alaIA.length = casos.length = telegram.length = sistemas.length = 0
   jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] })
 })
 afterEach(() => jest.useRealTimers())
@@ -79,5 +92,22 @@ describe("primer mensaje con saludo automático", () => {
     await jest.advanceTimersByTimeAsync(9000)
     expect(enviados).toEqual([])
     expect(tablas[T_MSG].map((x: any) => x.rol)).toEqual(["cliente", "equipo"])
+  })
+
+  it("si te toca a ti, abre un caso con folio; lo que cambia por cliente queda fuera de la caché", async () => {
+    Object.assign(contesta, { tipo: "pasar_a_persona", respuesta: "En breve le contestan.", perfil: { nombre: "Ana" }, resumen_para_equipo: "Queja de envío" })
+    const { knex, tablas } = nuevoChat()
+    await intentarResponder(knex, { numero: NUMERO, texto: "Mi pedido llegó roto" }, { warn: (x: string) => avisos.push(x) })
+    tablas[T_CHAT][0].perfil = { nombre: "CLIENTE-X" }
+    await jest.advanceTimersByTimeAsync(9000)
+    expect(avisos).toEqual([])
+    expect(casos).toEqual([expect.objectContaining({ origen: "whatsapp", clave: `whatsapp:${NUMERO}`, contacto_tel: NUMERO, titulo: "WhatsApp de Ana", detalle: expect.stringContaining("llegó roto") })])
+    expect(telegram[0]).toContain("CASO-00007")
+    const [fijo, cliente] = sistemas[0]
+    expect(fijo.cache_control).toEqual({ type: "ephemeral" })
+    expect(fijo.text).toContain("Audios:")
+    expect(fijo.text).not.toContain("CLIENTE-X")
+    expect(cliente.text).toContain("CLIENTE-X")
+    expect(cliente.cache_control).toBeUndefined()
   })
 })
