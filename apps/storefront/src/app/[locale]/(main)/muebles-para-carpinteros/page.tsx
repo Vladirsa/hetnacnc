@@ -15,36 +15,43 @@ const PLANES = "/servicios/cotizador-cnc#planes"
 
 const metadataEs: Metadata = {
   title: "Programa para carpinteros: diseña, cotiza y corta muebles",
-  description: "Diseña la cocina o el clóset en 3D, saca la lista de corte y entrega el presupuesto en PDF con tu ganancia. En el navegador, sin instalar nada.",
+  description: "Diseña la cocina o el clóset en 3D, saca la lista de corte y manda la cotización con tu ganancia. En el navegador, sin instalar nada.",
   alternates: { canonical: URL },
   openGraph: {
     title: "Diseña, cotiza y corta muebles sin hacer cuentas a mano",
-    description: "Del 3D a la lista de corte y al presupuesto en PDF para tu cliente. Diseñar es gratis.",
+    description: "Del 3D a la lista de corte y a la cotización para tu cliente. Diseñar es gratis.",
     url: URL,
-    images: [{ url: `${SITIO}/capturas-muebles/cocina.webp`, width: 1366, height: 820 }],
+    images: [{ url: `${SITIO}/capturas-muebles/cocina.webp`, width: 1366, height: 805 }],
   },
 }
 
 const PASOS = [
   { t: "Arma el mueble", d: "Escoge cocina, clóset, baño u oficina y ponle las medidas de tu cliente. Lo ves en 3D mientras lo cambias." },
-  { t: "Pon tu ganancia", d: "Escribes tu mano de obra y tu porcentaje una vez. El programa suma material, ganancia e IVA." },
-  { t: "Entrega y corta", d: "Tu cliente recibe el presupuesto en PDF. Tú bajas la lista de corte, las hojas y los archivos para la router." },
+  { t: "Pon tu ganancia", d: "Escribes tus precios, tu mano de obra y tu porcentaje una vez. El programa suma material, ganancia e IVA." },
+  { t: "Entrega y corta", d: "Tu cliente recibe una liga con la cotización para aceptarla. Tú bajas la lista de corte, las hojas y los archivos para la router." },
 ]
 
 const INCLUYE = [
-  "Lista de corte con canto, veta y número de pieza",
-  "Acomodo de las piezas en hojas de tablero",
-  "Barrenos para bisagras, correderas y minifix",
+  "Lista de corte con medidas, canto y número de pieza",
+  "Acomodo de las piezas en hojas, respetando la veta",
+  "Barrenos para bisagras, minifix, taquetes y repisas",
   "Planos y etiquetas con QR para armar",
   "Archivos DXF para cortar en router CNC",
-  "Mano de obra y ganancia guardadas en tu cuenta",
+  "Cocinas propuestas según el ancho de tu pared",
+  "Cobros de cubierta, instalación y flete",
+  "Precios, mano de obra y ganancia guardados en tu cuenta",
+  "Proyectos guardados en tu cuenta",
 ]
+
+// El ejemplo es la cocina con la que abre Cuarto completo, en melamina roble. Para repetir las cifras y las
+// capturas: canto $12/m, bisagra $15, jaladera $15, corredera $300, escuadra $5, tornillo $1, pija $0.50,
+// cubierta postformada $1,000/m, mano de obra $6,000 y 30 % de ganancia. Los tableros, como vienen.
 
 const PREGUNTAS = [
   { p: "¿Necesito una router CNC?", r: "No. Puedes cortar con sierra usando la lista de corte, o mandar el diseño a un taller de HETNA para que te lo corte." },
-  { p: "¿Cuánto cuesta?", r: "Diseñar y ver el costo es gratis. Bajar los archivos cuesta $50 por diseño, o va incluido desde el plan Taller. Al abrir tu cuenta recibes créditos para el primero." },
-  { p: "¿Mi cliente ve cuánto gano?", r: "En Cuarto completo tú decides si el PDF lleva el precio al cliente. Si lo activas, ve el precio final y no el costo del material ni tu ganancia." },
-  { p: "¿De dónde salen los precios del material?", r: "Empiezan con precios de referencia. En Un mueble y Diseño libre los cambias por los de tu proveedor; lo que no tiene precio se marca para cotizarlo aparte." },
+  { p: "¿Cuánto cuesta?", r: "Diseñar y ver el costo es gratis. Mandar la cotización usa tu Cotizador: el plan Gratis trae 5 al mes. Bajar los archivos cuesta $50 por diseño, o va incluido desde el plan Taller. Al abrir tu cuenta recibes créditos para el primero." },
+  { p: "¿Mi cliente ve cuánto gano?", r: "No. En la cotización ve el precio de la fabricación y, si los cobras, la cubierta, la instalación y el flete. No ve lo que te cuesta el material ni tu ganancia." },
+  { p: "¿De dónde salen los precios del material?", r: "Los tableros empiezan con precios de referencia y los cambias por los de tu proveedor. El canto y los herrajes los pones tú una vez y sirven para todos tus muebles. Si algo no tiene precio, el programa te avisa y no deja mandar un precio corto." },
   { p: "¿Qué no hace?", r: "Es para muebles de tablero a escuadra: melamina, MDF y triplay. No hace piezas curvas ni torneadas en este módulo." },
   { p: "¿Puedo cortar directo la primera vez?", r: "Te recomendamos cortar primero un mueble chico: mide tu tablero, revisa la simulación y ajusta las holguras a tus herrajes." },
 ]
@@ -71,8 +78,8 @@ const Fila = ({ t, v, fuerte }: { t: string; v: string; fuerte?: boolean }) => (
 export default function MueblesParaCarpinteros() {
   const planes = PLANES_APP.filter((p) => p.clave === "gratis" || p.clave === "taller" || p.clave === "pro")
   const enMuebles: Record<string, string[]> = {
-    gratis: ["Diseño en 3D sin límite", "1 presupuesto en PDF al mes", "Archivos de corte: $50 por diseño"],
-    taller: ["Presupuestos en PDF sin límite", "Archivos de corte incluidos", "Cotizaciones sin límite con tu logo"],
+    gratis: ["Diseño en 3D sin límite", "5 cotizaciones al mes", "Archivos de corte: $50 por diseño"],
+    taller: ["Cotizaciones sin límite con tu logo", "Archivos de corte incluidos", "Costo real y utilidad de cada pedido"],
     pro: ["Todo lo del plan Taller", "Inventario y reportes", "Utilidad por máquina y por cliente"],
   }
   const jsonLd = {
@@ -89,14 +96,14 @@ export default function MueblesParaCarpinteros() {
       <section className={`${ANCHO} grid items-center gap-8 pb-12 pt-8 lg:grid-cols-[1fr_1.25fr] lg:pt-12`}>
         <div>
           <h1 className="m-0 text-[34px] font-bold leading-[1.08] text-[#142033] lg:text-[46px]"><TS>Diseña, cotiza y corta muebles sin hacer cuentas a mano</TS></h1>
-          <p className="mt-4 text-[18px] leading-relaxed text-[#40403A]"><TS>Pones las medidas y sale el mueble en 3D, la lista de corte y el presupuesto en PDF con tu ganancia incluida.</TS></p>
+          <p className="mt-4 text-[18px] leading-relaxed text-[#40403A]"><TS>Pones las medidas y sale el mueble en 3D, la lista de corte y el precio para tu cliente con tu ganancia incluida.</TS></p>
           <div className="mt-6 flex flex-wrap gap-3">
             <LocalizedClientLink href={ESTUDIO} className={PRIMARIO}><TS>Diseñar un mueble gratis</TS></LocalizedClientLink>
             <a href="#planes" className={SECUNDARIO}><TS>Ver planes</TS></a>
           </div>
           <p className="mt-3 text-[14px] text-[#5E5C55]"><TS>Sin instalar nada. Para diseñar no necesitas cuenta.</TS></p>
         </div>
-        <Captura nombre="cocina" alt="Cocina de 2.20 m en 3D con su costo de material y el precio al cliente" w={1366} h={820} primera />
+        <Captura nombre="cocina" alt="Cocina de 2.20 m en 3D con su costo de material y el precio al cliente" w={1366} h={805} primera />
       </section>
 
       <section className="bg-[#FAF6EF] py-12">
@@ -116,32 +123,33 @@ export default function MueblesParaCarpinteros() {
       <section className={`${ANCHO} grid items-center gap-8 py-12 lg:grid-cols-[1.1fr_1fr]`}>
         <div>
           <h2 className={H2}><TS>Sabes cuánto cobrar antes de decirle un precio al cliente</TS></h2>
-          <p className="mt-3 text-[17px] leading-relaxed text-[#40403A]"><TS>Ejemplo: cocina recta de 2.20 m en melamina roble, con 6 muebles y 73 piezas.</TS></p>
+          <p className="mt-3 text-[17px] leading-relaxed text-[#40403A]"><TS>Ejemplo: cocina recta de 2.20 m en melamina roble, con cubierta postformada. Son 6 muebles y 73 piezas.</TS></p>
           <dl className="m-0 mt-4">
-            <Fila t="Tableros y herrajes" v="$5,246" />
+            <Fila t="Tableros, canto y herrajes" v="$7,170" />
+            <Fila t="Cubierta postformada, 2.2 m" v="$2,200" />
             <Fila t="Tu mano de obra" v="$6,000" />
-            <Fila t="Tu ganancia (30%)" v="$3,374" />
-            <Fila t="IVA (16%)" v="$2,339" />
-            <Fila t="Precio para tu cliente" v="$16,959" fuerte />
+            <Fila t="Tu ganancia (30%)" v="$4,611" />
+            <Fila t="IVA (16%)" v="$3,197" />
+            <Fila t="Precio para tu cliente" v="$23,178" fuerte />
           </dl>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#5E5C55]"><TS>Material con precios de referencia. La mano de obra y la ganancia son de ejemplo. La cubierta de encino se cotiza aparte.</TS></p>
+          <p className="mt-2 text-[14px] leading-relaxed text-[#5E5C55]"><TS>Los tableros llevan precio de referencia. El canto, los herrajes, la cubierta, la mano de obra y la ganancia son de ejemplo: ahí pones los tuyos.</TS></p>
         </div>
         <figure className="m-0">
-          <Captura nombre="presupuesto" alt="Primera hoja del presupuesto en PDF con el precio final de la cocina" w={800} h={1034} />
-          <figcaption className="mt-2 text-[14px] text-[#5E5C55]"><TS>Así ve el presupuesto tu cliente: el precio final, sin tu costo ni tu ganancia.</TS></figcaption>
+          <Captura nombre="cotizacion" alt="Cotización que abre tu cliente, con el precio de la cocina, el anticipo y el saldo" w={1100} h={1104} />
+          <figcaption className="mt-2 text-[14px] text-[#5E5C55]"><TS>Así ve la cotización tu cliente: el precio final, sin tu costo ni tu ganancia. Ahí mismo la acepta con su nombre.</TS></figcaption>
         </figure>
       </section>
 
       <section className="border-t border-[#E7E4DC] py-12">
         <div className={ANCHO}>
           <h2 className={H2}><TS>Lo que te llevas al taller</TS></h2>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.203fr]">
             <figure className="m-0">
-              <Captura nombre="lista" alt="Lista de corte de un ropero con medidas, canto, barrenos y herrajes" w={790} h={624} />
+              <Captura nombre="lista" alt="Lista de corte de un ropero con medidas, canto, barrenos y herrajes" w={1100} h={869} />
               <figcaption className="mt-2 text-[15px] text-[#40403A]"><TS>Lista de corte y herrajes de un ropero de 1 × 2 m.</TS></figcaption>
             </figure>
             <figure className="m-0">
-              <Captura nombre="hojas" alt="Piezas del ropero acomodadas en hojas de melamina" w={790} h={624} />
+              <Captura nombre="hojas" alt="Piezas del ropero acomodadas en hojas de melamina" w={1200} h={788} />
               <figcaption className="mt-2 text-[15px] text-[#40403A]"><TS>Las mismas piezas acomodadas en hojas; en verde, el retazo que te queda.</TS></figcaption>
             </figure>
           </div>
