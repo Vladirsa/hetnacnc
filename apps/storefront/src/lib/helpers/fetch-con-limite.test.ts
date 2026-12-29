@@ -137,3 +137,64 @@ test("apiFallando: avisa si no contestó o está apagado, y se olvida al pasar l
   await assert.rejects(p)
   assert.equal(apiFallando(hora), false, "la canceló quien pedía")
 })
+
+/** Un API que contesta cuando se le dice; lleva la cuenta de lo que recibió y lo que le cancelaron. */
+const aMano = () => {
+  const c = { pedidas: 0, canceladas: 0, contesta: (_t: string) => {} }
+  const f = ((_u: unknown, o?: RequestInit) =>
+    new Promise((ok, no) => {
+      c.pedidas++
+      c.contesta = (t) => ok(new Response(t))
+      o?.signal?.addEventListener("abort", () => (c.canceladas++, no(o.signal!.reason)))
+    })) as unknown as typeof fetch
+  return { c, f: nuevo(f) }
+}
+
+test("lo mismo pedido a la vez va una sola vez, y cada quien lee su respuesta completa", async () => {
+  const { c, f } = aMano()
+  const u = `${API}/store/regions`
+  const todas = [f(u), f(u, propio(5_000)), f(u)]
+  c.contesta("hola")
+  assert.deepEqual(await Promise.all((await Promise.all(todas)).map((r) => r.text())), ["hola", "hola", "hola"])
+  assert.equal(c.pedidas, 1)
+  // Ya contestada, la siguiente visita vuelve a preguntar
+  const otra = f(u)
+  assert.equal(c.pedidas, 2)
+  c.contesta("nuevo")
+  assert.equal(await (await otra).text(), "nuevo")
+})
+
+test("no se comparte con sesión, con galletas ni entre encabezados distintos", async () => {
+  const { c, f } = aMano()
+  const u = `${API}/store/products`
+  for (const h of [{ authorization: "Bearer a" }, { authorization: "Bearer a" }, { cookie: "x=1" }, { cookie: "x=1" }, { "x-medusa-locale": "en" }, {}])
+    void f(u, { headers: h as Record<string, string> }).catch(() => {})
+  assert.equal(c.pedidas, 6)
+})
+
+test("se cancela sólo cuando ya nadie la espera, y una vieja no atrapa a los demás", async () => {
+  const { c, f } = aMano()
+  const u = `${API}/store/offers`
+  const uno = f(u, propio(1_000)).catch((e: Error) => e.name)
+  const dos = f(u, propio(3_000)).catch((e: Error) => e.name)
+  await avanza(1_000)
+  assert.equal(await uno, "TimeoutError")
+  assert.equal(c.canceladas, 0)
+  await avanza(2_000)
+  assert.equal(await dos, "TimeoutError")
+  assert.equal(c.canceladas, 1)
+  void f(u, propio(20_000)).catch(() => {})
+  await avanza(LIMITE_MS)
+  void f(u).catch(() => {})
+  assert.equal(c.pedidas, 3, "la que lleva 5 s sin respuesta ya no se comparte")
+})
+
+test("si la compartida falla, le falla a todos y la siguiente vuelve a intentar", async () => {
+  let n = 0
+  const f = nuevo((async () => { n++; throw new TypeError("fetch failed") }) as typeof fetch)
+  const r = await Promise.allSettled([f(`${API}/store/a`), f(`${API}/store/a`)])
+  assert.deepEqual(r.map((x) => x.status), ["rejected", "rejected"])
+  assert.equal(n, 1)
+  await assert.rejects(f(`${API}/store/a`))
+  assert.equal(n, 2)
+})
