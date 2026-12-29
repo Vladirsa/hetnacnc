@@ -64,6 +64,13 @@ export const EN_R21_C: Record<string, string> = {
   "¿Empezar un diseño nuevo? Se borra el actual de este navegador.": "Start a new design? The current one will be erased from this browser.",
   // Muebles
   "Abrir en el CAM": "Open in CAM",
+  "Para la maderería": "For the lumber yard",
+  "Con mis costos": "With my costs",
+  "Corte y compras, sin precios": "Cutting and shopping lists, no prices",
+  "Además costos, ganancia e IVA": "Plus costs, markup and tax",
+  "Listo. Lleva tus costos y tu ganancia: no lo mandes al cliente.": "Done. It has your costs and markup: don't send it to your customer.",
+  "Listo. No lleva precios: lo puedes mandar a la maderería.": "Done. It has no prices: you can send it to the lumber yard.",
+  "No se pudo armar el Excel. Vuelve a intentarlo.": "The Excel file couldn't be built. Try again.",
   "Modelo 3D para SketchUp": "3D model for SketchUp",
   "Bajar DAE": "Download DAE",
   "Bajar STL": "Download STL",
