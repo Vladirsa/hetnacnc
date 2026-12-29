@@ -274,6 +274,8 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Inundación M8": "Flood M8",
   "Niebla M7": "Mist M7",
   "Sin refrigerante": "No coolant",
+  "Avance automático según la fresa y el material": "Automatic feed based on the bit and material",
+  "Según el material (sólo en metal)": "Based on material (metal only)",
   "Decimales": "Decimals",
   "Programa": "Program",
   "Numerar N": "Number lines (N)",

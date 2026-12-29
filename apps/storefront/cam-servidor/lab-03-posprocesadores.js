@@ -9,7 +9,7 @@
 function postProcess(){
   const moves=S.moves;if(!moves||!moves.length)return{text:'',lines:[]};
   let tl=toolById(moves[0].tid),fd=feedsCalc(tl);const used=[...new Set(moves.map(q=>q.tid))].map(toolById); // fresas del trabajo, en el orden en que entran
-  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)};const axes=KIN_AXES[m.kin];const tcp=useTCP();
+  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl),cool:refrigerante()};const axes=KIN_AXES[m.kin];const tcp=useTCP();
   // 4.º eje paralelo a Y (routers 1325 largos): la trayectoria se calcula con el rotativo a lo largo de X y aquí se gira
   // 90° sobre Z: X sale como −Y, Y como X, y el giro (ISO B) con la letra que pida el control (A en Mach3 y DSP).
   const rotY=m.kin==='xyza'&&!!m.rotY;const ejes=rotY?[m.rotLetter==='B'?'B':'A']:axes;const xy=p=>rotY?[-p[1],p[0],p[2]]:p; // c.ctrl es el dialecto; ctrl, el perfil elegido con sus excepciones
@@ -156,7 +156,7 @@ function postProcess(){
   return{text:L.join('\n')+'\n',lines:L,lineOf};
 }
 function genCPS(){
-  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)},axes=KIN_AXES[m.kin],tcp=useTCP();
+  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl),cool:refrigerante()},axes=KIN_AXES[m.kin],tcp=useTCP();
   const ax=(letter,q)=>{const L=m.rot[q];const cyc=L[1]-L[0]>=720;const vec={A:[1,0,0],B:[0,1,0],C:[0,0,1]}[letter].map(v=>m.inv[q]&&v?-v:v);const coord={A:0,B:1,C:2}[letter];
     const table=!(m.kin==='bc_head'||(m.kin==='ab_mixed'&&letter==='B'));
     return `  var ${letter.toLowerCase()}Axis = createAxis({coordinate:${coord}, table:${table}, axis:[${vec.join(', ')}], offset:[${m.rc.join(', ')}], ${cyc?'cyclic:true':`range:[${L[0]}, ${L[1]}]`}, preference:0});`;};
@@ -316,7 +316,7 @@ ${['linuxcnc','fanuc','haas'].includes(c.ctrl)?'  writeln("%");\n':''}}
 `;
 }
 function genPP(){
-  const ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)},m=S.machine;const grbl=c.ctrl==='grbl';
+  const ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl),cool:refrigerante()},m=S.machine;const grbl=c.ctrl==='grbl';
   const iso=['mach3','mach4','linuxcnc','grbl'].includes(c.ctrl);
   const tc=grbl?['"( CAMBIO MANUAL T[T] )"']:['"T[T] M6"','"G43 H[T]"'];
   const cool=c.cool==='none'?[]:[`"${c.cool}"`];

@@ -28,7 +28,7 @@ function cleanMachine(m){
 }
 function cleanPost(p){
   if(!p||typeof p!=='object'||!CTRL[p.ctrl])return null;
-  return{ctrl:p.ctrl,cool:['M8','M7','none'].includes(p.cool)?p.cool:'M8',dec:Math.round(num(p.dec,3,1,5)),dwell:num(p.dwell,3,0,30),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
+  return{ctrl:p.ctrl,cool:['auto','M8','M7','none'].includes(p.cool)?p.cool:'auto',dec:Math.round(num(p.dec,3,1,5)),dwell:num(p.dwell,3,0,30),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
 }
 // Los comandos extra van tal cual al programa: solo caracteres de G-code, sin saltos raros.
 function cleanLines(t){return String(t||'').split(/\r?\n/).map(l=>l.replace(/[^\x20-\x7E]/g,'').trim().slice(0,80)).filter(Boolean).slice(0,12).join('\n');}
@@ -83,7 +83,7 @@ function onCalcResult(d){
   if(d.id!==calcId)return;const el=$('#o_calc');const r=d.datos||{};
   if(!d.ok||!(r.rpm>0)||!(r.avance>0)){el.className='note warn';el.textContent='La calculadora no pudo dar un resultado con estos datos.';return;}
   const t=tool(),D=t.type==='taperball'?t.tipD:t.D;
-  S.feeds.deff=false;S.feeds.vc=Math.round(Math.PI*D*r.rpm/1000);S.feeds.fz=+(r.avance/(r.rpm*t.flutes)).toFixed(4);S.feeds.plungePct=clamp(Math.round(r.entrada/r.avance*100),5,100);
+  S.feeds.auto=false;S.feeds.deff=false;S.feeds.vc=Math.round(Math.PI*D*r.rpm/1000);S.feeds.fz=+(r.avance/(r.rpm*t.flutes)).toFixed(4);S.feeds.plungePct=clamp(Math.round(r.entrada/r.avance*100),5,100);
   updateFeedsUI();refreshPostIfAny();
   const av=(d.avisos||[]).slice(0,3).map(x=>String(x).slice(0,300));
   el.className='note'+(av.length?' warn':'');el.textContent=`Calculadora CNC: ${r.rpm} RPM, ${r.avance} mm/min, carga de viruta ${r.carga_viruta} mm por filo; la fresa se flexiona ≈ ${r.deflexion_mm} mm con ${t.stickout} mm de voladizo.`+(av.length?' '+av.join(' '):'');
