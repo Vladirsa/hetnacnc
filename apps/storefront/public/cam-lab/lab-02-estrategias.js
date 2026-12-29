@@ -428,6 +428,13 @@ async function genTop3(tl,st,opt={}){
   const linkRest=rest?(A,B)=>{if(!linkOK(A,B,false))return false;for(let q=1;q<12;q++){const u=q/12;if(A[2]+(B[2]-A[2])*u<rest.Eat(A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u)-0.01)return false;}return true;}:null;
   return {passes,linkOK:linkRest||linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall,left,rest};
 }
+/* Desbaste por niveles en 4 ejes: de 0 a n, los tramos donde `falta(k)` dice que todavía hay material que quitar, con
+   `orilla` puntos de más a cada lado. Dos tramos separados por menos de `hueco` se juntan: pasar de largo cortando aire sale
+   más barato que subir la fresa, correrse y volver a bajar. */
+function tramosQueFaltan(n,falta,hueco,orilla){const T=[];
+  for(let k=0;k<=n;k++){if(!falta(k))continue;const u=T[T.length-1];if(u&&k-u[1]<=Math.max(1,hueco))u[1]=k;else T.push([k,k]);}
+  return T.map(([a,b])=>[Math.max(0,a-orilla),Math.min(n,b+orilla)]);}
+const HUECO_LINEA=40; // mm
 // ---- 4 ejes: mapa radial + dilatación en coordenadas cilíndricas
 async function genRot4(tl,st,opt={}){
   const M=S.M,stock=S.stock,R=tl.D/2;const [px0,px1]=workX(st,M.bmin[0],M.bmax[0]);
@@ -562,21 +569,21 @@ async function genRot4(tl,st,opt={}){
   /* Espiral a lo largo del eje con un anillo completo en cada extremo. Sin esos anillos la espiral toca el principio y
      el final de la pieza en un solo ángulo, y en el resto de la vuelta deja una cuña sin cortar (en un polín cuadrado,
      esquinas enteras junto a la orilla, que después golpean el zanco de la fresa fina). */
-  const spiral=(so,step,rfn,rough,cz)=>{const turns=(px1-px0)/so;const dth=step/rT;const n=Math.min(400000,Math.ceil(turns*2*Math.PI/dth));const pts=[];
+  const spiral=(so,step,rfn,rough,cz,x0=px0,x1=px1)=>{const turns=(x1-x0)/so;const dth=step/rT;const n=Math.min(400000,Math.ceil(turns*2*Math.PI/dth));const pts=[];
     const n0=Math.ceil(2*Math.PI/dth),T0=n0*dth;
-    for(let k=0;k<n0;k++){const th=k*dth;pts.push(pt(px0,th,rfn(px0,th)));}
+    for(let k=0;k<n0;k++){const th=k*dth;pts.push(pt(x0,th,rfn(x0,th)));}
     /* Cierre: cuando la espiral llega al pie de un rincón da ahí una vuelta completa siguiéndolo y después sigue su
        camino, sin levantarse. Si la pared queda adelante, la vuelta va antes de subirla; si queda atrás, al acabar de bajar. */
-    const pend=(cz||[]).filter(a=>a.xMax>px0+0.05&&a.xMin<px1-0.05).map(a=>({a,s:null,hecho:false}));let off=0;
+    const pend=(cz||[]).filter(a=>a.xMax>x0+0.05&&a.xMin<x1-0.05).map(a=>({a,s:null,hecho:false}));let off=0;
     const vuelta=(a,t0)=>{for(let j=1;j<=n0;j++){const th=t0+j*dth,x=xEn(a,th);pts.push(pt(x,th,rfn(x,th)));}off+=T0;nCierres++;};
-    let thF=T0;for(let k=0;k<=n;k++){const x=px0+(k*dth)/(2*Math.PI)*so;if(x>px1)break;let despues=null;
+    let thF=T0;for(let k=0;k<=n;k++){const x=x0+(k*dth)/(2*Math.PI)*so;if(x>x1)break;let despues=null;
       for(const e of pend){if(e.hecho||x<e.a.xMin-so)continue;const s=x-xEn(e.a,T0+k*dth+off);
         if(e.s===null){if(s>=0)e.hecho=true;e.s=s;continue;} // la espiral empieza ya pasado ese rincón
         if(e.s<0&&s>=0){e.hecho=true;if(e.a.dir>0)(despues||(despues=[])).push(e.a);else vuelta(e.a,T0+(k-1)*dth+off);}
         e.s=s;}
       const th=T0+k*dth+off;pts.push(pt(x,th,rfn(x,th)));thF=th;
       if(despues)for(const a of despues){vuelta(a,thF);thF+=T0;}}
-    for(let k=1;k<=n0;k++){const th=thF+k*dth;pts.push(pt(px1,th,rfn(px1,th)));}
+    for(let k=1;k<=n0;k++){const th=thF+k*dth;pts.push(pt(x1,th,rfn(x1,th)));}
     passes.push({pts:pule(pts,rfn,rough),rough});};
   /* Anillos: vueltas completas perpendiculares al eje, una junto a otra (el «R-Level» de un torno fresador). Cada anillo
      se corta a X fija, así una garganta o un filete quedan con la orilla limpia; para pasar al siguiente la fresa se corre
@@ -598,18 +605,21 @@ async function genRot4(tl,st,opt={}){
   const sec=(()=>{const q=st.sector;if(!q||!q.on||opt.rest)return null;let a0=+q.a0*DEG,a1=+q.a1*DEG;if(!Number.isFinite(a0)||!Number.isFinite(a1))return null;if(a1<a0)[a0,a1]=[a1,a0];const w=a1-a0;
     if(w>=2*Math.PI-1e-3)return null;if(w<5*DEG)throw new Error('El sector es muy angosto: deja al menos 5° entre «Desde» y «Hasta», o apaga «Maquinar solo un sector».');return{a0,a1,w};})();
   const enSector=th=>!sec||(((th-sec.a0)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)<=sec.w+1e-9;
-  const arcs=(so,step,rfn,rough,cz)=>{const nA=Math.max(2,Math.ceil(sec.w/(step/rT))),nR=Math.max(1,Math.ceil((px1-px0)/so));const pts=[];let ida=true;
-    const lista=[];for(let r=0;r<=nR;r++)lista.push({x:Math.min(px1,px0+r*so),a:null});
+  const arcs=(so,step,rfn,rough,cz,x0=px0,x1=px1)=>{const nA=Math.max(2,Math.ceil(sec.w/(step/rT))),nR=Math.max(1,Math.ceil((x1-x0)/so));const pts=[];let ida=true;
+    const lista=[];for(let r=0;r<=nR;r++)lista.push({x:Math.min(x1,x0+r*so),a:null});
     // sólo los rincones que existen dentro del sector
-    for(const a of cz||[]){if(!(a.xMin>px0+0.05&&a.xMax<px1-0.05))continue;let dentro=false;for(let it=0;it<nt&&!dentro;it++)dentro=a.ok[it]===1&&enSector(it*dT);if(dentro){lista.push({x:a.xMed,a});nCierres++;}}
+    for(const a of cz||[]){if(!(a.xMin>x0+0.05&&a.xMax<x1-0.05))continue;let dentro=false;for(let it=0;it<nt&&!dentro;it++)dentro=a.ok[it]===1&&enSector(it*dT);if(dentro){lista.push({x:a.xMed,a});nCierres++;}}
     lista.sort((p,q)=>p.x-q.x);const xDe=(e,t)=>e.a?xEn(e.a,t):e.x;
     for(let r=0;r<lista.length&&pts.length<400000;r++){const e=lista[r];
       for(let k=0;k<=nA;k++){const th=ida?sec.a0+sec.w*k/nA:sec.a1-sec.w*k/nA,x=xDe(e,th);pts.push(pt(x,th,rfn(x,th)));}
       if(r<lista.length-1){const th=ida?sec.a1:sec.a0,x=xDe(e,th),x2=xDe(lista[r+1],th),nP=Math.max(1,Math.ceil(Math.abs(x2-x)/Math.max(step,0.05)));for(let k=1;k<nP;k++){const xx=x+(x2-x)*k/nP;pts.push(pt(xx,th,rfn(xx,th)));}}
       ida=!ida;}
     passes.push({pts:pule(pts,rfn,rough),rough});};
-  const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
-    for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;if(!enSector(th))continue;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}const q=pule(pts,rfn,rough);if(rev)q.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts:q,rough});}};
+  const lines=(so,rfn,rough,falta)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
+    for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;if(!enSector(th))continue;const xk=k=>px0+(px1-px0)*k/n;
+      const tr=falta?tramosQueFaltan(n,k=>falta(xk(k),th),Math.ceil(HUECO_LINEA/resx),1):[[0,n]];if(!tr.length)continue;if(rev)tr.reverse();
+      for(const [k0,k1] of tr){const pts=[];for(let k=k0;k<=k1;k++)pts.push(pt(xk(k),th,rfn(xk(k),th)));const q=pule(pts,rfn,rough);if(rev)q.reverse();passes.push({pts:q,rough});}
+      if(st.cutdir==='zig')rev=!rev;}};
   /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
      el repaso sólo donde quedó resto. Misma idea que en 3 ejes, sobre la rejilla (X, ángulo). */
   let left=null,rest=null;
@@ -649,8 +659,25 @@ async function genRot4(tl,st,opt={}){
           pts.push(pt(x,th,r));hubo=true;}
         flush();if(hubo&&last)nCierres++;}}
   }
-  if(st.rough&&!opt.rest){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
-    for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Rseg(x,th,lv-dA)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else if(sec)arcs(st.rso,Math.max(resx*3,1.2),rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
+  /* Lo más hondo que llega la fresa. La rejilla sobra un radio de fresa a cada lado de la pieza y ahí vale 0 (el eje de
+     giro): si se cuenta, el desbaste sigue bajando niveles que ya no existen y repite la última vuelta entera. */
+  const c0=Math.max(0,Math.ceil((px0-gx0)/resx-1e-6)),c1=Math.min(nx-1,Math.floor((px1-gx0)/resx+1e-6));
+  let minT=Infinity;for(let ix=c0;ix<=c1;ix++)for(let it=0;it<nt;it++)if(Tm[ix*nt+it]<minT&&enSector(it*dT))minT=Tm[ix*nt+it];
+  if(st.rough&&!opt.rest){const dA=st.rallow-st.allow;let previo=stock.r,lv=0;
+    // a qué altura encuentra material la fresa en cada ángulo: en barra cuadrada, frente a una cara plana es bastante menos que en la esquina
+    const barra=new Float32Array(nt).fill(stock.r);
+    if(stock.sq)for(let it=0;it<nt;it++){let h=0;for(let d=-(nt>>2);d<=nt>>2;d++){const f=d*dT,a=(it+d)*dT,rr=stock.sq/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));if(Math.abs(rr*Math.sin(f))<=R+resx&&rr*Math.cos(f)>h)h=rr*Math.cos(f);}barra[it]=h;}
+    const quita=(i,j)=>Tm[i*nt+j]+dA<previo-0.02&&lv<barra[j]-0.02;
+    // en cada nivel, sólo los tramos del eje donde la fresa todavía puede bajar más que en el nivel anterior
+    const columnas=()=>tramosQueFaltan(c1-c0,k=>{for(let it=0;it<nt;it++)if(quita(c0+k,it)&&enSector(it*dT))return true;return false;},Math.ceil(2*st.rso/resx),0)
+      .map(([a,b])=>[a===0?px0:gx0+(c0+a)*resx,b===c1-c0?px1:gx0+(c0+b)*resx]);
+    const falta=(x,th)=>{const i=clamp(Math.round((x-gx0)/resx),0,nx-1),j=Math.floor((((th%(2*Math.PI))+2*Math.PI)%(2*Math.PI))/dT)%nt;return quita(i,j)||quita(i,(j+1)%nt);};
+    const rf=(x,th)=>Math.max(lv,Rseg(x,th,lv-dA)+dA),paso=Math.max(resx*3,1.2);
+    for(let L=stock.r-st.rsd;;L-=st.rsd){lv=Math.max(L,minT+dA);
+      if(st.rrot==='lines')lines(st.rso,rf,true,falta);else for(const [a,b] of columnas()){if(sec)arcs(st.rso,paso,rf,true,null,a,b);else spiral(st.rso,paso,rf,true,null,a,b);}
+      previo=lv;if(lv<=minT+dA)break;}
+    // la barra ya viene a la medida del desbaste: una vuelta de limpieza, para no dejar el trabajo sin su primera fresa
+    if(!passes.length){if(st.rrot==='lines')lines(st.rso,rf,true);else if(sec)arcs(st.rso,paso,rf,true);else spiral(st.rso,paso,rf,true);}}
   if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Rex,false); // a lo largo del eje: cada línea llega sola hasta la pared
     else{const cz=await hallaCierres();if(sec)arcs(st.stepover,Math.max(resx,0.2),Rex,false,cz);else if(st.pattern==='rings')rings(st.stepover,Math.max(resx,0.2),Rex,false,cz);else spiral(st.stepover,Math.max(resx,0.2),Rex,false,cz);}}
   if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest,cierres:0};
@@ -659,7 +686,6 @@ async function genRot4(tl,st,opt={}){
   for(const p2 of passes){for(let i=0;i<p2.pts.length;i+=3){const q=p2.pts[i];if(chk(q.p,q.a,true)){for(let k=Math.max(0,i-2);k<=Math.min(p2.pts.length-1,i+2);k++)p2.pts[k].st=2;}}
     n+=p2.pts.length;await progressYield(ps,0.8+0.2*n/tot,'Verificando zanco, porta y sujeción…');}
   passes.forEach(p=>p.pts=simplify(p.pts));
-  let minT=Infinity;for(let i=0;i<Tm.length;i+=3)if(Tm[i]<minT)minT=Tm[i];
   return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT,left,rest,cierres:nCierres};
 }
 // ---- 4º eje indexado: la pieza gira a un ángulo fijo por cara y cada cara se maquina en 3 ejes ----
@@ -711,20 +737,25 @@ async function genIdx4(tl,st,opt={}){
     const lk=(A,B,rough)=>{for(let q=1;q<6;q++){const p=V.lerp(A,B,q/6),v=p[1]*c-p[2]*s,z=p[1]*s+p[2]*c;if(z<(rough?Zseg(p[0],v,z-dA)+dA:Zex(p[0],v))-0.02)return false;}return true;};
     const top=v=>Math.abs(v)<stock.r?Math.sqrt(stock.r*stock.r-v*v):-1e9; // superficie del material a esa distancia del centro
     const n=Math.max(2,Math.ceil((px1-px0)/res));let rev=st.cutdir==='rev';
-    const lines=(so,zfn,rough)=>{const nL=Math.max(1,Math.ceil(2*half/so));
+    const lines=(so,zfn,rough,alturas)=>{const nL=Math.max(1,Math.ceil(2*half/so));
       for(let l=0;l<=nL;l++){const v=-half+2*half*l/nL;if(Math.abs(v)>stock.r+R)continue; // fuera del material
-        const pts=[];let cuts=false;const lim=Math.max(top(Math.max(0,Math.abs(v)-R)),floor);
-        const zs=new Float64Array(n+1);for(let k=0;k<=n;k++)zs[k]=zfn(px0+(px1-px0)*k/n,v);
-        const qb=k=>k<1||k>=n?0:Math.abs(zs[k-1]-2*zs[k]+zs[k+1]);
-        for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n,z=zs[k];if(z<lim-0.01)cuts=true;
-          if(k){const x0=px0+(px1-px0)*(k-1)/n,z0=zs[k-1],d=x-x0;
-            if(rough){if(z>z0+d)pts.push(pt(x0,v,z));else if(z<z0-d)pts.push(pt(x,v,z0));} // escalón: sube en su lugar, no en diagonal
-            else if(qb(k)>0.05||qb(k-1)>0.05)afina(pts,v,x0,z0,x,z,zfn,0);}
-          pts.push(pt(x,v,z));}
+        const lim=Math.max(top(Math.max(0,Math.abs(v)-R)),floor),xk=k=>px0+(px1-px0)*k/n;
+        const zs=new Float64Array(n+1);let cuts=false;for(let k=0;k<=n;k++){zs[k]=zfn(xk(k),v);if(zs[k]<lim-0.01)cuts=true;}
+        const antes=alturas&&alturas[l];if(alturas)alturas[l]=zs; // por dónde pasó esta misma línea en el nivel anterior
         if(!cuts)continue; // toda la línea va por el aire
-        if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough,lk});}};
-    if(st.rough){let zmin=Infinity;for(let i=0;i<Z.length;i+=3)if(Z[i]<zmin)zmin=Z[i];
-      for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,zmin+dA);lines(st.rso,(x,v)=>Math.max(lv,Zseg(x,v,lv-dA)+dA),true);if(lv<=zmin+dA)break;}}
+        const qb=k=>k<1||k>=n?0:Math.abs(zs[k-1]-2*zs[k]+zs[k+1]);
+        // en los niveles del desbaste, sólo lo que el nivel anterior dejó sin cortar
+        const tr=antes?tramosQueFaltan(n,k=>zs[k]<lim-0.01&&zs[k]<antes[k]-0.02,Math.ceil(HUECO_LINEA/res),1):[[0,n]];if(!tr.length)continue;if(rev)tr.reverse();
+        for(const [k0,k1] of tr){const pts=[];
+          for(let k=k0;k<=k1;k++){const x=xk(k),z=zs[k];
+            if(k>k0){const x0=xk(k-1),z0=zs[k-1],d=x-x0;
+              if(rough){if(z>z0+d)pts.push(pt(x0,v,z));else if(z<z0-d)pts.push(pt(x,v,z0));} // escalón: sube en su lugar, no en diagonal
+              else if(qb(k)>0.05||qb(k-1)>0.05)afina(pts,v,x0,z0,x,z,zfn,0);}
+            pts.push(pt(x,v,z));}
+          if(rev)pts.reverse();passes.push({pts,rough,lk});}
+        if(st.cutdir==='zig')rev=!rev;}};
+    if(st.rough){const alturas=[];let zmin=Infinity;for(let i=0;i<Z.length;i+=3)if(Z[i]<zmin)zmin=Z[i];
+      for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,zmin+dA);lines(st.rso,(x,v)=>Math.max(lv,Zseg(x,v,lv-dA)+dA),true,alturas);if(lv<=zmin+dA)break;}}
     if(!opt.roughOnly)lines(st.stepover,Zex,false);
   }
   if(!passes.length)throw new Error('No hay nada que cortar: revisa el tamaño del material y el número de caras.');
