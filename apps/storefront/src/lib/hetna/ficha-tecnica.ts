@@ -24,6 +24,12 @@ export function urlPropia(u: unknown): u is string {
 
 const sinQuery = (u: string) => u.split(/[?#]/)[0]
 
+/** Vista 360 en madera: hoja de 6 × 6 cuadros hecha al subir el diseño. */
+export function giro360De(metadata?: Record<string, unknown> | null): string | null {
+  const u = metadata?.giro_360
+  return urlPropia(u) && EXT_FOTO.test(sinQuery(u)) ? u : null
+}
+
 export function vistaPreviaDe(metadata?: Record<string, unknown> | null): { url: string; formato: FormatoVista } | null {
   const u = metadata?.vista_previa
   if (!urlPropia(u)) return null

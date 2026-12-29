@@ -19,6 +19,11 @@ export const adminSubirDisenosMiddlewares: MiddlewareRoute[] = [
   },
   {
     method: ["POST"],
+    matcher: "/admin/hetna-subir-disenos/giro",
+    middlewares: [leerMultipart({ campos: { giro: 1 }, maxMb: MAX_MB_IMAGEN, forma: "lista" })],
+  },
+  {
+    method: ["POST"],
     matcher: "/admin/hetna-subir-disenos/comprobante",
     middlewares: [leerMultipart({ campos: { comprobante: 1 }, maxMb: MAX_MB_COMPROBANTE, forma: "lista" })],
   },

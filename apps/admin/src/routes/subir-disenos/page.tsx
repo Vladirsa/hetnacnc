@@ -16,8 +16,8 @@
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties, DragEvent } from "react"
 
-import { fotosDeDiseno, seDibuja } from "../../lib/fotos-diseno"
-import { girarPieza, TONOS, type PiezaStl, type Tono } from "../../lib/fotos-stl"
+import { fotosDeDiseno, giro360DeDiseno, seDibuja } from "../../lib/fotos-diseno"
+import { COLUMNAS_360, CUADROS_360, girarPieza, TONOS, type PiezaStl, type Tono } from "../../lib/fotos-stl"
 import { huellasDeArchivos } from "../../lib/huellas"
 import { apartarLista, guardarArchivos, guardarDatos, leerLista, olvidar } from "../../lib/lista-guardada"
 import { crearZip, leerZip } from "../../lib/zip-ligero"
@@ -56,6 +56,9 @@ type Item = {
   fotos: File[] // hechas aquí: portada y las demás
   tono: Tono
   giro?: PiezaStl["giro"]
+  hoja360: File | null // vista 360 hecha aquí
+  url360: string // ya subida
+  repetido_sku: string // el que ya está en la tienda
   datos: string // medidas y contenido, para que la IA no invente
   preview: string
   modo: Modo
@@ -165,12 +168,12 @@ const terminado = (e: Estado) => e === "publicado" || e === "borrador"
 const origenListo = (x: { origen: Origen; origen_detalle: string }) => x.origen === "propio" || (x.origen === "licencia" && x.origen_detalle.trim().length >= 5)
 
 /** Lo que se guarda de cada diseño. Ya subido, sus archivos no hacen falta. */
-type Pesados = Pick<Item, "archivos" | "propia" | "fotos">
+type Pesados = Pick<Item, "archivos" | "propia" | "fotos" | "hoja360">
 const separar = (it: Item): { datos: Omit<Item, keyof Pesados | "preview">; pesados: Pesados | null } => {
-  const { archivos, propia, fotos, ...resto } = it
+  const { archivos, propia, fotos, hoja360, ...resto } = it
   const datos: Omit<Item, keyof Pesados | "preview"> & { preview?: string } = { ...resto }
   delete datos.preview // es una dirección de esta pestaña: no sirve después
-  return { datos, pesados: it.storage_key && it.imagen_url ? null : { archivos, propia, fotos } }
+  return { datos, pesados: it.storage_key && it.imagen_url ? null : { archivos, propia, fotos, hoja360 } }
 }
 const mandarComprobante = async (f: File, sku: string) => {
   const fd = new FormData()
@@ -190,6 +193,51 @@ const textoAFaq = (t: string) =>
 function Contador({ n, min, max }: { n: number; min: number; max: number }) {
   const bien = n >= min && n <= max
   return <span style={{ fontSize: 11, fontWeight: 700, color: bien ? C.verde : C.ambar }}>{n} / {min}–{max} {bien ? "✓" : ""}</span>
+}
+
+/** Botón "Ver en 360" y su ventana: se arrastra para girar, igual que en la tienda (Giro360.tsx). */
+function Ver360({ hoja, titulo }: { hoja: File; titulo: string }) {
+  const dialogo = useRef<HTMLDialogElement>(null)
+  const arrastre = useRef<{ x: number; cuadro: number } | null>(null)
+  const [url, setUrl] = useState("")
+  const [cuadro, setCuadro] = useState(0)
+  const poner = (n: number) => setCuadro(((n % CUADROS_360) + CUADROS_360) % CUADROS_360)
+  const abrir = () => {
+    setUrl(URL.createObjectURL(hoja))
+    dialogo.current?.showModal()
+  }
+  const cerrar = () => {
+    if (url) URL.revokeObjectURL(url)
+    setUrl("")
+  }
+  const fin = COLUMNAS_360 - 1
+  return (
+    <>
+      <button type="button" style={{ ...botonClaro, width: "100%", marginTop: 6, padding: "7px 4px", fontSize: 12.5 }} onClick={abrir}>↻ Ver en 360</button>
+      <dialog ref={dialogo} onClose={cerrar} aria-label={`Vista 360 de ${titulo}`} style={{ border: 0, borderRadius: 14, padding: 16, width: "min(560px, 94vw)", background: "#fff", color: "#1E2329" }}>
+        <div
+          role="slider" tabIndex={0} aria-label="Girar la pieza" aria-valuemin={0} aria-valuemax={350} aria-valuenow={cuadro * 10}
+          style={{
+            width: "100%", aspectRatio: "1", cursor: "grab", touchAction: "none", userSelect: "none",
+            backgroundImage: url ? `url("${url}")` : undefined, backgroundSize: `${COLUMNAS_360 * 100}% ${COLUMNAS_360 * 100}%`,
+            backgroundPosition: `${((cuadro % COLUMNAS_360) / fin) * 100}% ${(Math.floor(cuadro / COLUMNAS_360) / fin) * 100}%`,
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            arrastre.current = { x: e.clientX, cuadro }
+          }}
+          onPointerMove={(e) => arrastre.current && poner(arrastre.current.cuadro - Math.round((e.clientX - arrastre.current.x) / 12))}
+          onPointerUp={() => (arrastre.current = null)}
+          onPointerCancel={() => (arrastre.current = null)}
+          onKeyDown={(e) => (e.key === "ArrowRight" || e.key === "ArrowLeft") && poner(cuadro + (e.key === "ArrowRight" ? 1 : -1))}
+        />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, fontSize: 13 }}>
+          <span>↔ Arrastra para girar. Así la verá el cliente.</span>
+          <button type="button" style={boton} onClick={() => dialogo.current?.close()}>Cerrar</button>
+        </div>
+      </dialog>
+    </>
+  )
 }
 
 /** De dónde salió el diseño. Se guarda en privado: no se ve en la tienda. */
@@ -313,6 +361,7 @@ export default function SubirDisenosPage() {
   const entrada = useRef<HTMLInputElement>(null)
   const entradaCarpeta = useRef<HTMLInputElement>(null)
   const filaFotos = useRef<Promise<void>>(Promise.resolve())
+  const turnos = useRef(new Map<string, Promise<void>>())
   const contador = useRef(0)
   const ref = useRef<Item[]>([])
   ref.current = items
@@ -322,7 +371,7 @@ export default function SubirDisenosPage() {
   /** Cambia sólo cuando cambian los archivos: así no se vuelven a escribir por corregir un texto. */
   const marca = (it: Item) => {
     const { pesados: p } = separar(it)
-    return p ? [...p.archivos, p.propia, ...p.fotos].map((f) => (f ? `${f.name}:${f.size}:${f.lastModified}` : "-")).join("|") : ""
+    return p ? [...p.archivos, p.propia, ...p.fotos, p.hoja360].map((f) => (f ? `${f.name}:${f.size}:${f.lastModified}` : "-")).join("|") : ""
   }
 
   /** Trae la lista que quedó de la vez pasada y sigue con las fotos que faltaban. */
@@ -330,11 +379,11 @@ export default function SubirDisenosPage() {
     try {
       if (!(await apartarLista())) return setSinGuardar("Esta pantalla ya está abierta en otra pestaña. Lo que agregues aquí no se guarda si la cierras.")
       const lista = (await leerLista<Omit<Item, keyof Pesados | "preview">, Pesados>()).map(({ datos, archivos }): Item => {
-        const p = archivos || { archivos: [], propia: null, fotos: [] }
+        const p = archivos || { archivos: [], propia: null, fotos: [], hoja360: null }
         const foto = datos.modo === "madera" ? p.fotos[0] : p.propia
         // Lo que estaba a medias vuelve al último paso completo
         const estado: Estado = datos.estado === "trabajando" ? (datos.ficha && datos.imagen_url ? "listo" : "pendiente") : datos.estado === "publicando" ? "listo" : datos.estado
-        return { ...datos, ...p, preview: foto ? URL.createObjectURL(foto) : "", estado, paso: "" }
+        return { ...datos, ...p, hoja360: p.hoja360 || null, url360: datos.url360 || "", repetido_sku: datos.repetido_sku || "", preview: foto ? URL.createObjectURL(foto) : "", estado, paso: "" }
       })
       lista.sort((a, b) => a.orden - b.orden)
       for (const it of lista) guardados.current.set(it.id, { it, pesados: marca(it) })
@@ -342,7 +391,11 @@ export default function SubirDisenosPage() {
       ref.current = [...lista, ...ref.current]
       setItems(ref.current)
       setRecuperados(lista.length)
-      for (const it of lista) if (it.modo === "madera" && !it.fotos.length && !it.imagen_url && it.archivos.length) void hacerFotos(it.id)
+      for (const it of lista) {
+        if (it.modo !== "madera" || it.imagen_url || !it.archivos.length) continue
+        const falta360 = !it.hoja360 && !it.paquete && it.archivos.some((a) => extDe(a.name) === "stl")
+        if (!it.fotos.length || falta360) void hacerFotos(it.id, true)
+      }
     } catch {
       setSinGuardar("Este navegador no deja guardar la lista: si cierras la página se pierde lo que no se haya publicado.")
     }
@@ -422,7 +475,7 @@ export default function SubirDisenosPage() {
       const dibujable = archivos.some((a) => seDibuja(a.name))
       const modo: Modo = modoGeneral === "madera" ? (dibujable ? "madera" : "original") : propia ? modoGeneral : dibujable ? "madera" : modoGeneral
       return {
-        id: nuevoId(), nombre, archivos, paquete, propia, fotos: [], tono, datos: "", modo,
+        id: nuevoId(), nombre, archivos, paquete, propia, fotos: [], hoja360: null, url360: "", repetido_sku: "", tono, datos: "", modo,
         preview: propia && modo !== "madera" ? URL.createObjectURL(propia) : "",
         estado: "pendiente", paso: "", sku: "", storage_key: "", formato: "", imagen_url: "", extras_url: [], ficha: null,
         gratis: false, origen: "", origen_detalle: "", comprobante_key: "", nombres: archivos.map((a) => a.name), huellas: [], permitido: false, orden: Date.now() + ref.current.length / 1000 + ++contador.current / 1e6, error: "", url: "", categoria: "", abierto: true,
@@ -482,7 +535,17 @@ export default function SubirDisenosPage() {
         })
         if (!r) throw new Error("De este formato no puedo hacer fotos. Agrega el DXF, PDF o STL con el mismo nombre, o una foto.")
         if (it.preview) URL.revokeObjectURL(it.preview)
-        poner({ fotos: [r.portada, ...r.extras], datos: r.datos, giro: r.giro, preview: URL.createObjectURL(r.portada), imagen_url: "", extras_url: [], paso: "", error: r.aviso })
+        poner({ fotos: [r.portada, ...r.extras], datos: r.datos, giro: r.giro, preview: URL.createObjectURL(r.portada), imagen_url: "", extras_url: [], hoja360: null, url360: "", paso: "", error: r.aviso })
+        // La vista 360 es un extra: si falla, el diseño sigue con sus fotos
+        const listo = ref.current.find((x) => x.id === id)
+        if (!vivo.current || !listo) return
+        const hoja = await giro360DeDiseno(listo.archivos, listo.nombre, listo.paquete, {
+          tono: listo.tono, giro: listo.giro, avance: (p) => poner({ paso: `Haciendo vista 360… ${Math.round(p * 100)} %` }),
+        }).catch((e: Error) => {
+          poner({ error: `No se pudo hacer la vista 360 (${e.message}). El diseño sigue con sus fotos.` })
+          return null
+        })
+        poner({ hoja360: hoja, paso: "" })
       } catch (e) {
         // Con foto propia se sigue adelante; sin ella hay que avisar
         if (it.propia) poner({ modo: "original", preview: URL.createObjectURL(it.propia), paso: "", error: `Usé tu foto: ${(e as Error).message}` })
@@ -490,7 +553,42 @@ export default function SubirDisenosPage() {
       }
     })
     filaFotos.current = turno
+    turnos.current.set(id, turno)
     return turno
+  }
+
+  const mandar360 = async (f: File, sku = "") => {
+    const fd = new FormData()
+    fd.append("giro", f, "giro360.jpg")
+    if (sku) fd.append("sku", sku)
+    return (await api<{ url: string }>("/giro", undefined, fd)).url
+  }
+
+  /** El diseño ya está en la tienda: sólo se le agrega la vista 360. */
+  const agregar360 = async (id: string) => {
+    const it = ref.current.find((x) => x.id === id)
+    if (!it?.hoja360 || !it.repetido_sku) return
+    cambiar(id, { estado: "trabajando", paso: "Agregando la vista 360 al que ya está…" })
+    try {
+      await mandar360(it.hoja360, it.repetido_sku)
+      quitar(id)
+      setAviso("✓ Listo: el diseño que ya estaba en la tienda ahora tiene vista 360.")
+    } catch (e) {
+      cambiar(id, { estado: "repetido", paso: "", error: (e as Error).message })
+    }
+  }
+
+  /** Lo saca de la tienda y lo deja en borradores. */
+  const quitarDeVenta = async (id: string) => {
+    const it = ref.current.find((x) => x.id === id)
+    if (!it) return
+    try {
+      await api("/borradores", { sku: it.sku, accion: "ocultar" })
+      cambiar(id, { estado: "borrador", error: "" })
+      void cargarBorradores()
+    } catch (e) {
+      cambiar(id, { error: (e as Error).message })
+    }
   }
 
   const mandarImagen = (f: File, modo: ModoFoto, contexto: string) => {
@@ -505,7 +603,8 @@ export default function SubirDisenosPage() {
   const subirImagenes = async (id: string) => {
     let it = ref.current.find((x) => x.id === id)!
     if (it.modo === "madera") {
-      if (!it.fotos.length) await hacerFotos(id)
+      await turnos.current.get(id) // que termine también la vista 360
+      if (!ref.current.find((x) => x.id === id)?.fotos.length) await hacerFotos(id)
       it = ref.current.find((x) => x.id === id)!
     }
     const contexto = it.ficha?.titulo || it.nombre
@@ -515,6 +614,11 @@ export default function SubirDisenosPage() {
       for (const [k, f] of it.fotos.entries()) {
         cambiar(id, { paso: `Subiendo foto ${k + 1} de ${it.fotos.length}…` })
         urls.push((await mandarImagen(f, "original", contexto)).url)
+      }
+      if (it.hoja360) {
+        cambiar(id, { paso: "Subiendo vista 360…" })
+        const url360 = await mandar360(it.hoja360).catch(() => "")
+        cambiar(id, { url360, error: url360 ? "" : "No se pudo subir la vista 360. El diseño sigue con sus fotos." })
       }
       cambiar(id, { imagen_url: urls[0], extras_url: urls.slice(1) })
       return
@@ -572,7 +676,8 @@ export default function SubirDisenosPage() {
     if (it.permitido) return ""
     const otro = ref.current.find((x) => x.id !== id && x.huellas.some((h) => huellas.includes(h)))
     if (otro) return `Es el mismo archivo que «${otro.ficha?.titulo || otro.nombre}», que está en esta lista.`
-    const { repetidos } = await api<{ repetidos: { titulo: string; estado: string }[] }>("/revisar", { huellas, sku: it.sku })
+    const { repetidos } = await api<{ repetidos: { sku: string; titulo: string; estado: string }[] }>("/revisar", { huellas, sku: it.sku })
+    cambiar(id, { repetido_sku: repetidos[0]?.sku || "" })
     return repetidos.length ? `Este archivo ya está en la tienda${repetidos[0].estado === "draft" ? " como borrador" : ""}: «${repetidos[0].titulo}».` : ""
   }
 
@@ -669,6 +774,7 @@ export default function SubirDisenosPage() {
         archivo_storage_key: it.storage_key,
         imagen_url: it.imagen_url,
         imagenes_extra: it.extras_url,
+        giro_360: it.modo === "madera" ? it.url360 || undefined : undefined,
         gratis: it.gratis,
         origen: it.origen,
         origen_detalle: it.origen_detalle,
@@ -812,6 +918,12 @@ export default function SubirDisenosPage() {
             {items.length} en la lista · {cuenta("listo")} listos · {cuenta("publicado")} publicados{cuenta("borrador") ? ` · ${cuenta("borrador")} en borrador` : ""}{cuenta("repetido") ? ` · ${cuenta("repetido")} repetidos` : ""}{cuenta("error") ? ` · ${cuenta("error")} con error` : ""}
           </span>
           <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {items.some((x) => terminado(x.estado)) && (
+              <button type="button" style={botonClaro} onClick={() => {
+                ref.current = ref.current.filter((x) => !terminado(x.estado))
+                setItems(ref.current)
+              }}>Ocultar terminados</button>
+            )}
             <button type="button" style={botonClaro} disabled={ocupado || !items.some((x) => x.estado === "pendiente" || x.estado === "error")} onClick={() => void prepararTodo()}>
               {ocupado ? "Trabajando…" : "1. Preparar todo con IA"}
             </button>
@@ -834,6 +946,7 @@ export default function SubirDisenosPage() {
               ) : (
                 <div style={{ width: 132, height: 132, borderRadius: 10, background: C.suave, display: "grid", placeItems: "center", fontSize: 12, color: C.tenue }}>Sin foto</div>
               )}
+              {it.modo === "madera" && it.hoja360 && <Ver360 hoja={it.hoja360} titulo={it.ficha?.titulo || it.nombre} />}
               {!terminado(it.estado) && (it.propia || it.fotos.length > 0) && (
                 <fieldset disabled={!!it.paso || it.estado === "publicando"} style={{ border: 0, padding: 0, margin: "6px 0 0", display: "grid", gap: 4 }}>
                   {it.propia && (
@@ -891,6 +1004,12 @@ export default function SubirDisenosPage() {
                   {it.categoria && ` · Categoría: ${it.categoria}`}
                 </p>
               )}
+              {terminado(it.estado) && (
+                <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" style={botonClaro} onClick={() => quitar(it.id)}>Ocultar de esta lista</button>
+                  {it.estado === "publicado" && <button type="button" style={{ ...botonClaro, color: C.rojo }} onClick={() => void quitarDeVenta(it.id)}>Quitar de la venta</button>}
+                </div>
+              )}
               {it.estado === "pendiente" && (
                 <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                   <button type="button" style={botonClaro} onClick={() => void preparar(it.id)}>Preparar con IA</button>
@@ -901,6 +1020,7 @@ export default function SubirDisenosPage() {
               {it.estado === "repetido" && (
                 <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                   <button type="button" style={{ ...botonClaro, color: C.rojo }} onClick={() => quitar(it.id)}>Quitar de la lista</button>
+                  {it.repetido_sku && it.hoja360 && <button type="button" style={botonClaro} onClick={() => void agregar360(it.id)}>Ponerle vista 360 al que ya está</button>}
                   <button type="button" style={botonClaro} onClick={() => subirDeTodosModos(it.id)}>Subir de todos modos</button>
                 </div>
               )}

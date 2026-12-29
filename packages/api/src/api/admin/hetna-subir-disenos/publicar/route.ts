@@ -1,5 +1,5 @@
 // POST /admin/hetna-subir-disenos/publicar { ...ficha, sku, archivo_storage_key, imagen_url, derechos_confirmados: true,
-//      origen, origen_detalle?, comprobante_key?, huellas?, permitir_repetido?, borrador? }
+//      origen, origen_detalle?, comprobante_key?, huellas?, giro_360?, permitir_repetido?, borrador? }
 // Publica con lib/publicar-diseno.ts (producto + oferta de la tienda HETNA, descarga automática).
 // Con borrador: true se guarda sin ponerlo a la venta.
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
@@ -39,6 +39,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       tags: String(b.tags || "").slice(0, 300),
       imagen_url: String(b.imagen_url),
       imagenes_extra: limpiarImagenes(b.imagenes_extra, b.imagen_url),
+      giro_360: limpiarImagenes([b.giro_360], "")[0],
       gratis: b.gratis === true,
       precio_mxn: b.gratis === true ? undefined : Math.round(Number(b.precio_mxn)),
       archivo_storage_key: String(b.archivo_storage_key),
