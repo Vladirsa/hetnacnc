@@ -60,7 +60,19 @@ describe("vista previa 3D automática", () => {
 })
 
 describe("vista previa 3D con modelos enormes", () => {
-  it("muestrea y simplifica 1.25 millones de triángulos en poco tiempo", () => {
+  it("no deja hoyos: una malla cerrada pesada sigue casi toda cerrada", () => {
+    const s = simplificar(esfera(400)) // 320 000 triángulos
+    const orillas = new Map<string, number>()
+    const v = (i: number) => `${s[i].toFixed(4)},${s[i + 1].toFixed(4)},${s[i + 2].toFixed(4)}`
+    for (let t = 0; t < s.length; t += 9)
+      for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) {
+        const k = [v(t + a), v(t + b)].sort().join("|")
+        orillas.set(k, (orillas.get(k) || 0) + 1)
+      }
+    const sueltas = [...orillas.values()].filter((n) => n === 1).length
+    expect(sueltas / orillas.size).toBeLessThan(0.02)
+  })
+  it("simplifica 1.25 millones de triángulos en poco tiempo", () => {
     const t0 = Date.now()
     const s = simplificar(esfera(790), 8000)
     expect(s.length / 9).toBeLessThanOrEqual(8000)

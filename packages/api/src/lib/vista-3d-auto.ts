@@ -4,7 +4,7 @@
 // metadata.vista_previa (un modelo de MUESTRA público; lib/ficha-extendida.ts).
 // Antes sólo lo ponía el vendedor a mano. Aquí, para los diseños STL (o ZIP con
 // un STL) que no la tienen: se baja el original del bucket privado, se
-// SIMPLIFICA fuerte (agrupando vértices en una rejilla, ~8 000 triángulos) y se
+// SIMPLIFICA fuerte (agrupando vértices en una rejilla, ~20 000 triángulos) y se
 // sube sólo esa muestra. El original nunca se expone: la muestra sirve para
 // ver la forma, no para fabricar con calidad.
 // La corre jobs/vistas-3d.ts.
@@ -18,11 +18,12 @@ import { unzipSync } from "fflate"
 import { getSignedDownloadUrl } from "./backblaze"
 import { subir } from "./fabrica"
 
-export const MAX_TRIANGULOS = Number(process.env.VISTA3D_MAX_TRIANGULOS || 8000)
+export const MAX_TRIANGULOS = Number(process.env.VISTA3D_MAX_TRIANGULOS || 20000)
 // Sube cuando cambia cómo se arma la muestra: el job rehace las vistas automáticas viejas.
 // v2 (25 nov 2026): antes un modelo de menos de MAX_TRIANGULOS se subía COMPLETO
 // (el portavasos de panal quedó público tal cual); ahora siempre se degrada.
-export const VERSION_VISTA = 2
+// v3 (29 dic 2026): los modelos pesados salían con hoyos (se tiraban triángulos sueltos).
+export const VERSION_VISTA = 3
 const MAX_BYTES = 95 * 1024 * 1024
 
 /** Triángulos de un STL (binario o ASCII) como [x,y,z]*9 por triángulo. */
@@ -45,22 +46,66 @@ export function leerSTL(buf: Buffer): Float32Array {
   return new Float32Array(nums.slice(0, nums.length - (nums.length % 9)))
 }
 
+const TOPE_ENTRADA = 200_000
+const CELDAS_FINAS = 256
+
+/** Una pasada: cada vértice se va al promedio de su celda y se quitan los triángulos aplastados o repetidos. No deja hoyos. */
+export function juntarFino(t: Float32Array): Float32Array {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < t.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const v = t[i + k]
+      if (v < min[k]) min[k] = v
+      if (v > max[k]) max[k] = v
+    }
+  const G = CELDAS_FINAS
+  const escala = (G - 1) / (Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) || 1)
+  const numero = new Int32Array(G * G * G) // celda -> vértice (1..), 0 = vacía
+  const nv = t.length / 3
+  const de = new Int32Array(nv)
+  const suma: number[] = [0, 0, 0, 0]
+  for (let v = 0; v < nv; v++) {
+    const j = v * 3
+    const c = (Math.floor((t[j] - min[0]) * escala) * G + Math.floor((t[j + 1] - min[1]) * escala)) * G + Math.floor((t[j + 2] - min[2]) * escala)
+    let q = numero[c]
+    if (!q) {
+      q = numero[c] = suma.length / 4
+      suma.push(0, 0, 0, 0)
+    }
+    de[v] = q
+    suma[q * 4] += t[j]
+    suma[q * 4 + 1] += t[j + 1]
+    suma[q * 4 + 2] += t[j + 2]
+    suma[q * 4 + 3]++
+  }
+  const total = suma.length / 4
+  const vistos = new Set<number>()
+  const salida: number[] = []
+  for (let v = 0; v < nv; v += 3) {
+    const a = de[v], b = de[v + 1], c = de[v + 2]
+    if (a === b || b === c || a === c) continue
+    const lo = Math.min(a, b, c), hi = Math.max(a, b, c)
+    // Llave exacta mientras total³ quepa en un entero seguro (~208 mil vértices); si no, no se buscan repetidos
+    if (total < 200_000) {
+      const llave = (lo * total + (a + b + c - lo - hi)) * total + hi
+      if (vistos.has(llave)) continue
+      vistos.add(llave)
+    }
+    for (const q of [a, b, c]) salida.push(suma[q * 4] / suma[q * 4 + 3], suma[q * 4 + 1] / suma[q * 4 + 3], suma[q * 4 + 2] / suma[q * 4 + 3])
+  }
+  return new Float32Array(salida)
+}
+
 /** Simplifica agrupando vértices en celdas de una rejilla (rápido y robusto con mallas sucias). */
 export function simplificar(entrada: Float32Array, maxTriPedido = MAX_TRIANGULOS): Float32Array {
   // Siempre se degrada: a lo más la mitad de los triángulos del original (aunque
   // ya sea chico) y, abajo, las medidas quedan en una rejilla gruesa. Así la
   // muestra nunca es el archivo de venta.
   const maxTri = Math.max(12, Math.min(maxTriPedido, Math.floor(entrada.length / 9 / 2)))
-  // Un modelo enorme (esculturas de millones de triángulos) se muestrea primero:
-  // la tarea corre en el mismo proceso que atiende el sitio y no debe trabarlo.
-  const TOPE_ENTRADA = 200_000
-  let tris = entrada
-  if (entrada.length / 9 > TOPE_ENTRADA) {
-    const salto = Math.ceil(entrada.length / 9 / TOPE_ENTRADA)
-    const m = new Float32Array(Math.floor(entrada.length / 9 / salto) * 9)
-    for (let i = 0, o = 0; o < m.length; i += salto * 9, o += 9) m.set(entrada.subarray(i, i + 9), o)
-    tris = m
-  }
+  // Un modelo enorme (esculturas de millones de triángulos) se junta primero en una
+  // rejilla fina, de una sola pasada: la tarea corre en el mismo proceso que atiende
+  // el sitio. Antes se tomaba uno de cada N triángulos y la pieza salía llena de hoyos.
+  const tris = entrada.length / 9 > TOPE_ENTRADA ? juntarFino(entrada) : entrada
   const n = tris.length / 9
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < tris.length; i += 3)

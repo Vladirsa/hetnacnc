@@ -154,8 +154,12 @@ async function dePaquete(fs: FuenteFoto[], nombre: string, o: OpcionesFoto): Pro
     }
   }
   if (!fotos.length) throw new Error(fallo || "No pude dibujar ninguna pieza del paquete.")
-  const datos = `Es un paquete con ${fs.length} diseños.`
-  if (fotos.length === 1) return { portada: fotos[0], extras: [], datos, aviso: fallo }
+  return { ...(await collage(fotos, nombre)), datos: `Es un paquete con ${fs.length} diseños.`, aviso: fotos.length === 1 ? fallo : "" }
+}
+
+/** Portada de un paquete: hasta 4 fotos en una hoja blanca. */
+async function collage(fotos: File[], nombre: string): Promise<{ portada: File; extras: File[] }> {
+  if (fotos.length === 1) return { portada: fotos[0], extras: [] }
   const { c, x } = lienzoBlanco()
   const lado = 590
   for (let i = 0; i < fotos.length; i++) {
@@ -165,7 +169,50 @@ async function dePaquete(fs: FuenteFoto[], nombre: string, o: OpcionesFoto): Pro
     const izq = i === fotos.length - 1 && fotos.length % 2 ? 305 : 5 + (i % 2) * 600
     x.drawImage(im, izq, alto, lado, lado)
   }
-  return { portada: await aJpg(c, `${nombre}-paquete.jpg`), extras: fotos, datos, aviso: "" }
+  return { portada: await aJpg(c, `${nombre}-paquete.jpg`), extras: fotos }
+}
+
+const IMAGENES = ["jpg", "jpeg", "png", "webp"]
+/** El ZIP no trae nada que se pueda dibujar (CDR, EPS, DWG...), pero sí imágenes: sirven de foto. null si tampoco. */
+async function deImagenes(todas: FuenteFoto[], nombre: string): Promise<FotosDiseno | null> {
+  const imgs = todas.filter((f) => IMAGENES.includes(ext(f.nombre)) && f.tam > 3000)
+  if (!imgs.length) return null
+  const cuantas = Math.min(4, imgs.length)
+  const elegidas = Array.from({ length: cuantas }, (_, i) => imgs[Math.floor((i * imgs.length) / cuantas)])
+  const fotos: File[] = []
+  for (const f of [...elegidas, ...imgs.filter((x) => !elegidas.includes(x))].slice(0, 12)) {
+    if (fotos.length >= cuantas) break
+    const im = await createImageBitmap(new Blob([await f.bytes()])).catch(() => null) // una imagen dañada se salta
+    if (!im) continue
+    const { c, x } = lienzoBlanco()
+    const k = Math.min(1080 / im.width, 1080 / im.height)
+    x.drawImage(im, (1200 - im.width * k) / 2, (1200 - im.height * k) / 2, im.width * k, im.height * k)
+    fotos.push(await aJpg(c, `${nombre}-${fotos.length + 1}.jpg`))
+  }
+  if (!fotos.length) return null
+  const archivos = todas.filter((f) => !IMAGENES.includes(ext(f.nombre)) && !/^(txt|html?|url|ini|db|nfo)$/.test(ext(f.nombre)))
+  const n = disenosUnicos(archivos.length ? archivos : imgs).length
+  return { ...(await collage(fotos, nombre)), datos: n > 1 ? `Es un paquete con ${n} diseños.` : "", aviso: "Usé las imágenes que vienen dentro del ZIP. Revisa que sean de los diseños." }
+}
+
+/** Lo que trae un ZIP, también dentro de otros ZIP (un nivel). */
+async function fuentesDeZip(zip: File): Promise<FuenteFoto[]> {
+  const salida: FuenteFoto[] = []
+  for (const e of await leerZip(zip)) {
+    if (ext(e.nombre) === "zip" && e.tam < 300 * 1048576) {
+      const dentro = await e.datos().then((d) => leerZip(new Blob([d]))).catch(() => [])
+      const carpeta = e.nombre.replace(/\.[^.]+$/, "")
+      salida.push(...dentro.map((x) => ({ nombre: `${carpeta}/${x.nombre}`, tam: x.tam, bytes: async () => (await x.datos()).buffer })))
+    } else salida.push({ nombre: e.nombre, tam: e.tam, bytes: async () => (await e.datos()).buffer })
+  }
+  return salida
+}
+
+/** "320 CDR, 12 EPS": lo que más trae, para explicar por qué no hay foto. */
+function resumen(fs: FuenteFoto[]) {
+  const n = new Map<string, number>()
+  for (const f of fs) n.set(ext(f.nombre).toUpperCase(), (n.get(ext(f.nombre).toUpperCase()) || 0) + 1)
+  return [...n].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([e, k]) => `${k} ${e}`).join(", ")
 }
 
 /** Vista 360 en madera. Sólo para un diseño que trae STL; null si no aplica. */
@@ -196,6 +243,13 @@ export function disenosUnicos<T extends { nombre: string }>(archivos: T[]): T[] 
     formatos.set(e, [...(formatos.get(e) || []), f])
     porNombre.set(k, formatos)
   }
+  // 50 DXF y 50 SVG con nombres distintos ("gato 1.dxf", "cat-1.svg"): son los mismos 50.
+  // Sólo si todos los formatos traen la misma cantidad y ningún nombre coincide.
+  const porFormato = new Map<string, T[]>()
+  for (const f of archivos) porFormato.set(ext(f.nombre), [...(porFormato.get(ext(f.nombre)) || []), f])
+  const listas = [...porFormato.values()]
+  const iguales = listas.length > 1 && listas[0].length > 1 && listas.every((l) => l.length === listas[0].length)
+  if (iguales && [...porNombre.values()].every((m) => m.size === 1)) return orden.map((e) => porFormato.get(e)).find(Boolean) || listas[0]
   return [...porNombre.values()].flatMap((m) => [...m].sort((a, b) => b[1].length - a[1].length || orden.indexOf(a[0]) - orden.indexOf(b[0]))[0][1])
 }
 
@@ -204,14 +258,26 @@ export async function fotosDeDiseno(archivos: File[], nombre: string, paquete: b
   let fuentes = archivos.map(deArchivo)
   const zip = archivos.length === 1 && ext(archivos[0].name) === "zip" ? archivos[0] : null
   if (zip) {
-    fuentes = (await leerZip(zip)).map((e) => ({ nombre: e.nombre, tam: e.tam, bytes: async () => (await e.datos()).buffer }))
+    fuentes = await fuentesDeZip(zip)
+    if (!fuentes.length) throw new Error("El ZIP está vacío.")
     paquete = true
   }
   const utiles = fuentes.filter((f) => ext(f.nombre) !== "zip" && seDibuja(f.nombre))
-  if (!utiles.length) return null
+  if (!utiles.length) {
+    const r = await deImagenes(fuentes, nombre)
+    if (r || !zip) return r
+    const rar = fuentes.some((f) => /^(rar|7z)$/.test(ext(f.nombre)))
+    throw new Error(`Este ZIP trae ${resumen(fuentes)}, y de eso no puedo sacar fotos. ${rar ? "Descomprime lo que viene en RAR y vuelve a hacer el ZIP." : "Agrega una foto o captura con el mismo nombre que el ZIP."}`)
+  }
   if (paquete) {
     const unicos = disenosUnicos(utiles)
-    if (unicos.length > 1) return dePaquete(unicos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), nombre, o)
+    if (unicos.length > 1) {
+      return dePaquete(unicos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), nombre, o).catch(async (e) => {
+        const r = await deImagenes(fuentes, nombre) // ninguna pieza se pudo dibujar
+        if (!r) throw e
+        return r
+      })
+    }
   }
   const mejor = ["stl", ...DIBUJOS].map((e) => utiles.find((f) => ext(f.nombre) === e)).find(Boolean)!
   return ext(mejor.nombre) === "stl" ? deStl(mejor, o) : de2D(mejor, o)
