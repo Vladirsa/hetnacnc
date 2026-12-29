@@ -45,13 +45,15 @@ export function copiaDeFabrica(id: string): MaterialCam | undefined {
   return m ? { ...m, id: "", nombre: `${m.nombre} (mío)`, tabla: m.tabla.map((r) => ({ ...r })) } : undefined
 }
 
-/** La fila que usará el motor para esa fresa: la del diámetro igual o el menor más cercano. */
+/** Lo que usará el motor para esa fresa: la fila del diámetro igual o el menor más cercano; si es más delgada que todas, se reduce en proporción. */
 export function filaParaDiametro(m: MaterialCam, diametro: number): RecetaCorte | undefined {
   const tabla = [...m.tabla].sort((a, b) => a.diametro - b.diametro)
   if (!tabla.length) return undefined
   let elegida = tabla[0]
   for (const r of tabla) if (r.diametro <= diametro + 1e-9) elegida = r
-  return elegida
+  if (!(diametro > 0) || diametro >= elegida.diametro - 1e-9) return elegida
+  const k = diametro / elegida.diametro
+  return { ...elegida, avance: Math.max(10, Math.round(elegida.avance * k)), penetracion: Math.max(5, Math.round(elegida.penetracion * k)), pasada: Math.max(0.05, Math.round(elegida.pasada * k * 100) / 100) }
 }
 
 /** Lo que se manda al motor: {nombre, notas, por_diametro:{"6":{...}}}. */

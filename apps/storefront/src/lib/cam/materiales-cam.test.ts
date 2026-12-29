@@ -29,6 +29,9 @@ describe("materiales-cam", () => {
     expect(filaParaDiametro(m, 6)?.diametro).toBe(6)
     expect(filaParaDiametro(m, 7)?.diametro).toBe(6)
     expect(filaParaDiametro(m, 2)?.diametro).toBe(3)
+    // más delgada que todas las de la tabla: avance, bajada y pasada en proporción
+    const [f1, f3] = [filaParaDiametro(m, 1)!, filaParaDiametro(m, 3)!]
+    expect([f1.avance, f1.pasada]).toEqual([Math.round(f3.avance / 3), Math.round((f3.pasada / 3) * 100) / 100])
     expect(filaParaDiametro({ ...m, tabla: [] }, 6)).toBeUndefined()
   })
 
