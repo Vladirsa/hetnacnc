@@ -40,3 +40,29 @@ test("si falla, se queda la copia anterior", async () => {
   await new Promise((r) => setImmediate(r))
   assert.equal(await m("a"), "ok")
 })
+
+test("con respaldo: el API atorado, caído o vacío entrega la copia vieja; sin él, espera", async () => {
+  let t = 0
+  let que: "bien" | "atorado" | "falla" | "vacio" = "bien"
+  const m = memoConVigencia(
+    async () => {
+      if (que === "atorado") return new Promise<string>(() => {})
+      if (que === "falla") throw new Error("x")
+      return que === "vacio" ? "" : `ok${t}`
+    },
+    { fresco: 10, maximo: 100, respaldo: 1000, guardarSi: (v) => v !== "" },
+    () => t
+  )
+  assert.equal(await m("a"), "ok0")
+  t = 500
+  for (que of ["falla", "vacio"] as const) assert.equal(await m("a"), "ok0", que)
+  que = "bien"
+  assert.equal(await m("a"), "ok500", "si contesta, entrega lo nuevo")
+  t = 1200
+  que = "atorado"
+  const inicio = Date.now()
+  assert.equal(await m("a"), "ok500")
+  assert.ok(Date.now() - inicio < 2500)
+  t = 5000
+  assert.equal(await Promise.race([m("a"), new Promise((r) => setTimeout(() => r("esperando"), 50))]), "esperando", "más vieja que el respaldo no se usa")
+})

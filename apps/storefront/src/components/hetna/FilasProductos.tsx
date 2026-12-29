@@ -110,7 +110,7 @@ const traerDatosPortada = async (locale: string) => {
 // y no se le enseñan a nadie más. La llave lleva país e idioma.
 const datosPortadaGuardados = memoConVigencia(
   (llave: string) => traerDatosPortada(llave.split("|")[0]),
-  { fresco: 60_000, maximo: 10 * 60_000, guardarSi: (d) => d.todos.length > 0 }
+  { fresco: 60_000, maximo: 10 * 60_000, respaldo: 60 * 60_000, guardarSi: (d) => d.todos.length > 0 }
 )
 const datosPortada = async (locale: string) => {
   const auth = await getAuthHeaders().catch(() => ({}))

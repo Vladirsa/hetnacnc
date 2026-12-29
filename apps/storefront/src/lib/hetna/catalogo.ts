@@ -24,6 +24,7 @@ const tienda = () => (sdk as unknown as { store: Record<string, { query: (p: unk
 const conProductosGuardados = memoConVigencia(() => leerCategoriasConProductos(), {
   fresco: 5 * 60_000,
   maximo: 30 * 60_000,
+  respaldo: 6 * 60 * 60_000,
   guardarSi: (v) => v !== null,
 })
 export const categoriasConProductos = (): Promise<Set<string> | null> => conProductosGuardados("todas")

@@ -6,13 +6,22 @@
 // - Más nueva que `fresco`: se usa tal cual.
 // - Entre `fresco` y `maximo`: se usa y se renueva por detrás (el visitante no espera).
 // - Más vieja que `maximo`, o sin copia: se espera la consulta.
+// - Con `respaldo`: si la copia pasó de `maximo` pero no de `respaldo`, se espera la
+//   consulta a lo más PACIENCIA_MS; si no llega, falla o viene vacía, se usa la copia
+//   (el API atorado no deja al visitante sin página, 28 dic 2026).
 // Si la consulta falla o no pasa `guardarSi`, se queda la copia anterior.
 // Una sola consulta en curso por llave, aunque lleguen muchas visitas a la vez.
+const PACIENCIA_MS = 1_500
 type Entrada<T> = { valor?: T; at: number; enCurso?: Promise<T> }
 
 export function memoConVigencia<T>(
   fn: (llave: string) => Promise<T>,
-  { fresco = 60_000, maximo = 10 * 60_000, guardarSi = () => true }: { fresco?: number; maximo?: number; guardarSi?: (v: T) => boolean } = {},
+  {
+    fresco = 60_000,
+    maximo = 10 * 60_000,
+    respaldo = 0,
+    guardarSi = () => true,
+  }: { fresco?: number; maximo?: number; respaldo?: number; guardarSi?: (v: T) => boolean } = {},
   ahora: () => number = Date.now
 ) {
   const tabla = new Map<string, Entrada<T>>()
@@ -42,6 +51,15 @@ export function memoConVigencia<T>(
       if (edad < maximo) {
         consultar(llave).catch(() => {})
         return e.valor
+      }
+      if (edad < respaldo) {
+        const copia = e.valor
+        let t: ReturnType<typeof setTimeout> | undefined
+        const espera = new Promise<T>((ok) => {
+          t = setTimeout(() => ok(copia), PACIENCIA_MS)
+        })
+        const nueva = consultar(llave).then((v) => (guardarSi(v) ? v : copia), () => copia)
+        return Promise.race([nueva, espera]).finally(() => clearTimeout(t))
       }
     }
     return consultar(llave)

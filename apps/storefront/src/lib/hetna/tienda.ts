@@ -13,6 +13,8 @@
 import "server-only"
 import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
 
+import { idiomaServidor } from "@/i18n/servidor"
+import { getAuthHeaders } from "@/lib/data/cookies"
 import { listProducts } from "@/lib/data/products"
 import { vendedoresPorProducto } from "@/components/hetna/TarjetaProducto"
 import { listarPaquetes } from "@/lib/creditos/acciones"
@@ -100,6 +102,8 @@ export type CatalogoTienda = {
   planes: { nombre: string; precio: string }[]
   /** true si el API no contestó: la página no debe decir "0 productos" */
   fallo: boolean
+  /** faltó algo (ofertas, talleres o créditos): se enseña, pero no se guarda como copia buena */
+  incompleto?: boolean
 }
 
 const esMaquina = (cats: { handle?: string | null; name?: string | null }[] | null | undefined) =>
@@ -166,6 +170,7 @@ export type MenuTienda = { total: number; categorias: { clave: ClaveCategoria; n
 const menuGuardado = memoConVigencia((pais: string) => calcularMenuTienda(pais), {
   fresco: 5 * 60_000,
   maximo: 30 * 60_000,
+  respaldo: 6 * 60 * 60_000,
   guardarSi: (v) => v !== null,
 })
 export const menuTienda = (countryCode: string): Promise<MenuTienda | null> => menuGuardado(countryCode)
@@ -179,14 +184,32 @@ async function calcularMenuTienda(countryCode: string): Promise<MenuTienda | nul
   }
 }
 
+// La página /tienda no está en la copia de nginx y hace varias consultas pesadas en
+// fila: con el API atorado no abría en 35 s (28 dic 2026). La copia se renueva por
+// detrás; con sesión se consulta siempre (los precios pueden ser del cliente).
+const catalogoGuardado = memoConVigencia((llave: string) => leerCatalogo(llave.split("|")[0]), {
+  fresco: 60_000,
+  maximo: 10 * 60_000,
+  respaldo: 60 * 60_000,
+  guardarSi: (c) => !c.fallo && !c.incompleto && c.total > 0,
+})
+
 export async function catalogoTienda(countryCode: string): Promise<CatalogoTienda> {
-  const { productos, fallo } = await leerProductos(countryCode)
+  if ("authorization" in (await getAuthHeaders())) return leerCatalogo(countryCode)
+  return catalogoGuardado(`${countryCode}|${await idiomaServidor()}`)
+}
+
+async function leerCatalogo(countryCode: string): Promise<CatalogoTienda> {
+  // A la vez: ninguna depende de la otra
+  const [{ productos, fallo }, talleres] = await Promise.all([leerProductos(countryCode), listarTalleres().catch(() => [])])
+  let incompleto = !talleres.length
 
   // En Mercur el precio vive en la oferta del taller, no en la variante: sin
   // esto, productos con precio fijo salían como "Precio por cotización" (prueba
   // 2 con 20 celulares, dic 2026). Mismo precio que la tarjeta y la ficha.
   if (productos.some((p) => p.precio == null)) {
     const ofertas = await vendedoresPorProducto(countryCode).catch(() => null)
+    if (!ofertas?.size) incompleto = true
     if (ofertas)
       for (const p of productos) {
         const precio = p.precio == null ? ofertas.get(p.id)?.precio : null
@@ -195,7 +218,8 @@ export async function catalogoTienda(countryCode: string): Promise<CatalogoTiend
   }
 
   // Los paquetes de créditos no tienen oferta en el carrito: su precio sale de su catálogo
-  const creditos = productos.some((p) => p.categoria === "creditos-3d") ? await listarPaquetes().catch(() => null) : null
+  const creditos = productos.some((p) => p.categoria === "creditos-3d") ? await listarPaquetes().catch(() => ({ paquetes: [] })) : null
+  if (creditos && !creditos.paquetes.length) incompleto = true
   if (creditos?.paquetes.length) {
     for (const p of productos) {
       if (p.categoria !== "creditos-3d" || p.precio != null) continue
@@ -215,7 +239,6 @@ export async function catalogoTienda(countryCode: string): Promise<CatalogoTiend
     }
   })
 
-  const talleres = await listarTalleres().catch(() => [])
   return {
     total: productos.length,
     categorias,
@@ -223,6 +246,7 @@ export async function catalogoTienda(countryCode: string): Promise<CatalogoTiend
     talleres: { activos: talleres.length, verificados: talleres.filter((t) => t.verificado).length },
     planes: PLANES_APP.map((p) => ({ nombre: p.nombre, precio: p.precio })),
     fallo,
+    incompleto,
   }
 }
 
