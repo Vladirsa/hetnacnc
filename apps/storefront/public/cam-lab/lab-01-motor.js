@@ -161,11 +161,11 @@ const S={
   M:null, frame:null, stock:null, cloudF:null, cloudC:null, fixtures:[],
   machine:JSON.parse(JSON.stringify(MACHINES.ab)), presetKey:'ab',
   tools:JSON.parse(JSON.stringify(DEFAULT_TOOLS)), toolId:1,
-  feeds:{mat:'mdf',vc:450,fz:0.15,deff:false,plungePct:30},
+  feeds:{auto:true,mat:'mdf',vc:450,fz:0.15,deff:false,plungePct:30},
   scl:[1,1,1], stk:null, sup:null, zero:{top:'tc',rot:'c'},
   strat:{dos:{on:false,lado:'A',eje:'x',plano:50,pasa:1,n:4,pa:6,pg:3,calle:10,marco:12,reg:true,rd:6,rt:0,rp:3},kind:'rot5',pattern:'spiral',dir:'x',stepover:1.0,step:0.8,allow:0,lead:8,tilt:0,maxTilt:70,avoid:true,smooth:true,skip:true,clear:2,rough:false,rsd:3,rso:3,rallow:0.4,detail:false,detailTool:0,safe:8,
     pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0,faces:4,posCaras:4,posTilt:45,area:{on:false,x0:-50,x1:50,y0:-50,y1:50},sector:{on:false,a0:-60,a1:60}},
-  post:{ctrl:'mach3',cool:'M8',dec:3,prog:1000,lines:false,inv:false,out:'gcode',pre:'',end:''},
+  post:{ctrl:'mach3',cool:'auto',dec:3,prog:1000,lines:false,inv:false,out:'gcode',pre:'',end:''},
   job:null, moves:null, gcode:null, gcodeLines:null, stale:true, busy:false,
 };
 const tool=()=>S.tools.find(t=>t.id===S.toolId)||S.tools[0];
@@ -674,11 +674,23 @@ function radioMach3(){
   const r=+m.radMach>0?+m.radMach:RADIO_MACH3;return Math.round(clamp(r,RADIO_MACH3,2000)*1000)/1000;
 }
 const toolById=id=>S.tools.find(t=>t.id===id)||tool();
-// Con otra fresa (la de desbaste) se conserva la velocidad de corte y la carga de viruta
+/* Avance automático: la carga por filo sale del material y del diámetro que DE VERDAD corta. En una cónica es la bola de la
+   punta, no el zanco; en una V, lo ancho de un trazo normal (la quinta parte de la fresa). (Hasta dic 2026 se usaba el mismo
+   avance por filo para todas: una cónica R0.8 salía a 7,200 mm/min, tres veces lo que aguanta en pino.) La tabla es para
+   6 mm y se escala con el diámetro, sin piso hacia abajo; se toma el primer tercio del rango, para empezar por lo seguro. */
+const diametroDeCorte=tl=>tl.type==='taperball'?tl.tipD:tl.type==='vbit'?Math.max(tl.tipD||0,tl.D*0.2):tl.D;
+function cortePorMaterial(tl){
+  const M=MATERIALS[S.feeds.mat]||MATERIALS.mdf,esc=clamp(diametroDeCorte(tl)/6,0.02,2);
+  return{vc:Math.round((M.vc[0]+M.vc[1])/2),fz:+((M.fz6[0]+(M.fz6[1]-M.fz6[0])/3)*esc).toFixed(4),fzMin:M.fz6[0]*esc,fzMax:M.fz6[1]*esc};
+}
+// En «Según el material» sólo el metal lleva refrigerante: en madera y MDF el agua hincha la pieza y daña la cama.
+const METALES=['aluminio','laton','acero'],MADERAS=['mdf','pino','dura'];
+const refrigerante=()=>S.post.cool==='auto'?(METALES.includes(S.feeds.mat)?'M8':'none'):S.post.cool;
+// A mano, con otra fresa (la de desbaste) se conserva la velocidad de corte y la carga de viruta
 // se escala con el diámetro: una fresa más gruesa admite más avance por filo.
 function feedsCalc(tl=tool()){
-  const m=S.machine,main=tool(),fzK=tl.id===main.id?1:clamp(tl.D/Math.max(main.D,0.1),0.3,3),f={...S.feeds,fz:S.feeds.fz*fzK};
-  let D=tl.D;if(tl.type==='taperball')D=tl.tipD;
+  const m=S.machine,main=tool(),auto=S.feeds.auto,fzK=tl.id===main.id?1:clamp(tl.D/Math.max(main.D,0.1),0.3,3),f=auto?{...S.feeds,...cortePorMaterial(tl)}:{...S.feeds,fz:S.feeds.fz*fzK};
+  let D=tl.D;if(tl.type==='taperball')D=tl.tipD;else if(auto&&tl.type==='vbit')D=tl.D/2;
   let Dc=D, note='';
   const {R}=cutterRadii(tl);
   const ap=Math.max(0.05,S.strat.stepover*0.5);
@@ -698,7 +710,7 @@ function feedsCalc(tl=tool()){
   let clampedFeed=false;if(feed>m.maxFeed){feed=m.maxFeed;clampedFeed=true;}
   const ownPl=own&&Number.isFinite(+tl.plunge)&&+tl.plunge>0;
   const plunge=ownPl?Math.min(+tl.plunge,feed):feed*clamp(f.plungePct||30,5,100)/100;
-  return {rpm:Math.round(rpm),feed:Math.round(feed),plunge:Math.round(plunge),clampedRPM,clampedFeed,deffInfo,vcReal:Math.PI*Dc*rpm/1000,own};
+  return {rpm:Math.round(rpm),feed:Math.round(feed),plunge:Math.round(plunge),clampedRPM,clampedFeed,deffInfo,vcReal:Math.PI*Dc*rpm/1000,own,pedido:Math.round(own?+tl.feed:rpm*tl.flutes*f.fz)};
 }
 
 /* =========================================================

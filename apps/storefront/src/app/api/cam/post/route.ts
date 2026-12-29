@@ -54,7 +54,8 @@ const CORRER = new vm.Script(`(function (e) {
   const tls = Array.isArray(s.tools) && s.tools.length && s.tools.length <= 8 && s.tools.every(function (t) { return t && typeof t === "object"; }) ? s.tools : [s.tool];
   if (tls[0].id !== s.tool.id) throw new Error("entrada");
   S.machine = s.machine; S.tools = tls; S.toolId = s.tool.id;
-  Object.assign(S.feeds, s.feeds); Object.assign(S.strat, s.strat); Object.assign(S.post, s.post);
+  Object.assign(S.feeds, { auto: false }, s.feeds); // una página abierta desde antes no manda «auto»: se respeta su avance
+  Object.assign(S.strat, s.strat); Object.assign(S.post, s.post);
   S.stock = s.stock; S.zero = s.zero; S.partName = String(s.partName || "pieza").slice(0, 80);
   if (e.clase === "cps") return genCPS();
   if (e.clase === "pp") return genPP();
