@@ -195,7 +195,7 @@ const ESQUEMA = {
     descripcion_corta: { type: "string", description: "Una frase de 15 a 25 palabras: qué es y para qué sirve." },
     descripcion_larga: { type: "string", description: "2 o 3 párrafos cortos en español de México: qué es, para qué máquina y material sirve, ideas de uso o venta. Sólo lo que se ve o se sabe; no inventes medidas que no aparezcan." },
     caracteristicas: { type: "string", description: "4 a 6 puntos separados por ';' (formato, máquina, material recomendado, medidas si se ven, uso)." },
-    subcategoria: { type: "string", description: "Una de la lista de subcategorías que existen; vacío si ninguna encaja." },
+    subcategoria: { type: "string", description: "Copia exacta de la subcategoría de la lista que mejor encaje con el diseño. Vacío sólo si de verdad ninguna tiene relación." },
     tags: { type: "string", description: "6 a 10 etiquetas separadas por coma, en minúsculas, como las buscaría un cliente." },
     keyword_principal: { type: "string", description: "La búsqueda principal en Google, 2 a 5 palabras (ej. 'bandeja navideña dxf')." },
     meta_description: { type: "string", description: "Meta descripción para Google, 140 a 155 caracteres, con la palabra clave y una invitación a comprar o descargar." },
@@ -204,6 +204,28 @@ const ESQUEMA = {
     licencia: { type: "string", enum: ["personal", "comercial_limitada", "comercial_ampliada"], description: "Siempre comercial_ampliada: el dueño vende sus diseños para que el cliente los fabrique y venda sin límite." },
     nota: { type: "string", description: "Una línea para el dueño: qué revisar o qué dato falta (ej. 'confirma las medidas')." },
   },
+}
+
+const raices = (t: string) =>
+  slug(t).split("-").filter((p) => p.length > 2 && !["para", "con", "los", "las", "del", "cnc", "stl", "dxf", "disenos", "diseno", "archivo", "archivos", "digital", "digitales"].includes(p)).map((p) => p.replace(/(es|s)$/, "").slice(0, 6))
+
+/** Subcategoría por palabras, para cuando la IA no eligió una que exista. "" si ninguna se parece. */
+export function subcategoriaPorTexto(texto: string, subcats: string[]): string {
+  const hay = new Set(raices(texto))
+  let mejor = ""
+  let puntos = 0
+  for (const c of subcats) {
+    const r = raices(c)
+    const p = r.filter((x) => hay.has(x)).length / (r.length || 1)
+    if (p > puntos) [mejor, puntos] = [c, p]
+  }
+  return mejor
+}
+
+/** Fotos adicionales: sólo ligas https, sin repetir la portada, máximo 7. */
+export function limpiarImagenes(v: unknown, portada?: unknown): string[] {
+  const l = (Array.isArray(v) ? v : []).map(String).filter((u) => /^https:\/\/\S+$/.test(u) && u !== String(portada || ""))
+  return [...new Set(l)].slice(0, 7)
 }
 
 let ia: Anthropic | null = null
@@ -232,8 +254,9 @@ export async function proponerFicha(
     licencia: LICENCIA_DUENO,
     nota: "Sin IA en el servidor: llena la ficha a mano.",
   }
-  if (!iaSocial()) return { ...vacia, handle: slug(`${vacia.titulo} ${e.sku || ""}`) }
   const subcats: string[] = await subcategoriasDisenos(scope).catch(() => [] as string[])
+  vacia.subcategoria = subcategoriaPorTexto(nombre, subcats)
+  if (!iaSocial()) return { ...vacia, handle: slug(`${vacia.titulo} ${e.sku || ""}`) }
   ia ??= new Anthropic()
   const contenido: any[] = []
   if (e.imagen_url) contenido.push({ type: "image", source: { type: "url", url: e.imagen_url } })
@@ -243,7 +266,7 @@ export async function proponerFicha(
       "Eres el editor de catálogo de HETNA CNC, tienda mexicana de diseños digitales para CNC (router, láser, plasma, impresión 3D). " +
       "Escribe la ficha de este diseño para venderlo en la tienda y posicionarlo en Google México. Español de México, claro y sin exagerar.\n" +
       `Archivo: ${nombre || "(sin nombre)"}\nFormatos: ${formatos || "(no se sabe)"}\n` +
-      (e.nota ? `Notas del dueño: ${String(e.nota).slice(0, 500)}\n` : "") +
+      (e.nota ? `Notas del dueño: ${String(e.nota).slice(0, 1200)}\n` : "") +
       (subcats.length ? `Subcategorías que existen: ${subcats.join(" | ")}\n` : "") +
       "La entrega es descarga digital inmediata; no se envía nada por paquetería.",
   })
@@ -265,7 +288,7 @@ export async function proponerFicha(
     descripcion_larga: String(r.descripcion_larga || "").slice(0, 3000),
     caracteristicas: String(r.caracteristicas || "").slice(0, 800),
     formatos,
-    subcategoria: subcats.includes(r.subcategoria) ? r.subcategoria : "",
+    subcategoria: subcats.includes(r.subcategoria) ? r.subcategoria : subcategoriaPorTexto(`${titulo} ${r.tags || ""} ${nombre}`, subcats),
     tags: String(r.tags || "").slice(0, 300),
     keyword_principal: String(r.keyword_principal || "").slice(0, 80),
     meta_description: String(r.meta_description || "").slice(0, 160),
