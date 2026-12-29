@@ -36,6 +36,8 @@ export type FichaDiseno = {
   subcategoria?: string
   tags?: string
   imagen_url?: string
+  // Fotos que van después de la portada (medidas, detalle…)
+  imagenes_extra?: string[]
   // Gratis: se descarga con cuenta dentro del cupo semanal (lib/descargas-gratis)
   // y no lleva oferta ni precio. Si no es gratis, precio_mxn es obligatorio.
   gratis?: boolean
@@ -286,7 +288,7 @@ export async function publicarDiseno(
             status: ficha.borrador ? ("draft" as const) : ("published" as const),
             discountable: true,
             thumbnail: ficha.imagen_url,
-            images: ficha.imagen_url ? [{ url: ficha.imagen_url }] : [],
+            images: [ficha.imagen_url, ...(ficha.imagenes_extra || [])].filter((u): u is string => !!u).map((url) => ({ url })),
             shipping_profile_id: perfil.id,
             tag_ids: tagIds,
             category_ids: cat ? [cat.id] : [],
