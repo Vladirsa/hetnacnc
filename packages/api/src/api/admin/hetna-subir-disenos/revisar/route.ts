@@ -8,5 +8,5 @@ import { buscarRepetidos, knexDe, limpiarHuellas } from "../../../../lib/origen-
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const b = (req.body || {}) as Record<string, unknown>
   const r = await buscarRepetidos(knexDe(req.scope), limpiarHuellas(b.huellas), String(b.sku || ""))
-  res.json({ repetidos: r.map((x) => ({ titulo: x.titulo, estado: x.estado, url: x.estado === "published" ? `${STORE_URL}/mx/products/${x.handle}` : "" })) })
+  res.json({ repetidos: r.map((x) => ({ sku: x.sku, titulo: x.titulo, estado: x.estado, url: x.estado === "published" ? `${STORE_URL}/mx/products/${x.handle}` : "" })) })
 }

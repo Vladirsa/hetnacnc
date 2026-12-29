@@ -4,7 +4,7 @@
 //   ZIP / carpeta       -> un STL: sus 3 fotos. Varios: collage de hasta 4 piezas
 //   DWG y demás         -> no se pueden dibujar aquí; usan el DXF/PDF del mismo nombre o tu foto
 import { leerDXF, leerSVG, unir, type Dibujo, type P } from "../../../storefront/src/lib/generador/vectores"
-import { fotosStl, leerStl, mm, ponerMedidas, type PiezaStl, type Tono } from "./fotos-stl"
+import { vuelta360, fotosStl, leerStl, mm, ponerMedidas, type PiezaStl, type Tono } from "./fotos-stl"
 import { leerZip } from "./zip-ligero"
 
 export type FotosDiseno = { portada: File; extras: File[]; datos: string; aviso: string; giro?: PiezaStl["giro"] }
@@ -166,6 +166,19 @@ async function dePaquete(fs: FuenteFoto[], nombre: string, o: OpcionesFoto): Pro
     x.drawImage(im, izq, alto, lado, lado)
   }
   return { portada: await aJpg(c, `${nombre}-paquete.jpg`), extras: fotos, datos, aviso: "" }
+}
+
+/** Vista 360 en madera. Sólo para un diseño que trae STL; null si no aplica. */
+export async function giro360DeDiseno(archivos: File[], nombre: string, paquete: boolean, o: OpcionesFoto): Promise<File | null> {
+  if (paquete) return null
+  let stl: FuenteFoto | undefined = archivos.map(deArchivo).find((f) => ext(f.nombre) === "stl")
+  if (!stl && archivos.length === 1 && ext(archivos[0].name) === "zip") {
+    const dentro = disenosUnicos((await leerZip(archivos[0])).filter((e) => seDibuja(e.nombre)))
+    if (dentro.length === 1 && ext(dentro[0].nombre) === "stl") stl = { ...dentro[0], bytes: async () => (await dentro[0].datos()).buffer }
+  }
+  if (!stl) return null
+  const p = leerStl(await stl.bytes())
+  return vuelta360({ puntos: p.puntos, giro: o.giro || p.giro }, nombre, o.tono, { muestras: o.muestras, avance: o.avance })
 }
 
 /**

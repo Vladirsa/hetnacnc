@@ -113,6 +113,16 @@ async function cuadradaBlanca(buf: Buffer) {
     .toBuffer()
 }
 
+/** Hoja de la vista 360: 6 × 6 cuadros de 480 px (apps/admin/src/lib/fotos-stl.ts). */
+export const LADO_HOJA_360 = 2880
+export async function guardarGiro360(scope: any, buffer: Buffer) {
+  const sharp = (await import("sharp")).default
+  const m = await sharp(buffer).metadata()
+  if (m.width !== LADO_HOJA_360 || m.height !== LADO_HOJA_360) throw new Error("La vista 360 no tiene la medida correcta. Recarga la página y vuelve a intentar.")
+  const jpg = await sharp(buffer).jpeg({ quality: 80, progressive: true }).toBuffer()
+  return { url: await subir(scope, `giro360-${randomBytes(5).toString("hex")}.jpg`, "image/jpeg", jpg) }
+}
+
 export type ModoImagen = "original" | "fondo_blanco" | "escena"
 
 export function promptEscena(contexto: string) {

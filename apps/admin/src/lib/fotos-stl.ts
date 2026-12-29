@@ -30,7 +30,11 @@ export type PiezaStl = {
 }
 export type FotosStl = { portada: File; medidas: File; detalle: File; tamano: [number, number, number]; aviso: string }
 
-const TAM = 1200
+const TAM_FOTO = 1200
+/** Vista 360: CUADROS_360 fotos de una vuelta completa, acomodadas en una hoja de 6 × 6. */
+export const CUADROS_360 = 36
+export const COLUMNAS_360 = 6
+const LADO_360 = 480
 const pausa = () => new Promise<void>((ok) => setTimeout(ok, 0))
 
 // ---------------------------------------------------------------- lectura del STL
@@ -274,10 +278,13 @@ type Vista = { m: number[]; dist: number; zoom: number; foco: [number, number]; 
  * Hace las 3 fotos. `muestras` = cuántas luces se promedian (más = más fino y lento).
  * `plano`: viene de un dibujo 2D, el grosor es de muestra y no se escribe.
  * `soloPortada`: para los paquetes; medidas y detalle regresan la misma portada.
+ * `vuelta`: en lugar de las 3 fotos hace la vista 360 (ver vuelta360).
  */
-export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre: string, tono: Tono, op: { muestras?: number; plano?: boolean; soloPortada?: boolean; avance?: (p: number) => void } = {}): Promise<FotosStl> {
+export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre: string, tono: Tono, op: { muestras?: number; plano?: boolean; soloPortada?: boolean; vuelta?: boolean; avance?: (p: number) => void } = {}): Promise<FotosStl> {
   const { puntos, giro } = pieza
-  const N = op.muestras ?? (puntos.length > 9 * 600_000 ? 48 : 72) // piezas muy pesadas: menos pasadas
+  const TAM = op.vuelta ? LADO_360 : TAM_FOTO
+  const pesada = puntos.length > 9 * 600_000
+  const N = op.muestras ?? (op.vuelta ? (pesada ? 9 : 18) : pesada ? 48 : 72) // piezas muy pesadas: menos pasadas
   const lienzo = document.createElement("canvas")
   lienzo.width = lienzo.height = TAM
   const gl = lienzo.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })
@@ -316,7 +323,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
     if (gl.getError() === gl.OUT_OF_MEMORY) throw new Error("La pieza es demasiado pesada para la memoria de video de esta computadora.")
 
     // Dos mapas de sombra (cielo y lámpara) y el lienzo donde se van sumando las luces
-    const SOM = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number)
+    const SOM = Math.min(op.vuelta ? 1024 : 2048, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number)
     const mapas = [0, 1].map(() => {
       const t = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, t)
@@ -362,7 +369,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
     const radio = Math.hypot(t3[0], t3[1], t3[2]) / 2 + 0.05
     const col = PALETA[tono]
 
-    const dibujar = async (v: Vista, desde: number) => {
+    const dibujar = async (v: Vista, desde: number, fijo?: number[]) => {
       // Encuadre: se proyecta una muestra de puntos y se centra
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
       const salto = Math.max(1, Math.floor(nv / 120000))
@@ -372,7 +379,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
         const w = v.dist - q[2]
         x0 = Math.min(x0, q[0] / w); x1 = Math.max(x1, q[0] / w); y0 = Math.min(y0, q[1] / w); y1 = Math.max(y1, q[1] / w)
       }
-      const enc = [(x0 + x1) / 2 + v.foco[0] * (x1 - x0), (y0 + y1) / 2 + v.foco[1] * (y1 - y0), ((2 * (1 - 2 * v.margen)) / Math.max(x1 - x0, y1 - y0)) * v.zoom]
+      const enc = fijo || [(x0 + x1) / 2 + v.foco[0] * (x1 - x0), (y0 + y1) / 2 + v.foco[1] * (y1 - y0), ((2 * (1 - 2 * v.margen)) / Math.max(x1 - x0, y1 - y0)) * v.zoom]
       const cerca = Math.max(0.05, v.dist - radio - 1)
       const lejos = v.dist + 14
       const zz = [(lejos + cerca) / (lejos - cerca), (-2 * lejos * cerca) / (lejos - cerca)]
@@ -461,7 +468,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
         gl.disable(gl.BLEND)
         if (i % 3 === 2) {
           gl.flush()
-          op.avance?.((desde + (i + 1) / N) / (op.soloPortada ? 1 : 3))
+          op.avance?.((desde + (i + 1) / N) / (op.vuelta ? CUADROS_360 : op.soloPortada ? 1 : 3))
           await pausa()
           if (gl.isContextLost()) throw new Error("La tarjeta de video se quedó sin memoria. Cierra otras pestañas e intenta de nuevo.")
         }
@@ -505,6 +512,29 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
       new Promise<File>((ok, mal) =>
         c.toBlob((bl) => (bl ? ok(new File([bl], `${base}-${cual}.jpg`, { type: "image/jpeg" })) : mal(new Error("No se pudo guardar la foto."))), "image/jpeg", 0.92)
       )
+    if (op.vuelta) {
+      // El encuadre es el mismo en toda la vuelta: si no, la pieza se agranda y se encoge al girar
+      const altura = relieve ? 48 : 18
+      const dist = 9
+      let medio = 0
+      const esquinas = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [(x * t3[0]) / 2, (y * t3[1]) / 2, (z * t3[2]) / 2])))
+      for (let k = 0; k < CUADROS_360; k++) {
+        const m = mirar((k * 360) / CUADROS_360, altura)
+        for (const e of esquinas) {
+          const q = aplica(m, e[0], e[1], e[2])
+          medio = Math.max(medio, Math.abs(q[0]) / (dist - q[2]), Math.abs(q[1]) / (dist - q[2]))
+        }
+      }
+      const hoja = document.createElement("canvas")
+      hoja.width = hoja.height = TAM * COLUMNAS_360
+      const x = hoja.getContext("2d")!
+      for (let k = 0; k < CUADROS_360; k++) {
+        const v = { m: mirar(-14 + (k * 360) / CUADROS_360, altura), dist, zoom: 1, foco: [0, 0] as [number, number], margen: 0 }
+        x.drawImage((await dibujar(v, k, [0, 0, 0.94 / medio])).c, (k % COLUMNAS_360) * TAM, Math.floor(k / COLUMNAS_360) * TAM)
+      }
+      const f = await new Promise<File>((ok, mal) => hoja.toBlob((bl) => (bl ? ok(new File([bl], `${base}-360.jpg`, { type: "image/jpeg" })) : mal(new Error("No se pudo guardar la vista 360."))), "image/jpeg", 0.85))
+      return { portada: f, medidas: f, detalle: f, tamano: [tamano[0], tamano[1], tamano[2]], aviso: "" }
+    }
     const f1 = await dibujar(vistas[0], 0)
     if (op.soloPortada) {
       const f = await aArchivo(f1.c, "portada")
@@ -548,7 +578,7 @@ export function ponerMedidas(x: CanvasRenderingContext2D, c: { x0: number; x1: n
     x.fillStyle = "#3C2A1E"
     x.fillText(t, 0, 1)
   }
-  const y = Math.min(c.y1 + 56, TAM - 84)
+  const y = Math.min(c.y1 + 56, TAM_FOTO - 84)
   raya(c.x0, y, c.x1, y)
   for (const v of [c.x0, c.x1]) raya(v, y - 13, v, y + 13)
   x.save()
@@ -565,5 +595,10 @@ export function ponerMedidas(x: CanvasRenderingContext2D, c: { x0: number; x1: n
   x.restore()
   if (!fondo) return
   x.font = "600 25px system-ui, 'Segoe UI', Arial, sans-serif"
-  x.fillText(`Fondo: ${mm(fondo)}`, TAM / 2, TAM - 34)
+  x.fillText(`Fondo: ${mm(fondo)}`, TAM_FOTO / 2, TAM_FOTO - 34)
+}
+
+/** La pieza dando una vuelta completa, con el mismo acabado de las fotos. No lleva el modelo: sólo imágenes. */
+export async function vuelta360(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre: string, tono: Tono, op: { muestras?: number; avance?: (p: number) => void } = {}): Promise<File> {
+  return (await fotosStl(pieza, nombre, tono, { ...op, vuelta: true })).portada
 }

@@ -17,6 +17,8 @@ export default async function vistas3d(container: MedusaContainer) {
       .whereNull("deleted_at")
       .whereRaw("metadata->>'producto_digital' = 'true'")
       .whereRaw("(metadata->>'archivo_storage_key') ~* '\\.(stl|zip)$'")
+      // Con vista 360 en madera ya no hace falta la muestra simplificada
+      .whereRaw("coalesce(metadata->>'giro_360', '') = ''")
       // Sin vista previa, o con una automática de una versión vieja (la manual del vendedor no se toca)
       .whereRaw(
         "(coalesce(metadata->>'vista_previa', '') = '' or (metadata->>'vista3d_auto' = 'true' and coalesce(metadata->>'vista3d_v', '1') <> ?))",

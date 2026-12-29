@@ -175,4 +175,18 @@ export async function publicarBorrador(scope: any, productId: string) {
   await updateProductsWorkflow(scope).run({ input: { selector: { id: productId, status: "draft" } as any, update: { status: "published" } as any } })
 }
 
+/** Le pone la vista 360 a un diseño que ya está en la tienda. */
+export async function ponerGiro360(scope: any, sku: string, url: string) {
+  const knex = knexDe(scope)
+  await asegurarOrigen(knex)
+  const p = await knex(`${T_ORIGEN} as o`).join("product as p", "p.id", "o.product_id").whereNull("p.deleted_at").where("o.sku", sku).first("p.id", "p.metadata")
+  if (!p) throw new Error("No encontré ese diseño en la tienda.")
+  await updateProductsWorkflow(scope).run({ input: { selector: { id: p.id }, update: { metadata: { ...(p.metadata || {}), giro_360: url } } } })
+}
+
+/** Quita un diseño de la venta: queda en borrador, con su origen, y se puede volver a publicar. */
+export async function pasarABorrador(scope: any, productId: string) {
+  await updateProductsWorkflow(scope).run({ input: { selector: { id: productId, status: "published" } as any, update: { status: "draft" } as any } })
+}
+
 export { knexDe }

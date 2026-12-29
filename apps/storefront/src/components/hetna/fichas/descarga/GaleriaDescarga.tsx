@@ -14,11 +14,14 @@ import { useState } from "react"
 import type { TramoColor } from "@/lib/generador/colores-vista"
 import type { FormatoVista } from "@/lib/hetna/ficha-tecnica"
 
+import { Giro360 } from "./Giro360"
+
 // three.js sólo se baja si el cliente abre la vista 3D
 const VistaModelo = dynamic(() => import("./VistaModelo"), { ssr: false })
 
 export type VistaGaleria =
   | { clave: string; tipo: "foto"; url: string; titulo: string }
+  | { clave: string; tipo: "giro"; url: string; titulo: string }
   | { clave: string; tipo: "esquema"; svg: string; titulo: string }
   | { clave: string; tipo: "modelo"; url: string; formato: FormatoVista; titulo: string; colores?: TramoColor[] | null }
 
@@ -43,6 +46,8 @@ export function GaleriaDescarga({ vistas, titulo, digital = true, nota }: { vist
             sizes="(min-width: 1024px) 60vw, 70vw"
             className="object-contain"
           />
+        ) : v.tipo === "giro" ? (
+          <Giro360 url={v.url} titulo={titulo} />
         ) : v.tipo === "modelo" ? (
           <VistaModelo url={v.url} formato={v.formato} colores={v.colores} />
         ) : (
@@ -57,7 +62,7 @@ export function GaleriaDescarga({ vistas, titulo, digital = true, nota }: { vist
         </span>}
 
         {/* «Foto 1» no dice nada: la etiqueta sólo sale en esquemas y modelos 3D */}
-        {v.tipo !== "foto" && <span className={`pointer-events-none absolute ${v.tipo === "modelo" ? "right-3 top-3" : "bottom-3 left-3"} max-w-[80%] rounded bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold text-[#1E2329] shadow-sm`}>
+        {v.tipo !== "foto" && v.tipo !== "giro" && <span className={`pointer-events-none absolute ${v.tipo === "modelo" ? "right-3 top-3" : "bottom-3 left-3"} max-w-[80%] rounded bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold text-[#1E2329] shadow-sm`}>
           <T>{v.titulo}</T>
           {v.tipo === "esquema" && <span className="font-normal text-[#5B6370]"> <T>· esquema con las medidas del archivo</T></span>}
           {v.tipo === "modelo" && <span className="font-normal text-[#5B6370]">{digital ? " · modelo de muestra del vendedor" : " · gírala con el dedo o el mouse"}</span>}
@@ -99,9 +104,9 @@ export function GaleriaDescarga({ vistas, titulo, digital = true, nota }: { vist
               >
                 {x.tipo === "foto" ? (
                   <Image src={x.url} alt="" fill sizes="120px" className="object-cover" />
-                ) : x.tipo === "modelo" ? (
+                ) : x.tipo === "modelo" || x.tipo === "giro" ? (
                   <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-[#1E2329] text-white">
-                    <span className="fuente-condensada text-[22px] font-bold leading-none">3D</span>
+                    <span className="fuente-condensada text-[22px] font-bold leading-none">{x.tipo === "giro" ? "360°" : "3D"}</span>
                     <span className="text-[10.5px] font-semibold"><T>Girar</T></span>
                   </span>
                 ) : (

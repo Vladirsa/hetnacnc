@@ -78,3 +78,15 @@ describe("categoría y fotos del diseño", () => {
     expect(limpiarImagenes(undefined)).toEqual([])
   })
 })
+
+describe("vista 360", () => {
+  it("guarda la hoja de 2880 px y rechaza cualquier otra medida", async () => {
+    const sharp = (await import("sharp")).default
+    const { guardarGiro360, LADO_HOJA_360 } = require("../subir-disenos")
+    const { subir } = jest.requireMock("../fabrica/index")
+    subir.mockImplementation(async (_s: any, n: string, m: string) => `https://cdn/${m}/${n}`)
+    const hoja = (l: number) => sharp({ create: { width: l, height: l, channels: 3, background: "#fff" } }).jpeg().toBuffer()
+    expect((await guardarGiro360({}, await hoja(LADO_HOJA_360))).url).toMatch(/^https:\/\/cdn\/image\/jpeg\/giro360-[0-9a-f]{10}\.jpg$/)
+    await expect(guardarGiro360({}, await hoja(1200))).rejects.toThrow(/medida/)
+  })
+})

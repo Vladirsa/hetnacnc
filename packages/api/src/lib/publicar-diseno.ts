@@ -38,6 +38,8 @@ export type FichaDiseno = {
   imagen_url?: string
   // Fotos que van después de la portada (medidas, detalle…)
   imagenes_extra?: string[]
+  // Vista 360 en madera: una hoja con las fotos de la vuelta completa
+  giro_360?: string
   // Gratis: se descarga con cuenta dentro del cupo semanal (lib/descargas-gratis)
   // y no lleva oferta ni precio. Si no es gratis, precio_mxn es obligatorio.
   gratis?: boolean
@@ -299,6 +301,7 @@ export async function publicarDiseno(
               digital_factory_sku: ficha.sku,
               archivo_storage_key: ficha.archivo_storage_key,
               formatos: ficha.formatos || "",
+              ...(ficha.giro_360 ? { giro_360: ficha.giro_360 } : {}),
               seo_title: ficha.titulo_seo || "",
               meta_description: ficha.meta_description || "",
               keyword_principal: ficha.keyword_principal || "",
