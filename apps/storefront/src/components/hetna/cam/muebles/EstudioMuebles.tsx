@@ -47,6 +47,7 @@ import { trackHerramienta } from "@/lib/analytics/events"
 import { avisarUso } from "@/lib/generador/uso"
 import { RevisorDiseno } from "./RevisorDiseno"
 import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspacio } from "./BarraPasos"
+import { ExcelMueble } from "./ExcelMueble"
 import { ModeloSketchUp } from "./ModeloSketchUp"
 import { SalidasMueble } from "./SalidasMueble"
 import { RecortePiezas } from "./RecortePiezas"
@@ -942,7 +943,10 @@ export function EstudioMuebles() {
           {/* salida: en el paso 4 va completa y primero (es a lo que se vino); antes, el botón que lleva al paso que sigue */}
           <div className={paso === 4 ? "order-first" : "order-5 lg:order-none"}>
           {paso === 4 ? (
-            <SalidasMueble modelo={<ModeloSketchUp mueble={m} tramos={escena?.colocacion} nombre={estado.nombre || plantilla.nombre} archivo={`${nombreArchivo}-3d`} pagado={ok && pagado} />} ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} alCotizar={irACotizar} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+            <SalidasMueble modelo={<>
+              <ExcelMueble base={{ muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 }} archivo={nombreArchivo} pagado={ok && pagado} datos={() => ({ nombre: estado.nombre || plantilla.nombre, medidas: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm`, piezas: m.piezas, canto: opHojas.canto, notas: m.compras, hojas: acomodoBase?.grupos, noCaben: acomodoBase?.noCaben, numeros: (i) => [numero(i)], veta: () => (conVeta ? "largo" : "libre"), renglones: costos })} />
+              <ModeloSketchUp mueble={m} tramos={escena?.colocacion} nombre={estado.nombre || plantilla.nombre} archivo={`${nombreArchivo}-3d`} pagado={ok && pagado} />
+            </>} ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} alCotizar={irACotizar} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}

@@ -25,12 +25,18 @@ const retrieveFields = [
   "sections.lessons.is_preview",
 ]
 
+// "allowed" es la lista cerrada de lo que la tienda puede pedir. Sin ella,
+// cualquiera podía agregar ?fields=+sections.lessons.video_asset_id y sacar el
+// video de las lecciones de un curso de pago. Los videos sólo salen por
+// GET /store/courses/:slug/acceso, que revisa la inscripción.
 export const storeCourseQueryConfig = {
   list: {
     defaults: listFields,
+    allowed: listFields,
     isList: true,
   },
   retrieve: {
     defaults: retrieveFields,
+    allowed: retrieveFields,
   },
 }
