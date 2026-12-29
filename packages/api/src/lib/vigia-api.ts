@@ -6,28 +6,31 @@
 //     dentro del API y nadie más es atendido mientras tanto).
 //   - "faltan conexiones": todas las conexiones a la base están en uso y hay
 //     consultas formadas (muchas tareas a la vez o consultas lentas).
-//   - "peticiones lentas": lo anterior no, pero hay peticiones esperando de más.
+//   - "peticiones lentas": lo anterior no, pero hay dos o más esperando de más
+//     (una sola puede ser una carga o un pago, que tardan por naturaleza).
 // Sólo mide: no cambia nada ni guarda datos de clientes (se anota la ruta sin
 // consulta y con los ids ocultos). VIGIA_API=0 lo apaga.
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { monitorEventLoopDelay } from "perf_hooks"
+import { patronRuta } from "./llaves-uso"
 
-export const CADA_MS = 2_000
+const CADA_MS = 2_000
 export const UMBRAL_MS = 1_000
 export const LENTA_MS = 4_000
 const DESCANSO_MS = 30_000
 
-export type Pool = { numUsed?: () => number; numFree?: () => number; numPendingAcquires?: () => number }
+type Pool = { numUsed?: () => number; numFree?: () => number; numPendingAcquires?: () => number }
 type EnCurso = { ruta: string; desde: number }
 export type Foto = { atoron: number; usadas: number; libres: number; formadas: number; enCurso: EnCurso[]; memoriaMb: number }
 
-/** La ruta sin consulta y sin ids, folios ni llaves. */
-export const rutaLimpia = (url: string) =>
-  String(url || "").split("?")[0].split("/").map((p) => (/\d.*\d|^[A-Za-z0-9_-]{20,}$|@|%/.test(p) ? ":id" : p)).join("/").slice(0, 90)
+/** patronRuta (ids → :id) y, además, correos y llaves largas sin números; los nombres de ruta llevan guiones y minúsculas. */
+export const rutaVigia = (url: string) =>
+  patronRuta(url).split("/").map((p) => (/[@%]/.test(p) || (p.length >= 12 && /[A-Z]/.test(p)) || /^[a-z]{20,}$/.test(p) ? ":id" : p)).join("/")
 
 /** El renglón que se anota, o null si todo va bien. */
 export function diagnostico(f: Foto, ahora: number): string | null {
   const lentas = f.enCurso.filter((e) => ahora - e.desde >= LENTA_MS)
-  const motivo = f.atoron >= UMBRAL_MS ? "procesador ocupado" : f.formadas > 0 && f.libres === 0 ? "faltan conexiones" : lentas.length ? "peticiones lentas" : null
+  const motivo = f.atoron >= UMBRAL_MS ? "procesador ocupado" : f.formadas > 0 && f.libres === 0 ? "faltan conexiones" : lentas.length >= 2 ? "peticiones lentas" : null
   if (!motivo) return null
   const peores = [...f.enCurso].sort((a, b) => a.desde - b.desde).slice(0, 5).map((e) => `${e.ruta} ${((ahora - e.desde) / 1000).toFixed(1)}s`)
   return (
@@ -50,7 +53,7 @@ function prender(scope: any) {
     const atoron = reloj.max / 1e6
     reloj.reset()
     let pool: Pool = {}
-    try { pool = scope.resolve("__pg_connection__")?.client?.pool ?? {} } catch {}
+    try { pool = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)?.client?.pool ?? {} } catch {}
     const ahora = Date.now()
     const texto = diagnostico(
       {
@@ -73,9 +76,10 @@ function prender(scope: any) {
 
 /** Va primero en middlewares.ts: cuenta las peticiones abiertas y prende el vigía. */
 export function vigiaApi(req: any, res: any, next: () => void) {
-  if (process.env.VIGIA_API === "0") return next()
+  // Los avisos en vivo del panel dejan la conexión abierta a propósito
+  if (process.env.VIGIA_API === "0" || /\/subscribe(\?|$)/.test(req.originalUrl || "")) return next()
   if (!prendido) prender(req.scope)
-  abiertas.set(res, { ruta: `${req.method} ${rutaLimpia(req.originalUrl || req.url)}`, desde: Date.now() })
+  abiertas.set(res, { ruta: `${req.method} ${rutaVigia(req.originalUrl || req.url)}`, desde: Date.now() })
   res.once("close", () => abiertas.delete(res))
   next()
 }

@@ -2,7 +2,7 @@
 // para MDF": las máquinas de ese tipo con esa etiqueta. Se indexa sólo con MIN_INDEXAR o más.
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { ListadoLanding } from "@/components/hetna/maquinas/ListadoLanding"
 import { MIN_INDEXAR, categoriaMaquinas, esquemaMaquinas, slugEtiqueta } from "@/lib/maquinas/datos"
@@ -42,7 +42,7 @@ export async function generateMetadata(props: Props) {
 export default async function MaquinasPorEtiqueta({ params }: Props) {
   const p = await params
   const x = await cargar(p)
-  if (!x) notFound()
+  if (!x) noExiste()
   return (
     <ListadoLanding
       categoria={x.d.categoria}

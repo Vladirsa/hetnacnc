@@ -1,7 +1,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import AccesosSolicitud from "@/components/hetna/taller/AccesosSolicitud"
 import AcuerdoSafeDeal from "@/components/hetna/taller/AcuerdoSafeDeal"
@@ -46,7 +46,7 @@ export default async function PropuestasPage({
   const { token } = await params
   const { pago, elegir } = await searchParams
   const s = await verSolicitud(token)
-  if (!s) notFound()
+  if (!s) noExiste()
 
   const t = s.trabajo || {}
   const entrega = [t.ciudad, t.estado_mx].filter(Boolean).join(", ")

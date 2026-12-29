@@ -2,7 +2,7 @@
 // algún vendedor que envía desde esa ciudad o su estado. Se indexa sólo con MIN_INDEXAR o más.
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { ListadoLanding } from "@/components/hetna/maquinas/ListadoLanding"
 import { MIN_INDEXAR, categoriaMaquinas } from "@/lib/maquinas/datos"
@@ -41,7 +41,7 @@ export async function generateMetadata(props: Props) {
 export default async function MaquinasEnCiudad({ params }: Props) {
   const p = await params
   const x = await cargar(p)
-  if (!x) notFound()
+  if (!x) noExiste()
   const lugar = x.c.nombre.includes(x.c.estado) ? x.c.nombre : `${x.c.nombre}, ${x.c.estado}`
   return (
     <ListadoLanding

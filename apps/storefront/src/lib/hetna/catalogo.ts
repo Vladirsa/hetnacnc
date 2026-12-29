@@ -18,7 +18,7 @@ type Cat = { id: string; handle: string; category_children?: Cat[] | null }
 const tienda = () => (sdk as unknown as { store: Record<string, { query: (p: unknown) => Promise<unknown> }> }).store
 
 /** Ids de las categorías que tienen asignado al menos un producto publicado. */
-// Copia en memoria de 5 min (renovada por detrás hasta 30): el encabezado de
+// Copia en memoria de 5 min (renovada por detrás hasta 30; hasta 6 h si el API no contesta): el encabezado de
 // cada página la pide, y sin copia cada borrado de caché de productos hacía
 // que el siguiente visitante esperara hasta 10 lecturas del catálogo.
 const conProductosGuardados = memoConVigencia(() => leerCategoriasConProductos(), {

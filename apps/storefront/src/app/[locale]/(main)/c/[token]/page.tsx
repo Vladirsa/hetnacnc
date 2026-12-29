@@ -1,6 +1,6 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { CotizacionPublicaVista } from "@/components/hetna/cotizacion/CotizacionPublicaVista"
 import { leerCotizacionPublica } from "@/lib/cotizador/liga"
@@ -25,7 +25,7 @@ export default async function CotizacionPublicaPage({ params, searchParams }: Pr
   const { token } = await params
   const { pago } = await searchParams
   const c = await leerCotizacionPublica(token)
-  if (!c) notFound()
+  if (!c) noExiste()
   return (
     <main className="container py-6 md:py-10">
       <CotizacionPublicaVista token={token} inicial={c} pago={pago || ""} />

@@ -37,12 +37,13 @@ const clienteDeLaPagina = cache(async (): Promise<HttpTypes.StoreCustomer | null
   return await (sdk.store.customers.me
     .query({
       fields: '*orders',
-      fetchOptions: { headers: { ...authHeaders }, next, cache: 'force-cache' }
+      fetchOptions: { headers: authHeaders, next, cache: 'force-cache' }
     } as never) as unknown as Promise<{ customer: HttpTypes.StoreCustomer }>)
     .then(({ customer }) => customer ?? null)
     .catch(() => null);
 });
 
+// Aparte porque un archivo 'use server' sólo puede exportar funciones async
 export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => clienteDeLaPagina();
 
 export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {

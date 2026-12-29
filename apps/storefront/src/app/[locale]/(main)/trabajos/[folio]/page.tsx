@@ -3,7 +3,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { retrieveCustomer } from "@/lib/data/customer"
 
@@ -72,7 +72,7 @@ const fechaCorta = (x: string) => new Date(x).toLocaleDateString("es-MX", { day:
 export default async function TrabajoPage({ params }: { params: Promise<{ folio: string; locale?: string }> }) {
   const { folio, locale } = await params
   const t = await trabajoPorFolio(folio)
-  if (!t) notFound()
+  if (!t) noExiste()
 
   const [{ cliente, taller }, cobraHetna] = await Promise.all([sesion(), cobraSiempreHetna()])
   const conSesion = cliente || taller

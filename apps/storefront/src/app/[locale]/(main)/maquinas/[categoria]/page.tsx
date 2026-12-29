@@ -5,7 +5,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { BarraComparar } from "@/components/hetna/maquinas/Comparar"
@@ -44,7 +44,7 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
   const { categoria } = await params
   const sp = await searchParams
   const d = await categoriaMaquinas(categoria, sp)
-  if (!d) notFound()
+  if (!d) noExiste()
   const valor = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[]).join("|") : String(sp[k] || ""))
   const marcados = (k: string) => new Set(valor(k).split("|").filter(Boolean))
   const hayFiltros = Object.keys(sp).some((k) => k !== "orden" && valor(k))

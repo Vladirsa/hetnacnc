@@ -1,5 +1,5 @@
 // La tienda (/mx/tienda): categorías con conteos y precios "desde" calculados
-// en el momento desde los productos publicados. Nada de números escritos a mano.
+// desde los productos publicados (sin sesión, con copia en memoria: ver catalogoGuardado). Nada de números escritos a mano.
 //
 // Cada producto cae en UNA sola categoría, así que la suma de los conteos es
 // igual al total de productos publicados:
@@ -103,7 +103,7 @@ export type CatalogoTienda = {
   /** true si el API no contestó: la página no debe decir "0 productos" */
   fallo: boolean
   /** faltó algo (ofertas, talleres o créditos): se enseña, pero no se guarda como copia buena */
-  incompleto?: boolean
+  incompleto: boolean
 }
 
 const esMaquina = (cats: { handle?: string | null; name?: string | null }[] | null | undefined) =>

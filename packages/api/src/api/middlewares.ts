@@ -109,7 +109,7 @@ const limitarNovedades = (req: any, res: any, next: any) => {
 
 export default defineMiddlewares({
     routes: [
-        // Va primero: mide por qué el API deja de contestar (lib/vigia-api.ts)
+        // Antes que los demás de esta lista: mide por qué el API deja de contestar (lib/vigia-api.ts)
         { matcher: "/store/*", middlewares: [vigiaApi] },
         { matcher: "/vendor/*", middlewares: [vigiaApi] },
         { matcher: "/admin/*", middlewares: [vigiaApi] },

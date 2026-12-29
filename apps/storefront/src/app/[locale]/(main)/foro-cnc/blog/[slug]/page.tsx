@@ -4,7 +4,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { enlacesPorTema } from "@/lib/hetna/enlaces-tema"
 import { IMAGEN_OG } from "@/lib/helpers/seo"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 import { htmlArticulo } from "@/lib/seguridad/html-seguro"
 
 import { BotonesServicio, TarjetaArticulo } from "@/components/hetna/foro/Blog"
@@ -51,7 +51,7 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 export default async function ArticuloBlog({ params }: Props) {
   const { slug } = await params
   const [r, secs] = await Promise.all([articuloBlog(slug), secciones()])
-  if (!r) notFound()
+  if (!r) noExiste()
   const { articulo: a, relacionados } = r
   const seccion = a.categoria ? secs?.find((s) => s.slug === a.categoria) : null
   const url = `${SITIO}/mx${urlArticulo(a.slug)}`
