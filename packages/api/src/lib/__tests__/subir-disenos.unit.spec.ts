@@ -20,7 +20,7 @@ describe("subir diseños", () => {
     await expect(guardarArchivo(Buffer.from("x"), "virus.exe")).rejects.toThrow(/no permitido/)
   })
   it("no publica sin derechos, archivo, imagen o precio", () => {
-    const ok = { derechos_confirmados: true, archivo_storage_key: "originales/HCNC-S-1/a.dxf", sku: "HCNC-S-1", titulo: "Bandeja", handle: "bandeja-hcnc-s-1", descripcion_larga: "Una bandeja navideña", precio_mxn: 49, imagen_url: "https://x/y.jpg" }
+    const ok = { origen: "propio", derechos_confirmados: true, archivo_storage_key: "originales/HCNC-S-1/a.dxf", sku: "HCNC-S-1", titulo: "Bandeja", handle: "bandeja-hcnc-s-1", descripcion_larga: "Una bandeja navideña", precio_mxn: 49, imagen_url: "https://x/y.jpg" }
     expect(revisarParaPublicar(ok)).toBeNull()
     expect(revisarParaPublicar({ ...ok, derechos_confirmados: false })).toMatch(/derecho/)
     expect(revisarParaPublicar({ ...ok, archivo_storage_key: "solicitudes/x" })).toMatch(/archivo/)
