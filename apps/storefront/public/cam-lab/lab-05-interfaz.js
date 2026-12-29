@@ -1,4 +1,5 @@
 'use strict';
+const STRAT_DEF=JSON.parse(JSON.stringify(S.strat)); // la estrategia de fábrica, antes de que alguien la cambie
 /* =========================================================
    INTERFAZ
    ========================================================= */
@@ -452,6 +453,7 @@ async function loadFile(file,pre){
     // antes de aceptarla: ¿es una pieza que se puede maquinar? (un punto, una figura sin espesor o coordenadas dañadas pasaban como «pieza lista»)
     {const e0=pre&&Number(pre.escala),mal=revisaMalla(pos,pre&&(pre.giros||pre.escala)?(Number.isFinite(e0)&&e0>=0.001&&e0<=1000?e0:1):0);if(mal)throw new Error(mal);}
     antes={rawPos:S.rawPos,rawFile:S.rawFile,sampleKey:S.sampleKey,partName:S.partName,rotSeq:S.rotSeq,scale:S.scale,scl:S.scl,units:S.units,nombre:$('#jobName').textContent,pScale:$('#p_scale').value,pUnits:$('#p_units').value};
+    if(typeof pruebaSale==='function')pruebaSale(); // la pieza anterior era la de prueba: sus ajustes no son para ésta
     S.rawPos=pos;S.rawFile=file;S.sampleKey=null;S.partName=file.name;S.rotSeq=[];S.scale=1;S.scl=[1,1,1];$('#p_scale').value=1;$('#jobName').textContent=file.name;
     // orientación y tamaño elegidos al importar desde «Nuevo trabajo»: el modelo ya viene en mm
     const preOk=pre&&(pre.giros||pre.escala);if(preOk){S.rotSeq=Array.isArray(pre.giros)?pre.giros.filter(r=>r==='x'||r==='y'||r==='z').slice(0,12):[];const e=Number(pre.escala);if(Number.isFinite(e)&&e>=0.001&&e<=1000){S.scale=e;$('#p_scale').value=+e.toFixed(4);}}
@@ -477,7 +479,7 @@ async function loadFile(file,pre){
     avisoArchivo(file.name,causaDeArchivo(e));}
 }
 async function loadSample(k){
-  if(S.busy)return;const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
+  if(S.busy)return;if(typeof pruebaSale==='function')pruebaSale();const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
   $('#stk_margin').value=sm.margin??3;
   S.feeds.auto=true;applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));

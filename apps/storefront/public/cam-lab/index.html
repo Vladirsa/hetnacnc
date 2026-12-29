@@ -349,6 +349,8 @@ label.c input{width:17px;height:17px}
 .borr.brd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;font-size:13.5px}.borr.brd[hidden]{display:none}
 @media (min-width:1241px){.borr{left:var(--L);right:var(--R)}}
 @media (max-width:860px){.borr{z-index:36;bottom:auto;top:12px;padding:14px 15px}}
+#pr_cuerpo{display:flex;flex-direction:column;gap:10px;margin-top:10px}#pr_cuerpo[hidden]{display:none}#pr_cuerpo summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:8px 0}#pr_pasos{margin:4px 0 8px;padding-left:20px;font-size:13px;line-height:1.5;color:var(--ink-2)}#pr_pasos li+li{margin-top:6px}
+.pr-fila{display:grid;grid-template-columns:1fr auto 84px;gap:10px;align-items:center;padding:5px 0;font-size:13px}.pr-fila b{font:500 12.5px/1 var(--f-mono);color:var(--ink-3)}.pr-fila input{min-height:40px;width:100%;background:var(--field);border:1px solid var(--edge);border-radius:9px;padding:8px 10px;font:500 14px/1.3 var(--f-mono);color:var(--ink)}.pr-fila input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);outline:none}#pr_tiempo{margin:8px 0}#pr_tiempo[hidden]{display:none}#pr_dice{margin:8px 0}
 .atajos{margin-top:12px;font-size:12.5px;color:var(--ink-2)}.atajos summary{cursor:pointer;color:var(--ink-3);padding:6px 0}
 .atajos dl{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:6px 0 0;align-items:center}.atajos dt{white-space:nowrap}.atajos dd{margin:0}
 .atajos kbd{display:inline-block;min-width:20px;text-align:center;padding:2px 6px;border:1px solid var(--edge);border-radius:6px;background:var(--field);font:600 11px/1.4 var(--f-label);color:var(--ink)}
@@ -522,6 +524,25 @@ body.sinruta .dro,body.sinruta .legend{display:none}
             <button class="chip" data-sample="relief">Relieve · 3 ejes (descarga gratis con cuenta)</button>
             <button class="chip" data-sample="column">Columna salomónica · 4 ejes (plan Industrial) · Beta</button>
             <button class="chip" data-sample="blade">Álabe de turbina · 5 ejes (plan Industrial) · Beta</button>
+          </div>
+        </div>
+        <div class="group" id="w_prueba">
+          <h2>Comprueba tu máquina</h2>
+          <p class="hint">Corta una pieza chica en madera y escribe cuánto mide. Te decimos si tu máquina mide lo mismo que el programa y qué corregir. Los ajustes ya vienen puestos.</p>
+          <div class="chips">
+            <button class="chip" type="button" data-prueba="ej3">Prueba de 3 ejes</button>
+            <button class="chip" type="button" data-prueba="ej4">Prueba de 4 ejes</button>
+          </div>
+          <div id="pr_cuerpo" hidden>
+            <p class="note" id="pr_estado" role="status"></p>
+            <details id="pr_como"><summary>Cómo cortarla</summary><ol id="pr_pasos"></ol></details>
+            <details id="pr_mide"><summary>Escribe tus medidas</summary>
+              <p class="hint" id="pr_nota"></p>
+              <div id="pr_medidas"></div>
+              <ul class="issues" id="pr_dice"></ul>
+              <p class="hint" id="pr_tiempo" role="status" hidden></p>
+              <div class="codebar"><button class="btn sm" type="button" id="pr_ajusta" hidden>Usar mi tiempo en los cálculos</button><button class="btn sm" type="button" id="pr_copia" hidden>Copiar resultado</button></div>
+            </details>
           </div>
         </div>
         <div class="group">
@@ -1137,12 +1158,13 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 <script src="lab-01-motor.js?v=r19"></script>
 <script src="lab-02-estrategias.js?v=r36"></script>
 <script src="lab-04-escena.js?v=r39"></script>
-<script src="lab-05-interfaz.js?v=r40"></script>
+<script src="lab-05-interfaz.js?v=r41"></script>
 <script src="lab-08-montar.js?v=r1"></script>
 <script src="lab-06-bibliotecas.js?v=r22"></script>
-<script src="lab-07-proyectos.js?v=r9"></script>
+<script src="lab-07-proyectos.js?v=r10"></script>
 <script src="lab-09-atajos.js?v=r2"></script>
 <script src="lab-10-borrador.js?v=r1"></script>
+<script src="lab-11-prueba.js?v=r1"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */
 (function(){
