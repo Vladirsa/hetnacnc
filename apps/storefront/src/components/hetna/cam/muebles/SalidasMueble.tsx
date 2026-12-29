@@ -34,9 +34,11 @@ type Props = {
   alEtiquetas: () => void
   alCuarto: () => void
   alAvanzado: () => void
+  /** los botones del modelo 3D para SketchUp */
+  modelo?: React.ReactNode
 }
 
-export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, aviso, maquilar, descargar, hojasCam, nombreArchivo, fresa, alCotizar, alPlanos, alEtiquetas, alCuarto, alAvanzado }: Props) {
+export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, aviso, maquilar, descargar, hojasCam, nombreArchivo, fresa, alCotizar, alPlanos, alEtiquetas, alCuarto, alAvanzado, modelo }: Props) {
   const t = useT()
   const [verHojas, setVerHojas] = useState(false)
   return (
@@ -64,6 +66,7 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
           <T>Etiquetas PDF</T>
         </button>
       </div>
+      {modelo}
       {!pagado && !aviso && (
         // Se avisa antes de tocar, no hasta el error (prueba 2 con 20 celulares, dic 2026)
         <p className="m-0 text-[11.5px] leading-snug text-white/55">

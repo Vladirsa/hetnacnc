@@ -868,6 +868,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
             baseCobro={baseCobro}
             visible={paso === 2}
             inicial={inicialPaso2!}
+            tramos={escena.colocacion}
             cabecera={
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
                 <button type="button" onClick={() => setPaso(1)} className="rounded-[8px] bg-[#1C2431] px-3 py-1.5 font-semibold hover:bg-[#243045]">← Volver a diseñar</button>
