@@ -19,6 +19,7 @@ import { fal } from "./fabrica/estudio"
 import { falListo } from "./fabrica/fal"
 import { subir } from "./fabrica/index"
 import { IA_MODELO_WHATSAPP, modeloIA } from "./ia-modelo"
+import { ORIGENES, revisarOrigen } from "./origen-disenos"
 import { iaSocial } from "./social-hub"
 
 // Un STL o un ZIP de diseños pesa fácil 20–80 MB. Tope: 90 MB, bajo los 100 MB por
@@ -302,7 +303,13 @@ export async function proponerFicha(
 
 /** Revisa lo que llega de la pantalla antes de publicar. Devuelve el error o null. */
 export function revisarParaPublicar(b: any): string | null {
-  if (b?.derechos_confirmados !== true) return "Confirma que el diseño es tuyo o que tienes derecho a venderlo."
+  // Un borrador no está a la venta: puede guardarse sin saber todavía de dónde salió
+  if (b?.borrador === true) {
+    if (!(ORIGENES as readonly unknown[]).includes(b.origen)) return "Elige de dónde salió el diseño."
+  } else {
+    const origen = revisarOrigen(b)
+    if (origen) return origen
+  }
   if (!b?.archivo_storage_key || !String(b.archivo_storage_key).startsWith("originales/")) return "Falta subir el archivo del diseño."
   if (!b?.sku || !/^[A-Z0-9-]{4,40}$/.test(String(b.sku))) return "Falta el SKU del diseño."
   if (!String(b?.titulo || "").trim() || String(b.titulo).trim().length < 3) return "Falta el título."

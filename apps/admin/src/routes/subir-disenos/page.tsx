@@ -8,13 +8,18 @@
 //   3. "Preparar": sube el archivo al almacenamiento privado y la IA escribe la ficha
 //      completa: título SEO, descripción, etiquetas, FAQ, categoría y precio (o el
 //      precio que se ponga arriba para todos).
-//   4. Revisa, corrige y "Publicar": queda a la venta con descarga automática.
+//   4. Revisa, di de dónde salió el diseño y "Publicar": queda a la venta con descarga
+//      automática. O "Guardar borrador" para publicarlo después.
+// La lista se guarda en este navegador (lib/lista-guardada.ts): si se cierra la página
+// sigue donde se quedó. Antes de subir se revisa si el archivo ya está en la tienda.
 // Backend: /admin/hetna-subir-disenos (packages/api/src/lib/subir-disenos.ts).
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties, DragEvent } from "react"
 
 import { fotosDeDiseno, seDibuja } from "../../lib/fotos-diseno"
 import { girarPieza, TONOS, type PiezaStl, type Tono } from "../../lib/fotos-stl"
+import { huellasDeArchivos } from "../../lib/huellas"
+import { apartarLista, guardarArchivos, guardarDatos, leerLista, olvidar } from "../../lib/lista-guardada"
 import { crearZip, leerZip } from "../../lib/zip-ligero"
 
 type ModoFoto = "original" | "fondo_blanco" | "escena"
@@ -39,7 +44,9 @@ type Ficha = {
   licencia: Licencia
   nota: string
 }
-type Estado = "pendiente" | "trabajando" | "listo" | "publicando" | "publicado" | "error"
+type Estado = "pendiente" | "trabajando" | "repetido" | "listo" | "publicando" | "publicado" | "borrador" | "error"
+type Origen = "" | "propio" | "licencia" | "nose"
+type Borrador = { id: string; sku: string; titulo: string; imagen: string | null; origen: Origen | null; detalle: string | null; comprobante: boolean; creado: string }
 type Item = {
   id: string
   nombre: string
@@ -61,7 +68,13 @@ type Item = {
   extras_url: string[]
   ficha: Ficha | null
   gratis: boolean
-  derechos: boolean
+  origen: Origen
+  origen_detalle: string
+  comprobante_key: string
+  nombres: string[] // de los archivos, por si ya no están en la computadora
+  huellas: string[]
+  permitido: boolean // el dueño dijo "subir de todos modos"
+  orden: number
   error: string
   url: string
   categoria: string
@@ -145,6 +158,24 @@ async function deArrastre(dt: DataTransfer): Promise<ConRuta[]> {
   for (const e of raices) await entrar(e)
   return salida
 }
+const terminado = (e: Estado) => e === "publicado" || e === "borrador"
+/** Lo mismo que pide el servidor para poner a la venta (lib/origen-disenos.ts > revisarOrigen). */
+const origenListo = (x: { origen: Origen; origen_detalle: string }) => x.origen === "propio" || (x.origen === "licencia" && x.origen_detalle.trim().length >= 5)
+
+/** Lo que se guarda de cada diseño. Ya subido, sus archivos no hacen falta. */
+type Pesados = Pick<Item, "archivos" | "propia" | "fotos">
+const separar = (it: Item): { datos: Omit<Item, keyof Pesados | "preview">; pesados: Pesados | null } => {
+  const { archivos, propia, fotos, ...resto } = it
+  const datos: Omit<Item, keyof Pesados | "preview"> & { preview?: string } = { ...resto }
+  delete datos.preview // es una dirección de esta pestaña: no sirve después
+  return { datos, pesados: it.storage_key && it.imagen_url ? null : { archivos, propia, fotos } }
+}
+const mandarComprobante = async (f: File, sku: string) => {
+  const fd = new FormData()
+  fd.append("comprobante", f, f.name)
+  fd.append("sku", sku)
+  return (await api<{ comprobante_key: string }>("/comprobante", undefined, fd)).comprobante_key
+}
 const nuevoId = () => Math.random().toString(36).slice(2, 10)
 const faqATexto = (f: { p: string; r: string }[]) => f.map((x) => `${x.p} | ${x.r}`).join("\n")
 const textoAFaq = (t: string) =>
@@ -159,6 +190,104 @@ function Contador({ n, min, max }: { n: number; min: number; max: number }) {
   return <span style={{ fontSize: 11, fontWeight: 700, color: bien ? C.verde : C.ambar }}>{n} / {min}–{max} {bien ? "✓" : ""}</span>
 }
 
+/** De dónde salió el diseño. Se guarda en privado: no se ve en la tienda. */
+function PreguntaOrigen({ origen, detalle, comprobante, alCambiar, alSubir }: {
+  origen: Origen
+  detalle: string
+  comprobante: boolean
+  alCambiar: (p: { origen?: Origen; origen_detalle?: string }) => void
+  alSubir: (f: File) => Promise<void>
+}) {
+  const [aviso, setAviso] = useState("")
+  return (
+    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", background: C.suave, borderRadius: 10, padding: 12 }}>
+      <label>
+        <span style={etiqueta}>¿De dónde salió este diseño?</span>
+        <select style={campo} value={origen} onChange={(e) => alCambiar({ origen: e.target.value as Origen })}>
+          <option value="">Elige una opción…</option>
+          <option value="propio">Lo diseñé yo (o mi taller)</option>
+          <option value="licencia">Es de otra persona y tengo permiso para venderlo</option>
+          <option value="nose">No sé / lo compré o descargué</option>
+        </select>
+      </label>
+      {origen === "licencia" && (
+        <>
+          <label>
+            <span style={etiqueta}>¿De quién es y dónde está el permiso?</span>
+            <input style={campo} placeholder="Autor, página y fecha" value={detalle} onChange={(e) => alCambiar({ origen_detalle: e.target.value })} />
+          </label>
+          <label>
+            <span style={etiqueta}>Comprobante (opcional): PDF o foto {comprobante && <b style={{ color: C.verde }}>✓ guardado</b>}</span>
+            <input style={campo} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ""
+              if (!f) return
+              setAviso("Guardando…")
+              alSubir(f).then(() => setAviso("")).catch((x: Error) => setAviso(x.message))
+            }} />
+            {aviso && <span style={{ fontSize: 12, color: C.ambar }}>{aviso}</span>}
+          </label>
+        </>
+      )}
+      {origen === "nose" && (
+        <p style={{ fontSize: 12.5, color: C.ambar, margin: 0, alignSelf: "center" }}>
+          Se puede guardar como borrador, no vender. Comprar o descargar un archivo casi nunca da permiso para revenderlo: busca la licencia y publícalo después.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Un borrador ya guardado en el servidor, listo para publicarse cuando se sepa su origen. */
+function FilaBorrador({ b }: { b: Borrador }) {
+  const [o, setO] = useState({ origen: (b.origen || "") as Origen, origen_detalle: b.detalle || "" })
+  const [llave, setLlave] = useState("")
+  const [estado, setEstado] = useState("")
+  const [url, setUrl] = useState("")
+  const publicar = async () => {
+    setEstado("Publicando…")
+    try {
+      setUrl((await api<{ url: string }>("/borradores", { sku: b.sku, ...o, comprobante_key: llave || undefined, derechos_confirmados: true })).url)
+      setEstado("")
+    } catch (e) {
+      setEstado((e as Error).message)
+    }
+  }
+  const verComprobante = () => {
+    const v = window.open("", "_blank") // se abre ya: después de esperar, el navegador la bloquearía
+    api<{ url: string }>(`/comprobante?sku=${encodeURIComponent(b.sku)}`)
+      .then((r) => v && (v.location.href = r.url))
+      .catch((e: Error) => {
+        v?.close()
+        setEstado(e.message)
+      })
+  }
+  return (
+    <div style={{ borderTop: `1px solid ${C.borde}`, padding: "12px 0", display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+      {b.imagen && <img src={b.imagen} alt="" loading="lazy" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: `1px solid ${C.borde}` }} />}
+      <div style={{ flex: 1, minWidth: 240 }}>
+        <b style={{ fontSize: 14 }}>{b.titulo}</b> <span style={{ fontSize: 11, color: C.tenue }}>{b.sku}</span>
+        {url ? (
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.verde }}>✓ Ya está a la venta: <a href={url} target="_blank" rel="noreferrer">{url}</a></p>
+        ) : (
+          <>
+            <div style={{ marginTop: 6 }}>
+              <PreguntaOrigen origen={o.origen} detalle={o.origen_detalle} comprobante={b.comprobante || !!llave} alCambiar={(p) => setO((x) => ({ ...x, ...p }))}
+                alSubir={async (f) => setLlave(await mandarComprobante(f, b.sku))} />
+            </div>
+            <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <button type="button" style={{ ...boton, opacity: origenListo(o) ? 1 : 0.5 }} disabled={!origenListo(o) || estado === "Publicando…"} onClick={() => void publicar()}>Publicar</button>
+              <a href={`/dashboard/products/${b.id}`} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: C.naranja }}>Ver o editar</a>
+              {b.comprobante && <button type="button" style={botonClaro} onClick={verComprobante}>Ver comprobante</button>}
+              {estado && <span style={{ fontSize: 13, color: C.ambar }}>{estado}</span>}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function SubirDisenosPage() {
   const [cfg, setCfg] = useState<Config | null>(null)
   const [items, setItems] = useState<Item[]>([])
@@ -170,24 +299,107 @@ export default function SubirDisenosPage() {
   const [precioSuelto, setPrecioSuelto] = useState("")
   const [precioPaquete, setPrecioPaquete] = useState("")
   const [aviso, setAviso] = useState("")
+  const [recuperados, setRecuperados] = useState(0)
+  const [sinGuardar, setSinGuardar] = useState("")
+  const [borradores, setBorradores] = useState<Borrador[]>([])
+  const [verBorradores, setVerBorradores] = useState(false)
+  const guardando = useRef(false) // esta pestaña es la que guarda la lista
+  const vivo = useRef(true)
+  const recuperado = useRef(false)
+  const guardados = useRef(new Map<string, { it: Item; pesados: string }>())
+  const filaGuardar = useRef<Promise<void>>(Promise.resolve())
   const entrada = useRef<HTMLInputElement>(null)
   const entradaCarpeta = useRef<HTMLInputElement>(null)
   const filaFotos = useRef<Promise<void>>(Promise.resolve())
+  const contador = useRef(0)
   const ref = useRef<Item[]>([])
   ref.current = items
 
+  const cargarBorradores = () => api<{ borradores: Borrador[] }>("/borradores").then((r) => setBorradores(r.borradores)).catch(() => {})
+
+  /** Cambia sólo cuando cambian los archivos: así no se vuelven a escribir por corregir un texto. */
+  const marca = (it: Item) => {
+    const { pesados: p } = separar(it)
+    return p ? [...p.archivos, p.propia, ...p.fotos].map((f) => (f ? `${f.name}:${f.size}:${f.lastModified}` : "-")).join("|") : ""
+  }
+
+  /** Trae la lista que quedó de la vez pasada y sigue con las fotos que faltaban. */
+  const recuperar = async () => {
+    try {
+      if (!(await apartarLista())) return setSinGuardar("Esta pantalla ya está abierta en otra pestaña. Lo que agregues aquí no se guarda si la cierras.")
+      const lista = (await leerLista<Omit<Item, keyof Pesados | "preview">, Pesados>()).map(({ datos, archivos }): Item => {
+        const p = archivos || { archivos: [], propia: null, fotos: [] }
+        const foto = datos.modo === "madera" ? p.fotos[0] : p.propia
+        // Lo que estaba a medias vuelve al último paso completo
+        const estado: Estado = datos.estado === "trabajando" ? (datos.ficha && datos.imagen_url ? "listo" : "pendiente") : datos.estado === "publicando" ? "listo" : datos.estado
+        return { ...datos, ...p, preview: foto ? URL.createObjectURL(foto) : "", estado, paso: "" }
+      })
+      lista.sort((a, b) => a.orden - b.orden)
+      for (const it of lista) guardados.current.set(it.id, { it, pesados: marca(it) })
+      guardando.current = true
+      ref.current = [...lista, ...ref.current]
+      setItems(ref.current)
+      setRecuperados(lista.length)
+      for (const it of lista) if (it.modo === "madera" && !it.fotos.length && !it.imagen_url && it.archivos.length) void hacerFotos(it.id)
+    } catch {
+      setSinGuardar("Este navegador no deja guardar la lista: si cierras la página se pierde lo que no se haya publicado.")
+    }
+  }
+  const guardarLista = async () => {
+    if (!guardando.current) return
+    const vivos = ref.current.filter((x) => !terminado(x.estado))
+    for (const id of [...guardados.current.keys()]) {
+      if (vivos.some((x) => x.id === id)) continue
+      await olvidar(id)
+      guardados.current.delete(id)
+    }
+    for (const it of vivos) {
+      const antes = guardados.current.get(it.id)
+      if (antes?.it === it) continue
+      const { datos, pesados } = separar(it)
+      const m = marca(it)
+      await guardarDatos(it.id, datos)
+      if (antes?.pesados !== m) {
+        try {
+          await guardarArchivos(it.id, pesados)
+        } catch {
+          setSinGuardar("No cupieron todos los archivos en la memoria del navegador. Si cierras la página, la lista sigue aquí, pero tendrás que arrastrar otra vez los archivos que falten.")
+        }
+      }
+      guardados.current.set(it.id, { it, pesados: m })
+    }
+  }
+  useEffect(() => {
+    const t = setTimeout(() => {
+      filaGuardar.current = filaGuardar.current.then(guardarLista).catch(() => setSinGuardar("No se pudo guardar la lista en este navegador."))
+    }, 400)
+    return () => clearTimeout(t)
+  }, [items, recuperados])
+
   useEffect(() => {
     api<Config>("").then(setCfg).catch(() => setCfg(null))
+    void cargarBorradores()
     entradaCarpeta.current?.setAttribute("webkitdirectory", "")
+    vivo.current = true
+    if (!recuperado.current) void recuperar()
+    recuperado.current = true
+    // Al salir a otra pantalla del panel: se detiene la fila y se guarda lo último
+    return () => {
+      vivo.current = false
+      filaGuardar.current = filaGuardar.current.then(guardarLista).catch(() => {})
+    }
+    // Sólo al abrir la pantalla
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // Si cierra la pestaña a medio trabajo se pierde lo que no se ha publicado
-  const porPublicar = items.some((x) => x.estado !== "publicado")
+
+  // Se avisa antes de cerrar si algo se está subiendo, o si la lista no se está guardando
+  const avisarCierre = items.some((x) => x.estado === "trabajando" || x.estado === "publicando" || (!!sinGuardar && !terminado(x.estado)))
   useEffect(() => {
-    if (!porPublicar) return
+    if (!avisarCierre) return
     const f = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener("beforeunload", f)
     return () => window.removeEventListener("beforeunload", f)
-  }, [porPublicar])
+  }, [avisarCierre])
 
   const cambiar = (id: string, p: Partial<Item>) => {
     ref.current = ref.current.map((x) => (x.id === id ? { ...x, ...p } : x))
@@ -211,7 +423,7 @@ export default function SubirDisenosPage() {
         id: nuevoId(), nombre, archivos, paquete, propia, fotos: [], tono, datos: "", modo,
         preview: propia && modo !== "madera" ? URL.createObjectURL(propia) : "",
         estado: "pendiente", paso: "", sku: "", storage_key: "", formato: "", imagen_url: "", extras_url: [], ficha: null,
-        gratis: false, derechos: false, error: "", url: "", categoria: "", abierto: true,
+        gratis: false, origen: "", origen_detalle: "", comprobante_key: "", nombres: archivos.map((a) => a.name), huellas: [], permitido: false, orden: Date.now() + ref.current.length / 1000 + ++contador.current / 1e6, error: "", url: "", categoria: "", abierto: true,
       }
     }
     // Mismo nombre en la misma carpeta = el mismo diseño en varios formatos
@@ -243,7 +455,14 @@ export default function SubirDisenosPage() {
       else if (v) todos[todos.indexOf(v)] = { ...v, ...con }
       else nuevos.push({ ...nuevo(sinExt(f.name), [], false, f), ...con })
     }
-    ref.current = [...todos, ...nuevos]
+    // Un diseño recuperado que se quedó sin archivos: se completa con lo que se acaba de arrastrar
+    for (const n of [...nuevos]) {
+      const v = todos.findIndex((x) => !x.archivos.length && !x.storage_key && x.nombres.length > 0 && x.paquete === n.paquete && x.nombre === n.nombre && x.nombres.join("|") === n.nombres.join("|"))
+      if (v < 0) continue
+      todos[v] = { ...n, id: todos[v].id, orden: todos[v].orden, ficha: todos[v].ficha, origen: todos[v].origen, origen_detalle: todos[v].origen_detalle }
+      nuevos[nuevos.indexOf(n)] = todos[v]
+    }
+    ref.current = [...todos, ...nuevos.filter((n) => !todos.includes(n))]
     setItems(ref.current)
     for (const n of nuevos) if (n.modo === "madera") void hacerFotos(n.id)
   }
@@ -252,7 +471,7 @@ export default function SubirDisenosPage() {
   const hacerFotos = (id: string, otraVez = false): Promise<void> => {
     const turno = filaFotos.current.then(async () => {
       const it = ref.current.find((x) => x.id === id)
-      if (!it || it.modo !== "madera" || (it.fotos.length && !otraVez)) return
+      if (!vivo.current || !it || it.modo !== "madera" || (it.fotos.length && !otraVez)) return
       const poner = (p: Partial<Item>) => cambiar(id, p)
       poner({ paso: "Haciendo fotos en madera…", error: "" })
       try {
@@ -329,7 +548,7 @@ export default function SubirDisenosPage() {
   const notaPara = (it: Item) =>
     [
       it.datos,
-      it.paquete ? `Incluye: ${[...new Set(it.archivos.map((a) => sinExt(a.name)))].slice(0, 12).join(", ")}.` : "",
+      it.paquete ? `Incluye: ${[...new Set(it.nombres.map(sinExt))].slice(0, 12).join(", ")}.` : "",
       it.modo === "madera" ? "La foto es una representación digital en madera hecha a partir del archivo. Se vende sólo el archivo digital: no digas que incluye madera ni la pieza, y no afirmes de qué madera es." : "",
     ].filter(Boolean).join(" ")
 
@@ -342,12 +561,29 @@ export default function SubirDisenosPage() {
     return fijo ? { ...ficha, precio_mxn: fijo } : ficha
   }
 
+  /** ¿Ya está en la tienda, o dos veces en esta lista? Se revisa antes de gastar espacio e IA. */
+  const buscarRepetido = async (id: string) => {
+    const it = ref.current.find((x) => x.id === id)!
+    cambiar(id, { paso: "Revisando si ya lo tienes…" })
+    const huellas = it.huellas.length ? it.huellas : await huellasDeArchivos(it.archivos)
+    cambiar(id, { huellas })
+    if (it.permitido) return ""
+    const otro = ref.current.find((x) => x.id !== id && x.huellas.some((h) => huellas.includes(h)))
+    if (otro) return `Es el mismo archivo que «${otro.ficha?.titulo || otro.nombre}», que está en esta lista.`
+    const { repetidos } = await api<{ repetidos: { titulo: string; estado: string }[] }>("/revisar", { huellas, sku: it.sku })
+    return repetidos.length ? `Este archivo ya está en la tienda${repetidos[0].estado === "draft" ? " como borrador" : ""}: «${repetidos[0].titulo}».` : ""
+  }
+
   const preparar = async (id: string) => {
     const it = ref.current.find((x) => x.id === id)
     if (!it) return
-    if (!it.archivos.length) return cambiar(id, { estado: "error", error: "Falta el archivo del diseño (DXF, STL, ZIP…). Arrástralo con el mismo nombre que la foto." })
+    if (!it.archivos.length && !it.storage_key) return cambiar(id, { estado: "error", error: it.nombres.length ? `Arrastra otra vez ${it.nombres.length === 1 ? `«${it.nombres[0]}»` : "los archivos"} para continuar.` : "Falta el archivo del diseño (DXF, STL, ZIP…). Arrástralo con el mismo nombre que la foto." })
     cambiar(id, { estado: "trabajando", error: "" })
     try {
+      if (!it.storage_key) {
+        const repetido = await buscarRepetido(id)
+        if (repetido) return cambiar(id, { estado: "repetido", paso: "", error: repetido })
+      }
       if (!it.imagen_url) await subirImagenes(id)
       if (!it.storage_key) {
         const { archivo, formatos } = await armarEntrega(ref.current.find((x) => x.id === id)!)
@@ -369,7 +605,7 @@ export default function SubirDisenosPage() {
 
   const prepararTodo = async () => {
     setOcupado(true)
-    for (const it of ref.current.filter((x) => x.estado === "pendiente" || x.estado === "error")) await preparar(it.id)
+    for (const it of ref.current.filter((x) => x.estado === "pendiente" || x.estado === "error")) if (vivo.current) await preparar(it.id)
     setOcupado(false)
   }
 
@@ -412,11 +648,17 @@ export default function SubirDisenosPage() {
     if (n > 0) setItems((xs) => xs.map((x) => (x.ficha && x.estado === "listo" && esPaquete(x) === paquete ? { ...x, ficha: { ...x.ficha, precio_mxn: n } } : x)))
   }
 
-  const publicar = async (id: string) => {
+  const subirDeTodosModos = (id: string) => {
+    cambiar(id, { permitido: true, estado: "pendiente", error: "" })
+    void preparar(id)
+  }
+
+  const publicar = async (id: string, borrador = false) => {
     const it = ref.current.find((x) => x.id === id)
     if (!it?.ficha) return
     if (!it.imagen_url) return cambiar(id, { error: "Falta subir la foto: vuelve a elegirla." })
-    if (!it.derechos) return cambiar(id, { error: "Marca la casilla de derechos antes de publicar." })
+    if (!it.origen) return cambiar(id, { error: "Elige de dónde salió el diseño." })
+    if (!borrador && !origenListo(it)) return cambiar(id, { error: it.origen === "nose" ? "Sin saber el origen sólo se puede guardar como borrador." : "Escribe de quién es el diseño y dónde está el permiso." })
     cambiar(id, { estado: "publicando", error: "" })
     try {
       const r = await api<{ url: string; creado: boolean; categoria: string | null }>("/publicar", {
@@ -426,17 +668,24 @@ export default function SubirDisenosPage() {
         imagen_url: it.imagen_url,
         imagenes_extra: it.extras_url,
         gratis: it.gratis,
-        derechos_confirmados: true,
+        origen: it.origen,
+        origen_detalle: it.origen_detalle,
+        comprobante_key: it.comprobante_key || undefined,
+        derechos_confirmados: origenListo(it),
+        huellas: it.huellas,
+        permitir_repetido: it.permitido,
+        borrador,
       })
-      cambiar(id, { estado: "publicado", url: r.url, categoria: r.categoria || "", abierto: false })
+      if (borrador) void cargarBorradores()
+      cambiar(id, { estado: borrador ? "borrador" : "publicado", url: r.url, categoria: r.categoria || "", abierto: false })
     } catch (e) {
       cambiar(id, { estado: "listo", error: (e as Error).message })
     }
   }
 
-  const publicarListos = async () => {
+  const publicarListos = async (borrador = false) => {
     setOcupado(true)
-    for (const it of ref.current.filter((x) => x.estado === "listo" && x.derechos)) await publicar(it.id)
+    for (const it of ref.current.filter((x) => x.estado === "listo" && (borrador ? !!x.origen : origenListo(x)))) if (vivo.current) await publicar(it.id, borrador)
     setOcupado(false)
   }
 
@@ -452,7 +701,8 @@ export default function SubirDisenosPage() {
   }
 
   const cuenta = (e: Estado) => items.filter((x) => x.estado === e).length
-  const listosConDerechos = items.filter((x) => x.estado === "listo" && x.derechos).length
+  const listosParaVender = items.filter((x) => x.estado === "listo" && origenListo(x)).length
+  const listosParaBorrador = items.filter((x) => x.estado === "listo" && x.origen).length
 
   return (
     <div style={{ padding: 20, maxWidth: 1080, margin: "0 auto" }}>
@@ -513,6 +763,22 @@ export default function SubirDisenosPage() {
         </label>
         {aviso && <span style={{ color: C.ambar }}>{aviso}</span>}
       </div>
+      {sinGuardar && <div role="status" style={{ ...caja, background: "#FFFAEB", borderColor: "#F0D58A", color: "#5C3A00", fontSize: 13 }}>⚠ {sinGuardar}</div>}
+      {recuperados > 0 && (
+        <div role="status" style={{ ...caja, background: "#ECFDF3", borderColor: "#A6D8B5", color: "#14532D", fontSize: 13, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <span>✓ Recuperé {recuperados === 1 ? "1 diseño que quedó pendiente" : `${recuperados} diseños que quedaron pendientes`}. Continúa donde te quedaste.</span>
+          <button type="button" style={{ ...botonClaro, marginLeft: "auto" }} onClick={() => setRecuperados(0)}>Entendido</button>
+        </div>
+      )}
+
+      {borradores.length > 0 && (
+        <div style={caja}>
+          <button type="button" aria-expanded={verBorradores} style={{ ...botonClaro, width: "100%", textAlign: "left" }} onClick={() => setVerBorradores((v) => !v)}>
+            {verBorradores ? "▾" : "▸"} Borradores guardados ({borradores.length})
+          </button>
+          {verBorradores && borradores.map((b) => <FilaBorrador key={b.id} b={b} />)}
+        </div>
+      )}
 
       {items.length > 0 && (
         <div style={{ ...caja, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
@@ -541,21 +807,24 @@ export default function SubirDisenosPage() {
             </select>
           </label>
           <span style={{ fontSize: 13, color: C.tenue }}>
-            {items.length} en la lista · {cuenta("listo")} listos · {cuenta("publicado")} publicados{cuenta("error") ? ` · ${cuenta("error")} con error` : ""}
+            {items.length} en la lista · {cuenta("listo")} listos · {cuenta("publicado")} publicados{cuenta("borrador") ? ` · ${cuenta("borrador")} en borrador` : ""}{cuenta("repetido") ? ` · ${cuenta("repetido")} repetidos` : ""}{cuenta("error") ? ` · ${cuenta("error")} con error` : ""}
           </span>
-          <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+          <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" style={botonClaro} disabled={ocupado || !items.some((x) => x.estado === "pendiente" || x.estado === "error")} onClick={() => void prepararTodo()}>
               {ocupado ? "Trabajando…" : "1. Preparar todo con IA"}
             </button>
-            <button type="button" style={boton} disabled={ocupado || !listosConDerechos} onClick={() => void publicarListos()}>
-              2. Publicar {listosConDerechos || ""} listos
+            <button type="button" style={{ ...botonClaro, opacity: ocupado || !listosParaBorrador ? 0.5 : 1 }} disabled={ocupado || !listosParaBorrador} onClick={() => void publicarListos(true)}>
+              Guardar {listosParaBorrador || ""} en borrador
+            </button>
+            <button type="button" style={{ ...boton, opacity: ocupado || !listosParaVender ? 0.45 : 1 }} disabled={ocupado || !listosParaVender} onClick={() => void publicarListos()}>
+              2. Publicar {listosParaVender || ""} listos
             </button>
           </span>
         </div>
       )}
 
       {items.map((it) => (
-        <div key={it.id} style={{ ...caja, borderColor: it.estado === "publicado" ? "#A6D8B5" : it.estado === "error" ? "#F3B7B0" : C.borde }}>
+        <div key={it.id} style={{ ...caja, borderColor: terminado(it.estado) ? "#A6D8B5" : it.estado === "repetido" ? "#F0D58A" : it.estado === "error" ? "#F3B7B0" : C.borde }}>
           <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
             <div style={{ width: 132, flexShrink: 0 }}>
               {it.imagen_url || it.preview ? (
@@ -563,7 +832,7 @@ export default function SubirDisenosPage() {
               ) : (
                 <div style={{ width: 132, height: 132, borderRadius: 10, background: C.suave, display: "grid", placeItems: "center", fontSize: 12, color: C.tenue }}>Sin foto</div>
               )}
-              {it.estado !== "publicado" && (it.propia || it.fotos.length > 0) && (
+              {!terminado(it.estado) && (it.propia || it.fotos.length > 0) && (
                 <fieldset disabled={!!it.paso || it.estado === "publicando"} style={{ border: 0, padding: 0, margin: "6px 0 0", display: "grid", gap: 4 }}>
                   {it.propia && (
                     <select aria-label="Tipo de foto" style={{ ...campo, fontSize: 12 }} value={it.modo} onChange={(e) => void rehacerImagen(it.id, { modo: e.target.value as Modo })}>
@@ -595,21 +864,24 @@ export default function SubirDisenosPage() {
                 <b style={{ fontSize: 15 }}>{it.ficha?.titulo || it.nombre}</b>
                 {it.formato && <span style={{ fontSize: 11, background: C.suave, border: `1px solid ${C.borde}`, borderRadius: 999, padding: "1px 8px" }}>{it.formato}</span>}
                 {it.sku && <span style={{ fontSize: 11, color: C.tenue }}>{it.sku}</span>}
-                <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 700, color: it.estado === "publicado" ? C.verde : it.estado === "error" ? C.rojo : C.tenue }}>
+                <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 700, color: terminado(it.estado) ? C.verde : it.estado === "repetido" ? C.ambar : it.estado === "error" ? C.rojo : C.tenue }}>
                   {it.estado === "pendiente" && (it.paso ? `⏳ ${it.paso}` : "Pendiente")}
                   {it.estado === "trabajando" && `⏳ ${it.paso}`}
                   {it.estado === "listo" && "Listo para revisar"}
                   {it.estado === "publicando" && "⏳ Publicando…"}
                   {it.estado === "publicado" && "✓ Publicado"}
+                  {it.estado === "borrador" && "✓ Guardado en borrador"}
+                  {it.estado === "repetido" && "Repetido"}
                   {it.estado === "error" && "Error"}
                 </span>
               </div>
               <div style={{ fontSize: 12, color: C.tenue, marginTop: 2 }}>
-                {it.paquete ? `📦 Paquete: ${it.archivos.length} archivos` : it.archivos.length ? it.archivos.map((a) => a.name).join(" + ") : "⚠ Falta el archivo del diseño"}
+                {it.paquete ? `📦 Paquete: ${it.nombres.length} archivos` : it.nombres.length ? it.nombres.join(" + ") : "⚠ Falta el archivo del diseño"}
+                {it.storage_key ? " · archivo ya subido" : it.nombres.length > 0 && !it.archivos.length && " · ⚠ arrástralo otra vez"}
                 {it.datos && ` · ${it.datos}`}
                 {!it.propia && !it.fotos.length && !it.paso && !it.imagen_url && " · ⚠ Falta la foto"}
               </div>
-              {it.fotos.length > 1 && it.modo === "madera" && it.estado !== "publicado" && <p style={{ fontSize: 12, color: C.tenue, margin: "4px 0 0" }}>{it.fotos.length} fotos listas para la publicación</p>}
+              {it.fotos.length > 1 && it.modo === "madera" && !terminado(it.estado) && <p style={{ fontSize: 12, color: C.tenue, margin: "4px 0 0" }}>{it.fotos.length} fotos listas para la publicación</p>}
               {it.error && <p style={{ color: it.estado === "error" ? C.rojo : C.ambar, fontSize: 13, margin: "6px 0 0" }}>{it.error}</p>}
               {it.estado === "publicado" && (
                 <p style={{ margin: "6px 0 0", fontSize: 13 }}>
@@ -623,6 +895,13 @@ export default function SubirDisenosPage() {
                   <button type="button" style={{ ...botonClaro, color: C.rojo }} onClick={() => quitar(it.id)}>Quitar</button>
                 </div>
               )}
+              {it.estado === "borrador" && <p style={{ margin: "6px 0 0", fontSize: 13 }}>No está a la venta. Lo encuentras arriba, en «Borradores guardados».</p>}
+              {it.estado === "repetido" && (
+                <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+                  <button type="button" style={{ ...botonClaro, color: C.rojo }} onClick={() => quitar(it.id)}>Quitar de la lista</button>
+                  <button type="button" style={botonClaro} onClick={() => subirDeTodosModos(it.id)}>Subir de todos modos</button>
+                </div>
+              )}
               {it.estado === "error" && !it.ficha && (
                 <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
                   <button type="button" style={botonClaro} onClick={() => void preparar(it.id)}>Reintentar</button>
@@ -632,7 +911,7 @@ export default function SubirDisenosPage() {
             </div>
           </div>
 
-          {it.ficha && it.estado !== "publicado" && (
+          {it.ficha && !terminado(it.estado) && it.estado !== "repetido" && (
             <div style={{ marginTop: 14, borderTop: `1px solid ${C.borde}`, paddingTop: 12 }}>
               {it.ficha.nota && <p style={{ fontSize: 13, color: C.ambar, margin: "0 0 10px" }}>📝 {it.ficha.nota}</p>}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
@@ -702,14 +981,16 @@ export default function SubirDisenosPage() {
                   <input style={campo} value={it.ficha.handle} onChange={(e) => cambiarFicha(it.id, { handle: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })} />
                 </label>
               </div>
+              <div style={{ marginTop: 12 }}>
+                <PreguntaOrigen origen={it.origen} detalle={it.origen_detalle} comprobante={!!it.comprobante_key} alCambiar={(p) => cambiar(it.id, { ...p, error: "" })}
+                  alSubir={async (f) => cambiar(it.id, { comprobante_key: await mandarComprobante(f, it.sku) })} />
+              </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
-                <label style={{ fontSize: 13, display: "flex", gap: 6, alignItems: "center", fontWeight: 600 }}>
-                  <input type="checkbox" checked={it.derechos} onChange={(e) => cambiar(it.id, { derechos: e.target.checked, error: "" })} />
-                  Este diseño es mío (o tengo derecho a venderlo)
-                </label>
-                <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+                <button type="button" style={{ ...botonClaro, color: C.rojo }} disabled={it.estado === "trabajando" || it.estado === "publicando"} onClick={() => quitar(it.id)}>Quitar</button>
+                <span style={{ marginLeft: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" style={botonClaro} disabled={it.estado !== "listo"} onClick={() => void rehacerFicha(it.id)}>Rehacer texto con IA</button>
-                  <button type="button" style={boton} disabled={it.estado !== "listo" || !it.derechos} onClick={() => void publicar(it.id)}>Publicar</button>
+                  <button type="button" style={{ ...botonClaro, opacity: it.estado !== "listo" || !it.origen ? 0.5 : 1 }} disabled={it.estado !== "listo" || !it.origen} onClick={() => void publicar(it.id, true)}>Guardar borrador</button>
+                  <button type="button" style={{ ...boton, opacity: it.estado !== "listo" || !origenListo(it) ? 0.45 : 1 }} disabled={it.estado !== "listo" || !origenListo(it)} onClick={() => void publicar(it.id)}>Publicar</button>
                 </span>
               </div>
             </div>
