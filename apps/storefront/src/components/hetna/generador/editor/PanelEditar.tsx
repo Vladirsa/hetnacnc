@@ -2,6 +2,7 @@
 
 // Panel izquierdo, segunda parte: editar en 3D, medidas, uniones, costo, planos y presupuesto.
 // Todo el estado viene de useEditorMueble.
+import { ExcelMueble } from "@/components/hetna/cam/muebles/ExcelMueble"
 import { ModeloSketchUp } from "@/components/hetna/cam/muebles/ModeloSketchUp"
 import { ListaCobros } from "@/components/hetna/cam/muebles/ListaCobros"
 import { precioCliente } from "@/lib/muebles/precioCliente"
@@ -21,7 +22,7 @@ import { BarraCelular, EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
-  const { tramosModelo, cobros, siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
+  const { datosExcel, tramosModelo, cobros, siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, whatsCliente } = g
   return (
     <>
       <EnCelular g={g} en="editar">
@@ -298,6 +299,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
           <span className="text-[12px] text-[#8A97AB]">Los planos de taller y las etiquetas se activan al descargar el diseño.</span>
         )}
         <ModeloSketchUp mueble={m} tramos={tramosModelo} nombre={nombre} archivo={`mueble-${m.medidas.ancho}x${m.medidas.alto}-3d`} pagado={!!pagados[claveDiseno(clave)]} />
+        <ExcelMueble datos={datosExcel} venta={{ cobros, margen: presu.margen, iva: presu.iva }} archivo={`mueble-${m.medidas.ancho}x${m.medidas.alto}`} pagado={!!pagados[claveDiseno(clave)]} />
         <div className="flex flex-col gap-1.5 rounded-[9px] border border-[#2A3546] bg-[#111821] p-2.5">
           <span className="text-[12.5px] font-semibold text-white">Presupuesto para tu cliente</span>
           <div className="grid grid-cols-2 gap-1.5">
