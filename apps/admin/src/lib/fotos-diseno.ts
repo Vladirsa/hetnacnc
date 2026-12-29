@@ -168,6 +168,24 @@ async function dePaquete(fs: FuenteFoto[], nombre: string, o: OpcionesFoto): Pro
   return { portada: await aJpg(c, `${nombre}-paquete.jpg`), extras: fotos, datos, aviso: "" }
 }
 
+/**
+ * Un archivo por diseño: silla.stl y silla.dxf son uno, también si vienen en carpetas
+ * por formato (DXF/gato 1.dxf y SVG/gato 1.svg). Dos «1.stl» en carpetas distintas sí
+ * son dos diseños: por eso de cada nombre se toma el formato que más se repite.
+ */
+export function disenosUnicos<T extends { nombre: string }>(archivos: T[]): T[] {
+  const orden = ["stl", ...DIBUJOS]
+  const porNombre = new Map<string, Map<string, T[]>>()
+  for (const f of archivos) {
+    const k = f.nombre.replace(/^.*\//, "").replace(/\.[^.]+$/, "").trim().toLowerCase()
+    const e = ext(f.nombre)
+    const formatos = porNombre.get(k) || new Map<string, T[]>()
+    formatos.set(e, [...(formatos.get(e) || []), f])
+    porNombre.set(k, formatos)
+  }
+  return [...porNombre.values()].flatMap((m) => [...m].sort((a, b) => b[1].length - a[1].length || orden.indexOf(a[0]) - orden.indexOf(b[0]))[0][1])
+}
+
 /** Fotos de un diseño a partir de sus archivos (uno o varios formatos). null si ninguno se puede dibujar. */
 export async function fotosDeDiseno(archivos: File[], nombre: string, paquete: boolean, o: OpcionesFoto): Promise<FotosDiseno | null> {
   let fuentes = archivos.map(deArchivo)
@@ -179,14 +197,8 @@ export async function fotosDeDiseno(archivos: File[], nombre: string, paquete: b
   const utiles = fuentes.filter((f) => ext(f.nombre) !== "zip" && seDibuja(f.nombre))
   if (!utiles.length) return null
   if (paquete) {
-    // Un diseño por nombre: silla.stl y silla.dxf cuentan como uno
-    const orden = ["stl", ...DIBUJOS]
-    const unicos = new Map<string, FuenteFoto>()
-    for (const f of [...utiles].sort((a, b) => orden.indexOf(ext(a.nombre)) - orden.indexOf(ext(b.nombre)))) {
-      const k = f.nombre.replace(/\.[^.]+$/, "").toLowerCase()
-      if (!unicos.has(k)) unicos.set(k, f)
-    }
-    if (unicos.size > 1) return dePaquete([...unicos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), nombre, o)
+    const unicos = disenosUnicos(utiles)
+    if (unicos.length > 1) return dePaquete(unicos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), nombre, o)
   }
   const mejor = ["stl", ...DIBUJOS].map((e) => utiles.find((f) => ext(f.nombre) === e)).find(Boolean)!
   return ext(mejor.nombre) === "stl" ? deStl(mejor, o) : de2D(mejor, o)

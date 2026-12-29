@@ -124,7 +124,9 @@ async function api<T>(ruta: string, cuerpo?: unknown, form?: FormData): Promise<
     body: form || (cuerpo ? JSON.stringify(cuerpo) : undefined),
   })
   const d = await r.json().catch(() => null)
-  if (!r.ok) throw new Error(d?.message || `Error ${r.status}`)
+  // Mientras se publica una versión nueva, la pantalla cambia minutos antes que el servidor
+  const ocupado = r.status === 502 || r.status === 503 || r.status === 504 || (r.status === 404 && !d?.message)
+  if (!r.ok) throw new Error(d?.message || (ocupado ? "El servidor se está actualizando. Espera 5 minutos y toca «Reintentar»; no se perdió nada." : `Error ${r.status}`))
   return d as T
 }
 
