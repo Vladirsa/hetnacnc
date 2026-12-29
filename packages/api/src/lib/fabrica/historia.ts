@@ -307,7 +307,7 @@ const MOVIMIENTOS = [
 
 export const movimiento = (i: number, n: number) => MOVIMIENTOS[i % 4](n)
 
-const tAss = (s: number) => { const c = Math.max(0, Math.round(s * 100)); return `${Math.floor(c / 360000)}:${String(Math.floor((c % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((c % 6000) / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}` }
+export const tAss = (s: number) => { const c = Math.max(0, Math.round(s * 100)); return `${Math.floor(c / 360000)}:${String(Math.floor((c % 360000) / 6000)).padStart(2, "0")}:${String(Math.floor((c % 6000) / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}` }
 
 /** Subtítulos de una escena; en la primera de cada parte, su nombre arriba. Pura. */
 export function assHistoria(e: any, o: { voz: number; dur: number; parte?: { n: number; nombre: string } | null; sinMarca?: boolean }) {
@@ -460,12 +460,13 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
   let costo = 0
   const guardar = (x: any) => knex("hetna_estudio").where({ id }).update({ ...x, costo_usd: costo, updated_at: new Date() })
   try {
-    await knex("hetna_estudio").insert({ id, dia: est.diaMx(), tipo: "explicativo_largo", estado: "haciendo", guion: JSON.stringify({ historia: true, ...(o.ninos ? { ninos: true } : {}), tema: o.tema || null }) })
+    await knex("hetna_estudio").insert({ id, dia: est.diaMx(), tipo: "explicativo_largo", estado: "haciendo", guion: JSON.stringify({ historia: true, ...(o.ninos ? { ninos: true, pedido: o.tema || null } : {}), tema: o.tema || null }) })
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-historia-"))
     const cfg = await est.leerEstudioCfg(knex)
     const N = require("./ninos-config")
     const ninos = o.ninos ? N.cfgNinos(cfg.ninos) : undefined
     const g: any = await guionHistoria(knex, o.tema, ninos)
+    if (g.ninos) g.pedido = o.tema || null // para no repetir un tema de la lista
     await guardar({ guion: JSON.stringify(g) })
     logger?.info?.(`[historia] guion: ${g.tema} (${g.palabras} palabras, ${g.escenas.length} escenas, ${g.corregidas} corregidas)`)
     let imgs: string[] = []
@@ -511,16 +512,21 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
     if (!g.miniatura && imgs.length) try { g.miniatura = await I.subir(scope, `estudio-${id}-miniatura.jpg`, "image/jpeg", fs.readFileSync(await miniaturaHistoria(g.miniatura_texto, imgs[0], dir))) } catch {}
     // Se guarda antes del borrador: si algo falla después, el video no se pierde
     await guardar({ guion: JSON.stringify(g), video_url: url })
-    const avisos = avisosHistoria(g)
+    const avisos = [avisosHistoria(g)]
     if (g.ninos) {
       // Va a otro canal y lleva otra marca de público: no entra al Social Hub
       await guardar({ estado: "listo", error: null })
-      await mandarPrivado(knex, { texto: `🧒 Video para niños listo (${mmss(r.segundos)} min)\n«${g.titulo_seo}»\n\nVelo y descárgalo en Marketing → Fábrica. Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños».${avisos ? `\n\n${avisos}` : ""}` }).catch(() => null)
+      // El largo ya está guardado: si los cortos fallan, no se pierde
+      let cortos = ""
+      try { const c = await require("./ninos-cortos").cortosNinos(scope, knex, id, g, r.archivo, logger); cortos = ` y ${c.length} ${c.length === 1 ? "corto" : "cortos"}` }
+      catch (e) { logger?.warn?.(`[cortos-ninos] ${(e as Error).message}`); avisos.push("⚠️ Los cortos no salieron. Vuelve a pedirlos con «Hacer 3 cortos» en la lista.") }
+      const nota = avisos.filter(Boolean).join("\n\n")
+      await mandarPrivado(knex, { texto: `🧒 Video para niños listo (${mmss(r.segundos)} min)${cortos}\n«${g.titulo_seo}»\n\nVelo y descárgalo en Marketing → Fábrica. Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños».${nota ? `\n\n${nota}` : ""}` }).catch(() => null)
       logger?.info?.(`[historia] niños listo: ${g.tema} · ${r.segundos} s · ${costo.toFixed(2)} USD`)
       return { hecho: true, id, segundos: r.segundos, costo_usd: +costo.toFixed(2) }
     }
     const { post } = await borradorExplicativo(knex, { id, guion: g, video_url: url, miniatura: g.miniatura }, logger)
-    if (avisos) await mandarPrivado(knex, { texto: `📖 «${g.titulo_seo}»\n\n${avisos}` }).catch(() => null)
+    if (avisos[0]) await mandarPrivado(knex, { texto: `📖 «${g.titulo_seo}»\n\n${avisos[0]}` }).catch(() => null)
     logger?.info?.(`[historia] listo: ${g.tema} · ${r.segundos} s · ${costo.toFixed(2)} USD`)
     return { hecho: true, id, segundos: r.segundos, costo_usd: +costo.toFixed(2), post }
   } catch (e) {

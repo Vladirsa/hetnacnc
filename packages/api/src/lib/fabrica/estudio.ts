@@ -606,7 +606,7 @@ export async function recuperarVideos(knex: any) {
 export const VUELTA = { activa: false }
 
 export async function gastoDeHoy(knex: any) {
-  const r = await knex(T_ESTUDIO).where({ dia: diaMx() }).sum({ s: "costo_usd" }).first().catch(() => null)
+  const r = await require("./ninos-diario").sinNinos(knex(T_ESTUDIO).where({ dia: diaMx() })).sum({ s: "costo_usd" }).first().catch(() => null)
   return Number(r?.s || 0)
 }
 
@@ -638,7 +638,7 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
   }
   if (!o.especial) return conReales()
   // Especial con IA: sólo si cabe en el tope de gasto del mes; si no, con clips reales
-  const mesFal = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" }).sum({ s: "costo_usd" }).first().catch(() => null)
+  const mesFal = await require("./ninos-diario").sinNinos(knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" })).sum({ s: "costo_usd" }).first().catch(() => null)
   const permiso = R.puedeGastarFal(Number(mesFal?.s || 0), R.estimadoEspecial(7))
   if (!permiso.ok) {
     logger?.info?.(`[estudio] especial con IA no: ${permiso.motivo} Se hace con clips reales.`)
@@ -810,14 +810,14 @@ export async function resumenEstudio(knex: any) {
     listo: estudioRealListo(),
     especial_listo: estudioListo(),
     tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
-    gasto_fal_mes: +Number((await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" }).sum({ s: "costo_usd" }).first().catch(() => null))?.s || 0).toFixed(2),
+    gasto_fal_mes: +Number((await require("./ninos-diario").sinNinos(knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" })).sum({ s: "costo_usd" }).first().catch(() => null))?.s || 0).toFixed(2),
     banco: await require("./clips-reales").resumenBanco(knex),
     motor: motorHiggsfield() ? "Higgsfield (Seedance 2.5 + Virality Predictor)" : "fal.ai (MiniMax H3)",
     falta: !iaSocial() ? "ANTHROPIC_API_KEY" : !ffmpegDisponible() ? "FFmpeg" : null,
     falta_especial: !FAL() ? "FAL_KEY" : null,
     activo: !!(await leerEstudioCfg(knex)).activo,
     // Voz, personaje, lugar y temas de los videos para niños
-    ninos: require("./ninos-config").panelNinos((await leerEstudioCfg(knex)).ninos),
+    ninos: { ...require("./ninos-config").panelNinos((await leerEstudioCfg(knex)).ninos), gasto: await require("./ninos-diario").gastoNinosMes(knex).catch(() => null), hechos: await require("./ninos-diario").temasHechos(knex).catch(() => []) },
     // Carrusel de láminas (explicativo): ya no es el diario por omisión; sólo si se prende
     explicativo: (await leerEstudioCfg(knex)).explicativo === true,
     largo: (await leerEstudioCfg(knex)).largo !== false,
@@ -831,7 +831,7 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, ...(v.guion?.historia ? { historia: true, ninos: !!v.guion.ninos, descripcion: v.guion.ninos && v.guion.titulo_seo ? require("./historia-ninos").descripcionNinos(v.guion) : null, miniatura: v.guion.miniatura || null, opciones: v.guion.opciones || [], opcion: v.guion.opcion ?? null, opciones_error: v.guion.opciones_error || null, haciendo_opciones: require("./historia-opciones").haciendoOpciones(v.id), avisos: v.guion.segundos ? require("./historia").avisosHistoria(v.guion) || null : null } : {}), titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.guion?.ninos && !v.post_id && v.guion?.titulo_seo),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, ...(v.guion?.historia ? { historia: true, ninos: !!v.guion.ninos, cortos: v.guion.ninos ? v.guion.cortos || [] : undefined, descripcion: v.guion.ninos && v.guion.titulo_seo ? require("./historia-ninos").descripcionNinos(v.guion) : null, miniatura: v.guion.miniatura || null, opciones: v.guion.opciones || [], opcion: v.guion.opcion ?? null, opciones_error: v.guion.opciones_error || null, haciendo_opciones: require("./historia-opciones").haciendoOpciones(v.id), avisos: v.guion.segundos ? require("./historia").avisosHistoria(v.guion) || null : null } : {}), titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, revision_gancho: v.guion?.revision_gancho || null, publicable: !!(v.video_url && !v.guion?.ninos && !v.post_id && v.guion?.titulo_seo),
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,

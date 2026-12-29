@@ -543,6 +543,9 @@ Es la fábrica de contenido: produce videos e imágenes. Arriba puede salir un a
 - **Agregar tema**, **Quitar temas** y **Volver a los del principio** cambian tu lista.
 - Los movimientos y objetos de cada escena los elige la IA según el tema.
 - Si una voz llega muda o el video queda sin sonido, sale en **Error** con el motivo y te avisa por Telegram; no se marca como listo.
+- Cada video trae **3 cortos verticales** que terminan en una pregunta y mandan al video completo. La voz no se vuelve a pagar. En un video que ya tenías, usa **✂️ Hacer 3 cortos**.
+- **Hacer uno cada noche con 3 cortos** (viene apagado): a las 12:11 am hace un video con el primer tema de tu lista que no tenga ✓. Si ya se usaron todos, la IA elige.
+- **Tope al mes (USD)**: viene en 25. Al llegar, no se hacen más videos para niños ese mes, ni con el botón. El gasto es aproximado y no cuenta en los topes de los videos de HETNA.
 - No se publica solo: descárgalo y súbelo a mano a un canal aparte.
 
 **📅 Fechas especiales: videos de productos**

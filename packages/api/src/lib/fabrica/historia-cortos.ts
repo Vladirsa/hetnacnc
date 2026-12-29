@@ -89,12 +89,17 @@ const SISTEMA =
   "No repitas escenas entre momentos ni uses la última parte, que trae la respuesta. " +
   "Los títulos, ganchos y descripciones salen sólo de lo que dice el guion: no agregues datos, cifras ni promesas que no estén ahí. No menciones marcas ni ofertas."
 
+/** Momentos crudos que propone la IA; hay que pasarlos por ajustarMomentos. */
+export async function pedirMomentos(sistema: string, g: any, inicios: number[]) {
+  const guion = g.escenas.map((e: any, i: number) => (e.cierre ? "" : `${i + 1}. [${e.capitulo}] (${(inicios[i + 1] - inicios[i]).toFixed(0)} s)${e.reto ? " [RETO]" : ""} ${e.narracion}`)).filter(Boolean).join("\n")
+  const r = await pedir(sistema, ESQUEMA, `Título del video: ${g.titulo_seo}\n\n${guion}`, 8000)
+  return Array.isArray(r?.momentos) ? r.momentos : []
+}
+
 /** Elige los cortos de una historia y los deja como los espera cortos-video.ts. */
 export async function momentosHistoria(g: any, archivo: string, n: number) {
   const inicios = iniciosHistoria(g, archivo)
-  const guion = g.escenas.map((e: any, i: number) => (e.cierre ? "" : `${i + 1}. [${e.capitulo}] (${(inicios[i + 1] - inicios[i]).toFixed(0)} s) ${e.narracion}`)).filter(Boolean).join("\n")
-  const r = await pedir(SISTEMA, ESQUEMA, `Título del video: ${g.titulo_seo}\n\n${guion}`, 8000)
-  const lista = ajustarMomentos(r?.momentos, g, inicios, n)
+  const lista = ajustarMomentos(await pedirMomentos(SISTEMA, g, inicios), g, inicios, n)
   if (!lista.length) throw new Error("La IA no encontró momentos que sirvan como corto. Inténtalo otra vez.")
   return lista.map((m) => ({ ...m, subs: subsDeEscenas(g, inicios, m.desde, m.hasta), cortes: inicios.slice(m.desde, m.hasta + 2).map((t) => +(t - inicios[m.desde]).toFixed(3)) }))
 }

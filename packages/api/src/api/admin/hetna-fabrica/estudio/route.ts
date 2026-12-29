@@ -12,7 +12,7 @@
 //                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
 //                                   | { accion: "corto_historia", id } (3 a 5 cortos verticales de una historia larga; cuesta centavos en imágenes)
 //                                   | { accion: "historia_opciones", id } (3 títulos y miniaturas de una historia ya hecha) | { accion: "historia_elegir", id, n: 0..2 }
-//                                   | { ninos: { voz?, personaje?, color?, accesorio?, lugar?, temas?: string[] | null } } | { accion: "ninos_voz" } (probar la voz)
+//                                   | { ninos: { voz?, personaje?, color?, accesorio?, lugar?, temas?: string[] | null, diario?: boolean, tope?: number } } | { accion: "ninos_voz" } (probar la voz) | { accion: "ninos_cortos", id } (3 cortos verticales)
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -37,6 +37,8 @@ import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 import { hacerHistoria } from "../../../../lib/fabrica/historia"
 import { cambiarNinos, cfgNinos, panelNinos, probarVozNinos } from "../../../../lib/fabrica/ninos-config"
+import { pedirCortosNinos } from "../../../../lib/fabrica/ninos-cortos"
+import { gastoNinosMes, puedeNinos } from "../../../../lib/fabrica/ninos-diario"
 import { cortosDeHistoria } from "../../../../lib/fabrica/historia-cortos"
 import { elegirOpcion, hacerOpciones } from "../../../../lib/fabrica/historia-opciones"
 
@@ -125,6 +127,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     if (b.accion === "historia_larga") {
       if (!explicativoListo()) return res.status(400).json({ message: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor." })
       if (VUELTA.activa) return res.status(400).json({ message: "Ya se está haciendo un video. Espera a que termine." })
+      if (b.ninos === true) {
+        const p = puedeNinos(await gastoNinosMes(knex), cfgNinos((await leerEstudioCfg(knex)).ninos).tope)
+        if (!p.ok) return res.status(400).json({ message: p.motivo })
+      }
       hacerHistoria(req.scope, logger, { tema: String(b.tema || "").slice(0, 200) || undefined, ninos: b.ninos === true }).catch((e) => logger.warn(`[historia] ${(e as Error).message}`))
       return res.json({ ok: true })
     }
@@ -139,6 +145,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       const ninos = cambiarNinos((await leerEstudioCfg(knex)).ninos, b.ninos)
       await guardarEstudioCfg(knex, { ninos })
       return res.json({ ok: true, ninos: panelNinos(ninos) })
+    }
+    if (b.accion === "ninos_cortos") {
+      await pedirCortosNinos(req.scope, knex, String(b.id || ""), logger)
+      return res.json({ ok: true })
     }
     if (b.accion === "ninos_voz") {
       if (!process.env.FAL_KEY) return res.status(400).json({ message: "Falta FAL_KEY en el servidor." })

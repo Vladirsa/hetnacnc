@@ -1100,13 +1100,16 @@ function OpcionesNinos({ inicial, ocupado, api, elegir }: { inicial: any; ocupad
   const [nuevo, setNuevo] = useState("")
   const [quitando, setQuitando] = useState(false)
   const [voz, setVoz] = useState("")
+  const [tope, setTope] = useState(String(inicial?.tope ?? ""))
   const [aviso, setAviso] = useState("")
   const [guardando, setGuardando] = useState(false)
   if (!n) return null
   const quieto = ocupado || guardando
   const correr = async (f: () => Promise<void>) => { setGuardando(true); setAviso(""); try { await f() } catch (e) { setAviso(`✗ ${(e as Error).message}`) } finally { setGuardando(false) } }
-  const guardar = (c: any) => correr(async () => { setN((await api({ ninos: c })).ninos); if (c.voz || c.personaje) setVoz("") })
+  const guardar = (c: any) => correr(async () => { const r = (await api({ ninos: c })).ninos; setN((x: any) => ({ ...x, ...r })); if (c.voz || c.personaje) setVoz("") })
   const agregar = () => { const t = nuevo.trim(); if (t) void guardar({ temas: [t, ...n.temas] }).then(() => setNuevo("")) }
+  const clave = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  const hechos = new Set((n.hechos || []).map(clave))
   const lista = (clave: string, nombre: string, ops: any[]) => (
     <label style={{ display: "flex", gap: 4, alignItems: "center" }}>{nombre}
       <select value={n[clave]} disabled={quieto} onChange={(e) => void guardar({ [clave]: e.target.value })} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
@@ -1118,6 +1121,16 @@ function OpcionesNinos({ inicial, ocupado, api, elegir }: { inicial: any; ocupad
   return (
     <div style={{ width: "100%", display: "grid", gap: 6 }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontWeight: 600 }}>
+          <input type="checkbox" checked={n.diario} disabled={quieto} onChange={(e) => { const diario = e.target.checked; if (diario && !confirm("Cada noche se va a hacer un video para niños con sus 3 cortos, con el siguiente tema de tu lista.\n\nCosto aproximado: 0.70 USD por video (unos 21 USD al mes).\n\nNo se publica solo. ¿Prenderlo?")) return; void guardar({ diario }) }} />
+          Hacer uno cada noche con 3 cortos
+        </label>
+        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>Tope al mes (USD)
+          <input type="number" min={1} max={500} value={tope} disabled={quieto} onChange={(e) => setTope(e.target.value)} onBlur={() => { if (Number(tope) >= 1 && Number(tope) !== n.tope) void guardar({ tope: Number(tope) }); else setTope(String(n.tope)) }} style={{ width: 70, padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }} />
+        </label>
+        {n.gasto != null && <span style={{ color: C.tenue }}>Este mes: cerca de {Number(n.gasto).toFixed(2)} USD</span>}
+      </div>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         {lista("personaje", "Personaje", n.opciones.personajes)}
         {lista("color", "Color", n.opciones.colores)}
         {lista("accesorio", "Lleva puesto", n.opciones.accesorios)}
@@ -1126,9 +1139,9 @@ function OpcionesNinos({ inicial, ocupado, api, elegir }: { inicial: any; ocupad
         <button type="button" style={chico} disabled={quieto || n.voz === "estudio"} title="Dice una frase corta. Cuesta menos de 0.01 USD." onClick={() => void correr(async () => setVoz((await api({ accion: "ninos_voz" })).url))}>🔊 Probar voz (menos de 0.01 USD)</button>
         {voz && <audio src={voz} controls autoPlay style={{ height: 32 }} />}
       </div>
-      <span style={{ color: C.tenue }}>{quitando ? "Toca un tema para quitarlo:" : "Tus temas (toca uno y se pone en el campo de tema):"}</span>
+      <span style={{ color: C.tenue }}>{quitando ? "Toca un tema para quitarlo:" : "Tus temas (toca uno y se pone en el campo de tema; ✓ = ya tiene video). El de cada noche toma el primero sin ✓; si ya no hay, la IA elige:"}</span>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {n.temas.map((t: string) => <button key={t} type="button" style={chico} disabled={quieto} onClick={() => (quitando ? void guardar({ temas: n.temas.filter((x: string) => x !== t) }) : elegir(t))}>{quitando ? "✕ " : ""}{t}</button>)}
+        {n.temas.map((t: string) => <button key={t} type="button" style={chico} disabled={quieto} onClick={() => (quitando ? void guardar({ temas: n.temas.filter((x: string) => x !== t) }) : elegir(t))}>{quitando ? "✕ " : hechos.has(clave(t)) ? "✓ " : ""}{t}</button>)}
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !quieto) agregar() }} placeholder="Tema nuevo: ej. ¿Por qué ronronean los gatos?" aria-label="Tema nuevo" maxLength={120} style={{ flex: 1, minWidth: 200, padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }} />
@@ -1266,8 +1279,8 @@ export function EstudioDiario() {
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🧒 Video para niños</b>
-        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura animada en la que el personaje se mueve y habla, con un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 0.70 USD (voz y guion).</span>
-        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 0.70 USD (voz y guion; la animación no cuesta).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Tarda entre 15 y 40 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
+        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura animada en la que el personaje se mueve y habla, con un reto para pensar y la respuesta al final. Incluye 3 cortos verticales. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 0.70 USD (voz y guion).</span>
+        <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 0.70 USD (voz y guion; la animación no cuesta).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Con sus 3 cortos tarda entre 20 y 55 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
         <OpcionesNinos inicial={d.ninos} ocupado={ocupado} api={api} elegir={setTemaExp} />
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
@@ -1313,6 +1326,15 @@ export function EstudioDiario() {
               {v.ninos && v.estado === "listo" && v.video && <>
                 <a href={v.video} download="video-ninos.mp4">Descargar</a>
                 <button type="button" style={boton("normal")} onClick={() => copiar(v.descripcion || "")}>Copiar descripción</button>
+                {!v.cortos?.length && <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { setOcupado(true); try { await api({ accion: "ninos_cortos", id: v.id }); setNota({ ok: true, t: "✓ Haciendo los 3 cortos. Tarda entre 5 y 15 minutos; te aviso por Telegram." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>✂️ Hacer 3 cortos (centavos)</button>}
+                {v.cortos?.map((k: any, i: number) => (
+                  <span key={k.url} style={{ width: "100%", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", paddingLeft: 12 }}>
+                    <b>✂️ Corto {i + 1}</b> <span>{k.titulo} · {Math.round(k.segundos)} s</span>
+                    <a href={k.url} target="_blank" rel="noreferrer">Ver corto {i + 1}</a>
+                    <a href={k.url} download={`corto-ninos-${i + 1}.mp4`}>Descargar</a>
+                    <button type="button" style={{ ...boton("normal"), fontSize: 12, padding: "3px 8px" }} onClick={() => copiar(`${k.titulo}\n\n${k.descripcion}`)}>Copiar título y texto</button>
+                  </span>
+                ))}
                 <span style={{ color: C.tenue, width: "100%" }}>Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños». Descárgalo pronto: el servidor borra los videos viejos.</span>
               </>}
               {v.miniatura && !v.opciones?.length && <a href={v.miniatura} target="_blank" rel="noreferrer">Miniatura</a>}

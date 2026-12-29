@@ -16,7 +16,7 @@ import { ffmpegBin } from "./video"
 
 export const FPS_TUKI = 30
 export const RETO_SEG = 6
-const PAUSA = 0.35
+export const PAUSA = 0.35
 const HZ = 48000
 
 // Tienen que ser los mismos nombres que en assets/tuki/anim.js (lo revisa una prueba)
@@ -86,7 +86,7 @@ export function bocaDe(pcm: Float32Array, cuadros: number, hz = HZ, fps = FPS_TU
 // Sonido
 // ---------------------------------------------------------------------
 
-const decodificar = (f: string) =>
+export const decodificar = (f: string) =>
   new Promise<Float32Array>((ok, mal) => {
     const p = spawn(ffmpegBin(), ["-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", String(HZ), "-"])
     const t = setTimeout(() => p.kill("SIGKILL"), 120_000)
@@ -256,10 +256,29 @@ async function pintar(l: any, e: any, cuadros: number, ass: string, salida: stri
   } finally { if (p.exitCode === null) p.kill("SIGKILL") }
 }
 
+/** Las escenas tal como se dibujan: el video largo y sus cortos tienen que salir iguales. Pura. */
+export const prepararEscenas = (g: any) =>
+  variar(g.escenas.map((e: any) => (e.cierre ? { ...e, lugar: "parque", accion: "celebra", objetos: [] } : { ...e, ...escenaTuki(e) })))
+
+/** Dibuja las escenas en varios lienzos a la vez. */
+export async function pintarTodo(trabajos: any[], videos: string[]) {
+  // Las escenas largas primero, para que los lienzos terminen casi juntos
+  trabajos.sort((a, b) => b.cuadros - a.cuadros)
+  const lienzos = Math.max(1, Math.min(3, trabajos.length, Math.floor(os.cpus().length / 2)))
+  let fallo: Error | null = null
+  await Promise.all(Array.from({ length: lienzos }, async () => {
+    let l: any = null
+    try {
+      l = await abrirLienzo()
+      for (let x; !fallo && (x = trabajos.shift()); ) await pintar(l, x.e, x.cuadros, x.ass, videos[x.i])
+    } catch (e) { fallo ??= e as Error } finally { l?.cerrar() }
+  }))
+  if (fallo) throw fallo
+}
+
 /** Del guion y las voces al MP4 animado. No usa IA ni gasta: se puede probar con archivos propios. */
 export async function producirTuki(g: any, voces: string[], dir: string, musica?: string | null) {
-  const escenas = variar(g.escenas.map((e: any) => (e.cierre ? { ...e, lugar: "parque", accion: "celebra", objetos: [] } : { ...e, ...escenaTuki(e) })))
-  const n = escenas.length
+  const escenas = prepararEscenas(g)
   const videos = escenas.map((_: any, i: number) => path.join(dir, `e${i}.mp4`))
   const audios = escenas.map((_: any, i: number) => path.join(dir, `a${i}.wav`))
   const caps: { nombre: string; inicio: number }[] = []
@@ -284,18 +303,7 @@ export async function producirTuki(g: any, voces: string[], dir: string, musica?
     trabajos.push({ i, cuadros, ass, e: { personaje: g.personaje, dur, voz, reloj: t, lugar: e.lugar, accion: e.accion, objetos: e.objetos, letrero: e.letrero, voltea: e.voltea, entra: e.entra, reto: e.reto, cierre: e.cierre, boca: bocaDe(pcm, cuadros) } })
     t += dur
   }
-  // Las escenas largas primero, para que los lienzos terminen casi juntos
-  trabajos.sort((a, b) => b.cuadros - a.cuadros)
-  const lienzos = Math.max(1, Math.min(3, n, Math.floor(os.cpus().length / 2)))
-  let fallo: Error | null = null
-  await Promise.all(Array.from({ length: lienzos }, async () => {
-    let l: any = null
-    try {
-      l = await abrirLienzo()
-      for (let x; !fallo && (x = trabajos.shift()); ) await pintar(l, x.e, x.cuadros, x.ass, videos[x.i])
-    } catch (e) { fallo ??= e as Error } finally { l?.cerrar() }
-  }))
-  if (fallo) throw fallo
+  await pintarTodo(trabajos, videos)
   const archivo = await unirHistoria(dir, videos, audios, t, musica)
   return { archivo, segundos: +t.toFixed(1), capitulos: capitulosYoutube(caps, t), inicios: caps.map((c) => +c.inicio.toFixed(3)) }
 }
