@@ -12,6 +12,7 @@
 //                                   | { accion: "historia_larga", tema? } (historia de 8 a 10 min; cuesta dinero, sólo por botón)
 //                                   | { accion: "corto_historia", id } (3 a 5 cortos verticales de una historia larga; cuesta centavos en imágenes)
 //                                   | { accion: "historia_opciones", id } (3 títulos y miniaturas de una historia ya hecha) | { accion: "historia_elegir", id, n: 0..2 }
+//                                   | { ninos: { voz?, personaje?, color?, accesorio?, lugar?, temas?: string[] | null } } | { accion: "ninos_voz" } (probar la voz)
 //                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 //                                   | { video: "auto" | "wan" | "seedance" } (modelo de video de las escenas)
 //                                   | { modo_curiosidad: boolean } (los seis ganchos de curiosidad en el video del día)
@@ -25,7 +26,7 @@ import { limpiarMedios } from "../../../../lib/limpieza-medios"
 import { posterPro } from "../../../../lib/fabrica/poster-pro"
 import { subir } from "../../../../lib/fabrica/index"
 import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO, VUELTA } from "../../../../lib/fabrica/estudio"
-import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
+import { estudioListo, estudioRealListo, guardarEstudioCfg, leerEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
 import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
 import { descartarCorto, guardarTextoCorto, ligaLargo, nuevaFuente, publicarLargo, programarCorto, programarLargoRedes, programarTodos, quitarFuente, rehacerCorto, sumarRedesCorto, tiktokCorto, resumenCortos } from "../../../../lib/fabrica/cortos-video"
 import { accionIdea, generarIdeas, resumenIdeas } from "../../../../lib/fabrica/estudio-ideas"
@@ -35,6 +36,7 @@ import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 import { hacerHistoria } from "../../../../lib/fabrica/historia"
+import { cambiarNinos, cfgNinos, panelNinos, probarVozNinos } from "../../../../lib/fabrica/ninos-config"
 import { cortosDeHistoria } from "../../../../lib/fabrica/historia-cortos"
 import { elegirOpcion, hacerOpciones } from "../../../../lib/fabrica/historia-opciones"
 
@@ -132,6 +134,15 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       const largo = b.accion === "explicativo_largo"
       hacerExplicativo(req.scope, logger, { forzar: true, largo, tema: String(b.tema || "").slice(0, 200) || undefined }).catch((e) => logger.warn(`[explicativo] ${(e as Error).message}`))
       return res.json({ ok: true })
+    }
+    if (b.ninos && typeof b.ninos === "object") {
+      const ninos = cambiarNinos((await leerEstudioCfg(knex)).ninos, b.ninos)
+      await guardarEstudioCfg(knex, { ninos })
+      return res.json({ ok: true, ninos: panelNinos(ninos) })
+    }
+    if (b.accion === "ninos_voz") {
+      if (!process.env.FAL_KEY) return res.status(400).json({ message: "Falta FAL_KEY en el servidor." })
+      return res.json({ ok: true, ...(await probarVozNinos(cfgNinos((await leerEstudioCfg(knex)).ninos))) })
     }
     if (typeof b.video === "string") {
       if (!MODELOS_VIDEO.includes(b.video)) return res.status(400).json({ message: "Modelo de video no válido." })

@@ -536,6 +536,15 @@ Es la fábrica de contenido: produce videos e imágenes. Arriba puede salir un a
 - Muestra si está "Listo para trabajar" o qué falta, y el gasto del día y del mes en dólares.
 - Sub-sección **📊 Datos**: **Conectar Google (YouTube)**, **Revisar tendencias**, **Revisar retención**, y campo para **Agregar referencia**. Necesita `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el servidor.
 
+**🧒 Video para niños** (dentro de Estudio diario)
+- Escribe el tema en el campo de arriba o toca uno de **Tus temas**, y aprieta **🧒 Hacer video para niños**. Si dejas el campo vacío, la IA elige.
+- **Personaje** (Tuki, Mila o Rocco), **Color**, **Lleva puesto** y **Lugar principal** (la historia empieza y termina ahí). Se guardan solos y se usan en los siguientes videos.
+- **Voz**: seis opciones. **🔊 Probar voz** dice una frase corta y cuesta menos de 0.01 USD.
+- **Agregar tema**, **Quitar temas** y **Volver a los del principio** cambian tu lista.
+- Los movimientos y objetos de cada escena los elige la IA según el tema.
+- Si una voz llega muda o el video queda sin sonido, sale en **Error** con el motivo y te avisa por Telegram; no se marca como listo.
+- No se publica solo: descárgalo y súbelo a mano a un canal aparte.
+
 **📅 Fechas especiales: videos de productos**
 - Cada fecha (Día de las Madres, Muertos, Navidad…) muestra cuántos días faltan, si está "En temporada" y cuántos productos tienen su etiqueta.
 - Casilla **Activa**, botón **🎬 Hacer video ahora**, botón **📨 Invitar a talleres** (aparece cuando faltan 45 días o menos).
