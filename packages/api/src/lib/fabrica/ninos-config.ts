@@ -26,6 +26,7 @@ export const NOMBRES_LUGAR = {
   selva: "Selva", escuela: "Escuela", castillo: "Castillo", playa: "Playa", recamara: "Recámara",
 }
 
+export const TOPE_MES = 25 // USD al mes; alcanza para uno diario
 export const MAX_TEMAS = 60
 export const TEMAS_INICIALES = [
   "¿Qué pasaría si la Luna desapareciera?", "¿Un T. rex corría más rápido que tú?", "¿Por qué flota un barco de acero?", "¿Cómo haces popó en el espacio?",
@@ -53,6 +54,8 @@ export function cfgNinos(v: any) {
     color: uno(v?.color, COLORES_NINOS, "original"),
     accesorio: uno(v?.accesorio, ACCESORIOS_NINOS, "ninguno"),
     lugar: LUGARES.includes(v?.lugar) ? v.lugar : "auto",
+    diario: v?.diario === true,
+    tope: Number(v?.tope) >= 1 ? Math.min(500, Math.round(Number(v.tope))) : TOPE_MES,
     temas: Array.isArray(v?.temas) ? limpiarTemas(v.temas) : TEMAS_INICIALES,
   }
 }
@@ -67,7 +70,7 @@ export const panelNinos = (v: any) => ({
 /** Une lo guardado con el cambio; temas null = volver a los iniciales. Pura. */
 export function cambiarNinos(antes: any, cambio: any) {
   const c: any = {}
-  for (const k of ["voz", "personaje", "color", "accesorio", "lugar", "temas"]) if (cambio?.[k] !== undefined) c[k] = cambio[k]
+  for (const k of ["voz", "personaje", "color", "accesorio", "lugar", "temas", "diario", "tope"]) if (cambio?.[k] !== undefined) c[k] = cambio[k]
   return cfgNinos({ ...(antes || {}), ...c })
 }
 

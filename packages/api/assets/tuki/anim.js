@@ -3,6 +3,7 @@
 // Lo abre Chrome en el servidor (src/lib/fabrica/tuki.ts). Escena:
 // personaje: { id, color, accesorio } (sin él, Tuki como siempre)
 // { dur, voz, lugar, accion, objetos: [{ id, efecto }], letrero, voltea, entra, reto, cierre, boca: [0..1 por cuadro] }
+// vertical: true dibuja a 1080×1920 (cortos): titular arriba y remate al final
 const W = 1920, H = 1080, PISO = 890, OUT = "#17324a", TAU = Math.PI * 2
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k
 const seg = (t, a, b) => cl((t - a) / (b - a)), suave = (k) => k * k * (3 - 2 * k)
@@ -232,21 +233,21 @@ function pecera(id, x, s, t, i, flota) {
     if (dt > 0 && dt < 1.1) for (let k = 0; k < 18; k++) { const px = (rnd(k) - 0.5) * 620 * dt, py = agua + (-420 - rnd(k + 40) * 430) * dt + 1100 * dt * dt; if (py < agua + 10) { elip(px, py, 6 + rnd(k + 7) * 9, 8 + rnd(k + 7) * 11); pinta("#6fd3fa", 4) } }
   }, s)
 }
-function objeto(o, i, n, x, t, dur) {
-  if (o.efecto === "hunde" || o.efecto === "flota") return pecera(o.id, x, n > 2 ? 0.72 : n > 1 ? 0.95 : 1.15, t, i, o.efecto === "flota")
-  const base = [0, 1.75, 1.45, 1.12][n], aire = AIRE.has(o.id), t0 = apar(i), u = t - t0
+function objeto(o, i, n, x, t, dur, chico) {
+  if (o.efecto === "hunde" || o.efecto === "flota") return pecera(o.id, x, chico ? [0, 0.92, 0.58, 0.42][n] : n > 2 ? 0.72 : n > 1 ? 0.95 : 1.15, t, i, o.efecto === "flota")
+  const base = (chico || [0, 1.75, 1.45, 1.12])[n], aire = AIRE.has(o.id), t0 = apar(i), u = t - t0
   let s = base * rebote(seg(u, 0, 0.55)), y = aire ? 560 + Math.sin(t * 1.8 + i * 2) * 14 : PISO - 120 * base, r = 0, sq = 0, som = !aire
   if (u <= 0 && o.efecto !== "cruza") return
   if (o.efecto === "gira") r = suave(seg(u, 0.4, 1.2)) * u * 1.6
   if (o.efecto === "rebota") { const k = Math.abs(Math.sin(Math.max(0, u - 0.4) * 4)); y -= k * 170; sq = k < 0.12 ? 0.12 : 0 }
   if (o.efecto === "vuela") { y -= suave(seg(u, 0.7, Math.max(1.8, dur * 0.7))) * 330 * (aire ? 0.6 : 1); r = Math.sin(t * 2.2) * 0.06 }
   if (o.efecto === "cae") { s = base; const k = seg(u, 0, 0.55); y = lerp(-250, y, k * k) - (k >= 1 ? Math.abs(Math.sin((u - 0.55) * 7)) * 90 * Math.exp(-(u - 0.55) * 3) : 0); sq = u > 0.53 && u < 0.68 ? 0.16 : 0 }
-  if (o.efecto === "cruza") { s = base; const k = ((t / Math.max(3, Math.min(dur, 6))) + i * 0.33) % 1; x = lerp(-300, W + 300, k); som = !aire; y += Math.sin(t * 9) * 4 }
+  if (o.efecto === "cruza") { s = base; const k = ((t / Math.max(3, Math.min(dur, 6))) + i * 0.33) % 1; x = chico ? lerp(380, 1540, k) : lerp(-300, W + 300, k); som = !aire; y += Math.sin(t * 9) * 4 }
   if (o.efecto === "tiembla") { x += Math.sin(t * 46) * 7; r = Math.sin(t * 39) * 0.035 }
   if (o.efecto === "crece") s = base * lerp(0.45, 1.25, suave(seg(u, 0.2, Math.max(1.6, dur * 0.55)))) * rebote(seg(u, 0, 0.5))
   if (o.efecto === "late") s *= 1 + Math.pow(Math.max(0, Math.sin(t * 5)), 3) * 0.16
   if (o.efecto === "columpia") r = Math.sin(t * 2.6) * 0.3 * suave(seg(u, 0.3, 0.9))
-  if (o.efecto === "zigzag") { const k = suave(seg(u, 0.4, 1)); x += Math.sin(t * 1.9) * 120 * k; y -= Math.abs(Math.sin(t * 3.8)) * 80 * k; r = Math.cos(t * 1.9) * 0.1 * k }
+  if (o.efecto === "zigzag") { const k = suave(seg(u, 0.4, 1)); x += Math.sin(t * 1.9) * (chico ? 45 : 120) * k; y -= Math.abs(Math.sin(t * 3.8)) * 80 * k; r = Math.cos(t * 1.9) * 0.1 * k }
   if (["late", "columpia"].includes(o.efecto) && !aire) y = PISO - 120 * s
   if (o.efecto === "crece" && !aire) y = PISO - 120 * s
   if (som) { elip(x, PISO + 6, 110 * s, 15 * s); pinta("rgba(10,40,60,.2)", 0) }
@@ -270,26 +271,49 @@ function toma(e, t, tx, ox) {
   return q === "objeto" ? [ox, 680, zo + 0.06 * u] : [tx, 650, lerp(1.6, 1.7, u)]
 }
 
+// ---- cortos: el escenario va entre el titular y una franja donde YouTube pone sus botones
+const ZV = 1.25, ARRIBA = 360, ABAJO = 1630
+function franjas(e, t) {
+  const fin = e.remate && t > e.dur - 2.6, k = fin ? rebote(seg(t, e.dur - 2.6, e.dur - 2.1)) : 1
+  c.fillStyle = OUT; c.fillRect(0, ABAJO, 1080, 1920 - ABAJO); c.fillStyle = fin ? "#ff7043" : "#ffd23f"; c.fillRect(0, 0, 1080, ARRIBA); c.fillStyle = OUT; c.fillRect(0, ARRIBA - 5, 1080, 10); c.fillRect(0, ABAJO - 5, 1080, 10)
+  const s = fin ? e.remate : e.titular || ""; let tam = 92, l
+  do { c.font = `900 ${tam}px Archivo, sans-serif`; l = [""]; for (const p of s.split(" ")) { const q = (l[l.length - 1] + " " + p).trim(); if (c.measureText(q).width > 960 && l[l.length - 1]) l.push(p); else l[l.length - 1] = q } tam -= 6 } while (tam > 40 && (l.length > 2 || l.some((x) => c.measureText(x).width > 980)))
+  en(540, 215, () => { c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = fin ? "#fff" : OUT; l.forEach((x, i) => c.fillText(x, 0, (i - (l.length - 1) / 2) * (tam + 6) * 1.08)) }, 0.8 + 0.2 * k)
+}
+
 window.dibuja = (e, t) => {
+  const V = !!e.vertical, lienzo = document.getElementById("c"), an = V ? 1080 : W, al = V ? 1920 : H
+  if (lienzo.width !== an || lienzo.height !== al) { lienzo.width = an; lienzo.height = al }
   c = document.getElementById("c").getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1
   const pj = e.personaje || {}
   quien = PERSONAJES[pj.id] ? pj.id : "tuki"; piel = PIELES[pj.color] || PERSONAJES[quien]; puesto = pj.accesorio || null
   // Miniatura: todo a la derecha, porque el texto va a la izquierda
   const n = e.objetos.length, ver = e.accion !== "fuera", esp = (x) => (e.voltea ? W - x : x)
-  const xs = (ver ? [[], [1320], [1070, 1600], [880, 1270, 1660]] : [[], [960], [620, 1300], [430, 960, 1490]])[n].map((x) => (e.miniatura ? 1640 : esp(x)))
-  const tx = e.miniatura ? 1170 : ver ? esp(n > 2 ? 390 : n ? 470 : 960) : null
-  let [fx, fy, z] = toma(e, t, tx, n ? xs.reduce((a, b) => a + b, 0) / n : null)
-  fx = cl(fx, W / 2 / z, W - W / 2 / z); fy = cl(fy, H / 2 / z, H - H / 2 / z)
-  c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-fx, -fy)
+  const base = V ? (ver ? [0, 1.4, 0.92, 0.72] : [0, 2, 1.45, 1.05]) : null
+  const xs = (V ? (ver ? [[], [1155], [1010, 1265], [925, 1100, 1285]] : [[], [960], [765, 1155], [690, 960, 1230]]) : ver ? [[], [1320], [1070, 1600], [880, 1270, 1660]] : [[], [960], [620, 1300], [430, 960, 1490]])[n].map((x) => (e.miniatura ? 1640 : esp(x)))
+  const tx = e.miniatura ? 1170 : V ? (ver ? esp(n > 1 ? 715 : n ? 745 : 960) : null) : ver ? esp(n > 2 ? 390 : n ? 470 : 960) : null
+  if (V) {
+    // El piso queda siempre en el mismo lugar: arriba de los subtítulos
+    const z = ZV * (1 + 0.045 * suave(Math.abs(((t / 3.6) % 2) - 1)))
+    c.save(); c.beginPath(); c.rect(0, ARRIBA, 1080, ABAJO - ARRIBA); c.clip(); c.translate(540, ABAJO); c.scale(z, z); c.translate(-960, -H)
+  } else {
+    let [fx, fy, z] = toma(e, t, tx, n ? xs.reduce((a, b) => a + b, 0) / n : null)
+    fx = cl(fx, W / 2 / z, W - W / 2 / z); fy = cl(fy, H / 2 / z, H - H / 2 / z)
+    c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-fx, -fy)
+  }
   ;(L[e.lugar] || L.laboratorio)(t + (e.reloj || 0))
-  e.objetos.forEach((o, i) => { if (O[o.id]) objeto(o, i, n, xs[i], t, e.dur) })
+  e.objetos.forEach((o, i) => { if (O[o.id]) objeto(o, i, n, xs[i], t, e.dur, base) })
   if (ver) {
     const p = pose(e, t, n > 0); let x = tx
-    if (e.accion === "camina" || e.accion === "corre") { const v = e.accion === "corre" ? 900 : 520, ini = e.voltea ? W + 200 : -200, d = Math.abs(tx - ini), k = Math.min(1, (t * v) / d); x = lerp(ini, tx, k); if (k < 1) { p.fase = (t * v) / 62; p.inclina = e.accion === "corre" ? 0.16 : 0.06; p.manoI = [-120 - Math.sin(p.fase) * 60, 40]; p.manoD = [120 + Math.sin(p.fase) * 60, 40]; p.ojos = [0.4, 0] } }
-    tuki(x, PISO, e.escala || 1.15, t, p)
+    if (e.accion === "camina" || e.accion === "corre") { const v = e.accion === "corre" ? 900 : 520, ini = V ? 380 : e.voltea ? W + 200 : -200, d = Math.abs(tx - ini), k = Math.min(1, (t * v) / d); x = lerp(ini, tx, k); if (k < 1) { p.fase = (t * v) / 62; p.inclina = e.accion === "corre" ? 0.16 : 0.06; p.manoI = [-120 - Math.sin(p.fase) * 60, 40]; p.manoD = [120 + Math.sin(p.fase) * 60, 40]; p.ojos = [0.4, 0] } }
+    tuki(x, PISO, e.escala || (V ? (n > 1 ? 0.82 : 1) : 1.15), t, p)
   }
   c.restore()
   if (e.accion === "celebra" || e.cierre) confeti(t)
+  if (V) {
+    if (e.letrero) en(540, 480, () => { c.translate(-W / 2, -130); letrero(e.letrero, t, e.dur) }, Math.min(0.85, 13 / e.letrero.length))
+    return franjas(e, t)
+  }
   if (e.letrero) letrero(e.letrero, t, e.dur)
   if (e.entra && t < 0.35) { c.beginPath(); c.rect(0, 0, W, H); c.arc(W / 2, H / 2, (t / 0.35) * 1250, 0, TAU, true); c.fillStyle = "#ff9636"; c.fill("evenodd") }
 }
