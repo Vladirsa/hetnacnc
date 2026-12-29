@@ -6,7 +6,7 @@ import { getSellerByHandle } from "@/lib/data/seller"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
 import { SellerDTO } from "@mercurjs/types"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 async function generateMetadataEs({
   params,
@@ -62,7 +62,7 @@ export default async function SellerPage({
   const tab = "offers"
 
   // Antes salía una página vacía con estado 200 ("soft 404" para Google)
-  if (!seller) notFound()
+  if (!seller) noExiste()
 
   return (
     <main className="container">

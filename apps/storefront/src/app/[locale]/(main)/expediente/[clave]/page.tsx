@@ -8,7 +8,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { Imprimir } from "@/components/hetna/expediente/Imprimir"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -63,7 +63,7 @@ const TRABAJO: [string, string][] = [
 export default async function PaginaExpediente({ params }: { params: Promise<{ clave: string }> }) {
   const { clave } = await params
   const e = await verExpediente(clave)
-  if (!e) notFound()
+  if (!e) noExiste()
 
   return (
     <main className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-6 print:max-w-none print:p-0 print:text-[11px] print:leading-snug [&_section]:print:mt-2 [&_section]:print:break-inside-avoid [&_section]:print:p-2.5">

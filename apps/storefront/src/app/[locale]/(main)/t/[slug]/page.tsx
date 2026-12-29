@@ -1,7 +1,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { CotizadorEnLinea } from "@/components/hetna/cotizacion/CotizadorEnLinea"
 import { IMAGEN_OG, descripcionCorta } from "@/lib/helpers/seo"
@@ -34,7 +34,7 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 export default async function TallerEnLineaPage({ params }: Props) {
   const { slug } = await params
   const taller = await leerTallerPublico(slug)
-  if (!taller) notFound()
+  if (!taller) noExiste()
   // Un solo perfil: si el taller también tiene perfil en la tienda, se liga.
   const tienda = await tiendaDeCotizador(slug)
   return (

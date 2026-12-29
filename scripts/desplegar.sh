@@ -74,9 +74,24 @@ flock -n 9 || CODIGO_ABORTO=75 abortar "Ya hay otro despliegue corriendo." \
 # Nada de esto detiene el despliegue si el sistema no lo permite.
 prioridad_sesion() { { echo "$1" > /proc/self/autogroup; } 2>/dev/null || true; }
 
-despacio() {
-  if ionice -c3 true 2>/dev/null; then nice -n 15 ionice -c3 "$@"; else nice -n 15 "$@"; fi
-}
+# La prioridad tampoco bastó: el 29 dic 2026, mientras se construía, el API tardó
+# más de 5 s por consulta y las páginas de 10 a 35 s. La prioridad sólo reparte
+# dentro del mismo grupo de systemd (con Docker en la máquina, SSH, cron y pm2
+# suelen quedar en grupos distintos), y `ionice` no hace nada en muchos discos
+# virtuales. Un tope sí vale siempre: a la construcción se le quita un procesador
+# completo, que queda libre para la tienda, el API y la base de datos. Tarda más
+# en publicarse, pero los clientes no lo sienten.
+# DESPLIEGUE_PROCESADOR=150 cambia el tope (100 = un procesador); 0 lo quita.
+FRENO=()
+procesadores="$(nproc 2>/dev/null || echo 1)"
+tope_cpu="${DESPLIEGUE_PROCESADOR:-$(( procesadores > 1 ? (procesadores - 1) * 100 : 70 ))}"
+if [[ "$tope_cpu" =~ ^[1-9][0-9]*$ ]] \
+  && systemd-run --no-ask-password --scope --quiet --collect -p "CPUQuota=${tope_cpu}%" true >/dev/null 2>&1; then
+  FRENO=(systemd-run --no-ask-password --scope --quiet --collect -p "CPUQuota=${tope_cpu}%")
+fi
+FRENO+=(nice -n 15)
+if ionice -c3 true 2>/dev/null; then FRENO+=(ionice -c3); fi
+despacio() { "${FRENO[@]}" "$@"; }
 
 # Anota cada 5 s, mientras se construye, cuánto tarda el sitio en contestar y
 # cómo está la máquina; al terminar lo dice en un renglón. Sólo lee.
@@ -88,10 +103,12 @@ medir_empieza() {
     set +e
     while :; do
       t="$(LC_ALL=C curl -s -o /dev/null -w '%{time_total}' --max-time 20 http://127.0.0.1:3000/robots.txt 2>/dev/null)" || t=falla
-      awk -v t="${t:-falla}" '
+      # Sin llave publicable responde 400: alcanza para saber si el API atiende
+      a="$(LC_ALL=C curl -s -o /dev/null -w '%{time_total}' --max-time 20 http://127.0.0.1:9000/store/regions 2>/dev/null)" || a=falla
+      awk -v t="${t:-falla}" -v a="${a:-falla}" '
         /^MemTotal:/ { mt = $2 } /^MemAvailable:/ { ma = $2 } /^SwapTotal:/ { st = $2 } /^SwapFree:/ { sf = $2 }
         /^cpu / { for (i = 2; i <= 9; i++) c += $i; robo = $9 }
-        END { printf "%s %d %d %d %.0f %.0f\n", t, ma / 1024, mt / 1024, (st - sf) / 1024, robo, c }
+        END { printf "%s %d %d %d %.0f %.0f %s\n", t, ma / 1024, mt / 1024, (st - sf) / 1024, robo, c, a }
       ' /proc/meminfo /proc/stat >> "$MEDICION" 2>/dev/null
       sleep 5
     done
@@ -104,6 +121,7 @@ medir_termina() {
   [ -n "$MEDICION" ] || return 0
   LC_ALL=C sort -g "$MEDICION" 2>/dev/null | LC_ALL=C awk '
     $1 == "falla" { fallas++ } $1 != "falla" { v[++n] = $1 }
+    $7 == "falla" { mudo++ } $7 != "falla" { if ($7 + 0 > api) api = $7 + 0; if ($7 + 0 > 2) lentas++ }
     { if (!m || $2 < m) m = $2; mt = $3; if ($4 > sw) sw = $4
       if (!c0 || $6 < c0) { c0 = $6; r0 = $5 } if ($6 > c1) { c1 = $6; r1 = $5 } }
     END {
@@ -113,6 +131,7 @@ medir_termina() {
       if (n) printf "el sitio contestó en %.2f s (lo normal) y %.2f s (lo peor)", v[int((n + 1) / 2)], v[n]
       if (n && fallas) printf "; "
       if (fallas) printf "%d de %d veces no contestó", fallas, NR
+      printf " · el API, %.2f s lo peor (%d de %d veces pasó de 2 s y %d no contestó)", api, lentas, NR, mudo
       printf " · memoria libre mínima %d de %d MB · swap %d MB · procesador que quitó el proveedor %.0f %%\n", m, mt, sw, robo
     }' || true
   rm -f "$MEDICION"; MEDICION=""
@@ -131,10 +150,9 @@ PUERTO_ENSAYO="${DESPLIEGUE_PUERTO_ENSAYO:-3001}"
 ENSAYO=""
 GALLETA_ENSAYO='Cookie: _medusa_cache_id=despliegue; hetna_lang=es'
 ensayo_empieza() {
-  ( cd apps/storefront && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$PUERTO_ENSAYO" ) \
+  ( cd apps/storefront && exec "${FRENO[@]}" node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$PUERTO_ENSAYO" ) \
     9>&- > /tmp/hetna-ensayo.log 2>&1 &
   ENSAYO=$!
-  renice -n 15 -p "$ENSAYO" >/dev/null 2>&1 || true
 }
 ensayo_termina() {
   [ -n "$ENSAYO" ] || return 0
@@ -438,7 +456,7 @@ echo "   tienda: sirviendo desde $DIST_ACTUAL, construyendo en $DIST_NUEVA"
 libre_mb="$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
 a_la_vez="${DESPLIEGUE_A_LA_VEZ:-}"
 [ -n "$a_la_vez" ] || { [ "${libre_mb:-0}" -lt 10000 ] && a_la_vez=1 || a_la_vez=10; }
-echo "   memoria libre: ${libre_mb:-?} MB; paquetes a la vez: $a_la_vez"
+echo "   memoria libre: ${libre_mb:-?} MB; paquetes a la vez: $a_la_vez; tope de procesador: $([ "${FRENO[0]}" = systemd-run ] && echo "${tope_cpu} de ${procesadores}00 %" || { [ "$tope_cpu" = 0 ] && echo "quitado" || echo "no se pudo poner"; })"
 medir_empieza
 despacio bun run build --concurrency="$a_la_vez"
 medir_termina || true

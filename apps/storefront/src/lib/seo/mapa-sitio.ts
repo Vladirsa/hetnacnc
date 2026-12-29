@@ -302,7 +302,11 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
     case "maquinas": {
       // Catálogo de maquinaria: la portada, los tipos con máquinas y cada modelo
       const ini = await inicioMaquinas()
-      if (!ini) return [pagina("/maquinas", "daily", 0.8)]
+      if (!ini) {
+        // Con un error, Next conserva el mapa anterior; uno casi vacío se quedaba 1 h
+        if (process.env.NEXT_PHASE !== "phase-production-build") throw new Error("El API no contestó: se conserva el mapa anterior")
+        return [pagina("/maquinas", "daily", 0.8)]
+      }
       const conMaquinas = ini.categorias.filter((c) => (c.total || 0) > 0)
       const listas = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof categoriaMaquinas>>>[]
       const modelos = listas.flatMap((d) => d.maquinas)

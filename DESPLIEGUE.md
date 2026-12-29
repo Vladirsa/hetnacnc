@@ -39,6 +39,7 @@ Para casos especiales, antes del comando:
 | `DESPLIEGUE_ENSAYO=0` | Publica sin ensayar |
 | `DESPLIEGUE_ENSAYO_SEGUNDOS=120` | Tiempo para armar catálogo y fotos (de fábrica 240) |
 | `DESPLIEGUE_API=1` | Reinicia el API aunque no haya cambiado |
+| `DESPLIEGUE_PROCESADOR=150` | Tope de procesador al construir (100 = uno; de fábrica, todos menos uno; 0 lo quita) |
 
 Para reiniciar la tienda a mano sin corte: `pm2 reload hetna-web`.
 

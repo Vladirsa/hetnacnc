@@ -1,7 +1,7 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -59,7 +59,7 @@ const tamano = (b: number) =>
 export default async function NubeCompartida({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const d = await leer(token)
-  if (!d) notFound()
+  if (!d) noExiste()
   if ("error" in d) {
     return (
       <main className="container max-w-[760px] py-16 text-center">

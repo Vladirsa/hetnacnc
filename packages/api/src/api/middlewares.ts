@@ -57,6 +57,7 @@ import { ipCliente } from "../lib/ip-cliente";
 import { bitacoraAdmin, bitacoraLogin } from "../lib/bitacora-seguridad";
 import { panelRolesAdmin } from "../lib/panel-roles-middleware";
 import { observarLlaves } from "../lib/llaves-uso";
+import { vigiaApi } from "../lib/vigia-api";
 
 // Escudo de privacidad: el taller no ve correo ni teléfono de sus clientes en
 // las pantallas de Mercur (Clientes, Pedidos). Los tratos van por el chat.
@@ -108,6 +109,10 @@ const limitarNovedades = (req: any, res: any, next: any) => {
 
 export default defineMiddlewares({
     routes: [
+        // Antes que los demás de esta lista: mide por qué el API deja de contestar (lib/vigia-api.ts)
+        { matcher: "/store/*", middlewares: [vigiaApi] },
+        { matcher: "/vendor/*", middlewares: [vigiaApi] },
+        { matcher: "/admin/*", middlewares: [vigiaApi] },
         // Bitácora de seguridad: inicios de sesión rechazados y cambios en /admin
         { matcher: "/auth/*", middlewares: [bitacoraLogin] },
         // Roles del HETNA Panel también en el API (lib/panel-roles.ts). Va después

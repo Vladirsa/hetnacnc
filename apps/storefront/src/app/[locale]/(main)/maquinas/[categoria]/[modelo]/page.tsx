@@ -5,7 +5,8 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import Image from "next/image"
-import { notFound, permanentRedirect } from "next/navigation"
+import { permanentRedirect } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { CajaOfertas } from "@/components/hetna/maquinas/CajaOfertas"
@@ -43,7 +44,7 @@ export async function generateMetadata(props: Props) {
 export default async function ModeloMaquina({ params }: Props) {
   const { categoria, modelo, locale } = await params
   const d = await modeloMaquina(modelo)
-  if (!d) notFound()
+  if (!d) noExiste()
   const m = d.maquina
   if (m.categoria !== categoria) permanentRedirect(`/${locale}/maquinas/${m.categoria}/${m.handle}`)
   const url = `${SITIO}/mx/maquinas/${m.categoria}/${m.handle}`

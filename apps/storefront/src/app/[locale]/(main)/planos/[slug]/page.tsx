@@ -1,7 +1,7 @@
 import { idiomaServidor, metaEnIdioma, traductor } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import DescargaPlano from "@/components/hetna/planos/DescargaPlano"
 import MedidasPlano from "@/components/hetna/planos/MedidasPlano"
@@ -79,7 +79,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
   const consulta = await searchParams
   const borrador = typeof consulta.borrador === "string" ? consulta.borrador : ""
   const base = await buscarPlano(slug, borrador || undefined)
-  if (!base) notFound()
+  if (!base) noExiste()
   // "Modifica las medidas": ?ancho=&fondo=&alto= (mm)
   const { plano: medido, ajustado } = redimensionarQueQuepa(base, medidasDeConsulta(consulta))
   // Uniones: «a tope» (tornillo) o «con ranuras» (?uniones=ranuras, lib/planos/uniones.ts)

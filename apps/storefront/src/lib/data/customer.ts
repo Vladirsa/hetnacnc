@@ -4,6 +4,7 @@ import { cabeceraIpCliente } from '@/lib/seguridad/ip-firmada';
 import { HttpTypes } from '@medusajs/types';
 import { revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { cache } from 'react';
 
 import { sdk } from '../client';
 import {
@@ -20,13 +21,14 @@ import { eventoSocial } from '@/lib/hetna/social-evento';
 import { idiomaServidor } from '@/i18n/servidor';
 import { avisarIdiomaCorreo } from './idioma-correo';
 
-export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => {
+// Una sola consulta por página aunque la pidan el layout, el encabezado y la
+// propia página (el límite de espera de sdk hace que React no las junte solo).
+const clienteDeLaPagina = cache(async (): Promise<HttpTypes.StoreCustomer | null> => {
+  // Sin sesión getAuthHeaders regresa {}, que en un if cuenta como verdadero: cada
+  // visitante sin cuenta le preguntaba al API quién era, dos veces por página, y
+  // si el API se atoraba esperaba 5 s + 5 s (28 dic 2026).
   const authHeaders = await getAuthHeaders();
-  if (!authHeaders) return null;
-
-  const headers = {
-    ...authHeaders
-  };
+  if (!('authorization' in authHeaders)) return null;
 
   const next = {
     ...(await getCacheOptions('customers'))
@@ -35,11 +37,14 @@ export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null
   return await (sdk.store.customers.me
     .query({
       fields: '*orders',
-      fetchOptions: { headers, next, cache: 'force-cache' }
+      fetchOptions: { headers: authHeaders, next, cache: 'force-cache' }
     } as never) as unknown as Promise<{ customer: HttpTypes.StoreCustomer }>)
     .then(({ customer }) => customer ?? null)
     .catch(() => null);
-};
+});
+
+// Aparte porque un archivo 'use server' sólo puede exportar funciones async
+export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => clienteDeLaPagina();
 
 export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
   const headers = {

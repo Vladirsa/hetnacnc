@@ -5,7 +5,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { AccionCurso } from "@/components/hetna/academia/AccionCurso"
@@ -41,7 +41,7 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 export default async function CursoDetalle({ params }: Props) {
   const { slug } = await params
   const [curso, acceso] = await Promise.all([getCourseBySlug(slug), getAccesoCurso(slug)])
-  if (!curso) notFound()
+  if (!curso) noExiste()
 
   const secciones = curso.sections || []
   const totalLecciones = curso.lecciones ?? secciones.reduce((acc, sec) => acc + sec.lessons.length, 0)

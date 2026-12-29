@@ -11,7 +11,7 @@ import { cotizadorDeTaller } from "@/lib/hetna/perfil-unico"
 import { IMAGEN_OG, descripcionCorta } from "@/lib/helpers/seo"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { noExiste } from "@/lib/helpers/no-existe"
 import { Suspense } from "react"
 
 import BotonPreguntarTaller from "@/components/hetna/chat/BotonPreguntarTaller"
@@ -84,7 +84,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
   const { handle, locale } = await params
   const sp = await searchParams
   const t = await tallerPorHandle(handle)
-  if (!t) notFound()
+  if (!t) noExiste()
 
   const valida = PESTANAS.some(([id]) => id === sp.tab)
   const tab: Pestana = valida ? (sp.tab as Pestana) : sp.page ? "productos" : "inicio"
