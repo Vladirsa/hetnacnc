@@ -11,6 +11,7 @@
 // Los planes del Cotizador y los talleres del directorio NO son productos de
 // la tienda: van en tarjetas aparte y la página lo aclara.
 import "server-only"
+import { memoEnDisco } from "@/lib/hetna/memo-disco"
 import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
 
 import { idiomaServidor } from "@/i18n/servidor"
@@ -172,6 +173,7 @@ const menuGuardado = memoConVigencia((pais: string) => calcularMenuTienda(pais),
   maximo: 30 * 60_000,
   respaldo: 6 * 60 * 60_000,
   guardarSi: (v) => v !== null,
+  disco: memoEnDisco("menu"),
 })
 export const menuTienda = (countryCode: string): Promise<MenuTienda | null> => menuGuardado(countryCode)
 
@@ -192,6 +194,7 @@ const catalogoGuardado = memoConVigencia((llave: string) => leerCatalogo(llave.s
   maximo: 10 * 60_000,
   respaldo: 60 * 60_000,
   guardarSi: (c) => !c.fallo && !c.incompleto && c.total > 0,
+  disco: memoEnDisco("tienda"),
 })
 
 export async function catalogoTienda(countryCode: string): Promise<CatalogoTienda> {
