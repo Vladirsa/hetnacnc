@@ -94,6 +94,10 @@ def parametros_de_corte(material: str, diametro: float, propio: dict | None = No
     """Busca la receta para ese material y diámetro. Si el diámetro exacto no
     está en la tabla, usa el más cercano hacia abajo: pasarse de avance con una
     fresa más chica de la prevista rompe la fresa, quedarse corto sólo tarda.
+    Si la fresa es más delgada que todas las de la tabla, el avance, la bajada y
+    la profundidad por pasada se reducen en proporción al diámetro: con la fila
+    de 3 mm, una de 1 mm bajaba 3 mm por pasada en pino (tres veces su diámetro).
+    En ese caso la receta trae "reducida" con la proporción aplicada.
     `propio` es un material de la biblioteca del cliente (ya validado)."""
     if propio is not None:
         m = propio
@@ -110,6 +114,12 @@ def parametros_de_corte(material: str, diametro: float, propio: dict | None = No
     receta["nombre_material"] = m["nombre"]
     receta["notas"] = m.get("notas", "")
     receta["diametro_tabla"] = elegido
+    if 0 < diametro < elegido - 1e-9:
+        k = diametro / elegido
+        receta["avance"] = max(10, int(round(receta["avance"] * k)))
+        receta["penetracion"] = max(5, int(round(receta["penetracion"] * k)))
+        receta["profundidad_pasada"] = max(0.05, round(receta["profundidad_pasada"] * k, 2))
+        receta["reducida"] = k
     return receta
 
 
