@@ -571,6 +571,10 @@ else
   echo "   armando catálogo y fotos (hasta ${DESPLIEGUE_ENSAYO_SEGUNDOS:-240}s)…"
   CALENTAR_BASE="http://127.0.0.1:$PUERTO_ENSAYO" CALENTAR_LIMITE="${DESPLIEGUE_ENSAYO_SEGUNDOS:-240}" CALENTAR_PAUSA="${DESPLIEGUE_ENSAYO_PAUSA:-0.3}" \
     "$JS" scripts/calentar-fotos.mjs "$SITIO" 2>&1 | sed 's/^/   /' || rojo "   ! no se pudo armar todo; se arma con las visitas"
+  # Al final, para que sea reciente: deja en disco la copia del catálogo y del menú
+  # con la que arranca la tienda nueva (lib/hetna/memo-disco.ts)
+  curl -s -o /dev/null --max-time 40 -H "$GALLETA_ENSAYO" "http://127.0.0.1:$PUERTO_ENSAYO/mx/tienda" 2>/dev/null || true
+  sleep 1
   ensayo_termina || true
 fi
 # De aquí en adelante, a velocidad normal

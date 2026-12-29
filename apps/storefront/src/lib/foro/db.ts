@@ -12,7 +12,14 @@ export const db = (): Pool => {
   if (!g.__hetnaForoPool) {
     const url = urlBaseForo()
     if (!url) throw new Error("sin_foro")
-    g.__hetnaForoPool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30_000 })
+    // Sin límites, una conexión que no llega dejaba la página esperando (16.4 s el 29 dic 2026)
+    g.__hetnaForoPool = new Pool({
+      connectionString: url,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 8_000,
+      query_timeout: 15_000,
+    })
     g.__hetnaForoPool.on("error", (e) => console.error("[foro] base", e.message))
   }
   return g.__hetnaForoPool

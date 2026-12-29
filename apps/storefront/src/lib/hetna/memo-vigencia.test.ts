@@ -1,5 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { memoEnDisco } from "./memo-disco"
 import { memoConVigencia } from "./memo-vigencia"
 
 test("usa la copia, la renueva por detrás y no guarda lo vacío", async () => {
@@ -65,4 +69,39 @@ test("con respaldo: el API atorado, caído o vacío entrega la copia vieja; sin 
   assert.ok(Date.now() - inicio < 2500)
   t = 5000
   assert.equal(await Promise.race([m("a"), new Promise((r) => setTimeout(() => r("esperando"), 50))]), "esperando", "más vieja que el respaldo no se usa")
+})
+
+test("con copia en disco: al arrancar entrega la anterior sin esperar y la renueva por detrás", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "memo-"))
+  try {
+    let t = 1_000
+    let version = 1
+    let suelta = () => {}
+    const arranca = (lento = false) =>
+      memoConVigencia(async () => (lento && (await new Promise<void>((r) => (suelta = r))), { v: version }), { fresco: 10, maximo: 100, disco: memoEnDisco<{ v: number }>("prueba", dir) }, () => t)
+    await arranca()("mx|es")
+    for (let i = 0; i < 50 && !(await readdir(dir)).includes("prueba-mx-es.json"); i++) await new Promise((r) => setTimeout(r, 10))
+    assert.deepEqual(await readdir(dir), ["prueba-mx-es.json"])
+
+    // «Reinicio»: memoria vacía y el API no contesta
+    version = 2
+    t = 1_050
+    const m = arranca(true)
+    assert.deepEqual(await Promise.all([m("mx|es"), m("mx|es")]), [{ v: 1 }, { v: 1 }])
+    suelta()
+    await new Promise((r) => setImmediate(r))
+    assert.deepEqual(await m("mx|es"), { v: 2 })
+
+    // Demasiado vieja, dañada o con llave rara: se consulta como siempre
+    t = 9_000
+    version = 3
+    assert.deepEqual(await arranca()("mx|es"), { v: 3 })
+    await writeFile(path.join(dir, "prueba-us-en.json"), "{a medias")
+    assert.deepEqual(await arranca()("us|en"), { v: 3 })
+    assert.deepEqual(await arranca()("../x"), { v: 3 })
+    await new Promise((r) => setTimeout(r, 50))
+    assert.deepEqual((await readdir(dir)).sort(), ["prueba-mx-es.json", "prueba-us-en.json"])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
