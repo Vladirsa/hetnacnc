@@ -1094,13 +1094,52 @@ function OpcionesHistoria({ v, ocupado, hacer }: { v: any; ocupado: boolean; hac
   )
 }
 
-// Temas del modo niños que se pueden contar con los dibujos de Tuki (fabrica/tuki.ts)
-const TEMAS_NINOS = [
-  "¿Qué pasaría si la Luna desapareciera?", "¿Un T. rex corría más rápido que tú?", "¿Por qué flota un barco de acero?", "¿Cómo haces popó en el espacio?",
-  "¿Por qué no te caes en la montaña rusa?", "¿Qué pasa cuando le jalas al baño?", "¿Cómo sabe el celular dónde estás?", "¿Por qué te duele la cabeza con el helado?",
-  "¿Qué hay adentro de un volcán?", "¿Por qué los puentes tienen triángulos?", "¿Cómo se sostiene un avión en el aire?", "¿Cómo pelea tu cuerpo contra los gérmenes?",
-  "¿Existen los extraterrestres?", "¿Por qué a veces se ve la Luna de día?",
-]
+/** Voz, personaje, lugar y temas de los videos para niños. */
+function OpcionesNinos({ inicial, ocupado, api, elegir }: { inicial: any; ocupado: boolean; api: (c: unknown) => Promise<any>; elegir: (t: string) => void }) {
+  const [n, setN] = useState<any>(inicial)
+  const [nuevo, setNuevo] = useState("")
+  const [quitando, setQuitando] = useState(false)
+  const [voz, setVoz] = useState("")
+  const [aviso, setAviso] = useState("")
+  const [guardando, setGuardando] = useState(false)
+  if (!n) return null
+  const quieto = ocupado || guardando
+  const correr = async (f: () => Promise<void>) => { setGuardando(true); setAviso(""); try { await f() } catch (e) { setAviso(`✗ ${(e as Error).message}`) } finally { setGuardando(false) } }
+  const guardar = (c: any) => correr(async () => { setN((await api({ ninos: c })).ninos); if (c.voz || c.personaje) setVoz("") })
+  const agregar = () => { const t = nuevo.trim(); if (t) void guardar({ temas: [t, ...n.temas] }).then(() => setNuevo("")) }
+  const lista = (clave: string, nombre: string, ops: any[]) => (
+    <label style={{ display: "flex", gap: 4, alignItems: "center" }}>{nombre}
+      <select value={n[clave]} disabled={quieto} onChange={(e) => void guardar({ [clave]: e.target.value })} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
+        {ops.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+      </select>
+    </label>
+  )
+  const chico = { ...boton("normal"), fontSize: 12, padding: "3px 8px" }
+  return (
+    <div style={{ width: "100%", display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        {lista("personaje", "Personaje", n.opciones.personajes)}
+        {lista("color", "Color", n.opciones.colores)}
+        {lista("accesorio", "Lleva puesto", n.opciones.accesorios)}
+        {lista("lugar", "Lugar principal", n.opciones.lugares)}
+        {lista("voz", "Voz", n.opciones.voces)}
+        <button type="button" style={chico} disabled={quieto || n.voz === "estudio"} title="Dice una frase corta. Cuesta menos de 0.01 USD." onClick={() => void correr(async () => setVoz((await api({ accion: "ninos_voz" })).url))}>🔊 Probar voz (menos de 0.01 USD)</button>
+        {voz && <audio src={voz} controls autoPlay style={{ height: 32 }} />}
+      </div>
+      <span style={{ color: C.tenue }}>{quitando ? "Toca un tema para quitarlo:" : "Tus temas (toca uno y se pone en el campo de tema):"}</span>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {n.temas.map((t: string) => <button key={t} type="button" style={chico} disabled={quieto} onClick={() => (quitando ? void guardar({ temas: n.temas.filter((x: string) => x !== t) }) : elegir(t))}>{quitando ? "✕ " : ""}{t}</button>)}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !quieto) agregar() }} placeholder="Tema nuevo: ej. ¿Por qué ronronean los gatos?" aria-label="Tema nuevo" maxLength={120} style={{ flex: 1, minWidth: 200, padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }} />
+        <button type="button" style={chico} disabled={quieto || !nuevo.trim()} onClick={agregar}>Agregar tema</button>
+        <button type="button" style={chico} disabled={quieto} onClick={() => setQuitando(!quitando)}>{quitando ? "Terminar" : "Quitar temas"}</button>
+        <button type="button" style={chico} disabled={quieto} onClick={() => { if (confirm("Se borra tu lista y vuelven los temas del principio. ¿Continuar?")) void guardar({ temas: null }) }}>Volver a los del principio</button>
+      </div>
+      {aviso && <span style={{ color: C.rojo }}>{aviso}</span>}
+    </div>
+  )
+}
 
 export function EstudioDiario() {
   const [d, setD] = useState<any>(null)
@@ -1227,10 +1266,9 @@ export function EstudioDiario() {
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🧒 Video para niños</b>
-        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura animada en la que Tuki se mueve y habla, con un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 0.70 USD (voz y guion).</span>
+        <span style={{ color: C.tenue }}>De 8 a 12 años, horizontal, 4 a 6 minutos: caricatura animada en la que el personaje se mueve y habla, con un reto para pensar y la respuesta al final. Sin ventas ni marca, para un canal aparte. Usa el mismo campo de tema. Cuesta cerca de 0.70 USD (voz y guion).</span>
         <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { const tema = temaExp.trim(); if (!confirm(`Se va a hacer un video para niños de 8 a 12 años.\n\nTema: ${tema || "lo elige la IA"}\nCosto aproximado: 0.70 USD (voz y guion; la animación no cuesta).\n\nNo se publica: queda en la lista para descargarlo y subirlo a tu canal para niños. ¿Continuar?`)) return; setOcupado(true); try { await api({ accion: "historia_larga", ninos: true, tema: tema || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video para niños. Tarda entre 15 y 40 minutos; te aviso por Telegram cuando puedas descargarlo." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🧒 Hacer video para niños</button>
-        <span style={{ color: C.tenue, width: "100%" }}>Temas para empezar (toca uno y se pone en el campo de tema):</span>
-        {TEMAS_NINOS.map((t) => <button key={t} type="button" style={{ ...boton("normal"), fontSize: 12, padding: "3px 8px" }} disabled={ocupado} onClick={() => setTemaExp(t)}>{t}</button>)}
+        <OpcionesNinos inicial={d.ninos} ocupado={ocupado} api={api} elegir={setTemaExp} />
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🎙️ Voz de los videos</b>

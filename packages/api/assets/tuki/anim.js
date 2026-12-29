@@ -1,6 +1,7 @@
 // Animación de Tuki (videos para niños). Dibuja un cuadro a partir de la escena y del
 // tiempo: no guarda nada entre cuadros, así cualquier cuadro sale igual siempre.
 // Lo abre Chrome en el servidor (src/lib/fabrica/tuki.ts). Escena:
+// personaje: { id, color, accesorio } (sin él, Tuki como siempre)
 // { dur, voz, lugar, accion, objetos: [{ id, efecto }], letrero, voltea, entra, reto, cierre, boca: [0..1 por cuadro] }
 const W = 1920, H = 1080, PISO = 890, OUT = "#17324a", TAU = Math.PI * 2
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k
@@ -77,9 +78,29 @@ const O = {
   flecha_arriba: (t) => en(0, Math.sin(t * 6) * 10, () => svg("M0-116 92-18H40V112H-40V-18H-92Z", "#66bb6a")),
   flecha_abajo: (t) => en(0, Math.sin(t * 6) * 10, () => svg("M0 116 92 18H40V-112H-40V18H-92Z", "#ef5350")),
   signo_pregunta: () => { c.font = "900 260px Archivo, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 34; c.lineJoin = "round"; c.strokeStyle = OUT; c.strokeText("?", 0, 6); c.fillStyle = "#ffd23f"; c.fillText("?", 0, 6) },
+  perro: (t) => { linea(20, OUT, 78, 30, 112, -10 + Math.sin(t * 12) * 16); linea(10, "#c98b4f", 78, 30, 112, -10 + Math.sin(t * 12) * 16); for (const x of [-58, -22, 30, 62]) { rr(x - 13, 60, 26, 60, 10); pinta("#c98b4f") } rr(-76, 4, 162, 82, 38); pinta("#d9a066"); elip(-56, -40, 62, 56); pinta("#d9a066"); elip(-78, -20, 34, 25); pinta("#fff3dc", 6); elip(-98, -30, 11, 9); pinta(OUT, 0); elip(-52, -56, 8); pinta(OUT, 0); svg("M-34-88Q12-92 6-26-12-6-26-34Z", "#8d5524") },
+  gato: (t) => { c.beginPath(); c.moveTo(66, 86); c.quadraticCurveTo(136, 70, 100 + Math.sin(t * 3) * 14, -8); trazo(30); c.beginPath(); c.moveTo(66, 86); c.quadraticCurveTo(136, 70, 100 + Math.sin(t * 3) * 14, -8); trazo(16, "#90a4ae"); svg("M-60 118Q-74 10 0 0 74 10 60 118Z", "#90a4ae"); poli(-62, -52, -66, -116, -16, -88); pinta("#90a4ae"); poli(62, -52, 66, -116, 16, -88); pinta("#90a4ae"); elip(0, -44, 68, 56); pinta("#b0bec5"); for (const x of [-1, 1]) { elip(x * 27, -50, 10, 14); pinta(OUT, 0); linea(4, OUT, x * 30, -26, x * 82, -32); linea(4, OUT, x * 30, -18, x * 80, -12) } poli(-9, -32, 9, -32, 0, -22); pinta("#ff8fb1", 4) },
+  leon: (t) => { rr(-40, 40, 80, 78, 26); pinta("#f6b73c"); for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12 + Math.sin(t * 2) * 0.03; elip(Math.cos(a) * 78, -26 + Math.sin(a) * 74, 28); pinta("#b5651d", 7) } elip(0, -26, 76, 72); pinta("#ffca5c"); for (const x of [-1, 1]) { elip(x * 28, -44, 9, 12); pinta(OUT, 0) } elip(0, 2, 38, 26); pinta("#fff3dc", 5); poli(-13, -16, 13, -16, 0, 0); pinta("#8d3b2f", 4); c.beginPath(); c.arc(0, 2, 15, 0.3, Math.PI - 0.3); trazo(5) },
+  elefante: (t) => { for (const x of [-52, 40]) { rr(x - 20, 40, 44, 78, 12); pinta("#8fa4b5") } elip(10, 14, 96, 72); pinta("#a9bccb"); const m = Math.sin(t * 2.4) * 14; c.beginPath(); c.moveTo(-86, -20); c.quadraticCurveTo(-128, 40, -98 + m, 92); trazo(42); c.beginPath(); c.moveTo(-86, -20); c.quadraticCurveTo(-128, 40, -98 + m, 92); trazo(27, "#a9bccb"); elip(-56, -36, 58, 54); pinta("#a9bccb"); elip(-20, -34, 38 + Math.sin(t * 3) * 5, 52); pinta("#ffb3c1"); elip(-82, -46, 8); pinta(OUT, 0) },
+  pajaro: (t) => { const a = Math.sin(t * 14) * 46; poli(66, 6, 122, -22, 116, 34); pinta("#1e88e5"); elip(0, 6, 80, 58); pinta("#42a5f5"); elip(-14, 28, 46, 30); pinta("#e3f2fd", 0); elip(-62, -34, 42); pinta("#42a5f5"); poli(-100, -40, -140, -24, -98, -16); pinta("#ffb300"); elip(-72, -42, 8); pinta(OUT, 0); svg(`M-22-6Q24 ${-56 - a} 66 ${-30 - a}Q58 14 14 18Z`, "#1e88e5") },
+  mariposa: (t) => { const k = 0.55 + Math.abs(Math.sin(t * 7)) * 0.45; for (const x of [-1, 1]) { elip(x * 62 * k, -40, 58 * k, 58, x * 0.3); pinta("#ab47bc"); elip(x * 50 * k, 46, 42 * k, 44); pinta("#ff8fb1"); elip(x * 64 * k, -42, 22 * k, 24); pinta("#ffd23f", 5); c.beginPath(); c.moveTo(0, -70); c.quadraticCurveTo(x * 14, -108, x * 34, -114); trazo(6) } rr(-13, -78, 26, 158, 13); pinta("#4e342e") },
+  abeja: (t) => { const a = Math.sin(t * 40) * 9; for (const x of [-22, 26]) { elip(x, -72 + a, 32, 48, x * 0.01); pinta("rgba(225,245,254,.9)", 6) } elip(0, 10, 100, 66); pinta("#ffca28"); c.save(); elip(0, 10, 97, 63); c.clip(); for (const x of [-16, 28, 70]) { c.fillStyle = OUT; c.fillRect(x, -70, 22, 160) } c.restore(); poli(98, 0, 128, 10, 98, 22); pinta(OUT, 4); elip(-62, -4, 10); pinta(OUT, 0); c.beginPath(); c.arc(-62, 18, 14, 0.4, 2.4); trazo(5) },
+  tortuga: (t) => { const m = Math.sin(t * 3) * 6; for (const x of [-60, 56]) { rr(x - 20 + m * 0.4, 60, 42, 56, 16); pinta("#9ccc65") } elip(-114 - m * 0.4, 28, 38, 32); pinta("#9ccc65"); elip(-126, 20, 7); pinta(OUT, 0); svg("M-96 72Q-90-74 6-76 102-74 104 72Z", "#8d6e3f"); for (const [x, y] of [[-38, 14], [6, -30], [48, 14], [6, 40]]) en(x, y, () => { hexa(25, 6); pinta("#c9a35c", 6) }) },
+  rana: (t) => { const g = Math.max(0, Math.sin(t * 3)) * 9; for (const x of [-1, 1]) { elip(x * 84, 76, 42, 34, x * 0.5); pinta("#4caf50"); elip(x * 48, -66, 32); pinta("#66bb6a"); elip(x * 48, -70, 18); pinta("#fff", 5); elip(x * 48, -70, 8); pinta(OUT, 0) } elip(0, 24, 100, 86); pinta("#66bb6a"); elip(0, 56 + g * 0.3, 60 + g, 40 + g); pinta("#dcedc8", 0); c.beginPath(); c.arc(0, -14, 52, 0.25, Math.PI - 0.25); trazo(8) },
+  ballena: (t) => { for (let i = 0; i < 3; i++) { const b = (t * 0.9 + i / 3) % 1; elip(-22 + (i - 1) * 40 * b, -78 - b * 46, 9 * (1 - b) + 3); pinta(`rgba(79,195,247,${1 - b})`, 0) } en(108, -18, () => svg("M0 14Q-34-34-14-64 14-52 16-22 26-54 56-56 58-10 0 14Z", "#3f7fb5"), 0.9, Math.sin(t * 3) * 0.14); svg("M-120 20C-120-66 26-74 74-14Q92 6 112-14 118 66 52 88-108 104-120 20Z", "#5c9fd6"); svg("M-112 48Q-50 72 40 66 6 92-50 90-96 84-112 48Z", "#e3f2fd", 6); elip(-74, 10, 9); pinta(OUT, 0) },
+  arana: (t) => { for (const x of [-1, 1]) for (let i = 0; i < 4; i++) { const y = -34 + i * 30, m = Math.sin(t * 6 + i * 1.6) * 7; linea(9, OUT, x * 40, y * 0.6 + 14, x * 90, y - 28 + m, x * 116, y + 34 + m) } elip(0, 22, 66, 62); pinta("#7e57c2"); elip(0, -46, 44, 38); pinta("#9575cd"); ojos(-17, -52, 15, 34); c.beginPath(); c.arc(0, -36, 14, 0.4, Math.PI - 0.4); trazo(5) },
+  huevo: (t) => en(0, 100, () => { svg("M0-216C58-216 88-116 88-72A88 80 0 0 1-88-72C-88-116-58-216 0-216Z", "#fff3dc"); for (const [x, y, r] of [[-34, -110, 14], [30, -146, 11], [42, -66, 16], [-22, -46, 10]]) { elip(x, y, r); pinta("#d7b98c", 0) } }, 1, Math.sin(t * 9) * 0.06 * Math.max(0, Math.sin(t * 1.6))),
+  manzana: () => { svg("M0-54C-60-92-112-44-100 22-88 92-40 122 0 100 40 122 88 92 100 22 112-44 60-92 0-54Z", "#ef5350"); linea(12, "#6d4c41", 0, -54, 10, -100); svg("M14-86Q48-124 84-98 58-62 14-86Z", "#66bb6a", 6); elip(-58, -10, 13, 26, 0.4); pinta("rgba(255,255,255,.6)", 0) },
+  libro: () => { svg("M0-66Q-60-102-122-78V80Q-60 58 0 94Z", "#fff"); svg("M0-66Q60-102 122-78V80Q60 58 0 94Z", "#fff"); linea(9, "#ef5350", -124, 96, 0, 110, 124, 96); for (let i = 0; i < 4; i++) { linea(6, "#90a4ae", -98, -44 + i * 28, -26, -36 + i * 30); linea(6, "#90a4ae", 98, -44 + i * 28, 26, -36 + i * 30) } linea(8, OUT, 0, -66, 0, 94) },
+  reloj: (t) => { for (const x of [-1, 1]) { en(x * 62, -92, () => { elip(0, 0, 34, 24); pinta("#ffca28") }, 1, x * 0.6); linea(16, OUT, x * 56, 84, x * 76, 116) } elip(0, 4, 100); pinta("#ef5350"); elip(0, 4, 78); pinta("#fff", 6); for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12; elip(Math.cos(a) * 62, 4 + Math.sin(a) * 62, 4); pinta(OUT, 0) } linea(10, OUT, 0, 4, Math.cos(t * 0.5) * 34, 4 + Math.sin(t * 0.5) * 34); linea(7, "#ef5350", 0, 4, Math.cos(t * 3) * 54, 4 + Math.sin(t * 3) * 54) },
+  corona: () => { svg("M-110 76-122-62-58 2 0-98 58 2 122-62 110 76Z", "#ffd23f"); rr(-112, 60, 224, 40, 8); pinta("#ffb300"); for (const [x, y, k] of [[-122, -66, "#ef5350"], [0, -102, "#42a5f5"], [122, -66, "#ef5350"], [-50, 80, "#66bb6a"], [0, 80, "#ef5350"], [50, 80, "#66bb6a"]]) { elip(x, y, 12); pinta(k, 5) } },
+  diente: () => { svg("M-76-84C-40-116-20-88 0-88S40-116 76-84C110-48 84 12 72 62 62 118 34 112 26 60 20 26-20 26-26 60-34 112-62 118-72 62-84 12-110-48-76-84Z", "#fff"); ojos(-26, -34, 15, 48); c.beginPath(); c.arc(0, -12, 18, 0.3, Math.PI - 0.3); trazo(6) },
+  ojo: (t) => { const q = t % 3 < 0.14 ? 0.1 : 1, m = Math.sin(t * 1.4) * 24; elip(0, 0, 118, 80 * q); pinta("#fff"); if (q === 1) { elip(m, 0, 50); pinta("#42a5f5", 7); elip(m, 0, 24); pinta(OUT, 0); elip(m - 14, -16, 10); pinta("#fff", 0) } for (const x of [-70, -36, 0, 36, 70]) linea(8, OUT, x, -72 * Math.sqrt(1 - (x / 118) ** 2) * q - 8, x * 1.15, -100 * Math.sqrt(1 - (x / 124) ** 2) * q - 14) },
+  arbol: (t) => arbol(0, 118, 1, t),
+  flor: (t) => en(0, 118, () => { linea(20, OUT, 0, 0, 0, -120); linea(10, "#66bb6a", 0, 0, 0, -120); svg("M0-30Q50-76 78-40 44-8 0-30Z", "#66bb6a", 6); for (let i = 0; i < 7; i++) { const a = (i * TAU) / 7; elip(Math.cos(a) * 50, -150 + Math.sin(a) * 50, 29); pinta("#ff8fb1", 6) } elip(0, -150, 32); pinta("#ffd23f", 6) }, 1, Math.sin(t * 2) * 0.05),
 }
 // Se dibujan en el aire, no en el piso
-const AIRE = new Set(["foco", "rayo", "globo", "planeta", "tierra", "luna", "sol", "avion", "gota", "corazon", "cerebro", "germen", "flecha_arriba", "flecha_abajo", "signo_pregunta", "triangulo", "cuadrado", "tiburon", "pez", "lupa", "satelite"])
+const AIRE = new Set(["foco", "rayo", "globo", "planeta", "tierra", "luna", "sol", "avion", "gota", "corazon", "cerebro", "germen", "flecha_arriba", "flecha_abajo", "signo_pregunta", "triangulo", "cuadrado", "tiburon", "pez", "lupa", "satelite", "pajaro", "mariposa", "abeja", "ballena", "ojo", "corona"])
 
 // ---- lugares: el piso queda cerca de y = 850
 const piso = (a, b, y = 850) => { c.fillStyle = a; c.fillRect(-60, y, W + 120, H - y + 60); for (let i = 0; i < 6; i++) { c.fillStyle = b; c.fillRect(-60, y + i * 46, W + 120, 5) } }
@@ -99,29 +120,62 @@ const L = {
   espacio(t) { cielo("#141b4d", "#3a2a78"); for (let i = 0; i < 90; i++) { elip(rnd(i) * W, rnd(i + 200) * 800, 2 + rnd(i + 90) * 4); pinta(`rgba(255,255,255,${0.45 + 0.5 * Math.abs(Math.sin(t * 1.6 + i))})`, 0) } en(1650, 210, () => O.planeta(), 1.15, 0.1); en(260, 190, () => O.tierra(), 0.85); const k = (t * 0.25) % 1; linea(8, `rgba(255,255,255,${Math.sin(k * Math.PI)})`, 1300 - k * 900, 60 + k * 330, 1390 - k * 900, 27 + k * 330); c.beginPath(); c.moveTo(-60, H + 60); for (let x = -60; x <= W + 60; x += 20) c.lineTo(x, 846 + Math.sin(x * 0.005) * 14); c.lineTo(W + 60, H + 60); c.closePath(); pinta("#b0b8d6"); for (const [x, y, r] of [[240, 970, 70], [860, 1010, 90], [1420, 950, 60], [1760, 1020, 80]]) { elip(x, y, r, r * 0.32); pinta("#8f99bf", 6) } },
   bajo_agua(t) { cielo("#38b6ea", "#0c5f9e"); for (let i = 0; i < 5; i++) { poli(200 + i * 380 + Math.sin(t + i) * 30, -60, 330 + i * 380 + Math.sin(t + i) * 30, -60, 250 + i * 380, 880, 20 + i * 380, 880); pinta("rgba(255,255,255,.07)", 0) } for (let i = 0; i < 26; i++) { const b = (t * 0.13 + rnd(i)) % 1; elip(rnd(i + 50) * W + Math.sin(t * 2 + i) * 14, 900 - b * 950, 6 + rnd(i + 8) * 12); c.fillStyle = "rgba(255,255,255,.18)"; c.fill(); trazo(4, "rgba(255,255,255,.6)") } for (let i = 0; i < 4; i++) en(((rnd(i + 3) * 2100 + t * (50 + i * 16)) % 2200) - 140, 180 + i * 120, () => O.pez(t + i), 0.34); for (let i = 0; i < 9; i++) { const x = 60 + i * 235; c.beginPath(); c.moveTo(x, 900); for (let k = 1; k <= 6; k++) c.lineTo(x + Math.sin(t * 1.8 + k * 0.8 + i) * 7 * k, 900 - k * (24 + rnd(i) * 18)); trazo(30, OUT); trazo(16, "#4caf7a") } piso("#e8cf94", "#dcc083", 860) },
   parque(t) { cielo("#83d6ff", "#eefaff", 0, 760); nube(((t * 19 + 500) % 2300) - 150, 160, 1.2); nube(((t * 11 + 1500) % 2300) - 150, 250, 0.8); en(1480, 480, () => { linea(22, OUT, -130, 380, 0, 0, 130, 380); linea(10, "#ff9636", -130, 380, 0, 0, 130, 380); c.save(); c.rotate(t * 0.35); elip(0, 0, 250); trazo(18); elip(0, 0, 250); trazo(8, "#ab47bc"); for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; linea(7, "#7e57c2", 0, 0, Math.cos(a) * 250, Math.sin(a) * 250); en(Math.cos(a) * 250, Math.sin(a) * 250, () => { rr(-34, 0, 68, 48, 12); pinta(["#ef5350", "#ffca28", "#66bb6a", "#42a5f5"][i % 4]) }, 1, -t * 0.35) } c.restore(); elip(0, 0, 24); pinta("#ffd23f") }); arbol(160, 840, 1.1, t); arbol(960, 820, 0.7, t); for (let i = 0; i < 16; i++) { poli(i * 130 - 40, 40 + Math.sin(i * 0.9) * 14, i * 130 + 50, 40 + Math.sin(i * 0.9 + 0.9) * 14, i * 130 + 5, 120); pinta(["#ef5350", "#ffca28", "#42a5f5"][i % 3], 6) } piso("#8bc97a", "#7dbb6c") },
+  selva(t) { cielo("#a8e6b0", "#e9fbd8", 0, 820); for (let i = 0; i < 7; i++) { const x = 40 + i * 310; rr(x - 34, -60, 68 + rnd(i) * 24, 940, 10); pinta(i % 2 ? "#7a5233" : "#8f6340"); } for (let i = 0; i < 13; i++) { elip(-40 + i * 168, 30 + rnd(i) * 70, 150, 92); pinta(["#4caf50", "#3d9a47", "#66bb6a"][i % 3], 0) } for (let i = 0; i < 6; i++) { const x = 190 + i * 320, m = Math.sin(t * 1.2 + i) * 26; c.beginPath(); c.moveTo(x, 40); c.quadraticCurveTo(x + m, 260, x + m * 1.4, 330 + rnd(i) * 130); trazo(20); c.beginPath(); c.moveTo(x, 40); c.quadraticCurveTo(x + m, 260, x + m * 1.4, 330 + rnd(i) * 130); trazo(9, "#8bc34a") } en(((t * 60 + 300) % 2300) - 180, 420 + Math.sin(t * 2) * 40, () => O.mariposa(t), 0.3); piso("#5a9e4b", "#4f8f42", 850); for (let i = 0; i < 11; i++) en(60 + i * 185, 872 + rnd(i + 5) * 14, () => { for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) en(0, 0, () => svg("M0 0Q-24-60 0-130 24-60 0 0Z", "#43a047", 6), 1, a + Math.sin(t * 1.5 + i) * 0.04) }, 0.55 + rnd(i) * 0.35) },
+  escuela(t) { cielo("#fff4d6", "#ffe3a8"); rr(420, 110, 1080, 480, 16); pinta("#2e7d5b"); rr(420, 110, 1080, 480, 16); trazo(20, "#b0713a"); c.font = "900 90px Archivo, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "rgba(255,255,255,.85)"; c.fillText("2 + 2 = 4", 760, 240); c.save(); c.translate(1230, 330); c.rotate(t * 0.2); for (let i = 0; i < 8; i++) linea(8, "rgba(255,255,255,.8)", Math.cos((i * TAU) / 8) * 84, Math.sin((i * TAU) / 8) * 84, Math.cos((i * TAU) / 8) * 116, Math.sin((i * TAU) / 8) * 116); elip(0, 0, 62); trazo(8, "rgba(255,255,255,.8)"); c.restore(); linea(8, "rgba(255,255,255,.6)", 520, 470, 640, 390, 760, 470, 880, 390, 1000, 470); rr(110, 150, 220, 300, 12); c.save(); c.clip(); c.fillStyle = "#9be0ff"; c.fillRect(110, 150, 220, 300); nube(((t * 20) % 480) - 20, 260, 0.6); c.restore(); rr(110, 150, 220, 300, 12); trazo(14, "#fff"); rr(1590, 170, 230, 420, 10); pinta("#b0713a"); for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) { rr(1606 + i * 33, 190 + y * 135, 26, 104, 4); pinta(["#ef5350", "#42a5f5", "#ffca28", "#66bb6a"][(i + y) % 4], 5) } piso("#d8a06a", "#cb935d", 850); for (const x of [150, 1540]) { rr(x, 690, 260, 34, 8); pinta("#ffb870"); linea(16, OUT, x + 26, 724, x + 26, 870); linea(16, OUT, x + 234, 724, x + 234, 870) } },
+  castillo(t) { cielo("#8fd0ff", "#f0e6ff", 0, 780); nube(((t * 18 + 200) % 2300) - 150, 170, 1.1); nube(((t * 12 + 1300) % 2300) - 150, 110, 0.8); aves(t, 260); rr(420, 420, 1080, 460, 6); pinta("#c5cbd8"); for (let i = 0; i < 12; i++) { rr(424 + i * 92, 372, 56, 60, 4); pinta("#c5cbd8", 7) } for (const [x, h] of [[330, 560], [1410, 560], [840, 690]]) { rr(x, 880 - h, 190, h, 6); pinta("#d9deea"); poli(x - 26, 884 - h, x + 95, 720 - h, x + 216, 884 - h); pinta("#7e57c2"); linea(8, OUT, x + 95, 720 - h, x + 95, 640 - h); const m = Math.sin(t * 5 + x) * 9; svg(`M${x + 95} ${640 - h}Q${x + 130} ${628 - h + m} ${x + 172} ${652 - h}Q${x + 130} ${668 - h + m} ${x + 95} ${682 - h}Z`, "#ef5350", 6); rr(x + 68, 950 - h, 54, 88, 27); pinta("#5c6b8a", 7) } c.beginPath(); c.moveTo(850, 880); c.lineTo(850, 720); c.arc(935, 720, 85, Math.PI, 0); c.lineTo(1020, 880); c.closePath(); pinta("#8d5524"); linea(6, OUT, 935, 636, 935, 880); piso("#7fc77a", "#72b86d", 850); arbol(150, 860, 1.1, t); arbol(1760, 860, 1.2, t) },
+  playa(t) { cielo("#5cc8ff", "#fff1d0", 0, 640); en(1560, 190, () => O.sol(t)); nube(((t * 20 + 200) % 2300) - 150, 180, 1.1); aves(t, 280); olas(560, 8, 1.1, t, "#2fb0e6"); olas(650, 14, 1.6, t, "#1f9ad6", 1); piso("#f5d795", "#ebca82", 790); en(260, 850, () => { c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(20, -240, 96, -440); trazo(52); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(20, -240, 96, -440); trazo(36, "#a9744a"); for (const a of [-2.5, -1.9, -1.2, -0.6, 0.1, 0.6]) en(96, -440, () => svg("M0 0Q110-70 230 20 110 0 0 0Z", "#4caf50"), 1, a + Math.sin(t * 1.4 + a) * 0.05) }); en(1690, 850, () => { linea(16, OUT, 0, 0, 0, -330); c.beginPath(); c.arc(0, -300, 190, Math.PI, 0); c.closePath(); pinta("#ef5350"); c.beginPath(); c.moveTo(-64, -300); c.quadraticCurveTo(-58, -440, 0, -490); c.quadraticCurveTo(58, -440, 64, -300); c.closePath(); pinta("#fff") }, 1, 0.08); for (let i = 0; i < 7; i++) en(120 + i * 270, 1000 + rnd(i) * 40, () => { estrella(18); pinta(i % 2 ? "#ff8a65" : "#fff", 5) }, 1, rnd(i) * 3) },
+  recamara(t) { cielo("#33407e", "#5a63a8"); rr(700, 90, 420, 360, 18); c.save(); c.clip(); c.fillStyle = "#141b4d"; c.fillRect(700, 90, 420, 360); for (let i = 0; i < 26; i++) { elip(700 + rnd(i) * 420, 90 + rnd(i + 60) * 360, 2 + rnd(i + 9) * 3); pinta(`rgba(255,255,255,${0.4 + 0.6 * Math.abs(Math.sin(t * 1.6 + i))})`, 0) } en(1010, 180, () => O.luna(t), 0.5); c.restore(); rr(700, 90, 420, 360, 18); trazo(16, "#ffcf99"); linea(10, "#ffcf99", 910, 96, 910, 446); for (let i = 0; i < 7; i++) en(120 + i * 82, 110 + Math.sin(i * 0.9) * 26, () => { estrella(20); pinta("#ffd23f", 5) }, 1, Math.sin(t * 2 + i) * 0.2); rr(1290, 500, 560, 36, 8); pinta("#b0713a"); en(1390, 440, () => O.cohete(t), 0.5); en(1560, 446, () => O.balon(t), 0.42); en(1730, 446, () => O.dinosaurio(t), 0.46); rr(60, 610, 60, 270, 12); pinta("#b0713a"); rr(90, 730, 470, 130, 24); pinta("#ff8a80"); rr(110, 680, 150, 80, 30); pinta("#fff"); piso("#a87bc9", "#9b6dbd", 850) },
 }
 
 // ---- Tuki
 const hexa = (r, red) => { c.beginPath(); for (let i = 0; i < 6; i++) { const P = (k) => [Math.cos((k * TAU) / 6) * r, Math.sin((k * TAU) / 6) * r], p = P(i), q = P(i + 1), s = P(i + 2); if (!i) c.moveTo((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); c.arcTo(q[0], q[1], (q[0] + s[0]) / 2, (q[1] + s[1]) / 2, red) } c.closePath() }
-function brazo(sx, sy, hx, hy, codo) { for (const [w, k] of [[40, OUT], [25, "#23a9a5"]]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo((sx + hx) / 2 + codo[0], (sy + hy) / 2 + codo[1], hx, hy); trazo(w, k) } elip(hx, hy, 27); pinta("#ffd23f", 7) }
+// Colores del cuerpo: claro, medio, oscuro y brazos
+const PIELES = { azul: ["#a9d8ff", "#4a9df0", "#2368b8", "#3583d6"], morado: ["#dfc2ff", "#a06be0", "#6a3cab", "#8450c6"], rosa: ["#ffd0e2", "#ff86b0", "#d6547f", "#ec6d97"], verde: ["#c9f29b", "#8bcf52", "#5a9e35", "#73b843"], rojo: ["#ffb8a8", "#f0604d", "#b83a2c", "#d84c3a"], naranja: ["#ffd0a1", "#ffa04d", "#e0762a", "#f08a38"] }
+const PERSONAJES = { tuki: ["#7ff0e4", "#35cbc3", "#1b9c9c", "#23a9a5"], mila: PIELES.naranja, rocco: PIELES.verde }
+let quien = "tuki", piel = PERSONAJES.tuki, puesto = null
+/** Lo que va detrás del cuerpo: capa, cola, orejas, picos o antena. */
+function detras(t, a1) {
+  if (puesto === "capa") { const m = Math.sin(t * 3) * 14; svg(`M-96-70Q-${200 + m} 90-${170 + m} 178Q0 206 ${170 - m} 178Q${200 - m} 90 96-70Z`, "#ef5350", 9) }
+  if (quien === "mila") {
+    for (const [w, k] of [[40, OUT], [24, piel[3]]]) { c.beginPath(); c.moveTo(100, 100); c.quadraticCurveTo(250, 110, 212 + Math.sin(t * 2.4) * 22, -30); trazo(w, k) }
+    for (const x of [-1, 1]) { poli(x * 136, -50, x * 128, -206, x * 26, -132); pinta(piel[1], 9); poli(x * 114, -92, x * 110, -168, x * 56, -128); pinta("#ffb3c1", 0) }
+  } else if (quien === "rocco") {
+    en(96, 96, () => svg("M-20-50Q90-40 176 36 96 62-30 44Z", piel[3], 9), 1, Math.sin(t * 2.4) * 0.12)
+    for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) en(Math.sin(a) * 140, -Math.cos(a) * 136, () => { poli(-32, 12, 0, -56, 32, 12); pinta("#ffb300") }, 1, a)
+  } else { c.beginPath(); c.moveTo(0, -140); c.quadraticCurveTo(0, -185, a1, -212); trazo(11); elip(a1, -220, 17); pinta("#ff7043", 7) }
+}
+/** La cara, antes de los ojos. */
+function cara() {
+  if (quien === "tuki") { hexa(124, 16); pinta("#ff9636"); elip(0, 0, 92, 88); return pinta("#fff3dc", 7) }
+  elip(0, 8, 104, 90); pinta(quien === "mila" ? "#fff3dc" : "#f3fbd5", 7)
+  if (quien === "mila") { for (const x of [-1, 1]) { linea(5, OUT, x * 70, 34, x * 132, 24); linea(5, OUT, x * 70, 46, x * 130, 54) } poli(-10, 12, 10, 12, 0, 24); pinta("#ff8fb1", 4) } else for (const x of [-9, 9]) { elip(x, 16, 4, 6); pinta(OUT, 0) }
+}
+function accesorio() {
+  if (puesto === "gorra") { svg("M-112-88Q-104-176 0-178 104-176 112-88Q0-118-112-88Z", "#ef5350", 9); svg("M20-108Q130-116 196-74 120-70 30-88Z", "#c62828", 9); elip(0, -178, 12); pinta("#ffd23f", 6) }
+  if (puesto === "mono") en(78, -128, () => { svg("M0 0-58-38V38Z", "#ff5c93"); svg("M0 0 58-38V38Z", "#ff5c93"); elip(0, 0, 17); pinta("#ffd23f", 7) }, 1, 0.35)
+  if (puesto === "audifonos") { c.beginPath(); c.arc(0, -8, 164, Math.PI, 0); trazo(26); c.beginPath(); c.arc(0, -8, 164, Math.PI, 0); trazo(12, "#ab47bc"); for (const x of [-1, 1]) { rr(x * 156 - 25, -50, 50, 92, 22); pinta("#ab47bc") } }
+}
+function brazo(sx, sy, hx, hy, codo) { for (const [w, k] of [[40, OUT], [25, piel[3]]]) { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo((sx + hx) / 2 + codo[0], (sy + hy) / 2 + codo[1], hx, hy); trazo(w, k) } elip(hx, hy, 27); pinta("#ffd23f", 7) }
 function tuki(x, y, s, t, p) {
   const an = p.fase != null, f = p.fase || 0, bob = an ? -Math.abs(Math.sin(f)) * 16 : Math.sin(t * 2.6) * 4, salto = p.salto || 0, sq = p.squash || 0
   c.save(); c.translate(x, y); c.scale(s * (p.voltea ? -1 : 1), s)
   elip(0, 6, 120 * (1 - salto / 500), 20 * (1 - salto / 500)); pinta("rgba(10,40,60,.22)", 0); c.translate(0, -salto)
   for (const l of [1, -1]) {
     const fa = f + (l > 0 ? 0 : Math.PI), fx = l * 44 + (an ? Math.sin(fa) * 46 : 0), fy = an ? -Math.max(0, Math.cos(fa)) * 34 : 0
-    for (const [w, k] of [[38, OUT], [23, "#23a9a5"]]) { c.beginPath(); c.moveTo(l * 42, -95 + bob); c.quadraticCurveTo(l * 46 + (an ? Math.sin(fa) * 30 : 0), -55, fx, -24 + fy); trazo(w, k) }
+    for (const [w, k] of [[38, OUT], [23, piel[3]]]) { c.beginPath(); c.moveTo(l * 42, -95 + bob); c.quadraticCurveTo(l * 46 + (an ? Math.sin(fa) * 30 : 0), -55, fx, -24 + fy); trazo(w, k) }
     en(fx, fy, () => svg("M-34-40H20Q24-26 50-24 68-18 64 0H-36Z", "#ffd23f"), 1, an ? -Math.max(0, Math.cos(fa)) * 0.35 : 0)
   }
   c.translate(0, -210 + bob); c.rotate(p.inclina || 0); c.scale(1 + sq, 1 - sq)
-  const a1 = Math.sin(t * 7) * (an ? 16 : 6) + (p.antena || 0); c.beginPath(); c.moveTo(0, -140); c.quadraticCurveTo(0, -185, a1, -212); trazo(11); elip(a1, -220, 17); pinta("#ff7043", 7)
+  const a1 = Math.sin(t * 7) * (an ? 16 : 6) + (p.antena || 0); detras(t, a1)
   const mI = p.manoI || [-165, 40 + Math.sin(t * 2.6) * 6], mD = p.manoD || [165, 40 + Math.sin(t * 2.6 + 1) * 6]
   brazo(-125, 5, mI[0], mI[1], p.codoI || [-30, 25])
-  elip(0, 0, 150, 146); const g = c.createRadialGradient(-50, -70, 20, 0, 0, 175); g.addColorStop(0, "#7ff0e4"); g.addColorStop(0.55, "#35cbc3"); g.addColorStop(1, "#1b9c9c"); pinta(g, 9); elip(-78, -92, 30, 14, -0.7); pinta("rgba(255,255,255,.5)", 0)
-  const mx = p.ojos ? p.ojos[0] : 0, my = p.ojos ? p.ojos[1] : 0; c.save(); c.translate(mx * 9, my * 7 - 4); hexa(124, 16); pinta("#ff9636"); elip(0, 0, 92, 88); pinta("#fff3dc", 7)
+  elip(0, 0, 150, 146); const g = c.createRadialGradient(-50, -70, 20, 0, 0, 175); g.addColorStop(0, piel[0]); g.addColorStop(0.55, piel[1]); g.addColorStop(1, piel[2]); pinta(g, 9); elip(-78, -92, 30, 14, -0.7); pinta("rgba(255,255,255,.5)", 0)
+  const mx = p.ojos ? p.ojos[0] : 0, my = p.ojos ? p.ojos[1] : 0; c.save(); c.translate(mx * 9, my * 7 - 4); cara()
   const q = (t + 0.4) % 2.7, par = q < 0.16 ? Math.abs(q - 0.08) / 0.08 : 1, so = p.sorpresa || 0, pr = p.preocupa || 0
   for (const l of [-1, 1]) {
-    const ex = l * 36 + mx * 5, ey = -16 + my * 4; elip(ex, ey, 27 + so * 6, (31 + so * 9) * Math.max(0.07, par)); pinta("#fff", 6)
+    const ex = l * 36 + mx * 5, ey = -16 + my * 4
+    if (p.rie) { c.beginPath(); c.arc(ex, ey + 8, 24, Math.PI + 0.25, -0.25); trazo(10); elip(l * 64, 22, 13, 8); pinta("rgba(255,110,90,.45)", 0); continue }
+    elip(ex, ey, 27 + so * 6, (31 + so * 9) * Math.max(0.07, par)); pinta("#fff", 6)
     if (par > 0.35) { elip(ex + mx * 11, ey + my * 13, 14 - so * 3, 16 - so * 3); pinta(OUT, 0); elip(ex + mx * 11 - 5, ey + my * 13 - 6, 5); pinta("#fff", 0) }
     c.beginPath(); c.moveTo(ex - 22, ey - 46 - so * 16 + (l < 0 ? pr * 14 : -3 - pr * 8)); c.quadraticCurveTo(ex, ey - 58 - so * 22, ex + 22, ey - 46 - so * 16 + (l < 0 ? -3 - pr * 8 : pr * 14)); trazo(8)
     elip(l * 64, 22, 13, 8); pinta("rgba(255,110,90,.45)", 0)
@@ -129,7 +183,9 @@ function tuki(x, y, s, t, p) {
   const bo = p.boca || 0, cur = pr ? -8 : 12; c.beginPath()
   if (p.oh && bo < 0.25) elip(mx * 5, 42, 13, 17)
   else { c.moveTo(-26 + mx * 5, 32); c.quadraticCurveTo(mx * 5, 30 + cur + bo * 4, 26 + mx * 5, 32); c.quadraticCurveTo(mx * 5, 36 + cur + bo * 54, -26 + mx * 5, 32); c.closePath() }
-  pinta("#8c2f39", 6); c.restore()
+  pinta("#8c2f39", 6)
+  if (puesto === "lentes") { for (const l of [-1, 1]) { elip(l * 38, -14, 43, 42); trazo(10, "#3949ab") } linea(10, "#3949ab", -6, -20, 6, -20) }
+  c.restore(); accesorio()
   brazo(125, 5, mD[0], mD[1], p.codoD || [30, 25])
   if (p.lupa) en(mD[0] + 10, mD[1] - 72, () => { c.scale(-1, 1); O.lupa() }, 0.75)
   c.restore()
@@ -149,6 +205,10 @@ function pose(e, t, hay) {
     case "baila": p.inclina = Math.sin(t * 5.5) * 0.16; p.salto = Math.abs(Math.sin(t * 5.5)) * 22; p.manoI = [-175, 10 - Math.sin(t * 5.5) * 120]; p.manoD = [175, 10 + Math.sin(t * 5.5) * 120]; p.ojos = [0, 0]; break
     case "lupa": p.manoD = [lerp(165, 215, a) + g * 14, lerp(40, 20, a) + g2 * 10]; p.lupa = true; p.ojos = [0.9, 0.15]; p.inclina = 0.05; break
     case "asustado": p.preocupa = a; p.sorpresa = 0.6 * a; p.inclina = Math.sin(t * 38) * 0.018; p.manoI = [-95, 78]; p.manoD = [95, 78]; p.codoI = [-70, 40]; p.codoD = [70, 40]; break
+    case "flota": p.salto = 95 * a + Math.sin(t * 2) * 26 * a; p.inclina = Math.sin(t * 1.3) * 0.12; p.manoI = [-190, 10 + g * 22]; p.manoD = [190, 10 - g * 22]; break
+    case "rie": p.rie = true; p.salto = Math.abs(Math.sin(t * 11)) * 12; p.inclina = Math.sin(t * 5.5) * 0.05; p.manoI = [-92, 92 + g * 5]; p.manoD = [92, 92 - g * 5]; p.codoI = [-75, 30]; p.codoD = [75, 30]; p.boca = Math.max(b, 0.45); break
+    case "aplaude": { const k = Math.abs(Math.sin(t * 9)); p.manoI = [-34 - k * 96, 104 - k * 20]; p.manoD = [34 + k * 96, 104 - k * 20]; p.codoI = [-85, 45]; p.codoD = [85, 45]; p.salto = (1 - k) * 8; p.ojos = [0, 0]; break }
+    case "mareado": p.inclina = Math.sin(t * 2.6) * 0.17; p.ojos = [Math.cos(t * 7), Math.sin(t * 7)]; p.preocupa = 0.6 * a; p.manoI = [-180, 20 + g2 * 40]; p.manoD = [180, 20 - g2 * 40]; p.antena = Math.sin(t * 7) * 24; break
     default: { const k = 0.35 + 0.65 * suave(cl(Math.sin(t * 1.7) + 0.4)); p.manoD = [165 + 40 * k * a, 40 - (95 + g * 22) * k * a]; p.manoI = [-165 - 20 * (1 - k) * a, 40 - (55 + g2 * 18) * (1 - k) * a] }
   }
   return p
@@ -184,6 +244,10 @@ function objeto(o, i, n, x, t, dur) {
   if (o.efecto === "cruza") { s = base; const k = ((t / Math.max(3, Math.min(dur, 6))) + i * 0.33) % 1; x = lerp(-300, W + 300, k); som = !aire; y += Math.sin(t * 9) * 4 }
   if (o.efecto === "tiembla") { x += Math.sin(t * 46) * 7; r = Math.sin(t * 39) * 0.035 }
   if (o.efecto === "crece") s = base * lerp(0.45, 1.25, suave(seg(u, 0.2, Math.max(1.6, dur * 0.55)))) * rebote(seg(u, 0, 0.5))
+  if (o.efecto === "late") s *= 1 + Math.pow(Math.max(0, Math.sin(t * 5)), 3) * 0.16
+  if (o.efecto === "columpia") r = Math.sin(t * 2.6) * 0.3 * suave(seg(u, 0.3, 0.9))
+  if (o.efecto === "zigzag") { const k = suave(seg(u, 0.4, 1)); x += Math.sin(t * 1.9) * 120 * k; y -= Math.abs(Math.sin(t * 3.8)) * 80 * k; r = Math.cos(t * 1.9) * 0.1 * k }
+  if (["late", "columpia"].includes(o.efecto) && !aire) y = PISO - 120 * s
   if (o.efecto === "crece" && !aire) y = PISO - 120 * s
   if (som) { elip(x, PISO + 6, 110 * s, 15 * s); pinta("rgba(10,40,60,.2)", 0) }
   c.save(); c.translate(x, y + sq * 120 * s); c.rotate(r); c.scale(s * (1 + sq), s * (1 - sq)); O[o.id](t); c.restore()
@@ -208,6 +272,8 @@ function toma(e, t, tx, ox) {
 
 window.dibuja = (e, t) => {
   c = document.getElementById("c").getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1
+  const pj = e.personaje || {}
+  quien = PERSONAJES[pj.id] ? pj.id : "tuki"; piel = PIELES[pj.color] || PERSONAJES[quien]; puesto = pj.accesorio || null
   // Miniatura: todo a la derecha, porque el texto va a la izquierda
   const n = e.objetos.length, ver = e.accion !== "fuera", esp = (x) => (e.voltea ? W - x : x)
   const xs = (ver ? [[], [1320], [1070, 1600], [880, 1270, 1660]] : [[], [960], [620, 1300], [430, 960, 1490]])[n].map((x) => (e.miniatura ? 1640 : esp(x)))
@@ -227,4 +293,4 @@ window.dibuja = (e, t) => {
   if (e.letrero) letrero(e.letrero, t, e.dur)
   if (e.entra && t < 0.35) { c.beginPath(); c.rect(0, 0, W, H); c.arc(W / 2, H / 2, (t / 0.35) * 1250, 0, TAU, true); c.fillStyle = "#ff9636"; c.fill("evenodd") }
 }
-window.CATALOGO = { objetos: Object.keys(O), lugares: Object.keys(L) }
+window.CATALOGO = { objetos: Object.keys(O), lugares: Object.keys(L), personajes: Object.keys(PERSONAJES), colores: Object.keys(PIELES) }

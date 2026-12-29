@@ -338,10 +338,10 @@ const MODELO_VOZ = () => process.env.ESTUDIO_MODELO_VOZ || "fal-ai/minimax/speec
 const VOZ_ID = () => process.env.ESTUDIO_VOZ || "Determined_Man"
 const USD_VOZ_MIL = 0.1
 
-export async function vozEscena(texto: string, voz?: string, velocidad = 1.08) {
+export async function vozEscena(texto: string, voz?: string, velocidad = 1.08, ajustes: { pitch?: number; emotion?: string } = {}) {
   const out = await fal(MODELO_VOZ(), {
     prompt: texto,
-    voice_setting: { voice_id: voz || VOZ_ID(), speed: velocidad, vol: 1, pitch: 0 },
+    voice_setting: { voice_id: voz || VOZ_ID(), speed: velocidad, vol: 1, pitch: ajustes.pitch || 0, ...(ajustes.emotion ? { emotion: ajustes.emotion } : {}) },
     language_boost: "Spanish",
     output_format: "url",
     audio_setting: { format: "mp3", sample_rate: 44100, bitrate: 128000, channel: 1 },
@@ -816,6 +816,8 @@ export async function resumenEstudio(knex: any) {
     falta: !iaSocial() ? "ANTHROPIC_API_KEY" : !ffmpegDisponible() ? "FFmpeg" : null,
     falta_especial: !FAL() ? "FAL_KEY" : null,
     activo: !!(await leerEstudioCfg(knex)).activo,
+    // Voz, personaje, lugar y temas de los videos para niños
+    ninos: require("./ninos-config").panelNinos((await leerEstudioCfg(knex)).ninos),
     // Carrusel de láminas (explicativo): ya no es el diario por omisión; sólo si se prende
     explicativo: (await leerEstudioCfg(knex)).explicativo === true,
     largo: (await leerEstudioCfg(knex)).largo !== false,

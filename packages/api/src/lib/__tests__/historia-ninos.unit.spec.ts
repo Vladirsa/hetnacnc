@@ -3,9 +3,10 @@ import os from "os"
 import path from "path"
 import { spawnSync } from "child_process"
 
-import { descripcionNinos, escenaMiniatura, faltaNinos, validarNinos } from "../fabrica/historia-ninos"
-import { assHistoria, avisosHistoria } from "../fabrica/historia"
-import { ACCIONES, LUGARES, OBJETOS, RETO_SEG, abrirLienzo, bocaDe, efectosEscena, escenaTuki, producirTuki, variar } from "../fabrica/tuki"
+import { descripcionNinos, escenaMiniatura, faltaNinos, sistemaNinos, sistemaOpcionesNinos, validarNinos } from "../fabrica/historia-ninos"
+import { ACCESORIOS_NINOS, COLORES_NINOS, NOMBRES_LUGAR, PERSONAJES_NINOS, TEMAS_INICIALES, cambiarNinos, cfgNinos, vozNinos } from "../fabrica/ninos-config"
+import { assHistoria, avisosHistoria, conSonido } from "../fabrica/historia"
+import { ACCIONES, LUGARES, OBJETOS, RETO_SEG, abrirLienzo, bocaDe, efectosEscena, escenaTuki, producirTuki, seOye, variar } from "../fabrica/tuki"
 import { chromeBin } from "../fabrica/poster"
 import { borradorExplicativo } from "../fabrica/explicativo"
 import { cortosDeHistoria } from "../fabrica/historia-cortos"
@@ -68,6 +69,33 @@ describe("modo niños", () => {
     expect(avisosHistoria({ ninos: true, segundos: 300 })).toBe("")
     expect(avisosHistoria({ ninos: true, segundos: 100 })).toContain("corto")
   })
+  it("usa el personaje y el lugar que escogió el dueño", () => {
+    const g: any = validarNinos(guion(), { personaje: "mila", color: "rosa", accesorio: "capa", lugar: "selva" })
+    expect(g.personaje).toEqual({ id: "mila", color: "rosa", accesorio: "capa" })
+    expect(g.escenas[0].lugar).toBe("selva")
+    expect(g.escenas[39].lugar).toBe("selva")
+    expect(g.escenas[10].lugar).toBe("puerto")
+    expect(g.escenas[40].sub).toContain("Mila")
+    expect(escenaMiniatura(g, "perro", 0)).toMatchObject({ personaje: { id: "mila" }, objetos: [{ id: "perro" }] })
+    expect(sistemaNinos({ personaje: "mila", lugar: "selva" })).toMatch(/Mila, una gatita[^]*«selva»/)
+    expect(sistemaNinos()).toMatch(/Tuki/)
+    expect(sistemaNinos({ lugar: "auto" })).not.toContain("empieza y termina en el lugar")
+    expect(sistemaOpcionesNinos(g)).toContain("Mila sale solo")
+  })
+  it("guarda sólo opciones que existen y la lista de temas del dueño", () => {
+    expect(cfgNinos(null)).toMatchObject({ voz: "robotito", personaje: "tuki", lugar: "auto", temas: TEMAS_INICIALES })
+    const c = cambiarNinos({ personaje: "rocco", voz: "nina" }, { voz: "constructor", temas: ["  ¿Por qué  ronronean? ", "¿por qué ronronean?", "", 5] })
+    expect(c).toMatchObject({ personaje: "rocco", voz: "robotito", temas: ["¿Por qué ronronean?"] })
+    expect(cambiarNinos(c, { lugar: "selva" })).toMatchObject({ lugar: "selva", temas: ["¿Por qué ronronean?"] })
+    expect(cambiarNinos(c, { temas: [] }).temas).toEqual([])
+    expect(cambiarNinos(c, { temas: null }).temas).toEqual(TEMAS_INICIALES)
+    expect(vozNinos("nina")).toMatchObject({ voice_id: "Lively_Girl" })
+    expect(vozNinos("estudio")).toBeNull()
+  })
+  it("reconoce una voz muda", () => {
+    expect(seOye(new Float32Array(48000))).toBe(false)
+    expect(seOye(Float32Array.from([0, 0.3]))).toBe(true)
+  })
   it("nunca entra al Social Hub ni a los cortos de HETNA", async () => {
     await expect(borradorExplicativo({}, { id: "x", guion: { ninos: true, formato: "largo" }, video_url: "v" })).rejects.toThrow("canal para niños")
     process.env.FAL_KEY ||= "x"; process.env.ANTHROPIC_API_KEY ||= "x"
@@ -83,9 +111,18 @@ describe("modo niños", () => {
       const c = await l.corre("CATALOGO")
       expect([...c.objetos].sort()).toEqual([...OBJETOS].sort())
       expect([...c.lugares].sort()).toEqual([...LUGARES].sort())
+      expect([...c.personajes].sort()).toEqual(Object.keys(PERSONAJES_NINOS).sort())
+      expect(["original", ...c.colores].sort()).toEqual(Object.keys(COLORES_NINOS).sort())
+      expect(Object.keys(NOMBRES_LUGAR).sort()).toEqual([...LUGARES].sort())
+      // Cada personaje, color y accesorio cambia el dibujo
+      const vistas = new Set<string>()
+      const trajes = [...c.personajes.map((id: string) => ({ id })), { id: "tuki", color: "morado" }, ...Object.keys(ACCESORIOS_NINOS).filter((a) => a !== "ninguno").map((accesorio) => ({ id: "tuki", accesorio }))]
+      for (const personaje of trajes) { await l.escena({ dur: 4, lugar: "campo", accion: "habla", objetos: [], personaje }); vistas.add((await l.cuadro(1)).toString("base64")) }
+      expect(vistas.size).toBe(trajes.length)
+      for (let i = 0; i < OBJETOS.length; i += 3) { await l.escena({ dur: 4, lugar: "campo", accion: "fuera", objetos: OBJETOS.slice(i, i + 3).map((id, k) => ({ id, efecto: ["late", "columpia", "zigzag"][k] })) }); await l.cuadro(1.7) }
       const boca = Array(120).fill(0.5)
       for (const [i, accion] of ACCIONES.entries()) {
-        await l.escena({ dur: 4, lugar: LUGARES[i % LUGARES.length], accion, objetos: [{ id: OBJETOS[i], efecto: "hunde" }, { id: OBJETOS[i + 13], efecto: "cruza" }], boca })
+        await l.escena({ dur: 4, lugar: LUGARES[i % LUGARES.length], accion, objetos: [{ id: OBJETOS[i], efecto: "hunde" }, { id: OBJETOS[i + 20], efecto: "cruza" }], boca })
         expect((await l.cuadro(1.7)).equals(await l.cuadro(2.3))).toBe(false) // siempre hay movimiento
       }
     } finally { l.cerrar() }
@@ -111,6 +148,11 @@ describe("modo niños", () => {
       expect(v).toMatchObject({ width: 1920, height: 1080 })
       expect(Number(v.nb_read_packets) / 30).toBeCloseTo(r.segundos, 1) // ningún cuadro perdido
       expect(Math.abs(a.duration - r.segundos)).toBeLessThan(0.2)
+      expect(await conSonido(r.archivo)).toBe(true)
+      const mudo = path.join(dir, "mudo.mp3")
+      ff(["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "2", mudo])
+      expect(await conSonido(mudo)).toBe(false)
+      await expect(producirTuki({ ...g, escenas: g.escenas.map((e: any) => ({ ...e })) }, [voces[0], mudo, voces[2], voces[3]], dir)).rejects.toThrow("escena 2 llegó en silencio")
       if (process.env.HISTORIA_SALIDA) fs.copyFileSync(r.archivo, path.join(process.env.HISTORIA_SALIDA, "ninos.mp4"))
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   }, 180_000)

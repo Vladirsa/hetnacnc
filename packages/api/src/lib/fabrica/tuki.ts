@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Animación de Tuki para el modo niños: movimiento de verdad a 30 cuadros por segundo,
+// Animación de Tuki, Mila y Rocco para el modo niños: movimiento de verdad a 30 cuadros por segundo,
 // sin pagar video con IA. El guion escoge lugar, acción y objetos de un catálogo;
 // assets/tuki/anim.js dibuja cada cuadro en el Chrome del servidor y FFmpeg los une.
 // La boca sigue el volumen de la voz y los efectos de sonido se calculan aquí.
@@ -20,14 +20,15 @@ const PAUSA = 0.35
 const HZ = 48000
 
 // Tienen que ser los mismos nombres que en assets/tuki/anim.js (lo revisa una prueba)
-export const LUGARES = ["laboratorio", "puerto", "ciudad", "campo", "fabrica", "cocina", "espacio", "bajo_agua", "parque"]
-export const ACCIONES = ["habla", "saluda", "camina", "corre", "senala", "salta", "piensa", "sorpresa", "celebra", "baila", "lupa", "asustado", "fuera"]
-export const EFECTOS = ["quieto", "gira", "rebota", "vuela", "cae", "cruza", "tiembla", "crece", "hunde", "flota"]
+export const LUGARES = ["laboratorio", "puerto", "ciudad", "campo", "fabrica", "cocina", "espacio", "bajo_agua", "parque", "selva", "escuela", "castillo", "playa", "recamara"]
+export const ACCIONES = ["habla", "saluda", "camina", "corre", "senala", "salta", "piensa", "sorpresa", "celebra", "baila", "lupa", "asustado", "flota", "rie", "aplaude", "mareado", "fuera"]
+export const EFECTOS = ["quieto", "gira", "rebota", "vuela", "cae", "cruza", "tiembla", "crece", "hunde", "flota", "late", "columpia", "zigzag"]
 export const OBJETOS = [
   "tornillo", "engrane", "iman", "foco", "pila", "rayo", "globo", "balon", "moneda", "helado", "dulce", "pizza", "celular", "control",
   "dinosaurio", "hueso", "volcan", "tiburon", "pez", "planeta", "tierra", "luna", "sol", "cohete", "avion", "barco", "tren", "carro", "bicicleta",
   "montana_rusa", "puente", "triangulo", "cuadrado", "elevador", "hielo", "gota", "fuego", "lupa", "corazon", "cerebro", "germen", "inodoro", "satelite", "extraterrestre",
   "casa", "caja", "bola_plastilina", "barco_plastilina", "flecha_arriba", "flecha_abajo", "signo_pregunta",
+  "perro", "gato", "leon", "elefante", "pajaro", "mariposa", "abeja", "tortuga", "rana", "ballena", "arana", "huevo", "manzana", "libro", "reloj", "corona", "diente", "ojo", "arbol", "flor",
 ]
 
 /** Lo que se ve en una escena, sólo con cosas que existen en el catálogo. Pura. */
@@ -44,7 +45,7 @@ export function escenaTuki(e: any) {
   return { lugar: uno(e?.lugar, LUGARES, "laboratorio"), accion, objetos, ...(letrero && letrero.length <= 24 ? { letrero } : {}) }
 }
 
-const OTRAS = ["senala", "salta", "habla", "piensa", "baila", "lupa"]
+const OTRAS = ["senala", "salta", "habla", "piensa", "aplaude", "baila", "lupa"]
 /** Que dos escenas seguidas no se vean igual: cambia la acción repetida y alterna el lado. Pura. */
 export function variar(escenas: any[]) {
   let v = 0
@@ -160,6 +161,12 @@ function wav(voz: Float32Array, fx: Float32Array) {
   return b
 }
 
+/** ¿Se oye? Una voz muda pasaría sin aviso, porque la música la taparía. Pura. */
+export function seOye(pcm: Float32Array, minimo = 0.02) {
+  for (let i = 0; i < pcm.length; i++) if (Math.abs(pcm[i]) > minimo) return true
+  return false
+}
+
 // ---------------------------------------------------------------------
 // Dibujo: un Chrome por lienzo, manejado por tubería (sin puertos abiertos ni paquetes extra)
 // ---------------------------------------------------------------------
@@ -261,6 +268,7 @@ export async function producirTuki(g: any, voces: string[], dir: string, musica?
   let parte = 0
   for (const [i, e] of escenas.entries()) {
     const pcm = await decodificar(voces[i])
+    if (!seOye(pcm)) throw new Error(`La voz de la escena ${i + 1} llegó en silencio. Haz el video otra vez.`)
     const voz = pcm.length / HZ
     const cuadros = Math.ceil((voz + PAUSA + (e.reto ? RETO_SEG : 0) + (e.cierre ? 1.2 : 0)) * FPS_TUKI)
     const dur = cuadros / FPS_TUKI
@@ -273,7 +281,7 @@ export async function producirTuki(g: any, voces: string[], dir: string, musica?
     const ass = path.join(dir, `s${i}.ass`)
     fs.writeFileSync(ass, assHistoria(e, { voz, dur, parte: letrero, sinMarca: true }))
     fs.writeFileSync(audios[i], wav(pcm, efectosEscena(e, dur, voz)))
-    trabajos.push({ i, cuadros, ass, e: { dur, voz, reloj: t, lugar: e.lugar, accion: e.accion, objetos: e.objetos, letrero: e.letrero, voltea: e.voltea, entra: e.entra, reto: e.reto, cierre: e.cierre, boca: bocaDe(pcm, cuadros) } })
+    trabajos.push({ i, cuadros, ass, e: { personaje: g.personaje, dur, voz, reloj: t, lugar: e.lugar, accion: e.accion, objetos: e.objetos, letrero: e.letrero, voltea: e.voltea, entra: e.entra, reto: e.reto, cierre: e.cierre, boca: bocaDe(pcm, cuadros) } })
     t += dur
   }
   // Las escenas largas primero, para que los lienzos terminen casi juntos

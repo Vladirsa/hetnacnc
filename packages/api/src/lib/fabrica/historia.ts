@@ -9,6 +9,7 @@
 // En hetna_estudio usa el tipo «explicativo_largo» con guion.historia = true: así
 // hereda capítulos, borrador horizontal y las listas que ya excluyen a los largos.
 import Anthropic from "@anthropic-ai/sdk"
+import { spawn } from "child_process"
 import fs from "fs"
 import os from "os"
 import path from "path"
@@ -19,7 +20,7 @@ import { modeloIA } from "../ia-modelo"
 import { CIERRES, FRASE_FINAL_LARGO, borradorExplicativo, capitulosYoutube, duracion, explicativoListo } from "./explicativo"
 import { colorAss, MARCA } from "./marca-video"
 import { carpetaFuentes } from "./render"
-import { correr } from "./video"
+import { correr, ffmpegBin } from "./video"
 
 export const FPS_H = 24
 // YouTube deja poner anuncios a la mitad desde los 8 minutos: se busca un poco más
@@ -161,7 +162,7 @@ export async function pedir(system: string, schema: any, usuario: string, max_to
 }
 
 /** Lo que cambia entre la historia normal y la de niños (historia-ninos.ts). */
-function modo(ninos?: boolean) {
+function modo(ninos?: any) {
   if (!ninos) return {
     sistema: SISTEMA_HISTORIA, esquema: ESQUEMA, revisor: REVISOR, validar: validarHistoria, falta: faltaHistoria,
     ejemplo: "Elige un misterio cotidiano con una respuesta real, sorprendente y bien documentada (por ejemplo, por qué los tornillos aprietan hacia la derecha).",
@@ -169,13 +170,13 @@ function modo(ninos?: boolean) {
   }
   const N = require("./historia-ninos")
   return {
-    sistema: N.SISTEMA_NINOS, esquema: N.ESQUEMA_NINOS, revisor: N.REVISOR_NINOS, validar: N.validarNinos, falta: N.faltaNinos,
+    sistema: N.sistemaNinos(ninos), esquema: N.ESQUEMA_NINOS, revisor: N.REVISOR_NINOS, validar: (x: any) => N.validarNinos(x, ninos), falta: N.faltaNinos,
     ejemplo: "Elige un misterio cotidiano que le dé curiosidad a un niño y tenga una respuesta real y bien documentada (por ejemplo, por qué flota un barco de acero).",
     repetir: "Entrega de 4 a 5 partes, entre 680 y 820 palabras y un reto a la mitad.",
   }
 }
 
-export async function guionHistoria(knex: any, tema?: string, ninos?: boolean) {
+export async function guionHistoria(knex: any, tema?: string, ninos?: any) {
   const M = modo(ninos)
   const filas = await knex("hetna_estudio").where({ tipo: "explicativo_largo" }).whereRaw("guion->>'historia' = 'true'").orderBy("created_at", "desc").limit(30).select("guion").catch(() => [])
   const temas = filas.map((f: any) => f.guion?.tema).filter(Boolean)
@@ -253,7 +254,7 @@ async function imagenes(g: any, dir: string, logger?: any) {
   return { imgs: out, costo, malas }
 }
 
-async function voz(g: any, dir: string, proveedor: any, logger?: any) {
+async function voz(g: any, dir: string, proveedor: any, logger?: any, ajustes?: any) {
   const { vozEscena } = require("./estudio")
   const { paraVoz } = require("./hyperframes")
   const { vozFrase } = require("./voz-eleven")
@@ -268,7 +269,7 @@ async function voz(g: any, dir: string, proveedor: any, logger?: any) {
     const r = await vozFrase(texto, f, {
       proveedor, velocidad, logger,
       minimax: async () => {
-        const v = await vozEscena(texto, VOZ_EXPLICATIVO(), velocidad)
+        const v = await vozEscena(texto, ajustes?.voice_id || VOZ_EXPLICATIVO(), velocidad, ajustes || {})
         const b = await fetch(v.url, { signal: AbortSignal.timeout(120_000) })
         if (!b.ok) throw new Error(`No se pudo bajar la voz (${b.status})`)
         fs.writeFileSync(f, Buffer.from(await b.arrayBuffer()))
@@ -393,6 +394,18 @@ export async function unirHistoria(dir: string, videos: string[], audios: string
   return final
 }
 
+/** ¿El archivo final se oye? Pico de volumen mayor a -40 dB. */
+export async function conSonido(archivo: string): Promise<boolean> {
+  return new Promise((ok) => {
+    const p = spawn(ffmpegBin(), ["-hide_banner", "-nostats", "-i", archivo, "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"] })
+    const t = setTimeout(() => p.kill("SIGKILL"), 180_000)
+    let s = ""
+    p.stderr!.on("data", (d) => (s = (s + d).slice(-4000)))
+    p.on("error", () => { clearTimeout(t); ok(false) })
+    p.on("close", () => { clearTimeout(t); ok(Number(/max_volume:\s*(-?[\d.]+) dB/.exec(s)?.[1] ?? -99) > -40) })
+  })
+}
+
 /** Miniatura de 1280×720: la imagen con 2 a 4 palabras grandes a la izquierda, sobre una sombra para que se lean. */
 export async function miniaturaHistoria(texto: string, img: string, dir: string, nombre = "miniatura") {
   const c = MARCA.colores
@@ -449,12 +462,15 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
   try {
     await knex("hetna_estudio").insert({ id, dia: est.diaMx(), tipo: "explicativo_largo", estado: "haciendo", guion: JSON.stringify({ historia: true, ...(o.ninos ? { ninos: true } : {}), tema: o.tema || null }) })
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "hetna-historia-"))
-    const g: any = await guionHistoria(knex, o.tema, o.ninos)
+    const cfg = await est.leerEstudioCfg(knex)
+    const N = require("./ninos-config")
+    const ninos = o.ninos ? N.cfgNinos(cfg.ninos) : undefined
+    const g: any = await guionHistoria(knex, o.tema, ninos)
     await guardar({ guion: JSON.stringify(g) })
     logger?.info?.(`[historia] guion: ${g.tema} (${g.palabras} palabras, ${g.escenas.length} escenas, ${g.corregidas} corregidas)`)
     let imgs: string[] = []
     // El de niños no lleva imágenes: lo anima tuki.ts. Se prueba el dibujo antes de pagar la voz
-    if (g.ninos) await require("./tuki").cuadroTuki(g.escenas[0])
+    if (g.ninos) await require("./tuki").cuadroTuki({ ...g.escenas[0], personaje: g.personaje })
     else {
       const im = await imagenes(g, dir, logger)
       costo += im.costo
@@ -465,7 +481,9 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
       imgs = rellenar(im.imgs)
     }
     const { proveedorVozVideo } = require("./voz-eleven")
-    const v = await voz(g, dir, proveedorVozVideo((await est.leerEstudioCfg(knex)).voz), logger)
+    const ajustes = ninos ? N.vozNinos(ninos.voz) : null
+    // Las voces de niños son de MiniMax; con «estudio» se usa la misma de los demás videos
+    const v = await voz(g, dir, ajustes ? "minimax" : proveedorVozVideo(cfg.voz), logger, ajustes)
     costo += v.costo
     g.voz = v.proveedor
     await guardar({})
@@ -479,6 +497,7 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
       }
     } catch { musica = null }
     const r = g.ninos ? await require("./tuki").producirTuki(g, v.voces, dir, musica) : await producirHistoria(g, imgs, v.voces, dir, musica)
+    if (!(await conSonido(r.archivo))) throw new Error("El video quedó sin sonido, así que no se guardó. Haz otro intento; si se repite, avisa.")
     g.segundos = r.segundos
     g.capitulos = r.capitulos
     g.inicios = r.inicios // con esto se sacan los cortos sin volver a pagar la voz
@@ -496,7 +515,7 @@ export async function hacerHistoria(scope: any, logger?: any, o: { tema?: string
     if (g.ninos) {
       // Va a otro canal y lleva otra marca de público: no entra al Social Hub
       await guardar({ estado: "listo", error: null })
-      await mandarPrivado(knex, { texto: `🧒 Video para niños listo (${mmss(r.segundos)} min)\n«${g.titulo_seo}»\n\nVelo y descárgalo en Marketing → Estudio. Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños».${avisos ? `\n\n${avisos}` : ""}` }).catch(() => null)
+      await mandarPrivado(knex, { texto: `🧒 Video para niños listo (${mmss(r.segundos)} min)\n«${g.titulo_seo}»\n\nVelo y descárgalo en Marketing → Fábrica. Súbelo a mano a tu canal para niños y marca «Sí, está hecho para niños».${avisos ? `\n\n${avisos}` : ""}` }).catch(() => null)
       logger?.info?.(`[historia] niños listo: ${g.tema} · ${r.segundos} s · ${costo.toFixed(2)} USD`)
       return { hecho: true, id, segundos: r.segundos, costo_usd: +costo.toFixed(2) }
     }
