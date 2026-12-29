@@ -133,7 +133,7 @@ function drawToolSvg(){
 }
 function initToolUI(){
   renderToolList();syncToolForm();
-  $('#toolList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.toolId=+b.dataset.id;renderToolList();syncToolForm();buildToolMesh();markStale();});
+  $('#toolList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(S.toolId!==+b.dataset.id)avanceAuto('Cambiaste de fresa');S.toolId=+b.dataset.id;renderToolList();syncToolForm();buildToolMesh();markStale();});
   const t=()=>tool();
   const map=[['t_D','D'],['t_r','r'],['t_angle','angle'],['t_tipD','tipD'],['t_taper','taper'],['t_flutes','flutes'],['t_fl','fluteLen'],['t_so','stickout'],['t_shank','shankD'],['t_hd','holderD'],['t_hl','holderLen'],['t_num','num']];
   // avances propios de la fresa: vacío o 0 = se calculan por material
@@ -141,20 +141,23 @@ function initToolUI(){
   map.forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(!Number.isFinite(v)||v<0){e.target.value=t()[k];return;}t()[k]=v;if(k==='D'&&t().type==='ball')t().r=v/2;renderToolList();syncToolForm();buildToolMesh();markStale();}));
   $('#t_name').addEventListener('change',e=>{t().name=e.target.value||'Herramienta';renderToolList();});
   $('#t_type').addEventListener('change',e=>{t().type=e.target.value;if(t().type==='ball')t().r=t().D/2;syncToolForm();buildToolMesh();markStale();});
-  $('#t_add').addEventListener('click',()=>{const id=Math.max(...S.tools.map(x=>x.id))+1;S.tools.push({...DEFAULT_TOOLS[0],id,num:id,name:'Nueva herramienta',totalLen:0,notes:''});S.toolId=id;renderToolList();syncToolForm();buildToolMesh();markStale();});
+  $('#t_add').addEventListener('click',()=>{avanceAuto('Cambiaste de fresa');const id=Math.max(...S.tools.map(x=>x.id))+1;S.tools.push({...DEFAULT_TOOLS[0],id,num:id,name:'Nueva herramienta',totalLen:0,notes:''});S.toolId=id;renderToolList();syncToolForm();buildToolMesh();markStale();});
   $('#t_dup').addEventListener('click',()=>{const id=Math.max(...S.tools.map(x=>x.id))+1;S.tools.push({...tool(),id,num:id,name:tool().name+' (copia)',bid:undefined,src:undefined,fab:undefined});S.toolId=id;renderToolList();syncToolForm();});
-  $('#t_del').addEventListener('click',()=>{if(S.tools.length<2){toast('Debe quedar al menos una herramienta');return;}S.tools=S.tools.filter(x=>x.id!==S.toolId);S.toolId=S.tools[0].id;renderToolList();syncToolForm();buildToolMesh();markStale();});
+  $('#t_del').addEventListener('click',()=>{if(S.tools.length<2){toast('Debe quedar al menos una herramienta');return;}avanceAuto('Cambiaste de fresa');S.tools=S.tools.filter(x=>x.id!==S.toolId);S.toolId=S.tools[0].id;renderToolList();syncToolForm();buildToolMesh();markStale();});
   fillSelect($('#f_mat'),MATERIALS,S.feeds.mat);
-  $('#f_mat').addEventListener('change',e=>{S.feeds.mat=e.target.value;const M=MATERIALS[e.target.value];S.feeds.vc=Math.round((M.vc[0]+M.vc[1])/2);S.feeds.fz=+(((M.fz6[0]+M.fz6[1])/2)*clamp(tool().D/6,0.3,2)).toFixed(3);updateFeedsUI();refreshPostIfAny();});
-  $('#f_vc').addEventListener('change',e=>{S.feeds.vc=+e.target.value||S.feeds.vc;updateFeedsUI();refreshPostIfAny();});
-  $('#f_fz').addEventListener('change',e=>{S.feeds.fz=+e.target.value||S.feeds.fz;updateFeedsUI();refreshPostIfAny();});
+  $('#f_mat').addEventListener('change',e=>{S.feeds.mat=e.target.value;avanceAuto('Cambiaste de material');updateFeedsUI();refreshPostIfAny();});
+  $('#f_auto').addEventListener('change',e=>{S.feeds.auto=e.target.checked;updateFeedsUI();refreshPostIfAny();});
+  $('#f_vc').addEventListener('change',e=>{S.feeds.vc=+e.target.value||S.feeds.vc;S.feeds.auto=false;updateFeedsUI();refreshPostIfAny();});
+  $('#f_fz').addEventListener('change',e=>{S.feeds.fz=+e.target.value||S.feeds.fz;S.feeds.auto=false;updateFeedsUI();refreshPostIfAny();});
   $('#f_deff').addEventListener('change',e=>{S.feeds.deff=e.target.checked;updateFeedsUI();refreshPostIfAny();});
 }
+/* Un avance escrito a mano vale para la fresa y el material con que se escribió: al cambiar cualquiera de los dos se vuelve al automático. */
+function avanceAuto(porque){if(S.feeds.auto)return;S.feeds.auto=true;toast(`${porque}: el avance volvió a automático`);}
 function updateFeedsUI(){
-  const f=S.feeds,M=MATERIALS[f.mat],fd=feedsCalc(),t=tool();$('#f_vc').value=f.vc;$('#f_fz').value=f.fz;$('#f_mat').value=f.mat;$('#f_deff').checked=f.deff;$('#f_plunge').value=f.plungePct;
+  const f=S.feeds,M=MATERIALS[f.mat],t=tool(),ref=cortePorMaterial(t);if(f.auto){f.vc=ref.vc;f.fz=ref.fz;}const fd=feedsCalc();$('#f_auto').checked=!!f.auto;$('#f_vc').value=f.vc;$('#f_fz').value=f.fz;$('#f_mat').value=f.mat;$('#f_deff').checked=f.deff;$('#f_plunge').value=f.plungePct;
   $('#o_rpm').textContent=fd.rpm.toLocaleString('es-MX');$('#o_feed').textContent=fd.feed.toLocaleString('es-MX');$('#o_plunge').textContent=fd.plunge.toLocaleString('es-MX');
-  const s=clamp(t.D/6,0.3,2);
-  $('#o_matnote').textContent=`Referencia orientativa para ${M.name} con carburo: Vc ${M.vc[0]}–${M.vc[1]} m/min, fz ${(M.fz6[0]*s).toFixed(3)}–${(M.fz6[1]*s).toFixed(3)} mm para Ø${t.D}. Confirma con el fabricante de tu herramienta.${fd.clampedRPM?` RPM limitadas por el husillo (${S.machine.maxRPM}).`:''}`;
+  const Dc=diametroDeCorte(t);
+  $('#o_matnote').textContent=`Referencia orientativa para ${M.name} con carburo: Vc ${M.vc[0]}–${M.vc[1]} m/min, fz ${ref.fzMin.toFixed(3)}–${ref.fzMax.toFixed(3)} mm para ${t.type==='taperball'?'la punta de':t.type==='vbit'?'un trazo de':''} Ø${nf(Dc,2)}.`.replace(/ {2,}/g,' ')+`  Confirma con el fabricante de tu herramienta.${fd.clampedRPM?` RPM limitadas por el husillo (${S.machine.maxRPM}).`:''}`;
   if(fd.own)$('#o_matnote').textContent=`Esta fresa usa sus avances propios (${(+t.rpm).toLocaleString('es-MX')} rpm y ${(+t.feed).toLocaleString('es-MX')} mm/min, capturados en su ficha). Para volver al cálculo por material, borra esos tres campos.`+(fd.clampedRPM||fd.clampedFeed?' Se recortaron al tope de tu máquina.':'');
   const di=fd.deffInfo;$('#o_deff').textContent=di?`Diámetro efectivo en el contacto: ${nf(di.d0,2)} mm sin inclinación${di.beta>0?` → ${nf(di.d1,2)} mm con ${nf(di.beta,0)}° de avance`:''}. Con bola, la punta gira casi a velocidad cero: inclinarla mejora el acabado.`:'';
   updateScallop();
@@ -204,7 +207,7 @@ const OUT_DESC={gcode:'Programa listo para tu controlador con la trayectoria cal
 function genJSON(){
   const m=S.machine,c=S.post,tl=tool(),fd=feedsCalc();
   return JSON.stringify({generator:'Hetna CAM Lab',version:1,date:new Date().toISOString(),
-    controller:{id:c.ctrl,dialect:dialOf(c.ctrl),name:CTRL[c.ctrl].name,tcp:useTCP(),inverseTime:c.inv,decimals:c.dec,lineNumbers:c.lines,coolant:c.cool,program:c.prog},
+    controller:{id:c.ctrl,dialect:dialOf(c.ctrl),name:CTRL[c.ctrl].name,tcp:useTCP(),inverseTime:c.inv,decimals:c.dec,lineNumbers:c.lines,coolant:refrigerante(),program:c.prog},
     machine:{kinematics:m.kin,rotaryAlongY:m.kin==='xyza'&&!!m.rotY,axes:['X','Y','Z',...(m.kin==='xyza'&&m.rotY?[m.rotLetter==='B'?'B':'A']:KIN_AXES[m.kin])],travel:m.lim,rotary:KIN_AXES[m.kin].map((a,q)=>({axis:a,range:m.rot[q],continuous:m.rot[q][1]-m.rot[q][0]>=720,inverted:m.inv[q]})),
       pivotToSpindleNose:m.pivot,rotationCenter:m.rc,maxRPM:m.maxRPM,maxFeed:m.maxFeed,rapid:m.rapid},
     tool:{number:tl.num,name:tl.name,type:tl.type,diameter:tl.D,cornerRadius:tl.r,flutes:tl.flutes,fluteLength:tl.fluteLen,stickout:tl.stickout,shankDiameter:tl.shankD,holder:{diameter:tl.holderD,length:tl.holderLen}},
@@ -476,7 +479,7 @@ async function loadFile(file,pre){
 async function loadSample(k){
   if(S.busy)return;const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
   $('#stk_margin').value=sm.margin??3;
-  applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
+  S.feeds.auto=true;applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));
   S.M=null;montarNueva();montarModo(false);await compute();montarPinta();
 }
@@ -592,7 +595,7 @@ function plantillaEscultura(k){
   const antes=frameOf(S.strat.kind);
   Object.assign(S.strat,{kind:'rot4',pattern:'spiral',stepover:+(3*w.a[3]/100).toFixed(2),rough:true,roughTool:gruesa.id,rsd:w.d[3],rso:+(12*w.d[4]/100).toFixed(1),rallow:1.2});
   if(frameOf(S.strat.kind)!==antes)S.partDirty=true;
-  S.toolId=fina.id;S.feeds.mat=w.mat;
+  S.toolId=fina.id;S.feeds.mat=w.mat;S.feeds.auto=true;
   // Material sobrante en los extremos: la bola de 12 mm sale un radio más allá de la pieza para terminar bien sus caras,
   // y el plato queda a 2 mm del material. Con menos de 12 mm de sobra la bola llegaría al plato o al contrapunto.
   const mg=$('#stk_margin');if(mg&&(+mg.value||0)<12){mg.value=12;S.partDirty=true;}
@@ -611,7 +614,7 @@ function mpAplicar(p){const avisos=[];
   if(typeof p.strat.kind==='string'&&/^[\w]{1,12}$/.test(p.strat.kind))S.strat.kind=p.strat.kind;
   projMerge(S.strat,p.strat);
   if(p.strat.area&&typeof p.strat.area==='object')projMerge(S.strat.area,p.strat.area);
-  const f=mpBuscarFresa(p.fresa);if(f)S.toolId=f.id;else if(p.fresa)avisos.push(`no encontré la fresa «${p.fresa.name}» (${nf(p.fresa.D,2)} mm): se queda la que tienes elegida`);
+  const f=mpBuscarFresa(p.fresa);if(f){if(f.id!==S.toolId)S.feeds.auto=true;S.toolId=f.id;}else if(p.fresa)avisos.push(`no encontré la fresa «${p.fresa.name}» (${nf(p.fresa.D,2)} mm): se queda la que tienes elegida`);
   if(p.desbaste){const r=mpBuscarFresa(p.desbaste);if(r)S.strat.roughTool=r.id;else{S.strat.roughTool=0;avisos.push(`no encontré la fresa de desbaste «${p.desbaste.name}» (${nf(p.desbaste.D,2)} mm): el desbaste usará la misma fresa`);}}else S.strat.roughTool=0;
   S.strat.dos.rt=0; // la fresa de los barrenos de registro se vuelve a elegir sola
   {const d=S.strat.dos,q=dosOf({kind:'top3',dos:Object.assign({},d,{on:true})});for(const k of ['plano','pasa','pa','pg','calle','marco','rd','rp'])d[k]=q[k];d.n=q.n;} // números de dos caras dentro de sus topes

@@ -53,6 +53,25 @@ class MaterialPropio(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertIn("F1234", txt)       # 8 mm cae en la fila de 6
 
+    def test_fresa_mas_delgada_que_la_tabla_va_mas_despacio_y_menos_hondo(self):
+        """Una de 1 mm no puede ir con el avance ni la pasada de la de 3 mm: se rompe."""
+        for config, avance, pasada in (({"material": "mdf"}, 600, 0.67), ({"material": "pino"}, 667, 1.0), (_propio(), 300, 0.33)):
+            r, txt = _correr(config, diametro=1)
+            self.assertTrue(r["ok"], r)
+            self.assertIn(f"F{avance}", txt)
+            cortes = sorted({float(z) for z in re.findall(r"^G1 .*?Z(-[\d.]+)", txt, re.M)}, reverse=True)
+            saltos = [a - b for a, b in zip([0.0] + cortes, cortes)]
+            self.assertLessEqual(max(saltos), pasada + 0.011, (config, cortes[:4]))
+            self.assertEqual(len([a for a in r["plan"]["advertencias"] if a.startswith("Fresa de 1 mm:")]), 1, r["plan"]["advertencias"])
+        r, _ = _correr({"material": "mdf"}, diametro=3)
+        self.assertFalse([a for a in r["plan"]["advertencias"] if a.startswith("Fresa de")])
+
+    def test_fresa_delgada_con_datos_propios_no_se_toca(self):
+        r, txt = _correr({"material": "mdf"}, diametro=1, avance=900, penetracion=300, pasada=0.5)
+        self.assertTrue(r["ok"], r)
+        self.assertIn("F900", txt)
+        self.assertFalse([a for a in r["plan"]["advertencias"] if a.startswith("Fresa de")])
+
     def test_lo_que_pone_la_herramienta_manda_sobre_el_material(self):
         r, txt = _correr(_propio(), avance=777)
         self.assertIn("F777", txt)

@@ -2,7 +2,7 @@ jest.mock("../backblaze", () => ({ uploadFile: jest.fn(async (_b: Buffer, k: str
 jest.mock("../fabrica/estudio", () => ({ fal: jest.fn() }))
 jest.mock("../fabrica/index", () => ({ subir: jest.fn() }))
 
-import { extension, guardarArchivo, nombreSeguro, nuevoSku, prepararImagen, revisarParaPublicar, slug } from "../subir-disenos"
+import { extension, guardarArchivo, limpiarImagenes, nombreSeguro, nuevoSku, prepararImagen, revisarParaPublicar, slug, subcategoriaPorTexto } from "../subir-disenos"
 
 describe("subir diseños", () => {
   it("SKU único con fecha", () => {
@@ -61,5 +61,20 @@ describe("precio de los diseños del dueño", () => {
 describe("licencia de los diseños del dueño", () => {
   it("por omisión: producción sin límite (el cliente fabrica y vende)", () => {
     expect(require("../subir-disenos").LICENCIA_DUENO).toBe("comercial_ampliada")
+  })
+})
+
+describe("categoría y fotos del diseño", () => {
+  const cats = ["Animales", "Mesas y sillas", "Relieves 3D", "Religiosos", "Relojes"]
+  it("elige la subcategoría por palabras cuando la IA no acierta", () => {
+    expect(subcategoriaPorTexto("Mesa de centro parametrica.dxf", cats)).toBe("Mesas y sillas")
+    expect(subcategoriaPorTexto("Reloj de pared gótico STL", cats)).toBe("Relojes")
+    expect(subcategoriaPorTexto("Medallón en relieve para CNC", cats)).toBe("Relieves 3D")
+    expect(subcategoriaPorTexto("Bandeja navideña", cats)).toBe("")
+  })
+  it("fotos adicionales: sólo https, sin repetir la portada y con tope", () => {
+    expect(limpiarImagenes(["https://a/1.jpg", "https://a/p.jpg", "http://a/2.jpg", "javascript:x", "https://a/1.jpg"], "https://a/p.jpg")).toEqual(["https://a/1.jpg"])
+    expect(limpiarImagenes(Array.from({ length: 20 }, (_, i) => `https://a/${i}.jpg`))).toHaveLength(7)
+    expect(limpiarImagenes(undefined)).toEqual([])
   })
 })

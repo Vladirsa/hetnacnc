@@ -812,6 +812,7 @@ body.sinruta .dro,body.sinruta .legend{display:none}
         <div class="calc">
           <h2>Datos de corte</h2>
           <label class="f">Material<select id="f_mat"></select></label>
+          <label class="c"><input type="checkbox" id="f_auto" checked>Avance automático según la fresa y el material</label>
           <div class="codebar" id="w_calc" hidden><button class="btn sm primary" id="t_calc">Calcular con la Calculadora CNC</button><a class="hint" href="/mx/calculadora-cnc" target="_blank" rel="noopener">Abrir la calculadora completa</a></div>
           <div class="codebar"><a class="btn sm" id="t_shop" href="/mx/categories" target="_blank" rel="noopener">¿No la tienes? Búscala en la tienda HETNA</a></div>
           <p class="note" id="o_calc" hidden></p>
@@ -995,7 +996,7 @@ body.sinruta .dro,body.sinruta .legend{display:none}
         </div>
         <div class="row">
           <label class="f">Controlador<select id="p_ctrl"></select></label>
-          <label class="f">Refrigerante<select id="p_cool"><option value="M8">Inundación M8</option><option value="M7">Niebla M7</option><option value="none">Sin refrigerante</option></select></label>
+          <label class="f">Refrigerante<select id="p_cool"><option value="auto">Según el material (sólo en metal)</option><option value="M8">Inundación M8</option><option value="M7">Niebla M7</option><option value="none">Sin refrigerante</option></select></label>
         </div>
         <div class="row3 adv">
           <label class="f">Decimales<input id="p_dec" type="number" min="1" max="5" step="1"></label>
@@ -1133,13 +1134,13 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r18"></script>
+<script src="lab-01-motor.js?v=r19"></script>
 <script src="lab-02-estrategias.js?v=r36"></script>
-<script src="lab-04-escena.js?v=r38"></script>
-<script src="lab-05-interfaz.js?v=r39"></script>
+<script src="lab-04-escena.js?v=r39"></script>
+<script src="lab-05-interfaz.js?v=r40"></script>
 <script src="lab-08-montar.js?v=r1"></script>
-<script src="lab-06-bibliotecas.js?v=r21"></script>
-<script src="lab-07-proyectos.js?v=r8"></script>
+<script src="lab-06-bibliotecas.js?v=r22"></script>
+<script src="lab-07-proyectos.js?v=r9"></script>
 <script src="lab-09-atajos.js?v=r2"></script>
 <script src="lab-10-borrador.js?v=r1"></script>
 <script>

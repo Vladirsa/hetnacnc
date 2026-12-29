@@ -2218,6 +2218,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not (math.isfinite(v) and lo <= v <= hi):
                             return error("entrada_invalida", f"Operación {i}: el valor de {campo} no es válido.", f"Captúralo entre {lo} y {hi}.")
                         receta[llave] = int(round(v)) if campo == "rpm" else v
+                # Fresa más delgada que las de la tabla: se dice lo que se bajó (lo capturado a mano se respeta tal cual)
+                if receta.get("reducida") and any(op.get(c) in (None, "", 0) for c in ("pasada", "avance", "penetracion")):
+                    av = f"Fresa de {diam:g} mm: es más delgada que las de la tabla del material. Se usa {receta['avance']:g} mm/min y {receta['profundidad_pasada']:g} mm por pasada."
+                    if av not in avisos:
+                        avisos.append(av)
                 # La ficha de la máquina manda: el programa nunca pide más rpm ni más avance de lo que da.
                 # Si se bajan las rpm, el avance baja en la misma proporción (misma viruta por filo: no se fuerza la fresa).
                 if tipo_maquina == "router":

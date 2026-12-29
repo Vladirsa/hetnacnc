@@ -4,7 +4,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { STORE_URL } from "../../../../lib/licitacion"
 import { publicarDiseno } from "../../../../lib/publicar-diseno"
-import { revisarParaPublicar } from "../../../../lib/subir-disenos"
+import { limpiarImagenes, revisarParaPublicar } from "../../../../lib/subir-disenos"
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const b = (req.body || {}) as Record<string, any>
@@ -22,6 +22,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       subcategoria: String(b.subcategoria || "") || undefined,
       tags: String(b.tags || "").slice(0, 300),
       imagen_url: String(b.imagen_url),
+      imagenes_extra: limpiarImagenes(b.imagenes_extra, b.imagen_url),
       gratis: b.gratis === true,
       precio_mxn: b.gratis === true ? undefined : Math.round(Number(b.precio_mxn)),
       archivo_storage_key: String(b.archivo_storage_key),
