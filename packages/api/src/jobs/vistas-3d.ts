@@ -1,4 +1,4 @@
-// Cada 2 horas: vista previa 3D automática de los diseños STL (o ZIP con STL)
+// Cada 30 minutos: vista previa 3D automática de los diseños STL (o ZIP con STL)
 // que no tienen (lib/vista-3d-auto.ts). Pocos por vuelta: bajar y simplificar
 // un STL grande pesa. Si uno falla se marca para no reintentarlo cada vez.
 import { MedusaContainer } from "@medusajs/framework/types"
@@ -28,6 +28,7 @@ export default async function vistas3d(container: MedusaContainer) {
       // con «invalid distance» antes de que hubiera respaldo para ZIP con Deflate64)
       .whereRaw("(coalesce(metadata->>'vista3d_error', '') = '' or coalesce(metadata->>'vista3d_v', '1') <> ?)", [String(VERSION_VISTA)])
       .select("id", "handle", "metadata")
+      .orderBy("created_at", "desc") // lo recién publicado primero
       .limit(POR_VUELTA)
     const productos = container.resolve(Modules.PRODUCT) as any
     for (const f of filas) {
@@ -55,5 +56,5 @@ export default async function vistas3d(container: MedusaContainer) {
 
 export const config = {
   name: "vistas-3d",
-  schedule: "37 */2 * * *",
+  schedule: "7,37 * * * *",
 }

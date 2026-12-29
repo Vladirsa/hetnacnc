@@ -129,8 +129,33 @@ async function api<T>(ruta: string, cuerpo?: unknown, form?: FormData): Promise<
   const d = await r.json().catch(() => null)
   // Mientras se publica una versión nueva, la pantalla cambia minutos antes que el servidor
   const ocupado = r.status === 502 || r.status === 503 || r.status === 504 || (r.status === 404 && !d?.message)
-  if (!r.ok) throw new Error(d?.message || (ocupado ? "El servidor se está actualizando. Espera 5 minutos y toca «Reintentar»; no se perdió nada." : `Error ${r.status}`))
+  if (!r.ok) throw new Error(d?.message || (ocupado ? "El servidor se está actualizando. Espera 5 minutos y toca «Reintentar»; no se perdió nada." : r.status === 413 ? "El servidor no aceptó el archivo por su tamaño. Recarga la página con Ctrl + F5 y vuelve a intentar." : `Error ${r.status}`))
   return d as T
+}
+
+// Igual que MB_PARTE en packages/api/src/lib/subida-por-partes.ts
+const PARTE = 8 * 1024 * 1024
+/** Sube el archivo; los grandes, en pedazos de 8 MB para que ninguna puerta de entrada los rechace. */
+async function mandarArchivo(archivo: File, avance: (p: number) => void) {
+  type Guardado = { sku: string; storage_key: string }
+  const total = Math.ceil(archivo.size / PARTE)
+  const subida = crypto.randomUUID()
+  if (total <= 1) {
+    const fd = new FormData()
+    fd.append("archivo", archivo, archivo.name) // sin la ruta de la carpeta
+    return api<Guardado>("/archivo", undefined, fd)
+  }
+  for (let i = 0; ; i++) {
+    const fd = new FormData()
+    fd.append("archivo", archivo.slice(i * PARTE, (i + 1) * PARTE), "parte.bin")
+    for (const [k, v] of Object.entries({ subida, parte: i, total, bytes: archivo.size, nombre: archivo.name })) fd.append(k, String(v))
+    const mandar = () => api<Guardado>("/archivo-parte", undefined, fd)
+    const ultima = i === total - 1
+    // Un tropiezo de internet no tira toda la subida. La última no se repite sola: ahí ya se guardó.
+    const r = ultima ? await mandar() : await mandar().catch(() => new Promise((ok) => setTimeout(ok, 2000)).then(mandar))
+    avance((i + 1) / total)
+    if (ultima) return r
+  }
 }
 
 const sinExt = (n: string) => n.replace(/\.[^.]+$/, "").trim()
@@ -695,9 +720,8 @@ export default function SubirDisenosPage() {
       if (!it.storage_key) {
         const { archivo, formatos } = await armarEntrega(ref.current.find((x) => x.id === id)!)
         cambiar(id, { paso: `Subiendo archivo (${Math.max(1, Math.round(archivo.size / 1048576))} MB)…` })
-        const fd = new FormData()
-        fd.append("archivo", archivo, archivo.name) // sin la ruta de la carpeta
-        const r = await api<{ sku: string; storage_key: string }>("/archivo", undefined, fd)
+        const mb = Math.max(1, Math.round(archivo.size / 1048576))
+        const r = await mandarArchivo(archivo, (p) => cambiar(id, { paso: `Subiendo archivo (${mb} MB)… ${Math.round(p * 100)} %` }))
         cambiar(id, { sku: r.sku, storage_key: r.storage_key, formato: formatos })
       }
       if (!it.ficha) {
