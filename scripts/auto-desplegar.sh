@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 #
 # Despliegue automático: cada 10 min (cron) revisa si main cambió en GitHub y,
-# si sí, corre scripts/desplegar.sh -- el mismo guion de siempre, con todas
+# si sí y es de madrugada, corre scripts/desplegar.sh -- el mismo guion de siempre, con todas
 # sus revisiones (sólo main, sólo en línea recta, si el build falla el sitio se
 # queda como estaba). Al terminar avisa por Telegram si salió bien o mal.
+#
+# Sólo publica de madrugada (entre 2:00 y 2:40, hora del centro de México):
+# mientras se construye, la tienda llega a no contestar (30 dic 2026: falló en
+# 27 de 27 mediciones de una publicación y en 7 de 61 de otra).
+# Urgencias: bash scripts/desplegar.sh, sabiendo que puede caerse unos minutos.
+# HETNA_VENTANA=HHMM-HHMM cambia el horario; HETNA_VENTANA= (vacía) lo quita.
 #
 # Instalación (una vez, como root en el VPS):
 #   bash /root/hetnacnc/scripts/auto-desplegar.sh --instalar
@@ -27,6 +33,7 @@ CRON=/etc/cron.d/hetna-auto-desplegar
 LOGS="${HETNA_LOGS:-/var/log/hetna-despliegues}"
 FALLIDO="${HETNA_FALLIDO:-/var/lib/hetna-auto-desplegar.fallido}"
 CANDADO=/tmp/hetna-desplegar.lock # el de desplegar.sh
+VENTANA="${HETNA_VENTANA-0200-0240}"
 
 case "${1:-}" in
   --instalar)
@@ -37,9 +44,9 @@ case "${1:-}" in
       echo "*/10 * * * * root bash $RAIZ/scripts/auto-desplegar.sh >> /var/log/hetna-auto-desplegar.log 2>&1"
     } > "$CRON"
     chmod 644 "$CRON"
-    echo "✓ Instalado en $CRON: revisa main cada 10 minutos."
+    echo "✓ Instalado en $CRON: revisa main cada 10 minutos y publica de madrugada."
     echo "  Prueba del aviso por Telegram:"
-    (cd "$RAIZ" && bun scripts/avisar-telegram.mjs "✅ Despliegue automático encendido: cada 10 min reviso si main cambió y despliego solo. Te aviso aquí cada vez.") || true
+    (cd "$RAIZ" && bun scripts/avisar-telegram.mjs "✅ Despliegue automático encendido: reviso si main cambió y lo publico solo de madrugada. Te aviso aquí cada vez.") || true
     exit 0 ;;
   --apagar)
     rm -f "$CRON" && echo "✓ Despliegue automático apagado (se borró $CRON)."
@@ -71,6 +78,19 @@ remoto="$(git rev-parse origin/main)"
 # El mismo commit ya falló: esperar a uno nuevo
 [ -f "$FALLIDO" ] && [ "$(cat "$FALLIDO")" = "$remoto" ] && exit 0
 
+# Fuera del horario no se construye; lo que se junte en el día sale junto.
+if [ -n "$VENTANA" ]; then
+  hora="${HETNA_HORA:-$(TZ=America/Mexico_City date +%H%M)}"
+  if (( 10#$hora < 10#${VENTANA%-*} || 10#$hora > 10#${VENTANA#*-} )); then
+    # Se anota una sola vez por commit, no en cada vuelta
+    if [ "$(cat "$FALLIDO.espera" 2>/dev/null)" != "$remoto" ]; then
+      echo "$remoto" > "$FALLIDO.espera"
+      echo "$(date '+%F %T') hay cambios nuevos; se publican en el horario $VENTANA (México)"
+    fi
+    exit 0
+  fi
+fi
+
 avisar() { bun scripts/avisar-telegram.mjs "$1" >/dev/null 2>&1 || echo "   (no se pudo mandar el aviso por Telegram)"; }
 
 nuevos="$(git log --oneline --no-merges -8 "$local_sha..$remoto" | sed 's/^[0-9a-f]* /• /')"
@@ -97,7 +117,7 @@ elif [ "$codigo" -eq 75 ] || [ "$codigo" -eq 78 ]; then
   echo "$(date '+%F %T') no empezó: $(head -1 <<< "$motivo") Reintento en la siguiente vuelta"
   if [ "$codigo" -eq 78 ] && [ "$(cat "$FALLIDO.aviso" 2>/dev/null)" != "$remoto" ]; then
     echo "$remoto" > "$FALLIDO.aviso"
-    avisar "⚠️ El despliegue automático no pudo empezar. El sitio sigue con la versión anterior y lo reintento cada 10 min.
+    avisar "⚠️ El despliegue automático no pudo empezar. El sitio sigue con la versión anterior y lo reintento en la siguiente vuelta.
 
 $motivo"
   fi
@@ -106,7 +126,7 @@ else
   echo "$remoto" > "$FALLIDO"
   echo "$(date '+%F %T') ✗ falló; el sitio sigue con la versión anterior"
   ultimas="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -v '^\s*$' | tail -8)"
-  avisar "❌ El despliegue automático falló y el sitio SIGUE con la versión anterior (no se cayó).
+  avisar "❌ El despliegue automático falló y el sitio SIGUE con la versión anterior (mientras construía pudo responder lento).
 
 Últimas líneas:
 $ultimas
