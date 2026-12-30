@@ -20,6 +20,8 @@ import { FichaProducto } from "@/components/hetna/FichaProducto"
 import { notFound, permanentRedirect } from "next/navigation"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { productoExtra } from "@/lib/hetna/producto-extra"
+import { paqueteDiseno } from "@/lib/hetna/paquete-diseno"
+import { PaqueteCompleto } from "@/components/hetna/fichas/descarga/PaqueteCompleto"
 import { VideoProducto } from "@/components/hetna/VenderMas"
 import { esFichaDescarga, esLibro } from "@/lib/hetna/tipo-ficha"
 import { GaleriaDescarga } from "@/components/hetna/fichas/descarga/GaleriaDescarga"
@@ -147,7 +149,7 @@ export const ProductDetailsPage = async ({
   const esPlano = metaTemprana.origen === "plano" && typeof metaTemprana.plano_slug === "string" && !!metaTemprana.plano_slug
   const libro = esLibro(prod as never)
   const pideTalleres = !libro && !esPlano && tipoProducto(prod as never) !== "servicio"
-  const [{ offers }, resenas, pendientes, candidatos, extra, recientes, delTaller, impresionPedida, talleresTodos] = await Promise.all([
+  const [{ offers }, resenas, pendientes, candidatos, extra, recientes, delTaller, impresionPedida, talleresTodos, delPaquete] = await Promise.all([
     listOffers({ productId: prod.id, countryCode: locale }),
     resenasDeProducto(prod.id),
     resenasPendientes(),
@@ -171,6 +173,8 @@ export const ProductDetailsPage = async ({
       : Promise.resolve([]),
     esImpresion ? datosImpresion(prod.id) : Promise.resolve(null),
     pideTalleres ? listarTalleres().catch(() => [] as Taller[]) : Promise.resolve([] as Taller[]),
+    // El paquete que trae este diseño, o los sueltos de este paquete
+    esFichaDescarga(prod) && !libro ? paqueteDiseno(prod.id, locale) : null,
   ])
   // Similares variados: si una familia tiene muchos casi iguales (p. ej. 40
   // rodillos texturizadores que sólo cambian el dibujo), no llenan la fila.
@@ -427,6 +431,7 @@ export const ProductDetailsPage = async ({
               vistas={extra.vistas_7d}
               compraPropia={compraImpresion}
             />
+            {delPaquete?.paquete && <PaqueteCompleto paquete={delPaquete.paquete} precioSuelto={winnerOffer ? getOfferAmount(winnerOffer) : null} />}
             {/* Compra el juego completo, en la columna de compra: llena el hueco
                 que quedaba a la derecha (pedido de Vlado, 30 nov 2026) */}
             {!descarga && (
@@ -458,9 +463,10 @@ export const ProductDetailsPage = async ({
         </div>
 
         {/* Productos a todo lo ancho, después de foto + compra (8 por fila) */}
-        {listaLateral && (
+        {(listaLateral || !!delPaquete?.sueltos.length) && (
           <div className="order-4 min-w-0 lg:col-span-2 lg:row-start-3">
-            <ProductosCompactos titulo={listaLateral.titulo} productos={listaLateral.productos as never} verTodos={listaLateral.verTodos} />
+            {!!delPaquete?.sueltos.length && <ProductosCompactos titulo="Diseños de este paquete que también se venden sueltos" productos={delPaquete.sueltos as never} verTodos={null} />}
+            {listaLateral && <ProductosCompactos titulo={listaLateral.titulo} productos={listaLateral.productos as never} verTodos={listaLateral.verTodos} />}
           </div>
         )}
 

@@ -11,6 +11,8 @@ import { FINAL_CORTO, assCorto, escenasCorto, momentosDeRelleno, producirCortoNi
 import { cambiarNinos, cfgNinos } from "../fabrica/ninos-config"
 import { gastoNinosMes, ninosDelDia, puedeNinos, siguienteTema, sinNinos, temasHechos } from "../fabrica/ninos-diario"
 import { abrirLienzo } from "../fabrica/tuki"
+import { validarNinos, sistemaNinos } from "../fabrica/historia-ninos"
+import { GANCHOS, TIPOS_GANCHO, ganchoQueToca, textoGancho } from "../fabrica/ninos-ganchos"
 
 const barco = [{ id: "barco", efecto: "quieto" }]
 const guion = (): any => ({
@@ -35,6 +37,18 @@ describe("cortos y video diario para niños", () => {
     expect(e.map((x: any) => x.e.remate)).toEqual([undefined, undefined, undefined, FINAL_CORTO])
     expect(assCorto(e[3].narracion, e[3].e)).toContain("¡Piensa!")
     expect(assCorto(e[0].narracion, e[0].e)).not.toContain("¡Piensa!")
+  })
+  it("los seis ganchos se turnan y quedan en la primera escena", () => {
+    const orden = TIPOS_GANCHO.reduce((a: string[]) => [...a, ganchoQueToca(a[a.length - 1])], [] as string[])
+    expect(orden).toEqual(TIPOS_GANCHO)
+    expect(ganchoQueToca("error")).toBe("imposible")
+    expect(textoGancho("«¿Flota {o} no?»  ")).toBe("¿Flota o no?")
+    expect(sistemaNinos({ gancho: "verdad" })).toContain(GANCHOS.verdad)
+    const partes = [{ nombre: "A", escenas: [{ narracion: "¿Flota un barco?", lugar: "puerto", accion: "habla", objetos: [] }, { narracion: "Sí.", lugar: "puerto", accion: "habla", objetos: [] }] }]
+    const g: any = validarNinos({ titulo_seo: "¿Flota?", gancho: "¿Flota algo tan pesado?", hashtags: [], descripcion: "d", partes }, { gancho: "reto" })
+    expect(g.gancho).toEqual({ tipo: "reto", texto: "¿Flota algo tan pesado?" })
+    expect(g.escenas[0].gancho).toEqual(g.gancho)
+    expect(g.escenas[1].gancho).toBeUndefined()
   })
   it("el diario viene apagado, toma el siguiente tema sin hacer y respeta el tope", () => {
     expect(cfgNinos(null)).toMatchObject({ diario: false, tope: 25 })
@@ -85,8 +99,20 @@ describe("cortos y video diario para niños", () => {
       expect(JSON.parse(p.stdout).streams[0]).toMatchObject({ width: 1080, height: 1920, nb_read_packets: "90" })
       expect(await conSonido(r.archivo)).toBe(true)
       if (process.env.HISTORIA_SALIDA) fs.copyFileSync(r.archivo, path.join(process.env.HISTORIA_SALIDA, "corto-ninos.mp4"))
+      // Con arranque hablado: se suma al principio y sigue sonando
+      const voz = path.join(dir, "gancho.wav")
+      spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=500:d=1.75", voz])
+      const con = await producirCortoNinos(guion(), inicios, { desde: 4, hasta: 6, titulo: "T", gancho: "T" }, origen, dir, 1, { tipo: "adivina", texto: "¿Quién soy?", voz })
+      expect(con.segundos).toBe(r.segundos + 2)
+      expect(await conSonido(con.archivo)).toBe(true)
+      if (process.env.HISTORIA_SALIDA) fs.copyFileSync(con.archivo, path.join(process.env.HISTORIA_SALIDA, "corto-gancho.mp4"))
       const l = await abrirLienzo()
       try {
+        const x = { dur: 4, lugar: "puerto", accion: "habla", objetos: barco }
+        const cuadros: Buffer[] = []
+        for (const tipo of TIPOS_GANCHO) { await l.escena({ ...x, gancho: { tipo, texto: "¿Flota algo tan pesado como un barco?" } }); cuadros.push(await l.cuadro(1.3)) }
+        expect(new Set(cuadros.map((b) => b.toString("base64"))).size).toBe(6)
+        if (process.env.HISTORIA_SALIDA) cuadros.forEach((b, i) => fs.writeFileSync(path.join(process.env.HISTORIA_SALIDA!, `g${i}.jpg`), b))
         const e = { dur: 4, lugar: "campo", accion: "habla", objetos: [] }
         await l.escena(e); const antes = await l.cuadro(1)
         await l.escena({ ...e, vertical: true, titular: "Hola" }); await l.cuadro(1)

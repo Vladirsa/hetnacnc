@@ -6,6 +6,7 @@
 // Es para un canal APARTE: no menciona HETNA, no vende y nunca entra al Social
 // Hub (ese canal publica todo como «no es para niños»). Se descarga y se sube a mano.
 import { S, limpio, obj, validarHistoria } from "./historia"
+import { GANCHOS, TIPOS_GANCHO, textoGancho } from "./ninos-ganchos"
 import { PERSONAJES_NINOS } from "./ninos-config"
 import { ACCIONES, EFECTOS, LUGARES, OBJETOS, escenaTuki } from "./tuki"
 
@@ -19,6 +20,7 @@ export const ESQUEMA_NINOS = obj({
   tema: S("tema en 5 a 10 palabras"),
   titulo_seo: S("título en forma de pregunta que un niño haría, máximo 70 caracteres, que el video sí responde"),
   miniatura: S("texto de la miniatura: 2 a 4 palabras, distinto del título"),
+  gancho: S("la frase de arranque: la misma de la primera narración, máximo 12 palabras, en forma de pregunta o reto"),
   descripcion: S("2 líneas que cuentan el misterio sin dar la respuesta. Sin ligas ni ofertas"),
   hashtags: { type: "array", items: S("sin #") },
   partes: {
@@ -30,7 +32,7 @@ export const ESQUEMA_NINOS = obj({
         type: "array",
         description: "de 7 a 10 escenas",
         items: obj({
-          narracion: S("lo que dice la voz: 1 o 2 frases cortas, de 14 a 24 palabras en total"),
+          narracion: S("lo que dice la voz: 1 o 2 frases cortas, de 14 a 24 palabras en total (la primera escena: sólo el gancho, 6 a 12 palabras)"),
           lugar: E(LUGARES, "dónde pasa la escena"),
           accion: E(ACCIONES, "lo que hace el personaje. senala, lupa: mira el objeto. flota: como sin gravedad o en el agua. fuera: el personaje no sale y sólo se ven los objetos"),
           objetos: {
@@ -47,7 +49,7 @@ export const ESQUEMA_NINOS = obj({
 })
 
 /** Instrucciones del guionista con el personaje y el lugar que escogió el dueño. Pura. */
-export const sistemaNinos = (o: { personaje?: string; lugar?: string } = {}) =>
+export const sistemaNinos = (o: { personaje?: string; lugar?: string; gancho?: string } = {}) =>
   "Eres guionista de videos educativos de YouTube para niños de 8 a 12 años. Escribes en español de México, hablado, con frases cortas y palabras que un niño de 8 años entiende; si usas una palabra técnica, explícala enseguida con una comparación de su vida diaria. No los trates como bebés.\n" +
   `PERSONAJE: ${quien(o.personaje).nombre}, ${quien(o.personaje).que}, que hace preguntas, prueba ideas y a veces se equivoca. ${quien(o.personaje).genero === "f" ? "Ella" : "Él"} cuenta el video en primera persona y le habla de tú al niño; no hay narrador ni otros personajes.\n` +
   "ANIMACIÓN: es una caricatura y todo se mueve. En cada escena eliges lugar, acción y objetos del catálogo; no existe nada más, así que escoge un tema y ejemplos que se puedan contar con esos objetos y no describas en la voz algo que no se ve.\n" +
@@ -57,6 +59,7 @@ export const sistemaNinos = (o: { personaje?: string; lugar?: string } = {}) =>
   "- «sorpresa» y «celebra» sólo cuando de verdad pasa algo sorprendente o se logra algo.\n" +
   "TEMAS: preguntas raras y divertidas sobre el espacio, los dinosaurios, los animales, el mar, el cuerpo, la comida, los juegos y las máquinas.\n" +
   "ESTRUCTURA:\n" +
+  `- La primera narración es SÓLO el gancho, de 6 a 12 palabras, sin saludar ni presentarse, y con al menos un objeto a la vista. Tipo de gancho de este video: ${GANCHOS[o.gancho || ""] || GANCHOS[TIPOS_GANCHO[0]]}. Nada de peligro, miedo ni promesas que el video no cumpla.\n` +
   "- Las primeras 2 escenas plantean UN misterio con algo que el niño ya ha visto o tocado.\n" +
   "- Cada parte aclara una pieza y abre otra pregunta. Toda pregunta queda contestada.\n" +
   "- A la mitad del video va UN reto (reto = true): una pregunta con 2 o 3 opciones que se puede resolver pensando con lo que ya se explicó. Después hay unos segundos para pensar y la escena siguiente da la respuesta y explica por qué.\n" +
@@ -68,6 +71,7 @@ export const sistemaNinos = (o: { personaje?: string; lugar?: string } = {}) =>
 
 export const REVISOR_NINOS =
   "Revisas un guion educativo para niños de 8 a 12 años antes de grabarlo. Señala sólo las escenas que afirman algo falso, inventado o sin sustento claro; las que un niño podría imitar y lastimarse; las que dan miedo o se burlan de alguien; y las que venden algo, mencionan una marca o piden datos, likes o suscripciones. " +
+  "La primera escena es un gancho: puede preguntar por algo que resulta falso o mostrar un error del personaje; no lo corrijas si el video lo aclara después. " +
   "En cada una escribe la narración corregida completa, con un largo parecido, palabras sencillas y conservando la pregunta si la tenía. Si todo está bien, regresa la lista vacía. " +
   "En «dudas» pon, en frases cortas en español, los datos que un adulto debería comprobar antes de publicar."
 
@@ -86,7 +90,7 @@ export function escenaMiniatura(g: any, imagen: string, k: number) {
 }
 
 /** Limpia el guion y pone el cierre sin ventas; deja un solo reto y nunca en la última escena. Pura. */
-export function validarNinos(crudo: any, o: { personaje?: string; color?: string; accesorio?: string; lugar?: string } = {}) {
+export function validarNinos(crudo: any, o: { personaje?: string; color?: string; accesorio?: string; lugar?: string; gancho?: string } = {}) {
   const g: any = validarHistoria(crudo, escenaTuki)
   const escenas = g.escenas.filter((e: any) => !e.cierre)
   let hay = false
@@ -96,10 +100,13 @@ export function validarNinos(crudo: any, o: { personaje?: string; color?: string
   })
   // El lugar escogido se respeta aunque la IA lo olvide: primera y última parte
   if (LUGARES.includes(o.lugar)) for (const e of escenas) if (e.capitulo === escenas[0].capitulo || e.capitulo === escenas[escenas.length - 1].capitulo) e.lugar = o.lugar
+  const gancho = { tipo: GANCHOS[o.gancho || ""] ? o.gancho! : TIPOS_GANCHO[0], texto: textoGancho(crudo?.gancho || g.titulo_seo) }
+  if (escenas[0]) escenas[0].gancho = gancho
   const id = PERSONAJES_NINOS[o.personaje] ? o.personaje : "tuki"
   return {
     ...g,
     ninos: true,
+    gancho,
     animado: true,
     personaje: { id, color: o.color || "original", accesorio: o.accesorio || "ninguno" },
     cierre: null,

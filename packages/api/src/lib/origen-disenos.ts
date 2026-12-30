@@ -16,6 +16,7 @@ export const T_ORIGEN = "hetna_diseno_origen"
 export const ORIGENES = ["propio", "licencia", "nose"] as const
 export type Origen = (typeof ORIGENES)[number]
 export const MAX_MB_COMPROBANTE = 10
+const MAX_CONTIENE = 1000
 
 const SKU = /^[A-Z0-9-]{4,40}$/
 const EXT_DISENO = /\.(dxf|svg|dwg|ai|eps|pdf|stl|step|stp|3mf|obj|crv|crv3d|nc|tap|gcode)$/i
@@ -40,6 +41,10 @@ export async function asegurarOrigen(knex: any) {
   )`)
   await knex.raw(`create index if not exists ${T_ORIGEN}_huellas on ${T_ORIGEN} using gin (huellas)`)
   await knex.raw(`create index if not exists ${T_ORIGEN}_producto on ${T_ORIGEN} (product_id)`)
+  // Paquetes: la huella de cada archivo que traen y cuántos diseños son (lib/paquete-disenos.ts)
+  await knex.raw(`alter table ${T_ORIGEN} add column if not exists contiene text[]`)
+  await knex.raw(`alter table ${T_ORIGEN} add column if not exists piezas integer`)
+  await knex.raw(`create index if not exists ${T_ORIGEN}_contiene on ${T_ORIGEN} using gin (contiene)`)
   lista = true
 }
 
@@ -60,9 +65,31 @@ export function juntarHuellas(archivos: { nombre: string; sha: string }[]): stri
   return [`p:${sha(shas.join(","))}`]
 }
 
+/**
+ * Cuántos diseños trae un paquete: los nombres distintos, o los que hay de cada formato
+ * si todos los formatos traen los mismos (gato1.dxf + corte1.stl). 0 si no es paquete.
+ * La MISMA regla está en apps/admin/src/lib/huellas.ts.
+ */
+export function contarPiezas(nombres: string[]): number {
+  const n = new Set(nombres.map(baseDe)).size
+  if (n <= 1) return 0
+  const porFormato = new Map<string, number>()
+  for (const x of nombres) {
+    const e = x.split(".").pop()!.toLowerCase()
+    porFormato.set(e, (porFormato.get(e) || 0) + 1)
+  }
+  const cuentas = [...porFormato.values()]
+  return cuentas.length > 1 && cuentas[0] > 1 && cuentas.every((c) => c === cuentas[0]) ? cuentas[0] : n
+}
+
+export type Contenido = { huellas: string[]; contiene: string[]; piezas: number }
+
+export const huellasDe = (nombre: string, buf: Buffer) => contenidoDe(nombre, buf).huellas
+
 /** Huellas de un archivo ya guardado. De un ZIP se ve lo de adentro, un archivo a la vez. */
-export function huellasDe(nombre: string, buf: Buffer): string[] {
-  if (!/\.zip$/i.test(nombre)) return [sha(buf)]
+export function contenidoDe(nombre: string, buf: Buffer): Contenido {
+  const uno = () => ({ huellas: [sha(buf)], contiene: [], piezas: 0 })
+  if (!/\.zip$/i.test(nombre)) return uno()
   const datos = new Uint8Array(buf)
   const nombres: string[] = []
   try {
@@ -72,15 +99,21 @@ export function huellasDe(nombre: string, buf: Buffer): string[] {
         return false
       },
     })
-    if (!nombres.length) return [sha(buf)]
-    return juntarHuellas(nombres.map((n) => ({ nombre: n, sha: sha(unzipSync(datos, { filter: (f) => f.name === n })[n]) })))
+    if (!nombres.length) return uno()
+    const archivos = nombres.map((n) => ({ nombre: n, sha: sha(unzipSync(datos, { filter: (f) => f.name === n })[n]) }))
+    const piezas = contarPiezas(nombres)
+    return { huellas: juntarHuellas(archivos), contiene: piezas ? [...new Set(archivos.map((a) => a.sha))].slice(0, MAX_CONTIENE) : [], piezas }
   } catch {
-    return [sha(buf)] // un ZIP que no se puede abrir aquí: al menos se reconoce el mismo ZIP
+    return uno() // un ZIP que no se puede abrir aquí: al menos se reconoce el mismo ZIP
   }
 }
 
 export const limpiarHuellas = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.map(String).filter((x) => /^(p:)?[0-9a-f]{64}$/.test(x)))].slice(0, 40) : []
+
+/** Lo que trae un paquete, como lo manda la pantalla. */
+export const limpiarContiene = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.map(String).filter((x) => /^[0-9a-f]{64}$/.test(x)))].slice(0, MAX_CONTIENE) : []
 
 export type Repetido = { sku: string; product_id: string; titulo: string; handle: string; estado: string }
 
@@ -116,7 +149,7 @@ const comprobanteValido = (k: unknown, sku: string) =>
 export async function guardarOrigen(
   knex: any,
   sku: string,
-  d: { product_id?: string; origen?: unknown; detalle?: unknown; comprobante_key?: unknown; huellas?: string[] }
+  d: { product_id?: string; origen?: unknown; detalle?: unknown; comprobante_key?: unknown; huellas?: string[]; contiene?: string[]; piezas?: number }
 ) {
   await asegurarOrigen(knex)
   const fila: Record<string, unknown> = { updated_at: new Date() }
@@ -128,6 +161,10 @@ export async function guardarOrigen(
   const c = comprobanteValido(d.comprobante_key, sku)
   if (c) fila.comprobante_key = c
   if (d.huellas?.length) fila.huellas = d.huellas
+  if (d.contiene?.length && Number(d.piezas) > 1) {
+    fila.contiene = d.contiene
+    fila.piezas = Math.min(100000, Math.round(Number(d.piezas)))
+  }
   await knex(T_ORIGEN).insert({ sku, ...fila }).onConflict("sku").merge(fila)
 }
 

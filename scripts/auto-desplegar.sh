@@ -65,6 +65,9 @@ if [ -e "$CANDADO" ] && ! flock -n "$CANDADO" true; then
   echo "$(date '+%F %T') hay otro despliegue en marcha; reviso en la siguiente vuelta"
   exit 0
 fi
+# Antes de buscar cambios: si la tienda está colgada, se levanta (8>&-: que pm2
+# no se quede con el candado)
+[ -f scripts/vigilar-tienda.sh ] && { bash scripts/vigilar-tienda.sh 8>&- || true; }
 git fetch -q origin main 2>/dev/null || { echo "$(date '+%F %T') no pude hacer git fetch"; exit 0; }
 # Lo publicado, no HEAD: un git pull a mano mueve HEAD sin publicar nada, y aquí
 # se creía que ya estaba al día. Lo anota desplegar.sh; si aún no hay nota, HEAD.
