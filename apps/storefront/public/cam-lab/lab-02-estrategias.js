@@ -439,31 +439,41 @@ const HUECO_LINEA=40; // mm
 async function genRot4(tl,st,opt={}){
   const M=S.M,stock=S.stock,R=tl.D/2;const [px0,px1]=workX(st,M.bmin[0],M.bmax[0]);
   let resx=clamp(Math.min(st.step,st.stepover/2,tl.D/8),0.1,3);const Rf=stock.r+5;
-  let nx,nt,dT,krx,w,rminG;
+  let nx,nt,dT,krx,w,gx0,Rm,rc;
   const build=async()=>{
     nx=Math.ceil((px1-px0+2*R)/resx)+1;nt=clamp(Math.round(2*Math.PI*stock.r/resx),120,1080);dT=2*Math.PI/nt;
   };
   await build();
   for(let it=0;it<30&&nx*nt>500000;it++){resx*=1.15;await build();}
-  const gx0=px0-R;const Rm=new Float32Array(nx*nt);const ps={t:now()};rminG=Infinity;
-  for(let ix=0;ix<nx;ix++){const x=gx0+ix*resx;for(let it=0;it<nt;it++){const th=it*dT,s=Math.sin(th),c=Math.cos(th);
-      const r=raycast(M,x,Rf*s,Rf*c,0,-s,-c,Rf)?Rf-HIT.t:0;Rm[ix*nt+it]=r;if(r>0&&r<rminG)rminG=r;}
-    await progressYield(ps,0.05+0.35*ix/nx,'Leyendo la superficie en giro…');}
-  if(!Number.isFinite(rminG))rminG=R;
-  let rmin=Math.max(rminG,R);w=Math.ceil(Math.asin(Math.min(1,R/rmin))/dT);krx=Math.ceil(R/resx);
-  while(nx*nt*(2*krx+1)*(2*w+1)>9e7&&w>2){w=Math.floor(w*0.8);}
+  const ps={t:now()};
+  /* rc: lo más delgado de cada columna de la pieza; dice cuántas casillas de ángulo hay que mirar a cada lado para abarcar
+     la fresa completa. Antes, si la cuenta salía larga, se recortaba ese ancho: la rejilla veía sólo el centro de la
+     fresa y el desbaste bajaba de más junto a las esquinas (medido: 0.27 mm dentro de la pieza con fresa plana de 6 mm).
+     Ahora la fresa se mira entera siempre y, si la cuenta sale larga, lo que se abre es la rejilla. */
+  const ancho=(r,h=R)=>Math.ceil(Math.asin(Math.min(1,h/Math.max(r,R)))/dT); // h: media cuerda de la fresa a esa distancia de su centro
+  for(let vuelta=0;;vuelta++){
+    gx0=px0-R;krx=Math.ceil(R/resx);Rm=new Float32Array(nx*nt);rc=new Float32Array(nx);w=1;let cuenta=0;
+    for(let ix=0;ix<nx;ix++){const x=gx0+ix*resx;let rmin=Infinity;for(let it=0;it<nt;it++){const th=it*dT,s=Math.sin(th),c=Math.cos(th);
+        const r=raycast(M,x,Rf*s,Rf*c,0,-s,-c,Rf)?Rf-HIT.t:0;Rm[ix*nt+it]=r;if(r>0&&r<rmin)rmin=r;}
+      if(Number.isFinite(rmin)){rc[ix]=rmin;const a=ancho(rmin);if(a>w)w=a;cuenta+=nt*(2*krx+1)*(2*a+1);}
+      await progressYield(ps,0.05+0.35*ix/nx,'Leyendo la superficie en giro…');}
+    if(cuenta<=4e8||vuelta===3)break;
+    resx*=Math.pow(cuenta/3.5e8,0.25);await build();}
   const sinT=new Float32Array(2*w+1),cosT=new Float32Array(2*w+1);for(let d=-w;d<=w;d++){sinT[d+w]=Math.sin(d*dT);cosT[d+w]=Math.cos(d*dT);}
   const hT=new Float32Array(64);for(let q=0;q<64;q++)hT[q]=toolH(tl,R*q/63);
   const hOf=d=>{const f=d/R*63;const q=Math.floor(f);if(q>=63)return hT[63];return hT[q]+(hT[q+1]-hT[q])*(f-q);};
   const Tm=new Float32Array(nx*nt);let unreached=0,cells=0;
-  for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){let best=0;
-      for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;const dxm=dx*resx;if(Math.abs(dxm)>R)continue;const row=jx*nt;
-        for(let dt=-w;dt<=w;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const r=Rm[row+jt];if(r<=0)continue;const y=r*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;const v=r*cosT[dt+w]-hOf(d);if(v>best)best=v;}}
+  const wd=new Int32Array(2*krx+1);
+  for(let ix=0;ix<nx;ix++){
+    for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx,m=dx*resx;wd[dx+krx]=jx<0||jx>=nx||Math.abs(m)>R||!(rc[jx]>0)?-1:Math.min(w,ancho(rc[jx],Math.sqrt(R*R-m*m)));}
+    for(let it=0;it<nt;it++){let best=0;
+      for(let dx=-krx;dx<=krx;dx++){const wj=wd[dx+krx];if(wj<0)continue;const dxm=dx*resx,row=(ix+dx)*nt;
+        for(let dt=-wj;dt<=wj;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const r=Rm[row+jt];if(r<=best)continue;const y=r*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;const v=r*cosT[dt+w]-hOf(d);if(v>best)best=v;}}
       Tm[ix*nt+it]=best+st.allow;}
     await progressYield(ps,0.4+0.3*ix/nx,'Calculando contacto en 4 ejes…');}
-  for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0)continue;cells++;const lim=r0+st.allow+0.05;if(Tm[ix*nt+it]<=lim)continue;let hit=false;
+  for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0)continue;cells++;const lim=r0+st.allow+0.05;if(Tm[ix*nt+it]<=lim)continue;let hit=false;const w0=ancho(r0);
       for(let dx=-krx;dx<=krx&&!hit;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;const dxm=dx*resx;if(Math.abs(dxm)>R)continue;const row=jx*nt;
-        for(let dt=-w;dt<=w;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
+        for(let dt=-w0;dt<=w0;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
           if(Tm[row+jt]-st.allow+hOf(d)<=r0*cosT[dt+w]+0.05){hit=true;break;}}}
       if(!hit)unreached++;}
     await progressYield(ps,0.7+0.1*ix/nx,'Revisando zonas sin alcanzar…');}
@@ -624,9 +634,9 @@ async function genRot4(tl,st,opt={}){
      el repaso sólo donde quedó resto. Misma idea que en 3 ejes, sobre la rejilla (X, ángulo). */
   let left=null,rest=null;
   if(opt.keepLeft){const E=new Float32Array(nx*nt);
-    for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0){E[ix*nt+it]=0;continue;}let best=1e9;
+    for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0){E[ix*nt+it]=0;continue;}let best=1e9;const w0=ancho(r0);
         for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;const dxm=dx*resx;if(Math.abs(dxm)>R)continue;const row=jx*nt;
-          for(let dt=-w;dt<=w;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
+          for(let dt=-w0;dt<=w0;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
             const v=(Tm[row+jt]+hOf(d))/cosT[dt+w];if(v<best)best=v;}}
         E[ix*nt+it]=best;}
       await progressYield(ps,0.8,'Midiendo lo que deja la fresa…');}
@@ -637,7 +647,7 @@ async function genRot4(tl,st,opt={}){
     const raw=new Uint8Array(nx*nt);let nRaw=0,maxLeft=0,area=0;
     for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){const c=cellL(gx0+ix*resx,it*dT);if(c<0||L.Rm[c]<=0)continue;area++;const d=L.E[c]-L.Rm[c]-L.allow;if(d>thr){raw[ix*nt+it]=1;nRaw++;if(d>maxLeft)maxLeft=d;}}
     const need=new Uint8Array(nx*nt);
-    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){if(!raw[ix*nt+it])continue;for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;for(let dt=-w;dt<=w;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;need[jx*nt+jt]=1;}}}
+    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){if(!raw[ix*nt+it])continue;const w0=ancho(Rm[ix*nt+it]);for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;for(let dt=-w0;dt<=w0;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;need[jx*nt+jt]=1;}}}
     const needAt=(x,th)=>{const i=Math.round((x-gx0)/resx);if(i<0||i>=nx)return false;let j=Math.round(th/dT)%nt;if(j<0)j+=nt;return need[i*nt+j]===1;};
     const levels=nRaw?clamp(Math.ceil(maxLeft/dd),1,12):0;
     rest={cells:nRaw,pct:area?nRaw/area*100:0,maxLeft,levels,needAt,Eat,dd};
