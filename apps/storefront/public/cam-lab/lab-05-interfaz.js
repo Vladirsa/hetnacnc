@@ -354,10 +354,12 @@ function initPostUI(){
 }
 /* pestañas y vista */
 function showTab(k){
-  const antes=($$('.steps button').find(b=>b.classList.contains('on'))||{dataset:{}}).dataset.tab;
-  $$('.steps button').forEach(b=>{const on=b.dataset.tab===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);
+  // en escritorio hay dos paneles con sus pestañas (Trabajo y Trayectorias): cambiar una no mueve la del otro lado
+  const pest=$$('.steps button').find(b=>b.dataset.tab===k);if(!pest)return;const lado=pest.closest('.side,.tray'),botones=[...lado.querySelectorAll('.steps button')];
+  const antes=(botones.find(b=>b.classList.contains('on'))||{dataset:{}}).dataset.tab;
+  botones.forEach(b=>{const on=b===pest;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});lado.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);
   // al cambiar de paso el panel empieza arriba: se quedaba a media página del paso anterior y no se veía por dónde empezar
-  if(antes!==k){const P=$('.panes');if(P)P.scrollTop=0;}
+  if(antes!==k){const P=lado.querySelector('.panes');if(P)P.scrollTop=0;}
   if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
 function initChrome(){
   $$('.steps button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));

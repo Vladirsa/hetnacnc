@@ -746,6 +746,7 @@ async function compute(){
    fuera de la pantalla) y parecía que el botón no había hecho nada. */
 function avisaResultado(){
   const mal=$$('#issues li.err').length,ojo=$$('#issues li.warn').length,t=S.jobStats?fmtTime(S.jobStats.total):'';
+  if(typeof acomodoResultado==='function')acomodoResultado();
   toast(mal?`Trayectoria calculada, pero hay ${mal===1?'un problema':mal+' problemas'} por revisar antes de cortar.`
     :`Trayectoria lista${t?' · '+t+' de maquinado':''}${ojo?` · ${ojo===1?'un aviso':ojo+' avisos'} por revisar`:''}`);
   try{if(matchMedia('(max-width:860px)').matches){const v=$('.view');if(v){const r=v.getBoundingClientRect();if(r.top<-40||r.top>innerHeight*0.45)v.scrollIntoView({block:'start',behavior:'smooth'});}}}catch(e){}

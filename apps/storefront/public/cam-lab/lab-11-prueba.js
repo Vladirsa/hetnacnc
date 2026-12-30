@@ -114,7 +114,7 @@ async function pruebaCarga(k,P){
 }
 function pruebaPinta(){
   const k=PRUEBA.k,P=PRUEBAS[k],c=$('#pr_cuerpo');$$('#w_prueba [data-prueba]').forEach(b=>b.classList.toggle('on',b.dataset.prueba===k));c.hidden=!P;if(!P)return;
-  const lista=PRUEBA.cargada===k;$('#pr_estado').textContent=lista?(S.moves&&S.jobStats?`Lista para cortar: ${fmtTime(S.jobStats.total)}. Descarga el programa en el paso 6. ${P.normal}`:'Preparando la pieza…'):'Si ya la cortaste, escribe abajo tus medidas. Para volver a cargarla, toca su botón.';
+  const lista=PRUEBA.cargada===k;$('#pr_estado').textContent=lista?(S.moves&&S.jobStats?`Lista para cortar: ${fmtTime(S.jobStats.total)}. Descarga el programa en G-code. ${P.normal}`:'Preparando la pieza…'):'Si ya la cortaste, escribe abajo tus medidas. Para volver a cargarla, toca su botón.';
   if(c.dataset.k!==k){c.dataset.k=k;$('#pr_pasos').innerHTML=P.pasos.map(t=>`<li>${t}</li>`).join('');$('#pr_nota').textContent=P.nota;
     $('#pr_medidas').innerHTML=[...P.medidas,['min','Tiempo real (minutos)',null]].map(([q,t,v])=>`<label class="pr-fila"><span>${t}</span><b>${v===null?'':v+' mm'}</b><input type="number" step="any" min="0" inputmode="decimal" data-med="${q}" value="${PRUEBA.med[k][q]??''}"></label>`).join('');
     $('#pr_como').open=!Object.keys(PRUEBA.med[k]).length;$('#pr_mide').open=!$('#pr_como').open;}

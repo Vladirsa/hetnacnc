@@ -865,6 +865,14 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Con la fresa sobre el centro de giro, la bola corta con la punta, que casi no se mueve. Si Y también se mueve, la fresa se corre de lado y corta con el costado. La pieza mide lo mismo y tarda lo mismo.": "With the bit over the center of rotation, the ball cuts with its tip, which barely moves. If Y moves too, the bit shifts sideways and cuts with its side. The part comes out the same size and takes the same time.",
   "Es para fresa de bola o cónica de bola. Con la que tienes elegida, la fresa se queda sobre el centro de giro.": "For ball nose or tapered ball nose bits. With the one you have selected, the bit stays over the center of rotation.",
   "Ejes a la vez": "Axes at once",
+  // Laboratorio: acomodo en tres zonas
+  "Trabajo": "Job",
+  "Sin calcular": "Not calculated",
+  "Sin avisos": "No warnings",
+  "Vuelve a calcular": "Recalculate",
+  "1 aviso por revisar": "1 warning to review",
+  "1 problema por revisar": "1 problem to review",
+  "Ver los avisos": "View warnings",
 }
 
 export const REGLAS_US_COMPLETO: [RegExp, string][] = [
