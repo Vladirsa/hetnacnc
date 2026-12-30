@@ -20,6 +20,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { type GeoCad, leerDxf, leerObj, leerStl, leerSvg } from "@/lib/cotizador/archivo-cad"
 import { estimar, materialesPara, type Pieza, piezaAMano, piezaDeGeo, pesos, SERVICIOS, type TipoMaquina } from "@/lib/cotizador/estimador"
+import { esBulto, tallar } from "@/lib/cotizador/tallado"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import type { FormatoVista } from "@/lib/hetna/ficha-tecnica"
 import { aMmDe, deMmEn, type Medidas, medidasEnUnidad, medidasTrasCambio, type Unidad } from "@/lib/cotizador/medidas-fabricar"
@@ -44,7 +45,12 @@ type Props = {
   cantidadInicial?: number
   /** Volumen real de la pieza (cm³): sin modelo, en impresión 3D se usa en vez de estimarlo de la caja */
   volumenCm3?: number
+  /** Producto que se vende impreso en 3D: no se ofrece tallarlo */
+  soloImpresion?: boolean
 }
+
+// En la ficha se dice como lo busca la gente; en /cotizar sigue siendo "Relieve 3D"
+const nombreDe = (p: TipoMaquina) => (p === "router_3d" ? "Router CNC (tallado 3D)" : SERVICIOS.find((s) => s.clave === p)?.nombre)
 
 const FORMATOS_3D = ["STL", "OBJ", "STEP", "3MF"]
 
@@ -78,12 +84,25 @@ export function indiceMaterial(mats: { nombre: string; espesor: number }[], text
 }
 
 const campo = "mt-1 min-h-[44px] w-full rounded-md border border-[#C5CCD3] bg-white px-2.5 text-[14px] outline-none focus:border-[#E85D04]"
+/** Figura completa de menos de 20 cm */
+function figuraChica(medidas?: string): boolean {
+  const m = leerMedidas(medidas)
+  return !!m && m.alto > 0 && esBulto(m) && Math.max(m.largo, m.ancho, m.alto) < 200
+}
+
 const etiqueta = "block text-[12.5px] font-semibold text-[#1E2329]"
 
-export default function FabricarDiseno({ titulo, handle, formatos, medidas, vistaPrevia, fisico = false, procesoInicial, materialInicial, encabezado, cantidadInicial = 10, volumenCm3 }: Props) {
+export default function FabricarDiseno({ titulo, handle, formatos, medidas, vistaPrevia, fisico = false, procesoInicial, materialInicial, encabezado, cantidadInicial = 10, volumenCm3, soloImpresion = false }: Props) {
   const es3D = !fisico && formatos.length > 0 && formatos.every((f) => FORMATOS_3D.includes(f))
   const todos: TipoMaquina[] = ["laser_co2", "router", "plasma", "impresora_3d"]
-  const lista: TipoMaquina[] = fisico ? todos : es3D ? ["impresora_3d"] : formatos.some((f) => FORMATOS_3D.includes(f)) ? todos : ["laser_co2", "router", "plasma"]
+  const lista: TipoMaquina[] = fisico
+    ? todos
+    : es3D && soloImpresion
+      ? ["impresora_3d"]
+    : es3D
+      ? // Un relieve se talla; una figura chica sale mejor impresa. Los dos se cotizan aquí
+        figuraChica(medidas) ? ["impresora_3d", "router_3d"] : ["router_3d", "impresora_3d"]
+      : formatos.some((f) => FORMATOS_3D.includes(f)) ? [...todos, "router_3d"] : ["laser_co2", "router", "plasma"]
   // El proceso sugerido va primero
   const procesos = procesoInicial && lista.includes(procesoInicial) ? [procesoInicial, ...lista.filter((p) => p !== procesoInicial)] : lista
 
@@ -112,7 +131,9 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
   const deFicha = leidas && (!sinUnidad || Math.max(leidas.largo, leidas.ancho) >= 10) ? leidas : null
   const [servicio, setServicio] = useState<TipoMaquina>(procesos[0])
   const mats = useMemo(() => materialesPara(servicio), [servicio])
-  const [iMat, setIMat] = useState(() => indiceMaterial(materialesPara(procesos[0]), materialInicial))
+  // Un tallado se piensa en madera: si el producto no dice de qué es, sale pino
+  const [iMat, setIMat] = useState(() => indiceMaterial(materialesPara(procesos[0]), materialInicial || (procesos[0] === "router_3d" ? "pino" : undefined)))
+  const en3D = servicio === "impresora_3d" || servicio === "router_3d"
   // Medidas: ancho × largo × alto, en cm o mm (28 nov 2026, Vlado: se
   // escriben libres; antes, con medidas de la ficha, sólo se escalaban y no se
   // podía borrar el número ni poner el alto). Con «Mantener proporción», cambiar
@@ -132,20 +153,20 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       primeraVez.current = false
       return
     }
-    setIMat(indiceMaterial(mats, materialInicial))
-  }, [mats, materialInicial])
+    setIMat(indiceMaterial(mats, materialInicial || (servicio === "router_3d" ? "pino" : undefined)))
+  }, [mats, materialInicial, servicio])
 
   // Pieza base (tamaño original) y escala que eligió el cliente
   const base: Pieza | null = geo
     ? piezaDeGeo(geo, titulo)
     : deFicha
       ? {
-          ...piezaAMano(deFicha.largo, deFicha.ancho, deFicha.alto, "normal", servicio === "impresora_3d"),
+          ...piezaAMano(deFicha.largo, deFicha.ancho, deFicha.alto, "normal", en3D),
           // Sin modelo 3D sólo sabemos la caja que ocupa la pieza. Una pieza
           // impresa llena ~20–40 % de su caja (un soporte en L, ~23 %), no el
           // 60 % que se usa para piezas escritas a mano: con eso 10 soportes
           // NEMA 23 salían en $6,000–8,000.
-          ...(servicio === "impresora_3d" ? { volumenCm3: volumenCm3 && volumenCm3 > 0 ? volumenCm3 : ((deFicha.largo * deFicha.ancho * deFicha.alto) / 1000) * 0.3 } : {}),
+          ...(servicio === "impresora_3d" ? { volumenCm3: volumenCm3 && volumenCm3 > 0 ? volumenCm3 : ((deFicha.largo * deFicha.ancho * deFicha.alto) / 1000) * 0.3 } : servicio === "router_3d" ? { volumenCm3: 0 } : {}),
         }
       : null
   const aMm = (v: string) => aMmDe(v, unidad)
@@ -162,14 +183,14 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
     setUnidad(u)
   }
   const anchoMm = aMm(vista.ancho), largoMm = aMm(vista.largo), altoMm = aMm(vista.alto)
-  // Ancho y largo son obligatorios; el alto sólo en impresión 3D
-  const faltaAlto = servicio === "impresora_3d" && !(altoMm > 0) && !(base && baseDe.alto > 0)
+  // Ancho y largo son obligatorios; el alto sólo en impresión 3D y tallado
+  const faltaAlto = en3D && !(altoMm > 0) && !(base && baseDe.alto > 0)
   let pieza: Pieza | null = null
   if (base && !med && !faltaAlto) {
     // sin cambios: la pieza del diseño tal cual (sin el redondeo de lo que se muestra)
     pieza = base
   } else if (anchoMm > 0 && largoMm > 0 && !faltaAlto) {
-    if (base && !(baseDe.alto > 0) && altoMm > 0 && servicio === "impresora_3d") {
+    if (base && !(baseDe.alto > 0) && altoMm > 0 && en3D) {
       // un dibujo plano (sin alto) que se va a imprimir: el volumen sale del alto que escribió
       pieza = piezaAMano(anchoMm, largoMm, altoMm, "normal", true)
     } else if (base) {
@@ -177,7 +198,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       const kx = baseDe.ancho > 0 ? anchoMm / baseDe.ancho : 1, ky = baseDe.largo > 0 ? largoMm / baseDe.largo : 1
       const kz = baseDe.alto > 0 && altoMm > 0 ? altoMm / baseDe.alto : 1
       pieza = { ...base, largo: base.largo * kx, ancho: base.ancho * ky, alto: baseDe.alto > 0 ? base.alto * kz : altoMm, metrosCorte: base.metrosCorte * Math.sqrt(kx * ky), volumenCm3: base.volumenCm3 * kx * ky * kz }
-    } else pieza = piezaAMano(anchoMm, largoMm, altoMm, "normal", servicio === "impresora_3d")
+    } else pieza = piezaAMano(anchoMm, largoMm, altoMm, "normal", en3D)
   }
   const cambiado = med !== null
 
@@ -187,7 +208,12 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
 
   const n = Math.max(1, Math.min(10000, Math.round(Number(cantidad) || 1)))
   const material = mats[Math.min(iMat, mats.length - 1)]
-  const r = pieza && material ? estimar({ servicio, pieza, material, cantidad: n, grabadoCm2, cfg }) : null
+  const talla = pieza && material && servicio === "router_3d" ? tallar(pieza, material) : null
+  const r = !pieza || !material
+    ? null
+    : talla && "motivo" in talla
+      ? { ok: false as const, motivo: talla.motivo }
+      : estimar({ servicio, pieza: talla?.pieza || pieza, tallado: talla?.tallado, material, cantidad: n, grabadoCm2, cfg })
   const nombreServicio = SERVICIOS.find((s) => s.clave === servicio)
 
   const liga = (() => {
@@ -197,7 +223,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       fisico
         ? `Fabricar algo similar al producto "${titulo}"${handle ? ` (hetnacnc.com/mx/products/${handle})` : ""}.`
         : `Fabricar el diseño de la tienda "${titulo}"${handle ? ` (hetnacnc.com/mx/products/${handle})` : ""}.`,
-      `Proceso: ${nombreServicio.nombre}. Material: ${material.nombre}. Medidas: ${med}. Cantidad: ${n}.`,
+      `Proceso: ${nombreDe(servicio)}. Material: ${material.nombre}. Medidas: ${med}. Cantidad: ${n}.`,
       conGrabado && texto.trim() ? `Grabado: "${texto.trim().slice(0, 120)}".` : "",
       r?.ok ? `Precio aproximado de la calculadora: ${pesos(r.min)} a ${pesos(r.max)}.` : "",
     ]
@@ -211,7 +237,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
   const dims = [
     { clave: "ancho", nombre: "Ancho" },
     { clave: "largo", nombre: "Largo" },
-    { clave: "alto", nombre: servicio === "impresora_3d" ? "Alto" : "Alto (opc.)" },
+    { clave: "alto", nombre: en3D ? "Alto" : "Alto (opc.)" },
   ] as const
   const [verCalculo, setVerCalculo] = useState(false)
 
@@ -238,7 +264,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
           <select className={campo + " mt-0"} value={servicio} onChange={(e) => setServicio(e.target.value as TipoMaquina)}>
             {procesos.map((p) => (
               <option key={p} value={p}>
-                {SERVICIOS.find((s) => s.clave === p)?.nombre}
+                {nombreDe(p)}
               </option>
             ))}
           </select>
@@ -253,7 +279,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
             <input
               className={campo + " mt-0.5"}
               inputMode="decimal"
-              placeholder={d.clave === "alto" && servicio !== "impresora_3d" ? "—" : "0"}
+              placeholder={d.clave === "alto" && !en3D ? "—" : "0"}
               value={vista[d.clave]}
               onChange={(e) => cambiarMedida(d.clave, e.target.value.replace(/[^\d.,]/g, ""))}
             />
@@ -295,7 +321,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <div className="min-w-[180px] flex-1 rounded-md bg-[#FFFFFF] px-3 py-2" aria-live="polite">
           {!pieza ? (
-            <span className="text-[12.5px] text-[#5B6370]"><T>{faltaAlto ? "En impresión 3D escribe también el alto." : "Escribe ancho y largo para ver el precio."}</T></span>
+            <span className="text-[12.5px] text-[#5B6370]"><T>{faltaAlto ? "Para una pieza en 3D escribe también el alto." : "Escribe ancho y largo para ver el precio."}</T></span>
           ) : r && r.ok ? (
             <span className="text-[12.5px] text-[#5B6370]">
               <span className="text-[11px] font-bold uppercase tracking-wide"><T>Aprox.</T></span><T>{" "}</T>
