@@ -1,11 +1,11 @@
 // POST /admin/hetna-subir-disenos/imagen (multipart: imagen, modo, contexto?) -> { url, modo }
-//   modo: original | fondo_blanco (IA quita el fondo) | escena (IA la pone como pieza real)
+//   modo: original | madera (ya viene lista del panel) | fondo_blanco (IA quita el fondo) | escena (IA la pone como pieza real)
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { listaDeArchivos } from "../../../cam-multipart"
 import { type ModoImagen, prepararImagen } from "../../../../lib/subir-disenos"
 
-const MODOS: ModoImagen[] = ["original", "fondo_blanco", "escena"]
+const MODOS: ModoImagen[] = ["original", "madera", "fondo_blanco", "escena"]
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const [f] = listaDeArchivos(req)
