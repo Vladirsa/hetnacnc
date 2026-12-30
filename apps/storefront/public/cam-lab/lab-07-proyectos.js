@@ -97,7 +97,7 @@ async function projApply(d,malla){ // `malla`: los triángulos ya listos (borrad
   Object.assign(S.post,post,{out:'gcode'});
   const main=projTool(d.tool);if(main)S.toolId=main;
   if(d.feeds&&MATERIALS[d.feeds.mat])S.feeds.mat=d.feeds.mat;projMerge(S.feeds,{...d.feeds,mat:S.feeds.mat});S.feeds.auto=!!d.feeds&&d.feeds.auto===true; // los guardados antes de «automático» conservan su avance
-  projMerge(S.strat,d.strat);S.strat.kind=d.strat.kind;
+  S.strat.costado=COSTADO_DEF();projMerge(S.strat,d.strat);S.strat.kind=d.strat.kind; // un proyecto anterior a «mover también Y» se queda como estaba
   S.strat.roughTool=d.roughTool?(projTool(d.roughTool)||0):0;if(S.strat.roughTool===S.toolId)S.strat.roughTool=0;
   $('#p_units').value=String(S.units);$('#p_scale').value=S.scale;$('#jobName').textContent=S.partName;
   $('#stk_margin').value=num(d.margin,3,0,500);$('#stk_top').value=num(d.top,0,0,500);

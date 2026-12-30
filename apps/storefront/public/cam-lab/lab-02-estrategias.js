@@ -428,6 +428,29 @@ async function genTop3(tl,st,opt={}){
   const linkRest=rest?(A,B)=>{if(!linkOK(A,B,false))return false;for(let q=1;q<12;q++){const u=q/12;if(A[2]+(B[2]-A[2])*u<rest.Eat(A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u)-0.01)return false;}return true;}:null;
   return {passes,linkOK:linkRest||linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall,left,rest};
 }
+/* ---- 4 ejes moviendo también Y: cortar con el costado de la bola ----
+   Con la fresa apuntando al centro de giro, una bola toca la pieza con la mera punta, que casi no gira: talla en vez de
+   cortar. Aquí la fresa se inclina `g` grados alrededor del CENTRO de la bola (en la máquina: A gira esos grados y Y se
+   corre de lado). El centro de la bola no se mueve ni una centésima, así que la forma que corta es la misma; cambia qué
+   parte de la bola toca. Girar alrededor de X tampoco acerca la fresa a un hombro perpendicular al eje. Donde el cono, el
+   zanco o el porta pegarían con la pieza se inclina menos, o nada, y el cambio se reparte para que A nunca regrese. */
+const COSTADO_DEF=()=>({on:false,g:15});
+const esBola=tl=>!!tl&&(tl.type==='ball'||tl.type==='taperball');
+function costadoDe(st,tl){const q=st&&st.costado;if(!q||!q.on||st.kind!=='rot4'||!esBola(tl))return 0;const g=Number(q.g);return Number.isFinite(g)?clamp(g,3,35)*DEG:0;}
+function inclinaPasada(pts,g,re,chk,cuenta){
+  const n=pts.length;if(!n)return;const tope=new Float64Array(n),t=new Float64Array(n),paso=new Float64Array(n);
+  const en=(q,d)=>{const s=Math.sin(d),c=Math.cos(d),y=q.a[1],z=q.a[2],a=[0,y*c+z*s,z*c-y*s];return{p:[q.p[0],q.p[1]+(y-a[1])*re,q.p[2]+(z-a[2])*re],a};};
+  const libra=(q,d)=>{const k=en(q,d);return !chk(k.p,k.a,false);};
+  for(let i=0;i<n;i++){const q=pts[i];tope[i]=libra(q,g)?g:libra(q,g*2/3)?g*2/3:libra(q,g/3)?g/3:0;
+    if(i){const o=pts[i-1],giro=Math.acos(clamp(q.a[1]*o.a[1]+q.a[2]*o.a[2],-1,1)),dr=Math.abs(q.p[1]*q.a[1]+q.p[2]*q.a[2]-o.p[1]*o.a[1]-o.p[2]*o.a[2]);
+      paso[i]=0.4*giro+3*DEG*Math.abs(q.p[0]-o.p[0])+0.5*DEG*dr;}} // cuánto puede cambiar la inclinación de un punto al siguiente
+  for(let v=0;v<6;v++){t.set(tope);for(let i=1;i<n;i++)if(t[i]>t[i-1]+paso[i])t[i]=t[i-1]+paso[i];for(let i=n-2;i>=0;i--)if(t[i]>t[i+1]+paso[i+1])t[i]=t[i+1]+paso[i+1];
+    // una inclinación intermedia que no se había mirado: se mira; si pega, ahí va derecha y se vuelve a repartir
+    let mal=0;for(let i=0;i<n;i++)if(t[i]>1e-6&&t[i]<tope[i]-1e-6&&!libra(pts[i],t[i])){tope[i]=0;mal++;}
+    if(!mal)break;if(v===5)t.fill(0);}
+  for(let i=0;i<n;i++){cuenta.n++;if(!(t[i]>1e-4))continue;const q=pts[i],k=en(q,t[i]);q.p=k.p;q.a=k.a;q.lado=1;cuenta.s+=t[i];if(t[i]>g*0.98)cuenta.full++;
+    const y=Math.abs(k.p[1]*k.a[2]-k.p[2]*k.a[1]);if(y>cuenta.y)cuenta.y=y;}
+}
 /* Desbaste por niveles en 4 ejes: de 0 a n, los tramos donde `falta(k)` dice que todavía hay material que quitar, con
    `orilla` puntos de más a cada lado. Dos tramos separados por menos de `hueco` se juntan: pasar de largo cortando aire sale
    más barato que subir la fresa, correrse y volver a bajar. */
@@ -693,10 +716,15 @@ async function genRot4(tl,st,opt={}){
   if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest,cierres:0};
   if(!passes.length)throw new Error('El desbaste no generó pasadas.');
   const chk=checker(tl,st);let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);
-  for(const p2 of passes){for(let i=0;i<p2.pts.length;i+=3){const q=p2.pts[i];if(chk(q.p,q.a,true)){for(let k=Math.max(0,i-2);k<=Math.min(p2.pts.length-1,i+2);k++)p2.pts[k].st=2;}}
-    n+=p2.pts.length;await progressYield(ps,0.8+0.2*n/tot,'Verificando zanco, porta y sujeción…');}
+  const lado=costadoDe(st,tl),cL={n:0,s:0,full:0,y:0};
+  if(lado)for(const p2 of passes){if(p2.rough)continue;
+    inclinaPasada(p2.pts,lado,cutterRadii(tl).r,chk,cL);n+=p2.pts.length;await progressYield(ps,0.8+0.1*n/tot,'Inclinando la fresa para cortar con el costado…');}
+  n=0;
+  for(const p2 of passes){for(let i=0;i<p2.pts.length;i+=3){const q=p2.pts[i];if(chk(q.p,q.a,!q.lado)){for(let k=Math.max(0,i-2);k<=Math.min(p2.pts.length-1,i+2);k++)p2.pts[k].st=2;}}
+    n+=p2.pts.length;await progressYield(ps,0.9+0.1*n/tot,'Verificando zanco, porta y sujeción…');}
   passes.forEach(p=>p.pts=simplify(p.pts));
-  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT,left,rest,cierres:nCierres};
+  const costado=lado&&cL.n?{g:lado*RAD,pct:cL.full/cL.n*100,medio:cL.s/cL.n*RAD,y:cL.y}:null;
+  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT,left,rest,cierres:nCierres,costado};
 }
 // ---- 4º eje indexado: la pieza gira a un ángulo fijo por cara y cada cara se maquina en 3 ejes ----
 // En cada cara la herramienta apunta al eje de giro (dirección d) y barre líneas a lo largo de X,
@@ -1066,6 +1094,34 @@ function cutTilted(T,p,a,tl){
       for(let i=Math.max(0,ci-n);i<=Math.min(nx-1,ci+n);i++){ox=G.x0+(i+0.5)*cell;lower(j*nx+i,-1e6);}}
   }
 }
+/* Cuánto se mete en el material (cilindro) una fresa perpendicular al eje de giro pero corrida de lado: lo más que entra en
+   ella la superficie que hay hoy. Es el `depth` de la fresa centrada, para cuando Y también se mueve. */
+function hondoDeLado(G,p,a,tl){
+  const H=G.H,nx=G.nx,nt=G.nt,cell=G.cell,dT=G.dT,R=tl.D/2,R2=R*R,hf=perfilFresa(tl),zt=p[1]*a[1]+p[2]*a[2],e=p[1]*a[2]-p[2]*a[1],th=Math.atan2(a[1],a[2]);
+  const b=Math.max(zt,0.5),d0=Math.asin(clamp((e-R)/b,-1,1)),d1=Math.asin(clamp((e+R)/b,-1,1)),j0=Math.floor((th+d0)/dT)-1,j1=Math.ceil((th+d1)/dT)+1,i0=Math.max(0,Math.floor((p[0]-R-G.x0)/cell)),i1=Math.min(nx-1,Math.ceil((p[0]+R-G.x0)/cell));let m=0;
+  for(let j=j0;j<=j1;j++){const f=j*dT-th,sf=Math.sin(f),cf=Math.cos(f);if(cf<0.1)continue;const fila=((j%nt)+nt)%nt*nx;
+    for(let i=i0;i<=i1;i++){const r=H[fila+i],h=r*cf-zt;if(h<=m)continue;const x=G.x0+(i+0.5)*cell-p[0],y=r*sf-e,d2=x*x+y*y;if(d2>R2)continue;const k=h-hf(Math.sqrt(d2));if(k>m)m=k;}}
+  return m;
+}
+// ¿trabajo de giro continuo con Y en movimiento? Ahí la fresa va perpendicular al eje de giro aunque no apunte a su centro
+const deLado=a=>S.strat.kind==='rot4'&&S.stock.type==='cyl'&&Math.abs(a[0])<0.02;
+/* El corte de un tramo con la fresa corrida de lado. Entre los dos puntos la máquina mueve X, Y, Z y A en proporción. Toda
+   fresa es un cuerpo sin huecos, así que un rayo que sale del eje la atraviesa en un solo tramo: si la superficie de hoy
+   queda dentro, se baja hasta donde el rayo entra, y eso se halla partiendo a la mitad. */
+const perfiles=new Map();
+function cortaDeLado(T,p0,a0,p1,a1,tl){
+  const G=T.grid(),{H,Hx,nx,nt,cell,dT}=G,R=tl.D/2,R2=R*R;let pf=perfiles.get(tl.id);if(!pf||pf.tl!==tl){const hh=perfilFresa(tl),tab=new Float32Array(1026);for(let q=0;q<=1025;q++)tab[q]=hh(R*Math.min(1,q/1024));perfiles.set(tl.id,pf={tl,tab});}
+  const tab=pf.tab,e0=1024/R,hq=d2=>{const u=Math.sqrt(d2)*e0,i=u|0;return tab[i]+(tab[i+1]-tab[i])*(u-i);};
+  const za=p0[1]*a0[1]+p0[2]*a0[2],zb=p1[1]*a1[1]+p1[2]*a1[2],ea=p0[1]*a0[2]-p0[2]*a0[1],eb=p1[1]*a1[2]-p1[2]*a1[1],ta=Math.atan2(a0[1],a0[2]);let g=Math.atan2(a1[1],a1[2])-ta;if(g>Math.PI)g-=2*Math.PI;else if(g<-Math.PI)g+=2*Math.PI;
+  const n=Math.max(1,Math.ceil(V.dist(p0,p1)/T.paso(tl)),Math.ceil(Math.abs(g)/(2*DEG)));
+  for(let k=1;k<=n;k++){const u=k/n,px=p0[0]+(p1[0]-p0[0])*u,zt=za+(zb-za)*u,e=ea+(eb-ea)*u,th=ta+g*u,b=Math.max(zt,0.5);
+    const j0=Math.floor((th+Math.asin(clamp((e-R)/b,-1,1)))/dT),j1=Math.ceil((th+Math.asin(clamp((e+R)/b,-1,1)))/dT),i0=Math.max(0,Math.floor((px-R-G.x0)/cell)),i1=Math.min(nx-1,Math.ceil((px+R-G.x0)/cell));
+    for(let j=j0;j<=j1;j++){const f=j*dT-th,sf=Math.sin(f),cf=Math.cos(f);if(cf<0.1)continue;const fila=((j%nt)+nt)%nt*nx;
+      for(let i=i0;i<=i1;i++){const x=G.x0+(i+0.5)*cell-px,x2=x*x;if(x2>R2)continue;const c=fila+i;
+        for(let v=0;v<(Hx?2:1);v++){const M=v?Hx:H,r=M[c],h=r*cf-zt;if(h<=0)continue;const y=r*sf-e,d2=x2+y*y;if(d2>R2||h<hq(d2))continue;
+          let lo=Math.max(0,zt/cf),hi=r;for(let q=0;q<14&&hi-lo>0.004;q++){const m=(lo+hi)/2,ym=m*sf-e,dm=x2+ym*ym;if(dm<=R2&&m*cf-zt>=hq(dm))hi=m;else lo=m;}
+          M[c]=hi;}}}}
+}
 // un tramo con la fresa inclinada: se recorre a pasos cortos, girando la fresa de una orientación a la otra
 function cutTiltedSeg(T,p0,a0,p1,a1,tl){
   const ang=Math.acos(clamp(V.dot(a0,a1),-1,1));const n=Math.max(1,Math.ceil(V.dist(p0,p1)/Math.max(T.cell*0.7,0.2)),Math.ceil(ang/(2*DEG)));
@@ -1154,7 +1210,7 @@ function buildMoves(res,st){
   const salidaCil=(p,a)=>{const R=stock.r,A=a[1]*a[1]+a[2]*a[2];if(A<1e-9)return null; // paralela al eje de giro: no sale por el costado
     const B=2*(p[1]*a[1]+p[2]*a[2]),C=p[1]*p[1]+p[2]*p[2]-R*R,D=B*B-4*A*C;const t=D>0?Math.max(0,(-B+Math.sqrt(D))/(2*A)):0;return V.madd(p,a,t+st.safe);};
   const toSafe=(p,a)=>{ // punto de retracción seguro
-    if(frame!=='top'&&sinDesbaste&&stock.type==='cyl'&&!alEje(p,a)){const s=salidaCil(p,a);
+    if(frame!=='top'&&(sinDesbaste||res.costado)&&stock.type==='cyl'&&!alEje(p,a)){const s=salidaCil(p,a); // con Y corrida, subir derecho mueve sólo Z
       if(s){const l=V.madd(p,a,clr),rs=Math.hypot(s[1],s[2])||1,k=Math.max(safeR,rs)/rs;return[l,[s[0],s[1]*k,s[2]*k],s];}}
     if(frame==='top'&&(res.salidaEje||sinDesbaste)&&a[2]<0.999){const l=V.madd(p,a,clr),s=salidaEje(p,a);return[l,[s[0],s[1],Math.max(safeTop,s[2])],s];}
     if(frame==='top'){const l=V.madd(p,a,clr);return[l,[l[0],l[1],Math.max(safeTop,l[2])]];}
@@ -1207,14 +1263,16 @@ function tipOnRapid(pv,mv,u,m,tl,tcp){
 function rapidStockCheck(moves){
   const out={checked:false,hits:0,first:-1,depth:0};if(!moves||!moves.length)return out;
   const B=stockTracker(S.stock);if(!B||(S.stock.type==='box')!==(S.frame==='top'))return out;
-  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // fresa inclinada (o fuera del eje) en algún corte: no se revisa
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a)&&!deLado(mv.a))return out; // fresa inclinada en algún corte: no se revisa
   out.checked=true;const tol=Math.max(0.3,B.cell*0.6);
   for(let i=1;i<moves.length;i++){
     const mv=moves[i],pv=moves[i-1];const tl=toolById(mv.tid);
-    if(mv.t!=='R'){if(pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,tl);continue;}
+    const recta=B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a);
+    if(mv.t!=='R'){if(pv.tid===mv.tid){if(recta||!deLado(mv.a))B.cutSeg(pv.p,mv.p,tl);else cortaDeLado(B,pv.p,pv.a,mv.p,mv.a,tl);}continue;}
     if(pv.tid!==mv.tid)continue; // el cambio de fresa ocurre retirado
     const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/Math.max(B.cell,tl.D*0.25)));let worst=0;
-    for(let q=1;q<=n;q++){const d=B.depth(V.lerp(pv.p,mv.p,q/n),tl);if(d>worst)worst=d;}
+    const G=recta||!deLado(mv.a)?null:B.grid();
+    for(let q=1;q<=n;q++){const p=V.lerp(pv.p,mv.p,q/n),d=G?hondoDeLado(G,p,V.norm(V.lerp(pv.a,mv.a,q/n)),tl):B.depth(p,tl);if(d>worst)worst=d;}
     if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;mv.shit=worst;}else if(mv.shit)delete mv.shit;
   }
   return out;
@@ -1243,7 +1301,7 @@ function holderStockCheck(moves){
   const out={checked:false,hits:0,depth:0,first:-1,why:{},skipped:0};if(!moves||!moves.length||!S.stock)return out;
   const cyl=S.stock.type==='cyl';if(cyl!==(S.frame!=='top'))return out;
   const B=stockTracker(S.stock);if(!B)return out;const G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
-  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // con la fresa inclinada en algún corte no se revisa (indexado, 3+2, 5 ejes)
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a)&&!deLado(mv.a))return out; // con la fresa inclinada en algún corte no se revisa (indexado, 3+2, 5 ejes)
   // rejilla gruesa con la altura máxima de cada bloque de casillas: revisar un disco de 80 mm casilla por casilla sería lentísimo
   const K=4,bx=Math.ceil(nx/K),bv=Math.ceil(nv/K),C=new Float32Array(bx*bv),bs=K*cell;
   const block=(bi,bj)=>{let m=-1e9;const i1=Math.min(nx,(bi+1)*K),j1=Math.min(nv,(bj+1)*K);for(let j=bj*K;j<j1;j++)for(let i=bi*K;i<i1;i++){const h=H[j*nx+i];if(h>m)m=h;}C[bj*bx+bi]=m;};
@@ -1265,13 +1323,23 @@ function holderStockCheck(moves){
         let top=C[bj*bx+bi];if(cyl)top*=Math.cos(Math.min(1.4,Math.abs(dy)/Math.max(q.base+h0,1))); // altura medida a lo largo de la fresa
         const pen=top-(q.base+h0);if(pen>worst)worst=pen;}}
     return worst;};
+  // lo mismo con la fresa corrida de lado (4 ejes moviendo Y): cada bloque de material se pasa al plano de la fresa
+  const probeLado=(p,a,r,h0)=>{const rr=r-bs*0.75;if(rr<=0)return 0;const e=p[1]*a[2]-p[2]*a[1],b=p[1]*a[1]+p[2]*a[2]+h0,th=Math.atan2(a[1],a[2]);if(b<1)return 0;let worst=0;
+    const u=(p[0]-G.x0)/cell,du=rr/cell,b0=Math.max(0,Math.floor((u-du)/K)),b1=Math.min(bx-1,Math.floor((u+du)/K)),c0=Math.floor((th+Math.asin(clamp((e-rr)/b,-1,1)))/G.dT/K),c1=Math.floor((th+Math.asin(clamp((e+rr)/b,-1,1)))/G.dT/K);
+    for(let cj=c0;cj<=c1;cj++){const bj=wrap(cj),f=(cj+0.5)*K*G.dT-th,sf=Math.sin(f),cf=Math.cos(f);if(cf<0.1)continue;
+      for(let bi=b0;bi<=b1;bi++){const top=C[bj*bx+bi],pen=top*cf-b;if(pen<=worst)continue;const dx=((bi+0.5)*K-u)*cell,dy=top*sf-e;if(dx*dx+dy*dy<=rr*rr)worst=pen;}}
+    return worst;};
   const m=S.machine||{},spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0;const tol=0.3;
   out.checked=true;
   for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.shold)delete mv.shold;if(mv.t==='R'||pv.tid!==mv.tid)continue;const tl=toolById(mv.tid);
     const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
-    if(!(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))){cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);refresh(at(pv.p),tl.D*2+4);refresh(at(mv.p),tl.D*2+4);out.skipped++;continue;}
     const R=tl.D/2,fl=tl.fluteLen,so=Math.max(tl.stickout,fl),shR=tl.shankD/2,hR=tl.holderD/2,hL=tl.holderLen;
     const parts=[];if(shR>R+0.05&&so>fl+0.01)parts.push(['shank',shR,fl]);parts.push(['holder',hR,so]);if(spR>hR&&spL>0)parts.push(['spindle',spR,so+hL]);
+    if(!(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))){(lejos&&deLado(mv.a)&&deLado(pv.a)?cortaDeLado:cutTiltedSeg)(B,pv.p,pv.a,mv.p,mv.a,tl);refresh(at(pv.p),tl.D*2+4);refresh(at(mv.p),tl.D*2+4);
+      if(!lejos||!deLado(mv.a)){out.skipped++;continue;}
+      const zt=mv.p[1]*mv.a[1]+mv.p[2]*mv.a[2];let worst=0,who='';for(const [name,r,h0] of parts){if(CMAX-(zt+h0)<=worst)continue;const pen=probeLado(mv.p,mv.a,r,h0);if(pen>worst){worst=pen;who=name;}}
+      if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;out.why[who]=(out.why[who]||0)+1;mv.shold=worst;}
+      continue;}
     const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/1));let a=pv.p,worst=0,who='';
     for(let q=1;q<=n;q++){const b=q===n?mv.p:V.lerp(pv.p,mv.p,q/n);B.cutSeg(a,b,tl);const g=at(b);refresh(g,R+cell);a=b;
       for(const [name,r,h0] of parts){if(CMAX-(g.base+h0)<=worst)continue;const pen=probe(g,r,h0);if(pen>worst){worst=pen;who=name;}}}
@@ -1314,6 +1382,7 @@ function cutReplay(B,moves,from,to){
     // abarca muchos ángulos a la vez y hay que calcularla con su forma verdadera
     const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
     if(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))B.cutSeg(pv.p,mv.p,tl);
+    else if(cyl&&lejos&&deLado(mv.a)&&deLado(pv.a))cortaDeLado(B,pv.p,pv.a,mv.p,mv.a,tl); // 4 ejes moviendo Y
     else{cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);tilted++;}} // fresa inclinada (indexado, 3+2, 5 ejes)
   return tilted;
 }
@@ -1458,7 +1527,7 @@ async function armarTrabajo(){
       const dso=clamp(st.stepover/tl.D*dt.D,0.08,dt.D*0.5);
       const rd=await gen(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
       rd.passes.forEach(p=>{p.tid=dt.id;if(rd.linkOK)p.lk=rd.linkOK;p.detail=true;});
-      res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null,cierres:(res.cierres||0)+(rd.cierres||0)};}}
+      res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null,cierres:(res.cierres||0)+(rd.cierres||0),costado:res.costado||rd.costado||null};}}
   // dos caras: los barrenos de registro van primero y sólo en la cara A
   let registro=null;const dos=st.kind==='top3'?dosOf(st):null;
   if(dos&&dos.reg&&dos.lado==='A'&&res.passes.length){const rg=pasadasDeRegistro(dos);res={...res,passes:rg.passes.concat(res.passes)};registro={pts:rg.pts,tool:rg.tool.id,hondo:rg.hondo,rd:dos.rd};}
@@ -1473,7 +1542,7 @@ async function armarTrabajo(){
   const cmp=cutCompare(moves,B?{B,tilted,F}:undefined);
   await pausa('Revisando el portaherramienta contra el material…',0.995);const hold=holderStockCheck(moves);
   // resumen de la estrategia: lo que usa el informe. Las pasadas ya están en `moves`; aquí sólo cuántos puntos chocan
-  const resumen={unreachedPct:res.unreachedPct,maxDepth:res.maxDepth,cierres:res.cierres||0,stats5:res.stats5||null,choques:res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0)};
+  const resumen={unreachedPct:res.unreachedPct,maxDepth:res.maxDepth,cierres:res.cierres||0,costado:res.costado||null,stats5:res.stats5||null,choques:res.passes.reduce((a,p)=>a+p.pts.filter(q=>q.st>=2).length,0)};
   if(st.kind==='rot4'||st.kind==='idx4')resumen.suj=sujecionCheck(res.passes,st);
   if(res.rest){const r={};for(const k in res.rest){const v=res.rest[k];if(typeof v==='number'||typeof v==='string'||typeof v==='boolean')r[k]=v;}resumen.rest=r;}
   const G=B&&dos&&S.dosInfo&&S.stock.type==='box'?B.grid():null; // dos caras: el material que dejó esta cara, para armar la pieza completa

@@ -160,14 +160,14 @@ function updateFeedsUI(){
   const Dc=diametroDeCorte(t);
   $('#o_matnote').textContent=`Referencia orientativa para ${M.name} con carburo: Vc ${M.vc[0]}–${M.vc[1]} m/min, fz ${ref.fzMin.toFixed(3)}–${ref.fzMax.toFixed(3)} mm para ${t.type==='taperball'?'la punta de':t.type==='vbit'?'un trazo de':''} Ø${nf(Dc,2)}.`.replace(/ {2,}/g,' ')+`  Confirma con el fabricante de tu herramienta.${fd.clampedRPM?` RPM limitadas por el husillo (${S.machine.maxRPM}).`:''}`;
   if(fd.own)$('#o_matnote').textContent=`Esta fresa usa sus avances propios (${(+t.rpm).toLocaleString('es-MX')} rpm y ${(+t.feed).toLocaleString('es-MX')} mm/min, capturados en su ficha). Para volver al cálculo por material, borra esos tres campos.`+(fd.clampedRPM||fd.clampedFeed?' Se recortaron al tope de tu máquina.':'');
-  const di=fd.deffInfo;$('#o_deff').textContent=di?`Diámetro efectivo en el contacto: ${nf(di.d0,2)} mm sin inclinación${di.beta>0?` → ${nf(di.d1,2)} mm con ${nf(di.beta,0)}° de avance`:''}. Con bola, la punta gira casi a velocidad cero: inclinarla mejora el acabado.`:'';
+  const di=fd.deffInfo;$('#o_deff').textContent=di?`Diámetro efectivo en el contacto: ${nf(di.d0,2)} mm sin inclinación${di.beta>0?` → ${nf(di.d1,2)} mm con ${nf(di.beta,0)}° ${S.strat.kind==='rot4'?'de costado':'de avance'}`:''}. Con bola, la punta gira casi a velocidad cero: inclinarla mejora el acabado.`:'';
   updateScallop();
 }
 function updateScallop(){
   const t=tool(),s=S.strat.stepover;const {R}=cutterRadii(t);let txt='';
   if((t.type==='ball'||t.type==='taperball')&&R>0&&s<2*R){const h=R-Math.sqrt(R*R-(s/2)**2);txt=`Altura de cresta teórica: ${(h*1000).toFixed(1)} µm (${nf(h,4)} mm) en superficie plana.`;}
   else if(t.type==='flat'||t.type==='bull')txt=`Paso lateral ${Math.round(s/t.D*100)} % del diámetro.`;
-  $('#o_scallop').textContent=txt;
+  $('#o_scallop').textContent=txt;if(typeof syncCostado==='function')syncCostado(); // al cambiar de fresa o de avance
 }
 /* estrategia */
 function syncStratUI(){
@@ -239,7 +239,7 @@ async function packJob(clase,descargar){
   const tls=[tool()],ix=new Map([[tool().id,0]]);
   for(const q of mv)if(q.tid!==undefined&&!ix.has(q.tid)&&tls.length<8){ix.set(q.tid,tls.length);tls.push(toolById(q.tid));}
   const soloFresa=clase==='gcode'&&parteG&&ix.has(parteG)?ix.get(parteG):undefined;
-  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:{...m,rotVel:giroDelPrograma()},tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
+  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:{...m,rotVel:giroDelPrograma()},tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead,costado:S.strat.costado},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
   const P=new Float32Array(n*3),A=new Float64Array(n*rot),T=new Uint8Array(n);
   for(let i=0;i<n;i++){const q=mv[i];P[i*3]=q.p[0];P[i*3+1]=q.p[1];P[i*3+2]=q.p[2];for(let k=0;k<rot;k++)A[i*rot+k]=q.ang[k];T[i]=(q.t==='R'?0:q.t==='P'?1:2)|(q.kfail?4:0)|((ix.get(q.tid)||0)<<3);}
   const raw=new Blob([new Uint32Array([head.length]),head,P,A,T]);
@@ -479,7 +479,7 @@ async function loadFile(file,pre){
     avisoArchivo(file.name,causaDeArchivo(e));}
 }
 async function loadSample(k){
-  if(S.busy)return;if(typeof pruebaSale==='function')pruebaSale();const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
+  if(S.busy)return;if(typeof pruebaSale==='function')pruebaSale();const sm=SAMPLES[k];S.strat.sector={on:false,a0:-60,a1:60};S.strat.costado=COSTADO_DEF();S.rawPos=sm.fn();S.rawFile=null;S.sampleKey=k;S.partName=sm.name;S.rotSeq=[];S.units=1;S.scale=1;S.scl=[1,1,1];S.stk=STK_DEF();S.sup=SUP_DEF();Object.assign(S.strat,{pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0});S.strat.area.on=false;$('#p_units').value='1';$('#p_scale').value=1;$('#jobName').textContent=sm.name;
   $('#stk_margin').value=sm.margin??3;
   S.feeds.auto=true;applyPreset(sm.preset);S.toolId=sm.tool;Object.assign(S.strat,sm.strat);renderToolList();syncToolForm();syncStratUI();buildToolMesh();
   $$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===k));

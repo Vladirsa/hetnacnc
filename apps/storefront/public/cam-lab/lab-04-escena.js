@@ -769,6 +769,7 @@ function renderReport(){
   if(js.rapid)k.push({l:'Rápidos contra pieza',v:js.rapid.hits?String(js.rapid.hits):'Libre',c:js.rapid.hits?'bad':'ok'});
   if(res.rest){const r=res.rest;k.push({l:'Restos repasados',v:r.cells?`${nf(r.pct,1)} % · hasta ${nf(r.maxLeft,1)} mm`:'No había',c:'ok'});}
   // vueltas extra que la fresa da al pie de cada hombro para no dejar la cuña pegada a la pared (4.º eje continuo)
+  if(res.costado)k.push({l:'Ejes a la vez',v:'X Y Z A',c:'ok'});
   if(res.cierres)k.push({l:'Cierre al pie de hombros',v:`${res.cierres} ${res.cierres===1?'anillo':'anillos'}`,c:'ok'});
   const cmp=S.cmp;
   if(cmp&&cmp.checked){k.push({l:'Cortó de más',v:cmp.gougeMax>0?`${nf(cmp.gougeMax,cmp.gougeMax<1?2:1)} mm`:'No',c:cmp.gougeMax>=0.2?'bad':cmp.gougeMax>0?'warn':'ok'});k.push({l:'Sobrante (95 %)',v:`${nf(cmp.excessP95,2)} mm`,c:cmp.excessP95>Math.max(0.5,(st.allow||0)+0.5)?'warn':'ok'});}
@@ -819,6 +820,10 @@ function renderReport(){
   {const rm=radioMach3();if(S.post.ctrl==='mach3'&&m.kin==='xyza'&&st.kind==='rot4'){syncRadioMach3();I.push({sev:'info',title:rm?`En Mach3: Rotation Radius del eje A = ${rm}`:'En Mach3: «Use Radius for Feedrate» apagado',
     cause:rm?`Este programa se calculó con «Use Radius for Feedrate» encendido (Config → Toolpath) y «Rotation Radius» del eje A en ${rm} (pantalla Settings, arriba a la derecha).`:'Este programa se calculó con esa casilla apagada (Config → Toolpath).',
     fix:'Si en tu Mach3 está distinto, cámbialo en Máquina → Avance del eje A en Mach3 antes de descargar: si no coinciden, el avance sale más rápido o más lento.'});}}
+  // 4 ejes moviendo también Y: qué tanto se inclinó y qué hay que cuidar en la máquina
+  if(st.kind==='rot4'&&res.costado){const c=res.costado;I.push({sev:'info',title:`Y también se mueve: se corre hasta ${nf(c.y,1)} mm`,
+    cause:c.pct>98?`En el acabado la fresa va ${nf(c.g,0)}° de costado, para no cortar con la punta de la bola.`:`En el ${nf(c.pct,0)} % del acabado la fresa va ${nf(c.g,0)}° de costado. En lo demás va menos inclinada, porque el cono, el zanco o el portaherramienta pegarían con la pieza.`,
+    fix:`Pon Y en cero justo sobre el centro de giro: medio milímetro de error cambia el diámetro ${nf(Math.sin(c.g*DEG),2)} mm. Comprueba también hacia dónde gira A con «Descargar programa de prueba», en Máquina: si gira al revés, lo que no sea redondo sale deformado.`});}
   // 4.º eje continuo con el eje giratorio de cuello de botella: se dice cuánto cuesta y qué se puede hacer
   if(js.rot&&st.kind==='rot4'&&js.rotPide>feedPts*0.5&&js.total>js.totalPapel*1.3){const mil=v=>Math.round(v).toLocaleString('es-MX');
     I.push({sev:'info',title:'El eje giratorio es el que marca el tiempo de este trabajo',
