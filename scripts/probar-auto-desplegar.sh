@@ -11,7 +11,7 @@ R="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 cd "$T"
-export HETNA_LOGS="$T/logs" HETNA_FALLIDO="$T/fallido"
+export HETNA_LOGS="$T/logs" HETNA_FALLIDO="$T/fallido" HETNA_VENTANA=""
 export GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x@x GIT_COMMITTER_NAME=x GIT_COMMITTER_EMAIL=x@x
 mkdir -p bin src/scripts
 printf '#!/bin/sh\necho "$2" >> "%s/telegram"\n' "$T" > bin/bun
@@ -65,5 +65,13 @@ espera "y publica con el siguiente" "$(al_dia)" si
 
 antes="$(wc -l < salida)"; vuelta
 espera "al día, no hace nada" "$(wc -l < salida)" "$antes"
+
+# El horario de madrugada (HETNA_HORA finge la hora)
+unset HETNA_VENTANA
+cambio ocho; HETNA_HORA=1200 vuelta; antes="$(wc -l < salida)"; HETNA_HORA=0159 vuelta; HETNA_HORA=0241 vuelta
+espera "de día no publica" "$(al_dia)" no
+espera "y lo anota una sola vez" "$(wc -l < salida)" "$antes"
+HETNA_HORA=0209 vuelta
+espera "de madrugada sí publica" "$(al_dia)" si
 
 [ "$mal" -eq 0 ] || { cat salida; exit 1; }
