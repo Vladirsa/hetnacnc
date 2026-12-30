@@ -234,7 +234,7 @@ export default function TarjetaProducto({
         data-evento={tipo === "descarga" ? "clic_tarjeta_descarga" : undefined}
         data-evento-detalle={tipo === "descarga" ? product.handle : undefined}
       >
-        <div className="relative h-[140px] bg-white sm:h-[155px]">
+        <div className="relative aspect-square bg-white">
           <div className="absolute left-2 top-2 z-10 flex flex-col items-start gap-1">
             {esNuevo && (
               <span className="rounded-md bg-[#C2560A] px-2 py-0.5 text-[11px] font-bold text-white">
@@ -265,7 +265,7 @@ export default function TarjetaProducto({
             sizes="190px"
             loading="lazy"
             unoptimized={!foto}
-            className="object-contain p-2"
+            className={descarga ? "object-contain" : "object-contain p-2"}
           />
 
           {agotado && (
@@ -352,7 +352,7 @@ export default function TarjetaProducto({
           foto, a la altura que mide el recuadro de la imagen. */}
       {/* Sin atajo en lo que se pide con texto (llaveros, letras): el texto se escribe en la ficha */}
       {vendedor?.ofertaId && precioOferta !== null && !agotado && !(product.metadata as Record<string, unknown> | null)?.personalizable && !productoPersonalizable(product.metadata) && (
-        <div className="absolute right-2 top-[96px] z-20 sm:top-[111px]">
+        <div className="absolute right-2 top-[124px] z-20 sm:top-[144px]">
           <BotonAgregarRapido
             ofertaId={vendedor.ofertaId}
             productoId={product.id}

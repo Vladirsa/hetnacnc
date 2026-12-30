@@ -4,10 +4,10 @@
 //   ZIP / carpeta       -> un STL: sus 3 fotos. Varios: collage de hasta 4 piezas
 //   DWG y demás         -> no se pueden dibujar aquí; usan el DXF/PDF del mismo nombre o tu foto
 import { leerDXF, leerSVG, unir, type Dibujo, type P } from "../../../storefront/src/lib/generador/vectores"
-import { vuelta360, fotosStl, leerStl, mm, ponerMedidas, type PiezaStl, type Tono } from "./fotos-stl"
+import { fotosStl, leerStl, mm, ponerMedidas, type PiezaStl, type Tono } from "./fotos-stl"
 import { leerZip } from "./zip-ligero"
 
-export type FotosDiseno = { portada: File; extras: File[]; datos: string; aviso: string; giro?: PiezaStl["giro"] }
+export type FotosDiseno = { portada: File; extras: File[]; datos: string; aviso: string; giro?: PiezaStl["giro"]; /** Un solo STL: con esto se hace la vista 360 sin volver a leerlo */ pieza?: Pick<PiezaStl, "puntos" | "giro"> }
 export type FuenteFoto = { nombre: string; tam: number; bytes: () => Promise<ArrayBuffer> }
 export type OpcionesFoto = { tono: Tono; giro?: PiezaStl["giro"]; muestras?: number; avance?: (p: number) => void }
 
@@ -130,7 +130,7 @@ async function deStl(f: FuenteFoto, o: OpcionesFoto): Promise<FotosDiseno> {
   const p = leerStl(await f.bytes())
   const giro = o.giro || p.giro
   const r = await fotosStl({ puntos: p.puntos, giro }, f.nombre.replace(/^.*\//, ""), o.tono, { muestras: o.muestras, avance: o.avance })
-  return { portada: r.portada, extras: [r.medidas, r.detalle], datos: r.aviso ? "" : `Medidas reales: ${r.tamano.map(mm).join(" × ")}.`, aviso: r.aviso, giro }
+  return { portada: r.portada, extras: [r.medidas, r.detalle], datos: r.aviso ? "" : `Medidas reales: ${r.tamano.map(mm).join(" × ")}.`, aviso: r.aviso, giro, pieza: { puntos: p.puntos, giro } }
 }
 
 /** Collage de hasta 4 piezas para la portada de un paquete. */
@@ -213,19 +213,6 @@ function resumen(fs: FuenteFoto[]) {
   const n = new Map<string, number>()
   for (const f of fs) n.set(ext(f.nombre).toUpperCase(), (n.get(ext(f.nombre).toUpperCase()) || 0) + 1)
   return [...n].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([e, k]) => `${k} ${e}`).join(", ")
-}
-
-/** Vista 360 en madera. Sólo para un diseño que trae STL; null si no aplica. */
-export async function giro360DeDiseno(archivos: File[], nombre: string, paquete: boolean, o: OpcionesFoto): Promise<File | null> {
-  if (paquete) return null
-  let stl: FuenteFoto | undefined = archivos.map(deArchivo).find((f) => ext(f.nombre) === "stl")
-  if (!stl && archivos.length === 1 && ext(archivos[0].name) === "zip") {
-    const dentro = disenosUnicos((await leerZip(archivos[0])).filter((e) => seDibuja(e.nombre)))
-    if (dentro.length === 1 && ext(dentro[0].nombre) === "stl") stl = { ...dentro[0], bytes: async () => (await dentro[0].datos()).buffer }
-  }
-  if (!stl) return null
-  const p = leerStl(await stl.bytes())
-  return vuelta360({ puntos: p.puntos, giro: o.giro || p.giro }, nombre, o.tono, { muestras: o.muestras, avance: o.avance })
 }
 
 /**

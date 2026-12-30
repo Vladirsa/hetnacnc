@@ -16,8 +16,8 @@
 import { useEffect, useRef, useState } from "react"
 import type { CSSProperties, DragEvent } from "react"
 
-import { fotosDeDiseno, giro360DeDiseno, seDibuja } from "../../lib/fotos-diseno"
-import { COLUMNAS_360, CUADROS_360, girarPieza, TONOS, type PiezaStl, type Tono } from "../../lib/fotos-stl"
+import { fotosDeDiseno, seDibuja } from "../../lib/fotos-diseno"
+import { COLUMNAS_360, CUADROS_360, girarPieza, TONOS, vuelta360, type PiezaStl, type Tono } from "../../lib/fotos-stl"
 import { huellasDeArchivos } from "../../lib/huellas"
 import { apartarLista, guardarArchivos, guardarDatos, leerLista, olvidar } from "../../lib/lista-guardada"
 import { crearZip, leerZip } from "../../lib/zip-ligero"
@@ -564,8 +564,9 @@ export default function SubirDisenosPage() {
         // La vista 360 es un extra: si falla, el diseño sigue con sus fotos
         const listo = ref.current.find((x) => x.id === id)
         if (!vivo.current || !listo) return
-        const hoja = await giro360DeDiseno(listo.archivos, listo.nombre, listo.paquete, {
-          tono: listo.tono, giro: listo.giro, avance: (p) => poner({ paso: `Haciendo vista 360… ${Math.round(p * 100)} %` }),
+        if (!r.pieza) return
+        const hoja = await vuelta360(r.pieza, listo.nombre, listo.tono, {
+          avance: (p) => poner({ paso: `Haciendo vista 360… ${Math.round(p * 100)} %` }),
         }).catch((e: Error) => {
           poner({ error: `No se pudo hacer la vista 360 (${e.message}). El diseño sigue con sus fotos.` })
           return null
@@ -616,7 +617,7 @@ export default function SubirDisenosPage() {
     }
   }
 
-  const mandarImagen = (f: File, modo: ModoFoto, contexto: string) => {
+  const mandarImagen = (f: File, modo: ModoFoto | "madera", contexto: string) => {
     const fd = new FormData()
     fd.append("imagen", f, f.name)
     fd.append("modo", modo)
@@ -635,16 +636,13 @@ export default function SubirDisenosPage() {
     const contexto = it.ficha?.titulo || it.nombre
     if (it.modo === "madera") {
       if (!it.fotos.length) throw new Error(it.error || "No se pudieron hacer las fotos.")
-      const urls: string[] = []
-      for (const [k, f] of it.fotos.entries()) {
-        cambiar(id, { paso: `Subiendo foto ${k + 1} de ${it.fotos.length}…` })
-        urls.push((await mandarImagen(f, "original", contexto)).url)
-      }
-      if (it.hoja360) {
-        cambiar(id, { paso: "Subiendo vista 360…" })
-        const url360 = await mandar360(it.hoja360).catch(() => "")
-        cambiar(id, { url360, error: url360 ? "" : "No se pudo subir la vista 360. El diseño sigue con sus fotos." })
-      }
+      cambiar(id, { paso: "Subiendo fotos…" })
+      const hoja = it.hoja360
+      const [url360, ...urls] = await Promise.all([
+        hoja ? mandar360(hoja).catch(() => "") : "",
+        ...it.fotos.map((f) => mandarImagen(f, "madera", contexto).then((r) => r.url)),
+      ])
+      if (hoja) cambiar(id, { url360, error: url360 ? "" : "No se pudo subir la vista 360. El diseño sigue con sus fotos." })
       cambiar(id, { imagen_url: urls[0], extras_url: urls.slice(1) })
       return
     }
@@ -699,7 +697,7 @@ export default function SubirDisenosPage() {
     const huellas = it.huellas.length ? it.huellas : await huellasDeArchivos(it.archivos)
     cambiar(id, { huellas })
     if (it.permitido) return ""
-    const otro = ref.current.find((x) => x.id !== id && x.huellas.some((h) => huellas.includes(h)))
+    const otro = ref.current.find((x) => x.id !== id && (x.orden < it.orden || !!x.storage_key) && x.huellas.some((h) => huellas.includes(h)))
     if (otro) return `Es el mismo archivo que «${otro.ficha?.titulo || otro.nombre}», que está en esta lista.`
     const { repetidos } = await api<{ repetidos: { sku: string; titulo: string; estado: string }[] }>("/revisar", { huellas, sku: it.sku })
     cambiar(id, { repetido_sku: repetidos[0]?.sku || "" })
@@ -716,14 +714,15 @@ export default function SubirDisenosPage() {
         const repetido = await buscarRepetido(id)
         if (repetido) return cambiar(id, { estado: "repetido", paso: "", error: repetido })
       }
-      if (!it.imagen_url) await subirImagenes(id)
-      if (!it.storage_key) {
+      // Las fotos y el archivo se suben al mismo tiempo
+      const subirArchivo = async () => {
         const { archivo, formatos } = await armarEntrega(ref.current.find((x) => x.id === id)!)
         cambiar(id, { paso: `Subiendo archivo (${Math.max(1, Math.round(archivo.size / 1048576))} MB)…` })
         const mb = Math.max(1, Math.round(archivo.size / 1048576))
         const r = await mandarArchivo(archivo, (p) => cambiar(id, { paso: `Subiendo archivo (${mb} MB)… ${Math.round(p * 100)} %` }))
         cambiar(id, { sku: r.sku, storage_key: r.storage_key, formato: formatos })
       }
+      await Promise.all([it.imagen_url ? null : subirImagenes(id), it.storage_key ? null : subirArchivo()])
       if (!it.ficha) {
         cambiar(id, { paso: "La IA está escribiendo la ficha…" })
         cambiar(id, { ficha: await pedirFicha(id) })
@@ -736,7 +735,12 @@ export default function SubirDisenosPage() {
 
   const prepararTodo = async () => {
     setOcupado(true)
-    for (const it of ref.current.filter((x) => x.estado === "pendiente" || x.estado === "error")) if (vivo.current) await preparar(it.id)
+    // De dos en dos: mientras la IA escribe uno, el otro va subiendo
+    const fila = ref.current.filter((x) => x.estado === "pendiente" || x.estado === "error").map((x) => x.id)
+    const trabajar = async () => {
+      for (let id = fila.shift(); id && vivo.current; id = fila.shift()) await preparar(id)
+    }
+    await Promise.all([trabajar(), trabajar()])
     setOcupado(false)
   }
 

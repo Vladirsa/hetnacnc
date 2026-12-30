@@ -35,7 +35,17 @@ const TAM_FOTO = 1200
 export const CUADROS_360 = 36
 export const COLUMNAS_360 = 6
 const LADO_360 = 480
-const pausa = () => new Promise<void>((ok) => setTimeout(ok, 0))
+// Deja respirar a la pantalla. No usa setTimeout: Chrome lo frena a una vez por segundo
+// cuando la pestaña no está a la vista, y las fotos tardaban minutos.
+const pausa = () =>
+  new Promise<void>((ok) => {
+    const c = new MessageChannel()
+    c.port1.onmessage = () => {
+      c.port1.close()
+      ok()
+    }
+    c.port2.postMessage(0)
+  })
 
 // ---------------------------------------------------------------- lectura del STL
 export function leerStl(buffer: ArrayBuffer): PiezaStl {
@@ -121,7 +131,6 @@ function normales(p: Float32Array) {
   const tabla = new Int32Array(1 << bits).fill(-1)
   const id = new Int32Array(nv)
   const comoEntero = new Int32Array(p.buffer, p.byteOffset, p.length)
-  let unicos = 0
   for (let i = 0; i < nv; i++) {
     // -0 y 0 son el mismo punto
     for (let k = 0; k < 3; k++) if (p[i * 3 + k] === 0) p[i * 3 + k] = 0
@@ -135,7 +144,6 @@ function normales(p: Float32Array) {
       if (o < 0) {
         tabla[h] = i
         id[i] = i
-        unicos++
         break
       }
       if (comoEntero[o * 3] === x && comoEntero[o * 3 + 1] === y && comoEntero[o * 3 + 2] === z) {
@@ -157,7 +165,14 @@ function normales(p: Float32Array) {
       for (let j = 0; j < 3; j++) suma[id[t * 3 + j] * 3 + k] += c[k]
     }
   }
-  const sale = new Int16Array(nv * 4)
+  // Cada punto se manda una sola vez a la tarjeta de video y los triángulos lo
+  // señalan por número. Un STL repite cada punto unas 6 veces: así se dibuja
+  // varias veces más rápido y ocupa mucha menos memoria.
+  const pos = new Float32Array(p.length)
+  const nor = new Int16Array(nv * 4)
+  const idx = new Uint32Array(nv)
+  const numero = new Int32Array(nv).fill(-1)
+  let n = 0
   for (let i = 0; i < nv; i++) {
     const o = id[i] * 3
     const f = Math.floor(i / 3) * 3
@@ -165,10 +180,67 @@ function normales(p: Float32Array) {
     const lf = Math.hypot(cara[f], cara[f + 1], cara[f + 2])
     const cos = l && lf ? (suma[o] * cara[f] + suma[o + 1] * cara[f + 1] + suma[o + 2] * cara[f + 2]) / (l * lf) : 0
     const deCara = cos < 0.57
+    if (!deCara && numero[id[i]] >= 0) {
+      idx[i] = numero[id[i]]
+      continue
+    }
     if (deCara) l = lf
-    for (let k = 0; k < 3; k++) sale[i * 4 + k] = l ? Math.round(((deCara ? cara[f + k] : suma[o + k]) / l) * 32767) : 0
+    else numero[id[i]] = n
+    for (let k = 0; k < 3; k++) {
+      pos[n * 3 + k] = p[i * 3 + k]
+      nor[n * 4 + k] = l ? Math.round(((deCara ? cara[f + k] : suma[o + k]) / l) * 32767) : 0
+    }
+    idx[i] = n++
   }
-  return { sale, unicos }
+  return { pos: pos.slice(0, n * 3), nor: nor.slice(0, n * 4), idx }
+}
+
+type Malla = ReturnType<typeof normales>
+// Las fotos y la vista 360 usan la misma pieza: se prepara una vez
+const mallas = new WeakMap<Float32Array, Malla>()
+function mallaDe(p: Float32Array) {
+  let m = mallas.get(p)
+  if (!m) mallas.set(p, (m = normales(p)))
+  return m
+}
+
+const CELDAS_360 = 340
+/** Versión ligera para la vista 360: ahí la pieza mide 480 px y no se notan detalles más chicos que un pixel. No deja hoyos. */
+export function aligerar(p: Float32Array): Float32Array {
+  const { a, b } = limites(p)
+  const G = CELDAS_360
+  const escala = (G - 1) / (Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1)
+  const nv = p.length / 3
+  const bits = Math.max(8, Math.ceil(Math.log2(nv)))
+  const mascara = (1 << bits) - 1
+  const llaves = new Int32Array(1 << bits).fill(-1)
+  const cual = new Int32Array(1 << bits)
+  const de = new Int32Array(nv)
+  const suma = new Float64Array(nv * 3)
+  const cuenta = new Int32Array(nv)
+  let n = 0
+  for (let v = 0; v < nv; v++) {
+    const j = v * 3
+    const c = (Math.floor((p[j] - a[0]) * escala) * G + Math.floor((p[j + 1] - a[1]) * escala)) * G + Math.floor((p[j + 2] - a[2]) * escala)
+    let h = Math.imul(c, 0x9e3779b1)
+    h = (h ^ (h >>> 15)) & mascara
+    while (llaves[h] !== -1 && llaves[h] !== c) h = (h + 1) & mascara
+    if (llaves[h] === -1) {
+      llaves[h] = c
+      cual[h] = n++
+    }
+    const q = (de[v] = cual[h])
+    for (let k = 0; k < 3; k++) suma[q * 3 + k] += p[j + k]
+    cuenta[q]++
+  }
+  const sale = new Float32Array(p.length)
+  let o = 0
+  for (let v = 0; v < nv; v += 3) {
+    const t = [de[v], de[v + 1], de[v + 2]]
+    if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue
+    for (const q of t) for (let k = 0; k < 3; k++) sale[o++] = suma[q * 3 + k] / cuenta[q]
+  }
+  return sale.slice(0, o)
 }
 
 // ---------------------------------------------------------------- programas de dibujo
@@ -188,7 +260,7 @@ void main(){
 }`
 const F_PIEZA = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
-in vec3 vP,vN; layout(location=0) out vec4 sale; layout(location=1) out vec4 cob; // color / cuánto cubre: pieza, brillo de la mesa, mesa
+in vec3 vP,vN; layout(location=0) out vec4 sale; layout(location=1) out vec4 cob; // color / cuánto cubre: pieza, sombra en la mesa, mesa
 uniform mat3 uVeta; uniform mat4 uLs,uLl; uniform sampler2DShadow uSs,uSl;
 uniform vec3 uSol,uCielo,uOjo,uLuz,uOsc,uMed,uCla; uniform bool uMesa; uniform float uPiso;
 float h3(ivec3 q){ uvec3 u=uvec3(q); uint x=u.x*1597334673u^u.y*3812015801u^u.z*2798796415u; x=(x^(x>>16))*2654435769u; return float((x^(x>>15))>>8)/16777215.; }
@@ -201,7 +273,7 @@ float brillo(vec3 n,vec3 l,vec3 v,float r){ vec3 h=normalize(l+v); float a=r*r,a
   float d=nh*nh*(a2-1.)+1.,k=a*.5; float F=.04+.96*pow(1.-max(dot(h,v),0.),5.); return nl*F*a2/(3.1416*d*d)/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)); }
 void main(){
   if(uMesa){ float s=sombra(uSs,uLs,vP,vec3(0,0,1),.004)*max(uCielo.z,0.)*2., k=sombra(uSl,uLl,vP,vec3(0,0,1),.004);
-    float lejos=smoothstep(3.6,1.6,length(vP.xy)*.72); sale=vec4(0); cob=vec4(0,1.-lejos*(.50*(1.-s)+.34*(1.-k)),1,0); return; }
+    float lejos=smoothstep(3.6,1.6,length(vP.xy)*.72); sale=vec4(0); cob=vec4(0,lejos*(.50*(1.-s)+.34*(1.-k)),1,0); return; }
   vec3 q=uVeta*vP; // la veta corre a lo largo de q.y
   float on=capas(vec3(.55,.13,.55)*q,3), fib=capas(vec3(42.,1.45,42.)*q,5), fin=capas(vec3(112.,3.3,112.)*q,3);
   float lin=capas(vec3(13.5,.33,13.5)*q+vec3(1,2,0),4), man=capas(vec3(1.05,.33,1.05)*q+vec3(3,1,0),3);
@@ -226,11 +298,16 @@ const V_FIN = `#version 300 es
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,0,1); }`
 const F_FIN = `#version 300 es
 precision highp float; uniform sampler2D uA,uB; uniform float uN; out vec4 sale;
-vec3 tono(vec3 x){ x*=.80; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uA,q,0)/uN; vec3 b=texelFetch(uB,q,0).rgb/uN;
+vec3 tono(vec3 x){ x*=1.02; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy), t=textureSize(uB,0); float T=float(t.x); vec4 a=texelFetch(uA,q,0)/uN; vec3 b=texelFetch(uB,q,0).rgb/uN;
   float ao=b.r>0.?a.a/b.r:1.; vec3 m=b.r>0.?a.rgb/b.r:vec3(0);
-  m*=mix(vec3(.24,.15,.10),vec3(1),smoothstep(.12,.92,ao)); // pátina en los huecos
-  vec3 c=pow(tono(m),vec3(1./2.2))*b.r+vec3(b.g+max(0.,1.-b.r-b.z)); sale=vec4(c,1); } // lo que nada cubre queda blanco`
+  m*=mix(vec3(.34,.24,.17),vec3(1),smoothstep(.10,.85,ao)); // pátina en los huecos
+  // Sombra de la mesa: se difumina para que no se noten las luces una por una
+  float g=0., z=0.;
+  if(b.r<.999) for(int k=0;k<40;k++){ float R=sqrt((float(k)+.5)/40.)*T*.014, w=float(k)*2.39996; ivec2 p=clamp(q+ivec2(cos(w)*R,sin(w)*R),ivec2(0),t-1); vec2 e=texelFetch(uB,p,0).gb; g+=e.x; z+=e.y; }
+  float s=z>0.?max(0.,g/z-.008):0.;
+  vec2 o=min(vec2(q),vec2(t-1-q))/T; s*=smoothstep(0.,.07,min(o.x,o.y)); // nunca se corta en la orilla
+  sale=vec4(pow(tono(m),vec3(1./2.2))*b.r+vec3((1.-b.r)*(1.-s)),1); }`
 
 function programa(gl: WebGL2RenderingContext, v: string, f: string) {
   const p = gl.createProgram()!
@@ -281,10 +358,11 @@ type Vista = { m: number[]; dist: number; zoom: number; foco: [number, number]; 
  * `vuelta`: en lugar de las 3 fotos hace la vista 360 (ver vuelta360).
  */
 export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre: string, tono: Tono, op: { muestras?: number; plano?: boolean; soloPortada?: boolean; vuelta?: boolean; avance?: (p: number) => void } = {}): Promise<FotosStl> {
-  const { puntos, giro } = pieza
+  const giro = pieza.giro
+  const puntos = op.vuelta && pieza.puntos.length > 9 * 250_000 ? aligerar(pieza.puntos) : pieza.puntos
   const TAM = op.vuelta ? LADO_360 : TAM_FOTO
   const pesada = puntos.length > 9 * 600_000
-  const N = op.muestras ?? (op.vuelta ? (pesada ? 9 : 18) : pesada ? 48 : 72) // piezas muy pesadas: menos pasadas
+  const N = op.muestras ?? (op.vuelta ? 16 : pesada ? 40 : 56) // piezas muy pesadas: menos pasadas
   const lienzo = document.createElement("canvas")
   lienzo.width = lienzo.height = TAM
   const gl = lienzo.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })
@@ -302,7 +380,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
     const t3 = tamano.map((v) => v * escala)
     const relieve = tamano[2] < 0.5 * Math.min(tamano[0], tamano[1]) * 1.2
     const piso = -t3[2] / 2 - 0.002
-    const { sale } = normales(puntos)
+    const malla = mallaDe(puntos)
     await pausa()
 
     const buf = (loc: number, d: ArrayBufferView, n: number, tipo: number, norma: boolean, paso: number) => {
@@ -313,8 +391,10 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
     }
     const vaoPieza = gl.createVertexArray()
     gl.bindVertexArray(vaoPieza)
-    buf(0, puntos, 3, gl.FLOAT, false, 0)
-    buf(1, sale, 3, gl.SHORT, true, 8)
+    buf(0, malla.pos, 3, gl.FLOAT, false, 0)
+    buf(1, malla.nor, 3, gl.SHORT, true, 8)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, malla.idx, gl.STATIC_DRAW)
     const vaoMesa = gl.createVertexArray()
     gl.bindVertexArray(vaoMesa)
     buf(0, new Float32Array([-9, -9, piso, 9, -9, piso, -9, 9, piso, 9, 9, piso]), 3, gl.FLOAT, false, 0)
@@ -373,7 +453,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
       // Encuadre: se proyecta una muestra de puntos y se centra
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
       const salto = Math.max(1, Math.floor(nv / 120000))
-      for (let i = 0; i < nv; i += salto) {
+      for (let i = 0; !fijo && i < nv; i += salto) {
         const g = aplica(giro, (puntos[i * 3] - centro[0]) * escala, (puntos[i * 3 + 1] - centro[1]) * escala, (puntos[i * 3 + 2] - centro[2]) * escala)
         const q = aplica(v.m, g[0], g[1], g[2])
         const w = v.dist - q[2]
@@ -417,7 +497,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
           gl.bindFramebuffer(gl.FRAMEBUFFER, m.f)
           gl.clear(gl.DEPTH_BUFFER_BIT)
           gl.uniformMatrix4fv(pS.u("uL"), false, mats[k])
-          gl.drawArrays(gl.TRIANGLES, 0, nv)
+          gl.drawElements(gl.TRIANGLES, nv, gl.UNSIGNED_INT, 0)
         })
         gl.disable(gl.POLYGON_OFFSET_FILL)
         // La pasada que se ve: primero sólo profundidad por luz, luego se suma
@@ -460,7 +540,7 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
           }
           gl.uniform1i(pP.u("uMesa"), 0)
           gl.bindVertexArray(vaoPieza)
-          gl.drawArrays(gl.TRIANGLES, 0, nv)
+          gl.drawElements(gl.TRIANGLES, nv, gl.UNSIGNED_INT, 0)
           gl.uniform1i(pP.u("uMesa"), 1)
           gl.bindVertexArray(vaoMesa)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -498,12 +578,12 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
 
     const vistas: Vista[] = relieve
       ? [
-          { m: mirar(-14, 62), dist: 9, zoom: 1, foco: [0, 0], margen: 0.07 },
+          { m: mirar(-14, 62), dist: 9, zoom: 1, foco: [0, 0], margen: 0.035 },
           { m: mirar(0, 90), dist: 400, zoom: 1, foco: [0, 0], margen: 0.14 },
           { m: mirar(-22, 46), dist: 7, zoom: 2.1, foco: [0.1, 0.02], margen: 0.05 },
         ]
       : [
-          { m: mirar(-28, 16), dist: 10, zoom: 1, foco: [0, 0], margen: 0.09 },
+          { m: mirar(-28, 16), dist: 10, zoom: 1, foco: [0, 0], margen: 0.03 },
           { m: mirar(0, 0), dist: 400, zoom: 1, foco: [0, 0], margen: 0.14 },
           { m: mirar(-18, 12), dist: 8, zoom: 2.2, foco: [0, 0.2], margen: 0.05 },
         ]
@@ -516,21 +596,26 @@ export async function fotosStl(pieza: Pick<PiezaStl, "puntos" | "giro">, nombre:
       // El encuadre es el mismo en toda la vuelta: si no, la pieza se agranda y se encoge al girar
       const altura = relieve ? 48 : 18
       const dist = 9
-      let medio = 0
-      const esquinas = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [(x * t3[0]) / 2, (y * t3[1]) / 2, (z * t3[2]) / 2])))
-      for (let k = 0; k < CUADROS_360; k++) {
-        const m = mirar((k * 360) / CUADROS_360, altura)
-        for (const e of esquinas) {
-          const q = aplica(m, e[0], e[1], e[2])
-          medio = Math.max(medio, Math.abs(q[0]) / (dist - q[2]), Math.abs(q[1]) / (dist - q[2]))
+      const [ca, sa] = [Math.cos((altura * Math.PI) / 180), Math.sin((altura * Math.PI) / 180)]
+      let ancho = 0, arriba = -Infinity, abajo = Infinity
+      const salto = Math.max(1, Math.floor(nv / 120000))
+      for (let i = 0; i < nv; i += salto) {
+        const [x, y, z] = aplica(giro, (puntos[i * 3] - centro[0]) * escala, (puntos[i * 3 + 1] - centro[1]) * escala, (puntos[i * 3 + 2] - centro[2]) * escala)
+        const r = Math.hypot(x, y) // lo más lejos que llega este punto al dar la vuelta
+        ancho = Math.max(ancho, r / (dist - z * sa - r * ca * 0.5))
+        for (const q of [r, -r]) {
+          const alto = (z * ca + q * sa) / (dist - z * sa + q * ca)
+          arriba = Math.max(arriba, alto)
+          abajo = Math.min(abajo, alto)
         }
       }
+      const enc360 = [0, (arriba + abajo) / 2, 0.95 / Math.max(ancho, (arriba - abajo) / 2)]
       const hoja = document.createElement("canvas")
       hoja.width = hoja.height = TAM * COLUMNAS_360
       const x = hoja.getContext("2d")!
       for (let k = 0; k < CUADROS_360; k++) {
         const v = { m: mirar(-14 + (k * 360) / CUADROS_360, altura), dist, zoom: 1, foco: [0, 0] as [number, number], margen: 0 }
-        x.drawImage((await dibujar(v, k, [0, 0, 0.94 / medio])).c, (k % COLUMNAS_360) * TAM, Math.floor(k / COLUMNAS_360) * TAM)
+        x.drawImage((await dibujar(v, k, enc360)).c, (k % COLUMNAS_360) * TAM, Math.floor(k / COLUMNAS_360) * TAM)
       }
       const f = await new Promise<File>((ok, mal) => hoja.toBlob((bl) => (bl ? ok(new File([bl], `${base}-360.jpg`, { type: "image/jpeg" })) : mal(new Error("No se pudo guardar la vista 360."))), "image/jpeg", 0.85))
       return { portada: f, medidas: f, detalle: f, tamano: [tamano[0], tamano[1], tamano[2]], aviso: "" }

@@ -103,11 +103,13 @@ async function bajar(url: string) {
 }
 
 /** Cuadrada de 1200 px sobre blanco: así se ven parejas en la tienda. */
-async function cuadradaBlanca(buf: Buffer) {
+async function cuadradaBlanca(original: Buffer) {
   const sharp = (await import("sharp")).default
+  // Primero se quita el blanco que sobra alrededor: el diseño debe llenar la foto
+  const buf = await sharp(original).flatten({ background: "#ffffff" }).trim({ background: "#ffffff", threshold: 12 }).toBuffer().catch(() => original)
   return sharp(buf)
-    .resize(1080, 1080, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 1 } })
-    .extend({ top: 60, bottom: 60, left: 60, right: 60, background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .resize(1136, 1136, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .extend({ top: 32, bottom: 32, left: 32, right: 32, background: { r: 255, g: 255, b: 255, alpha: 1 } })
     .flatten({ background: "#ffffff" })
     .jpeg({ quality: 88 })
     .toBuffer()
@@ -123,7 +125,7 @@ export async function guardarGiro360(scope: any, buffer: Buffer) {
   return { url: await subir(scope, `giro360-${randomBytes(5).toString("hex")}.jpg`, "image/jpeg", jpg) }
 }
 
-export type ModoImagen = "original" | "fondo_blanco" | "escena"
+export type ModoImagen = "original" | "madera" | "fondo_blanco" | "escena"
 
 export function promptEscena(contexto: string) {
   const c = String(contexto || "").slice(0, 200)
@@ -139,6 +141,11 @@ export function promptEscena(contexto: string) {
 /** Prepara la imagen del producto y regresa su URL pública. */
 export async function prepararImagen(scope: any, buffer: Buffer, nombre: string, modo: ModoImagen, contexto = "") {
   const sharp = (await import("sharp")).default
+  // Las fotos en madera ya vienen cuadradas, en blanco y encuadradas: sólo se cuida el tamaño
+  if (modo === "madera") {
+    const jpg = await sharp(buffer).resize(1200, 1200, { fit: "contain", background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer()
+    return { url: await subir(scope, `disenos/${randomBytes(4).toString("hex")}-${slug(nombre) || "imagen"}.jpg`, "image/jpeg", jpg), modo }
+  }
   // Siempre se normaliza (rotación, tamaño razonable) antes de cualquier cosa
   const base = await sharp(buffer).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).png().toBuffer()
   const id = randomBytes(4).toString("hex")
