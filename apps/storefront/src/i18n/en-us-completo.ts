@@ -859,6 +859,12 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "El ancho de la garganta está bien": "The groove width is correct",
   "La fresa corta a la medida capturada.": "The bit cuts at the size you entered.",
   "Carga la pieza con su botón para comparar tu tiempo con el calculado.": "Load the part with its button to compare your time with the estimate.",
+  // Laboratorio: 4 ejes moviendo también Y
+  "Mover también Y: cortar con el costado de la bola": "Move Y too: cut with the side of the ball",
+  "Inclinación (°)": "Tilt (°)",
+  "Con la fresa sobre el centro de giro, la bola corta con la punta, que casi no se mueve. Si Y también se mueve, la fresa se corre de lado y corta con el costado. La pieza mide lo mismo y tarda lo mismo.": "With the bit over the center of rotation, the ball cuts with its tip, which barely moves. If Y moves too, the bit shifts sideways and cuts with its side. The part comes out the same size and takes the same time.",
+  "Es para fresa de bola o cónica de bola. Con la que tienes elegida, la fresa se queda sobre el centro de giro.": "For ball nose or tapered ball nose bits. With the one you have selected, the bit stays over the center of rotation.",
+  "Ejes a la vez": "Axes at once",
 }
 
 export const REGLAS_US_COMPLETO: [RegExp, string][] = [

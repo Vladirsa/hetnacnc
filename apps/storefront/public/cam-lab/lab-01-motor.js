@@ -164,7 +164,7 @@ const S={
   feeds:{auto:true,mat:'mdf',vc:450,fz:0.15,deff:false,plungePct:30},
   scl:[1,1,1], stk:null, sup:null, zero:{top:'tc',rot:'c'},
   strat:{dos:{on:false,lado:'A',eje:'x',plano:50,pasa:1,n:4,pa:6,pg:3,calle:10,marco:12,reg:true,rd:6,rt:0,rp:3},kind:'rot5',pattern:'spiral',dir:'x',stepover:1.0,step:0.8,allow:0,lead:8,tilt:0,maxTilt:70,avoid:true,smooth:true,skip:true,clear:2,rough:false,rsd:3,rso:3,rallow:0.4,detail:false,detailTool:0,safe:8,
-    pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0,faces:4,posCaras:4,posTilt:45,area:{on:false,x0:-50,x1:50,y0:-50,y1:50},sector:{on:false,a0:-60,a1:60}},
+    pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0,faces:4,posCaras:4,posTilt:45,area:{on:false,x0:-50,x1:50,y0:-50,y1:50},sector:{on:false,a0:-60,a1:60},costado:{on:false,g:15}},
   post:{ctrl:'mach3',cool:'auto',dec:3,prog:1000,lines:false,inv:false,out:'gcode',pre:'',end:''},
   job:null, moves:null, gcode:null, gcodeLines:null, stale:true, busy:false,
 };
@@ -697,7 +697,7 @@ function feedsCalc(tl=tool()){
   let deffInfo=null;
   if((tl.type==='ball'||tl.type==='taperball')&&R>0){
     const Db=2*R;const apc=Math.min(ap,Db/2);const base=Math.acos(clamp(1-2*apc/Db,-1,1));
-    const d0=Db*Math.sin(base);const beta=(S.strat.kind==='top5'||S.strat.kind==='rot5')?Math.abs(S.strat.lead)*DEG:0;const d1=Db*Math.sin(clamp(base+beta,0,Math.PI/2));
+    const d0=Db*Math.sin(base);const beta=(S.strat.kind==='top5'||S.strat.kind==='rot5')?Math.abs(S.strat.lead)*DEG:S.strat.kind==='rot4'&&S.strat.costado&&S.strat.costado.on?clamp(+S.strat.costado.g||15,3,35)*DEG:0;const d1=Db*Math.sin(clamp(base+beta,0,Math.PI/2));
     deffInfo={d0,d1,beta:beta*RAD};if(f.deff)Dc=Math.max(d1,0.05);
   }
   // Avances propios de la fresa (como en la ficha «Feeds & Speeds» de una herramienta): si trae rpm y avance, mandan

@@ -196,7 +196,17 @@ function syncExtrasUI(){
     $('#o_detail').textContent=!st.detail?'':d?`Después del acabado con T${t0.num} (Ø${t0.D}), el programa pide el cambio a T${d.num} (Ø${d.D}) y repasa sólo los rincones y ranuras donde quedó material, bajando de ${nf(d.D*0.5,1)} en ${nf(d.D*0.5,1)} mm. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'Elige una fresa más delgada que la del acabado.';}
   $('#o_rough5').textContent=five?'En 5 ejes el desbaste se hace con la herramienta recta (como en 3 o 4 ejes) y después entra el acabado inclinado.':'';
   {const q=st.sector||(st.sector={on:false,a0:-60,a1:60});$('#w_sector').hidden=st.kind!=='rot4';$('#s_sector').checked=!!q.on;$('#s_sec0').value=q.a0;$('#s_sec1').value=q.a1;$('#s_sec0').disabled=$('#s_sec1').disabled=!q.on;}
+  syncCostado();
   const a=st.area;$('#s_area').checked=a.on;$('#w_areay').hidden=rot;['x0','x1','y0','y1'].forEach(q=>{$('#s_a'+q).value=a[q];$('#s_a'+q).disabled=!a.on;});
+}
+// 4 ejes moviendo también Y: sólo tiene sentido con una bola, en el acabado o en el repaso
+function syncCostado(){
+  const st=S.strat,q=st.costado||(st.costado=COSTADO_DEF()),t0=tool(),bola=esBola(t0)?t0:st.detail&&esBola(toolById(st.detailTool))?toolById(st.detailTool):null;$('#w_costado').hidden=st.kind!=='rot4';
+    $('#s_costado').checked=!!q.on;$('#s_costado').disabled=!bola&&!q.on;$('#w_cosg').hidden=!q.on||!bola;$('#s_cosg').value=q.g;
+    if(!bola)$('#o_costado').textContent='Es para fresa de bola o cónica de bola. Con la que tienes elegida, la fresa se queda sobre el centro de giro.';
+    else{const re=cutterRadii(bola).r,g=costadoDe({...st,costado:{...q,on:true}},bola),v=2*Math.PI*re*Math.sin(g)*feedsCalc(bola).rpm/1000,rp=S.stock&&S.stock.type==='cyl'?S.stock.rPart:0;
+      $('#o_costado').textContent=!q.on?'Con la fresa sobre el centro de giro, la bola corta con la punta, que casi no se mueve. Si Y también se mueve, la fresa se corre de lado y corta con el costado. La pieza mide lo mismo y tarda lo mismo.'
+        :`X, Y, Z y A se mueven a la vez${rp?` y la fresa se corre hasta ${nf((rp+re)*Math.sin(g),1)} mm de lado`:''}. La madera se corta a ${nf(v,0)} m/min; con la fresa al centro, la punta está casi parada. Pon Y en cero justo sobre el centro de giro.`;}
 }
 function initExtrasUI(){
   const dirty=()=>{S.partDirty=true;syncExtrasUI();reprep();};
@@ -231,6 +241,10 @@ function initExtrasUI(){
   $('#s_area').addEventListener('change',e=>{S.strat.area.on=e.target.checked;if(e.target.checked&&!S.strat.area.set){fit();S.strat.area.set=true;}stale();});
   ['x0','x1','y0','y1'].forEach(q=>numIn('s_a'+q,v=>S.strat.area[q]=v,stale));
   $('#s_areaFit').addEventListener('click',()=>{fit();stale();});
+  // mover también Y (sólo 4.º eje simultáneo)
+  const costado=()=>S.strat.costado||(S.strat.costado=COSTADO_DEF());
+  $('#s_costado').addEventListener('change',e=>{costado().on=e.target.checked;stale();updateFeedsUI();});
+  $('#s_cosg').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v))costado().g=clamp(v,3,35);stale();updateFeedsUI();});
   // sector de la vuelta (sólo 4.º eje simultáneo)
   const sector=()=>S.strat.sector||(S.strat.sector={on:false,a0:-60,a1:60});
   $('#s_sector').addEventListener('change',e=>{sector().on=e.target.checked;stale();});
