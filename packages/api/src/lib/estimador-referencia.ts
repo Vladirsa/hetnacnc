@@ -158,6 +158,30 @@ export type ConfigPrecios = {
   pedidoMinimo?: number
   /** Precio por hoja o por kg, por nombre del material ("MDF 3 mm") */
   preciosMaterial?: Record<string, number>
+  /** Costo de máquina calculado (misma fórmula del cotizador en línea). Si viene completo, reemplaza el costo por hora manual. */
+  costosMaquina?: {
+    valorAdquisicion?: number
+    vidaUtilAnos?: number
+    horasMes?: number
+    consumoKwh?: number
+    costoKwh?: number
+    mantenimientoMes?: number
+    consumiblesHora?: number
+  }
+}
+
+/** Costo por hora de la máquina según sus datos (depreciación + energía + mantenimiento + consumibles). 0 si faltan datos. */
+export function costoHoraMaquinaCalculado(c?: ConfigPrecios["costosMaquina"]): number {
+  if (!c || !(Number(c.valorAdquisicion) > 0)) return 0
+  const v = Number(c.valorAdquisicion) || 0
+  const vida = Number(c.vidaUtilAnos) || 0
+  const hrs = Number(c.horasMes) || 0
+  if (vida <= 0 || hrs <= 0) return 0
+  const deprec = v / (vida * 12 * hrs)
+  const energia = (Number(c.consumoKwh) || 0) * (Number(c.costoKwh) || 2.5)
+  const mant = (Number(c.mantenimientoMes) || 0) / hrs
+  const consum = Number(c.consumiblesHora) || 0
+  return Math.round((deprec + energia + mant + consum) * 100) / 100
 }
 
 /** Los valores de fábrica, completos (para el formulario del panel). */
@@ -298,9 +322,10 @@ export function estimar(p: {
   const c = p.cfg || {}
   const n = Math.max(1, Math.round(p.cantidad || 1))
   const ajusteMaq = c.maquinas?.[servicio] || {}
+  const horaCalculada = costoHoraMaquinaCalculado(c.costosMaquina)
   const maq = {
     ...MAQUINA_REF[servicio],
-    costoHora: entre(ajusteMaq.costoHora, 0, 100000, MAQUINA_REF[servicio].costoHora),
+    costoHora: horaCalculada > 0 ? horaCalculada : entre(ajusteMaq.costoHora, 0, 100000, MAQUINA_REF[servicio].costoHora),
     prep: entre(ajusteMaq.prep, 0, 600, MAQUINA_REF[servicio].prep),
   }
   // Más rápido que la referencia = menos minutos (100 % = igual)

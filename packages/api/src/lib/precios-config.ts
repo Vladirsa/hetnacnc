@@ -75,6 +75,20 @@ export function limpiarConfig(v: any): ConfigPrecios {
     if (fabrica.has(k) && n != null && n !== fabrica.get(k)) precios[k] = n
   }
   if (Object.keys(precios).length) out.preciosMaterial = precios
+  const cm = o.costosMaquina && typeof o.costosMaquina === "object" ? o.costosMaquina : null
+  if (cm) {
+    const c = {
+      valorAdquisicion: num(cm.valorAdquisicion, 0, 100_000_000),
+      vidaUtilAnos: num(cm.vidaUtilAnos, 0, 50),
+      horasMes: num(cm.horasMes, 0, 744),
+      consumoKwh: num(cm.consumoKwh, 0, 1000),
+      costoKwh: num(cm.costoKwh, 0, 100),
+      mantenimientoMes: num(cm.mantenimientoMes, 0, 1_000_000),
+      consumiblesHora: num(cm.consumiblesHora, 0, 10_000),
+    }
+    const limpio = Object.fromEntries(Object.entries(c).filter(([, v]) => v != null))
+    if (Object.keys(limpio).length) out.costosMaquina = limpio
+  }
   return out
 }
 
