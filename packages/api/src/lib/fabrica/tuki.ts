@@ -295,12 +295,12 @@ export async function producirTuki(g: any, voces: string[], dir: string, musica?
     if (nueva) parte++
     caps.push({ nombre: e.capitulo, inicio: t })
     const letrero = nueva && parte > 1 && !e.cierre ? { n: parte, nombre: e.capitulo } : null
-    if (letrero || e.reto || e.cierre) delete e.letrero // ahí arriba ya va otro texto
+    if (letrero || e.reto || e.cierre || e.gancho) delete e.letrero // ahí arriba ya va otro texto
     e.entra = nueva && i > 0
     const ass = path.join(dir, `s${i}.ass`)
     fs.writeFileSync(ass, assHistoria(e, { voz, dur, parte: letrero, sinMarca: true }))
     fs.writeFileSync(audios[i], wav(pcm, efectosEscena(e, dur, voz)))
-    trabajos.push({ i, cuadros, ass, e: { personaje: g.personaje, dur, voz, reloj: t, lugar: e.lugar, accion: e.accion, objetos: e.objetos, letrero: e.letrero, voltea: e.voltea, entra: e.entra, reto: e.reto, cierre: e.cierre, boca: bocaDe(pcm, cuadros) } })
+    trabajos.push({ i, cuadros, ass, e: { personaje: g.personaje, dur, voz, reloj: t, lugar: e.lugar, accion: e.accion, objetos: e.objetos, letrero: e.letrero, voltea: e.voltea, entra: e.entra, reto: e.reto, cierre: e.cierre, gancho: e.gancho, boca: bocaDe(pcm, cuadros) } })
     t += dur
   }
   await pintarTodo(trabajos, videos)

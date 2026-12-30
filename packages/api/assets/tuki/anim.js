@@ -281,6 +281,41 @@ function franjas(e, t) {
   en(540, 215, () => { c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = fin ? "#fff" : OUT; l.forEach((x, i) => c.fillText(x, 0, (i - (l.length - 1) / 2) * (tam + 6) * 1.08)) }, 0.8 + 0.2 * k)
 }
 
+// ---- ganchos: los primeros segundos de un video o de un corto
+const ETIQUETAS = { imposible: "¿ES IMPOSIBLE?", reto: "¡RETO!", adivina: "ADIVINA", verdad: "¿VERDAD O MENTIRA?", pasaria: "¿QUÉ PASARÍA SI…?", error: "¿SEGURO?" }
+const DURA_GANCHO = 3.6
+/** La frase grande con su etiqueta, centrada en (x, y). En vertical la frase ya va en el titular. */
+function cartelGancho(g, t, y, frase, x = W / 2) {
+  const k = Math.min(seg(t, 0, 0.3), seg(DURA_GANCHO - t, 0, 0.2)); if (k <= 0) return
+  en(x, y, () => {
+    c.textAlign = "center"; c.textBaseline = "middle"
+    const et = ETIQUETAS[g.tipo] || ""
+    c.font = "900 52px Archivo, sans-serif"; const we = c.measureText(et).width + 70; rr(-we / 2, -44, we, 88, 26); pinta("#ff7043", 8); c.fillStyle = "#fff"; c.fillText(et, 0, 4)
+    if (!frase) return
+    c.font = "900 76px Archivo, sans-serif"; const l = [""]
+    for (const p of g.texto.split(" ")) { const q = (l[l.length - 1] + " " + p).trim(); if (c.measureText(q).width > 1500 && l[l.length - 1]) l.push(p); else l[l.length - 1] = q }
+    const w = Math.max(...l.map((x) => c.measureText(x).width)) + 90, h = l.length * 92 + 40
+    rr(-w / 2, 56, w, h, 34); pinta("#ffd23f", 10); c.fillStyle = OUT; l.forEach((x, i) => c.fillText(x, 0, 124 + i * 92))
+  }, rebote(k), Math.sin(t * 3) * 0.01)
+}
+/** Cada tipo mueve las cosas a su manera. */
+function objetoGancho(g, o, i, n, x, t, dur, base) {
+  const dibuja = (escala = 1) => en(x, 700, () => { c.translate(-x, -700); objeto(o, i, n, x, t + i * 0.45 + 0.5, dur + 2, base) }, escala)
+  if (g.tipo === "adivina") { c.save(); c.filter = `brightness(${seg(t, 2.3, 3.2)})`; dibuja(); c.restore(); return }
+  if (g.tipo === "pasaria") return dibuja(Math.max(0.001, 1 - seg(t, 1.1, 1.5) + seg(t, 2.6, 3.0)))
+  dibuja(g.tipo === "imposible" ? 1 + 0.3 * Math.sin(seg(t, 0, 2.4) * Math.PI) : 1)
+}
+/** Las señales de cada tipo, encima de los objetos o del personaje. */
+function senalGancho(g, t, xs, tx) {
+  if (t > DURA_GANCHO) return
+  const bola = (x, y, s, color, k) => en(x, y, () => { c.beginPath(); c.arc(0, 0, 58, 0, TAU); pinta(color, 9); c.font = "900 62px Archivo, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.fillText(s, 0, 4) }, k)
+  const cx = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : 960
+  if (g.tipo === "reto") xs.forEach((x, i) => bola(x, 440, String(i + 1), "#42a5f5", rebote(seg(t, 0.3 + i * 0.3, 0.7 + i * 0.3))))
+  if (g.tipo === "verdad") { const si = Math.floor(t * 2) % 2 === 0; bola(cx - 80, 430, "SÍ", "#43a047", si ? 1.25 : 0.9); bola(cx + 80, 430, "NO", "#e53935", si ? 0.9 : 1.25) }
+  if (g.tipo === "error" || g.tipo === "adivina") { if (g.tipo === "error" || t < 2.8) bola(g.tipo === "adivina" || tx == null ? cx : tx, 420 + Math.sin(t * 6) * 18, "?", "#ab47bc", rebote(seg(t, 0.2, 0.7))) }
+  if (g.tipo === "pasaria" && t > 1.1 && t < 1.8) for (const x of xs) { const k = seg(t, 1.1, 1.8); c.globalAlpha = 1 - k; c.beginPath(); c.arc(x, 700, 60 + k * 200, 0, TAU); c.strokeStyle = "#fff"; c.lineWidth = 24; c.stroke(); c.globalAlpha = 1 }
+}
+
 window.dibuja = (e, t) => {
   const V = !!e.vertical, lienzo = document.getElementById("c"), an = V ? 1080 : W, al = V ? 1920 : H
   if (lienzo.width !== an || lienzo.height !== al) { lienzo.width = an; lienzo.height = al }
@@ -298,23 +333,28 @@ window.dibuja = (e, t) => {
     c.save(); c.beginPath(); c.rect(0, ARRIBA, 1080, ABAJO - ARRIBA); c.clip(); c.translate(540, ABAJO); c.scale(z, z); c.translate(-960, -H)
   } else {
     let [fx, fy, z] = toma(e, t, tx, n ? xs.reduce((a, b) => a + b, 0) / n : null)
+    // Con gancho: toma abierta que entra de golpe
+    if (e.gancho && t < DURA_GANCHO) [fx, fy, z] = [960, 560, 1 + 0.12 * (1 - suave(seg(t, 0, 0.5))) + 0.04 * seg(t, 0.5, DURA_GANCHO)]
     fx = cl(fx, W / 2 / z, W - W / 2 / z); fy = cl(fy, H / 2 / z, H - H / 2 / z)
     c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-fx, -fy)
   }
   ;(L[e.lugar] || L.laboratorio)(t + (e.reloj || 0))
-  e.objetos.forEach((o, i) => { if (O[o.id]) objeto(o, i, n, xs[i], t, e.dur, base) })
+  e.objetos.forEach((o, i) => { if (O[o.id]) e.gancho && t < DURA_GANCHO ? objetoGancho(e.gancho, o, i, n, xs[i], t, e.dur, base) : objeto(o, i, n, xs[i], t, e.dur, base) })
   if (ver) {
     const p = pose(e, t, n > 0); let x = tx
     if (e.accion === "camina" || e.accion === "corre") { const v = e.accion === "corre" ? 900 : 520, ini = V ? 380 : e.voltea ? W + 200 : -200, d = Math.abs(tx - ini), k = Math.min(1, (t * v) / d); x = lerp(ini, tx, k); if (k < 1) { p.fase = (t * v) / 62; p.inclina = e.accion === "corre" ? 0.16 : 0.06; p.manoI = [-120 - Math.sin(p.fase) * 60, 40]; p.manoD = [120 + Math.sin(p.fase) * 60, 40]; p.ojos = [0.4, 0] } }
     tuki(x, PISO, e.escala || (V ? (n > 1 ? 0.82 : 1) : 1.15), t, p)
   }
+  if (e.gancho) senalGancho(e.gancho, t, xs.slice(0, e.objetos.length), tx)
   c.restore()
   if (e.accion === "celebra" || e.cierre) confeti(t)
   if (V) {
+    if (e.gancho) cartelGancho(e.gancho, t, 450, false, 540)
     if (e.letrero) en(540, 480, () => { c.translate(-W / 2, -130); letrero(e.letrero, t, e.dur) }, Math.min(0.85, 13 / e.letrero.length))
     return franjas(e, t)
   }
   if (e.letrero) letrero(e.letrero, t, e.dur)
+  if (e.gancho) cartelGancho(e.gancho, t, 90, true)
   if (e.entra && t < 0.35) { c.beginPath(); c.rect(0, 0, W, H); c.arc(W / 2, H / 2, (t / 0.35) * 1250, 0, TAU, true); c.fillStyle = "#ff9636"; c.fill("evenodd") }
 }
 window.CATALOGO = { objetos: Object.keys(O), lugares: Object.keys(L), personajes: Object.keys(PERSONAJES), colores: Object.keys(PIELES) }

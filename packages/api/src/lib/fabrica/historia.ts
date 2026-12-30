@@ -177,9 +177,11 @@ function modo(ninos?: any) {
 }
 
 export async function guionHistoria(knex: any, tema?: string, ninos?: any) {
-  const M = modo(ninos)
+  let M = modo(ninos)
   const filas = await knex("hetna_estudio").where({ tipo: "explicativo_largo" }).whereRaw("guion->>'historia' = 'true'").orderBy("created_at", "desc").limit(30).select("guion").catch(() => [])
   const temas = filas.map((f: any) => f.guion?.tema).filter(Boolean)
+  // Los ganchos de los videos para niños se turnan
+  if (ninos) M = modo({ ...ninos, gancho: require("./ninos-ganchos").ganchoQueToca(filas.map((f: any) => f.guion?.gancho?.tipo).find(Boolean)) })
   const base = [
     tema ? `Tema pedido: ${tema}` : M.ejemplo,
     temas.length ? `No repitas estos temas: ${temas.join("; ")}` : "",
@@ -254,7 +256,7 @@ async function imagenes(g: any, dir: string, logger?: any) {
   return { imgs: out, costo, malas }
 }
 
-async function voz(g: any, dir: string, proveedor: any, logger?: any, ajustes?: any) {
+export async function voz(g: any, dir: string, proveedor: any, logger?: any, ajustes?: any) {
   const { vozEscena } = require("./estudio")
   const { paraVoz } = require("./hyperframes")
   const { vozFrase } = require("./voz-eleven")
