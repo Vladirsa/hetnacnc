@@ -52,11 +52,13 @@ type Props = {
   doc: Doc
   /** lo que cuesta una cocina propuesta, con los materiales y precios del proyecto */
   costoDe: CostoDe
+  /** abre «Tres preguntas y listo» */
+  empezar: () => void
   /** celular y tableta: está abierta con el atajo «Agregar» */
   enCelular: boolean
 }
 
-export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular }: Props) {
+export function PanelBiblioteca({ empezar, paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular }: Props) {
   const [llenando, setLlenando] = useState(false)
   const accesorios = useMemo(() => filtrarAccesorios({ ...(tab === "accesorios" ? filtroAcc : FILTRO_ACC_VACIO), texto: buscar }), [filtroAcc, buscar, tab])
   const verAccesorios = tab === "accesorios" || !!buscar.trim()
@@ -100,6 +102,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
         ))}
       </div>
       <div className="shrink-0 p-2 max-lg:grid max-lg:grid-cols-2 max-lg:gap-2 lg:space-y-2">
+        <button type="button" onClick={empezar} className="min-h-[44px] w-full rounded-[10px] bg-[#C2560A] px-3 py-1.5 text-left text-[13px] font-bold text-white hover:bg-[#A84A08] max-lg:col-span-2" data-testid="abrir-inicio">Empezar con 3 preguntas</button>
         {tab === "cocina" && !buscar.trim() && (
           <button type="button" onClick={() => setLlenando(true)} className="min-h-[44px] w-full rounded-[10px] border border-[#FF6A1A] bg-[#FF6A1A]/15 px-3 py-1.5 text-left text-[13px] font-bold text-white hover:bg-[#FF6A1A]/25" data-testid="abrir-llenar-pared">
             Llenar la pared
