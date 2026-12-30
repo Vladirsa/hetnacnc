@@ -172,6 +172,25 @@ espera_tienda() {
   done
 }
 
+# Si la tienda nueva no contesta, se anota cómo estaba ANTES de apagarla: el
+# 30 dic 2026 el reload falló, se prendió desde cero y no quedó nada que mirar.
+# Sólo lee, y nada de esto puede detener el despliegue.
+anota_tienda_caida() {
+  (
+    set +e +o pipefail
+    echo "   -- cómo estaba a las $(date +%T) --"
+    timeout 10 pm2 jlist 2>/dev/null | timeout 10 node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{for(const p of JSON.parse(d.slice(d.indexOf("[{"))))if(/^hetna-/.test(p.name))console.log(`${p.name}: ${p.pm2_env.status}, ${p.pm2_env.restart_time} reinicios, ${Math.round(p.monit.memory/1048576)} MB, ${p.monit.cpu} % de procesador`)}catch{console.log("pm2 no contestó")}})'
+    echo "robots.txt: $(curl -s -o /dev/null -w '%{http_code} en %{time_total} s' --max-time 5 http://127.0.0.1:3000/robots.txt)"
+    uptime
+    free -m | head -3
+    ps -eo pid,pcpu,pmem,etimes,comm --sort=-pcpu | head -6
+    for bitacora in "${PM2_HOME:-$HOME/.pm2}"/logs/hetna-web-*.log; do
+      [ -n "$(find "$bitacora" -mmin -10 2>/dev/null)" ] && { echo "$bitacora:"; tail -n 15 "$bitacora" | cut -c1-200; }
+    done
+    echo "   -- fin --"
+  ) 2>&1 | sed 's/^/     /' || true
+}
+
 # --- Cómo corre la tienda en pm2 ---
 #
 # En modo "cluster" pm2 prende la versión nueva y sólo entonces apaga la
@@ -580,13 +599,14 @@ fi
 # De aquí en adelante, a velocidad normal
 prioridad_sesion 0
 
-paso "Cambiando a la tienda nueva"
+paso "Cambiando a la tienda nueva ($(date +%T))"
 # NEXT_DIST_DIR va en el entorno: hetna-web arranca ya desde la carpeta nueva
 VARIABLES_TIENDA="$(variables_tienda)"
 if [ "$(dato_tienda exec_mode)" = "cluster_mode" ] && [ "$(dato_tienda status)" = "online" ]; then
   pm2 reload hetna-web --update-env --kill-timeout 15000 || true
   if espera_tienda 3000 60; then verde "   ✓ cambiada sin apagarla"; else
     rojo "   ! no quedó bien con reload: se prende desde cero"
+    anota_tienda_caida
     prender_tienda cluster || true
   fi
 else
@@ -595,6 +615,7 @@ else
 fi
 if ! espera_tienda 3000 60; then
   rojo "   ! la tienda no contesta en modo cluster: se regresa al modo de antes"
+  anota_tienda_caida
   prender_tienda fork || true
   espera_tienda 3000 60 || true
 fi
