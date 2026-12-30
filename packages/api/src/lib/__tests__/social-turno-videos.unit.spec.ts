@@ -14,9 +14,9 @@ async function correr(salidas: any[]) {
     for (const m of ["whereIn", "whereNotNull", "whereNull", "whereNot", "whereRaw", "orderBy", "orderByRaw", "limit", "onConflict", "merge", "insert"]) q[m] = () => q
     q.where = (w: any) => { if (w && typeof w === "object") Object.assign(q.cond, w); return q }
     q.select = (...c: string[]) => { q.cols = c; return q }
-    q.first = async () => {
-      // Llegó a publicar(): hasta ahí interesa, no se manda nada a las redes
-      if (tabla === T_POST && q.cond.id === "promo") { llego = true; throw new Error("fin de la prueba") }
+    q.first = async (columna?: string) => {
+      // Llegó a publicar(), que lee la fila entera (la espera sólo lee «id»): hasta ahí interesa, no se manda nada a las redes
+      if (tabla === T_POST && q.cond.id === "promo" && !columna) { llego = true; throw new Error("fin de la prueba") }
       // Horario abierto todo el día: la prueba no depende de la hora en que corra
       return tabla === T_CONFIG_S ? { valor: { horario: { desde: 0, hasta: 24 }, max_dia: 3, separacion_h: 3 } } : null
     }
