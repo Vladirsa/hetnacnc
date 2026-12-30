@@ -42,6 +42,17 @@ export type EntradaRevisor = {
   hojaDe?: OpcionesAcomodo["hojaDe"]
 }
 
+/** Repisa entera sobre divisiones entrelazadas: lo que cuenta es el tramo más largo entre apoyos, no la pieza. */
+function tramoSinApoyo(e: EntradaRevisor, p: EntradaRevisor["mueble"]["piezas"][number]): number | null {
+  if (e.estado.peine === undefined || !ES_REPISA.test(p.nombre)) return null
+  const us = p.contorno.map((q) => q[0]), u0 = Math.min(...us), u1 = Math.max(...us)
+  const apoyos = e.mueble.piezas.filter((x) => /^División \d+$/.test(x.nombre)).map((x) => [x.desfase, x.desfase + x.grosor]).sort((a, b) => a[0] - b[0])
+  const cortes = [u0, ...apoyos.flat(), u1]
+  let max = 0
+  for (let k = 0; k < cortes.length; k += 2) max = Math.max(max, cortes[k + 1] - cortes[k])
+  return max
+}
+
 /** Repisa más larga que esto, con tablero delgado, se pandea con peso. */
 export const LARGO_REPISA_MAX_MM = 800
 /** Y con tablero de 18 mm, más de esto: con 50 kg por m², 1 m baja unos 5 mm (el límite, largo/200) y 1.16 m, unos 9. */
@@ -126,7 +137,7 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
 
   // 3. repisas largas con tablero delgado
   const largas = e.mueble.piezas
-    .map((p, i) => ({ p, i, largo: medidasPieza(p).largo }))
+    .map((p, i) => ({ p, i, largo: tramoSinApoyo(e, p) ?? medidasPieza(p).largo }))
     .filter((x) => (x.p.rol === "repisa" || ES_REPISA.test(x.p.nombre)) && x.largo > (e.estado.grosor < 18 ? LARGO_REPISA_MAX_MM : LARGO_REPISA_MAX_18_MM))
   if (largas.length) {
     const max = Math.round(Math.max(...largas.map((x) => x.largo)))

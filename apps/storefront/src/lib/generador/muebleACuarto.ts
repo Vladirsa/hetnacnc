@@ -62,7 +62,7 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
     ...(e.repisasMovibles ? { movibles: true } : {}),
     ...(e.recorteFrente ? { recorteFrente: true } : {}),
     ...(e.recorteAtras ? { recorteAtras: true } : {}),
-    ...(divisiones?.length ? { divisionesX: divisiones } : {}),
+    ...(divisiones?.length ? { divisionesX: divisiones, ...(e.peine !== undefined ? { peine: e.peine } : {}) } : {}),
     ...(e.material && e.material !== materialProyecto ? { material: e.material } : {}),
   }
 }
@@ -131,7 +131,7 @@ export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): Esta
     recorteFrente: it.recorteFrente,
     recorteAtras: it.recorteAtras,
     ...(it.repisasEn?.length ? { repisasEn: it.repisasEn } : {}),
-    ...(it.divisionesX?.length ? { divisiones: it.divisionesX.length, divisionesEn: it.divisionesX } : {}),
+    ...(it.divisionesX?.length ? { divisiones: it.divisionesX.length, divisionesEn: it.divisionesX, ...(it.peine !== undefined ? { peine: it.peine } : {}) } : {}),
     material: it.material || materialProyecto || base.material,
   })
   // sólo se queda con las divisiones que este mueble sí puede llevar

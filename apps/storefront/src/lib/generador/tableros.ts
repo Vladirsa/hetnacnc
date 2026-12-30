@@ -29,7 +29,7 @@ import { type Herramienta, type Mueble, type P, type PiezaEnsamble, type Plano, 
 // En mm desde la esquina menor del tablero, sobre sus ejes (u, v): lateral (Y, Z),
 // horizontal (X, Y), frontal (X, Z).
 export type Abertura = { u0: number; v0: number; u1: number; v1: number }
-export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[]; herraje?: string /* id del herraje de sus uniones (si no, el del mueble) */; canto?: LadoCanto[] /* orillas con canto pedidas a mano (si no, las automáticas) */ }
+export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[]; herraje?: string /* id del herraje de sus uniones (si no, el del mueble) */; cruce?: number /* división entrelazada: donde cruza una repisa no se parte; las dos llevan ranura a medio fondo con esta tolerancia (mm) */; canto?: LadoCanto[] /* orillas con canto pedidas a mano (si no, las automáticas) */ }
 /** Orillas de una pieza tendida: u0/u1 las de u menor y mayor (largo en v), v0/v1 las de v menor y mayor (largo en u). */
 export type LadoCanto = "u0" | "u1" | "v0" | "v1"
 // pieza con el índice del tablero de donde salió (para seleccionarla y editarla)
@@ -92,7 +92,7 @@ export type MuebleTableros = Omit<Mueble, "piezas"> & { piezas: PiezaTablero[]; 
 
 type Eje = 0 | 1 | 2
 // ab: aberturas en coordenadas absolutas (u0, v0, u1, v1) sobre los ejes del tablero
-type Caja = { nombre: string; k: Eje; lo: number[]; hi: number[]; origen: number; ab: number[][] }
+type Caja = { nombre: string; k: Eje; lo: number[]; hi: number[]; origen: number; ab: number[][]; cruce?: number }
 // puntaje: qué tanto cae el grueso de Q dentro de P; borde: qué tanto de la orilla de Q cae en P
 type Union = { q: number; A: Eje; s: 0 | 1; p: number; puntaje: number; borde: number }
 
@@ -128,6 +128,7 @@ function aTablero(c: Caja): Tablero {
   if (c.k === 1) t.y1 = t.y0 + (c.hi[1] - c.lo[1])
   if (c.k === 2) t.z1 = t.z0 + (c.hi[2] - c.lo[2])
   if (c.ab.length) t.aberturas = c.ab.map((h) => ({ u0: r1(h[0] - c.lo[U]), v0: r1(h[1] - c.lo[V]), u1: r1(h[2] - c.lo[U]), v1: r1(h[3] - c.lo[V]) }))
+  if (c.cruce !== undefined) t.cruce = c.cruce
   return t
 }
 
@@ -195,8 +196,10 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     const ab = (t.aberturas || [])
       .filter((a) => [a.u0, a.v0, a.u1, a.v1].every(Number.isFinite))
       .map((a) => [lo[U0] + Math.min(a.u0, a.u1), lo[V0] + Math.min(a.v0, a.v1), lo[U0] + Math.max(a.u0, a.u1), lo[V0] + Math.max(a.v0, a.v1)])
-    cajas.push({ nombre, k, lo, hi, origen, ab })
+    cajas.push({ nombre, k, lo, hi, origen, ab, ...(typeof t.cruce === "number" && Number.isFinite(t.cruce) ? { cruce: acotar(t.cruce, 0, 1) } : {}) })
   }
+  // división entrelazada (tipo peine) y las repisas que la cruzan: se quedan enteras las dos
+  const cruces: [division: Caja, repisa: Caja][] = []
   // cruces: un tablero que atraviesa a otro perpendicular se parte en dos en sus
   // caras (cada mitad se une con espiga); se parte el vertical, o el más chico
   for (let vuelta = 0; vuelta < 40; vuelta++) {
@@ -210,6 +213,11 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
         const t = Math.max(10, 0.75 * e)
         const cruza = X.lo[A] < Y.lo[A] - t && X.hi[A] > Y.hi[A] + t && Y.lo[B] < X.lo[B] - t && Y.hi[B] > X.hi[B] + t && traslape(X.lo[C], X.hi[C], Y.lo[C], Y.hi[C]) >= 30
         if (!cruza) continue
+        const D = X.cruce !== undefined ? X : Y.cruce !== undefined ? Y : null, R = D === X ? Y : X
+        if (D && D.k === 0 && R.k === 2) {
+          if (!cruces.some(([d, s]) => d === D && s === R)) cruces.push([D, R])
+          continue
+        }
         const area = (c: Caja) => [0, 1, 2].filter((k) => k !== c.k).reduce((a, k) => a * (c.hi[k] - c.lo[k]), 1)
         // se parte X si es vertical y Y horizontal, o si es el más chico; si no, en otra vuelta se parte Y
         if (!((X.k !== 2 && Y.k === 2) || (X.k !== 2 && Y.k !== 2 && area(X) <= area(Y)) || (X.k === 2 && Y.k === 2))) continue
@@ -309,6 +317,8 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     cajas = principal.map((i) => cajas[i])
   }
 
+  const entrelazadas = cruces.map(([d, s]) => [cajas.indexOf(d), cajas.indexOf(s)] as const).filter(([d, s]) => d >= 0 && s >= 0)
+
   // ---- 4. escalar y poner el grosor ----
   const mn2 = [0, 1, 2].map((i) => Math.min(...cajas.map((c) => c.lo[i])))
   const mx2 = [0, 1, 2].map((i) => Math.max(...cajas.map((c) => c.hi[i])))
@@ -332,7 +342,7 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     lo[k] = r1(l)
     hi[k] = lo[k] + e // exacto: las caras unidas deben coincidir con desfase + grosor
     const U1 = EJE_U[k], V1 = EJE_V[k]
-    return { nombre: c.nombre, k, lo, hi, origen: c.origen, ab: c.ab.map((h) => [mapa(U1, h[0]), mapa(V1, h[1]), mapa(U1, h[2]), mapa(V1, h[3])]) }
+    return { nombre: c.nombre, k, lo, hi, origen: c.origen, ab: c.ab.map((h) => [mapa(U1, h[0]), mapa(V1, h[1]), mapa(U1, h[2]), mapa(V1, h[3])]), ...(c.cruce !== undefined ? { cruce: c.cruce } : {}) }
   })
   cajas.forEach((c, q) => {
     for (const A of [0, 1, 2] as Eje[]) {
@@ -347,7 +357,7 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
   })
   // ---- 4b. encimes que quedaron (lecturas sueltas, o al cambiar grosor o escala):
   // el tablero que se mete en otro perpendicular se recorta a su cara y se une
-  const unidos = (a: number, b: number) => uniones.some((u) => (u.q === a && u.p === b) || (u.q === b && u.p === a))
+  const unidos = (a: number, b: number) => entrelazadas.some(([d, s]) => (d === a && s === b) || (d === b && s === a)) || uniones.some((u) => (u.q === a && u.p === b) || (u.q === b && u.p === a))
   const encima = (a: Caja, b: Caja) => [0, 1, 2].every((i) => traslape(a.lo[i], a.hi[i], b.lo[i], b.hi[i]) > 0.05)
   for (let q = 0; q < fin.length; q++)
     for (let p = 0; p < fin.length; p++) {
@@ -563,6 +573,16 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     }
     if (!puestos) alTope++
   }
+  // ---- 6c. división entrelazada: ranura desde atrás en la repisa y desde el frente en la división, cada
+  // una a la mitad del fondo que comparten. La tolerancia va repartida a los lados y en el tope.
+  for (const [id, is] of entrelazadas) {
+    const D = fin[id], S = fin[is], t = (D.cruce ?? 0) / 2
+    const medio = (Math.max(D.lo[1], S.lo[1]) + Math.min(D.hi[1], S.hi[1])) / 2
+    const ranura = (i: number, clave: string, a: number, b: number, hondo: number) => orillas[i].set(clave, [...(orillas[i].get(clave) || []), { a: a - t, b: b + t, L: -(hondo + t) }])
+    ranura(is, "1:1", D.lo[0], D.hi[0], S.hi[1] - medio)
+    ranura(id, "1:0", S.lo[2], S.hi[2], medio - D.lo[1])
+  }
+  if (entrelazadas.length) avisos.push("La división va entrelazada con las repisas: mete la división desde atrás antes de poner el fondo, y arma techo, piso y costados al final.")
   let dedosPuestos = 0
   for (const u of uniones) {
     if (tipoUnion !== "espiga" && tipoUnion !== "dedos") {
@@ -740,6 +760,7 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
   })
 
   // ---- 7. revisiones ----
+  if (r > 0 && entrelazadas.some(([d]) => 2 * r > e + (fin[d].cruce ?? 0) - 0.1)) errores.push(`La fresa de ${2 * r} mm no cabe en las ranuras de la división entrelazada (${e.toFixed(1)} mm): usa una más delgada.`)
   if (r > 0 && 2 * r > e + holgura - 0.2) errores.push(`La fresa de ${2 * r} mm no cabe en mortajas de ${(e + holgura).toFixed(1)} mm: usa una fresa más delgada o un tablero más grueso.`)
   for (const pz of piezas) {
     const us = pz.contorno.map((q) => q[0]), vs = pz.contorno.map((q) => q[1])

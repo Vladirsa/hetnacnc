@@ -52,6 +52,7 @@ import { ExcelMueble } from "./ExcelMueble"
 import { ModeloSketchUp } from "./ModeloSketchUp"
 import { ConQueCortas } from "./PlanSierra"
 import { SalidasMueble } from "./SalidasMueble"
+import { UnionDivision } from "./UnionDivision"
 import { RecortePiezas } from "./RecortePiezas"
 import { TarjetaPieza } from "./TarjetaPieza"
 import { operacionesDePieza } from "@/lib/muebles/operaciones"
@@ -815,6 +816,7 @@ export function EstudioMuebles() {
               {deslizador("alto")}
               {conCajones ? deslizador("cajones") : deslizador("repisas")}
               {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined, divisionesEn: undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
+              <UnionDivision estado={estado} cambiar={cambiar} mover={(v) => setEstado((e) => ({ ...e, peine: v }))} />
               {deslizador("zoclo")}
               <RecorteZoclo estado={estado} cambiar={cambiar} />
               {plantilla.cocina && (

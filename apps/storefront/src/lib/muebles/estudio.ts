@@ -80,6 +80,8 @@ export type EstadoMueble = {
   repisasEn?: number[]
   /** Divisiones puestas a mano: centro de cada una, en mm desde el costado izquierdo (igual: tantas como `divisiones`). */
   divisionesEn?: number[]
+  /** División entrelazada con las repisas, tipo peine: tolerancia de la ranura en mm (sin dato: va con herraje). */
+  peine?: number
   material: string
   union: TipoUnion
   tirador: Tirador
@@ -104,6 +106,10 @@ const ZOCLO = L(0, 200, 10)
 /** Reglas de las divisiones: cuántas como máximo y el ancho libre mínimo de cada sección (mm). */
 export const DIVISIONES = { max: 3, seccionMin: 200 }
 const FRENTES_CON_DIVISION: Frente[] = ["puerta", "puertas", "nada"]
+
+/** Tolerancia de la ranura en la división entrelazada (mm): cuánto más ancha que el tablero. */
+export const PEINE = { inicio: 0.3, min: 0, max: 1, paso: 0.1 }
+export const toleranciaPeine = (v: number) => Math.round(Math.max(PEINE.min, Math.min(PEINE.max, v)) * 10) / 10
 
 /** ¿Este mueble, con el frente que tiene, admite divisiones por dentro? */
 export const admiteDivisiones = (e: Pick<EstadoMueble, "plantilla" | "frente">): boolean => !!plantillaDe(e.plantilla).divisiones && FRENTES_CON_DIVISION.includes(e.frente)
@@ -159,12 +165,13 @@ const gabineteDe =
       gFrente: e.grosor,
       repisasMovibles: e.repisasMovibles,
       divisionesX: centrosDivisiones(e),
+      peine: e.peine,
       repisasZ: repisasAMano(e),
       // con espiga, la mortaja del zoclo quedaría abierta en la orilla del recorte: se le deja material
       recorteCostados: { frente: e.recorteFrente, atras: e.recorteAtras, deja: e.union === "espiga" ? 12 : 0 },
     })
     // dos repisas fijas a la misma altura, una a cada lado de la división: el confirmat de una entra por donde apoya la otra
-    const chocan = !e.repisasMovibles && e.union === "confirmat" && e.repisas > 0 && divisionesDe({ ...e, grosorReal: undefined }) > 0
+    const chocan = e.peine === undefined && !e.repisasMovibles && e.union === "confirmat" && e.repisas > 0 && divisionesDe({ ...e, grosorReal: undefined }) > 0
     return { tableros: g.tableros, avisos: chocan ? [...g.avisos, "Con divisiones y repisas fijas, el tornillo confirmat de una repisa choca con la repisa del otro lado de la división: usa repisas movibles, o une con minifix o taquete."] : g.avisos }
   }
 
@@ -400,6 +407,7 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     grosor: GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18,
     divisiones: typeof e.divisiones === "number" && Number.isFinite(e.divisiones) ? Math.max(0, Math.min(DIVISIONES.max, Math.round(e.divisiones))) || undefined : undefined,
     grosorReal: grosorRealValido(GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18, e.grosorReal),
+    ...(typeof e.peine === "number" && Number.isFinite(e.peine) ? { peine: toleranciaPeine(e.peine) } : {}),
     ...aMano(e, param("repisas", true), param("alto"), param("ancho")),
     material: typeof e.material === "string" && materialDe(e.material).id === e.material ? e.material : b.material,
     union: UNIONES_VALIDAS.includes(e.union as TipoUnion) ? (e.union as TipoUnion) : b.union,

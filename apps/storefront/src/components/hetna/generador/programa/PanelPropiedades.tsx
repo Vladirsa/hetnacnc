@@ -301,7 +301,10 @@ export function PanelPropiedades({ irACotizar, nombreProyecto, paneles, setPanel
                   <Contador etiqueta="Repisas" valor={sel.repisasEn ? sel.repisasEn.length : efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n, repisasEn: undefined })} />
                   <RepisasAMano alto={sel.alto} zs={sel.repisasEn} reparto={Array.from({ length: efectivo!.repisas }, (_, k) => Math.round(((k + 1) * sel.alto) / (efectivo!.repisas + 1)))} cambiar={(zs) => editar(zs ? { repisasEn: zs, repisas: zs.length } : { repisasEn: undefined })} />
                   {["puerta", "puertas", "nada"].includes(efectivo!.frente) && !efectivo!.cajonesInt && !opcionesModelo(selModelo, sel, grosor).colgador && (
+                    <>
                     <DivisionesAMano ancho={sel.ancho} xs={sel.divisionesX} cambiar={(xs) => editar({ divisionesX: xs ?? undefined })}  />
+                    {!!sel.divisionesX?.length && <label className="mt-1.5 flex min-h-[36px] items-center gap-2 text-[12px] text-[#C9D2E0]" title="La repisa va entera; repisa y división se cruzan con una ranura a medio fondo. Las repisas quedan fijas."><input type="checkbox" checked={sel.peine !== undefined} onChange={(e) => editar({ peine: e.target.checked ? 0.3 : undefined })} className="h-4 w-4 accent-[#FF6A1A]" data-testid="division-peine" />Entrelazada con las repisas (tipo peine)</label>}
+                    </>
                   )}
                   {efectivo!.repisas > 0 && (
                     <label className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
