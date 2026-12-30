@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PROTECTED_ROUTES } from './lib/constants';
 import { pedirTokenNuevo, tocaRenovar } from './lib/helpers/renovar-sesion';
 import { isTokenExpired } from './lib/helpers/token';
+import { GALLETA_PASO, PAGINA_PASO, pideFiltrosEnFrio } from './lib/hetna/puerta-filtros';
 import { slugDirectorio } from './lib/hetna/slug-directorio';
 
 const BACKEND_URL = process.env.MEDUSA_BACKEND_URL;
@@ -219,6 +220,21 @@ function redirigirContenidoAMexico(request: NextRequest): NextResponse | null {
 }
 
 export async function middleware(request: NextRequest) {
+  // Antes que nada, para que cueste lo mínimo (lib/hetna/puerta-filtros.ts)
+  if (
+    pideFiltrosEnFrio({
+      metodo: request.method,
+      ruta: request.nextUrl.pathname,
+      busqueda: request.nextUrl.searchParams,
+      rsc: !!request.headers.get('rsc'),
+      conocida: ['_medusa_cache_id', '_medusa_jwt', '_medusa_cart_id', COOKIE_IDIOMA, GALLETA_PASO].some(c => request.cookies.has(c))
+    })
+  ) {
+    return new NextResponse(PAGINA_PASO, {
+      status: 403,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store, no-transform', 'X-Robots-Tag': 'noindex' }
+    });
+  }
   const respuesta = await atender(request);
   const token = request.cookies.get('_medusa_jwt')?.value;
   // Sólo al abrir una página completa y si esa respuesta no tocó ya la sesión
