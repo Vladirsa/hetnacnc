@@ -480,6 +480,20 @@ body.sinruta .dro,body.sinruta .legend{display:none}
 .pasonav{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:4px;padding-top:14px;border-top:1px solid var(--edge)}
 .pasonav .btn{white-space:nowrap}.pasonav .primary{margin-left:auto}
 .pasonav .ant{background:none;border-color:var(--edge);color:var(--ink-2)}
+/* ---- Lista de trayectorias ---- */
+.ops{border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.op{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:stretch;border-left:3px solid transparent}
+.op+.op{border-top:1px solid var(--edge)}
+.op.on{background:color-mix(in srgb,var(--accent) 12%,transparent);border-left-color:var(--accent)}
+.op label{display:grid;place-items:center;cursor:pointer}.op input{width:18px;height:18px;accent-color:var(--accent)}
+.op button{border:0;background:none;text-align:left;padding:9px 4px;min-width:0;min-height:44px}
+.op b{display:block;font-size:14px}.op span{display:block;font-size:12.5px;color:var(--ink-2);line-height:1.35}
+.op time{align-self:center;padding:0 12px 0 6px;font:600 13px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+.op.fuera b,.op.fuera span{color:var(--ink-3)}
+#w_rough>label:has(#s_rough),#w_detail>label:has(#s_detail){display:none}
+.opfuera{display:none!important}
+.pane label:has(#op_ftool){margin-bottom:12px}
+#w_todo>.group{margin-top:16px}
 /* ==== Acomodo de escritorio en tres zonas (30 dic 2026): Trabajo a la izquierda, vista 3D al centro, Trayectorias a la derecha.
    Los paneles van fijos a los lados y ya no encima de la pieza. body.dos lo pone lab-12-acomodo.js. ==== */
 .ptit{display:none}
@@ -918,7 +932,13 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
           <button class="card" data-kind="pos5"><b>5 ejes · posicional 3+2</b><span>Fija la inclinación por cara y corta en 3 ejes</span></button>
           <button class="card" data-kind="rot5"><b>5 ejes · envolvente</b><span>Álabes, impulsores, esculturas completas</span></button>
         </div>
-        <div class="group">
+        <div class="group" id="w_lista">
+          <h2>Lista de trayectorias</h2>
+          <div class="ops" id="ops"></div>
+          <p class="hint">Marca las que lleva el trabajo y toca una para ver sus datos. Se cortan en este orden.</p>
+        </div>
+        <div class="group" data-op="fin">
+          <label class="f">Fresa de acabado<select id="op_ftool"></select></label>
           <div id="w_pos5" class="group" hidden><h2>Orientaciones</h2>
             <div class="row">
               <label class="f">Lados además de arriba<select id="s_posCaras"><option value="0">Sólo arriba</option><option value="2">2 lados</option><option value="3">3 lados</option><option value="4">4 lados</option><option value="6">6 lados</option><option value="8">8 lados</option></select></label>
@@ -940,7 +960,7 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
             <p class="hint" id="o_pat3"></p>
           </div>
         </div>
-        <div class="group">
+        <div class="group" data-op="fin">
           <h2>Acabado</h2>
           <div class="row3">
             <label class="f">Paso lateral<input id="s_stepover" type="number" step="0.05" min="0.05"></label>
@@ -954,7 +974,7 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
             <p class="hint" id="o_costado"></p>
           </div>
         </div>
-        <div class="adv"><div class="group" id="w_5ax">
+        <div class="adv" data-op="fin"><div class="group" id="w_5ax">
           <h2>Orientación 5 ejes y anticolisión</h2>
           <div class="row3">
             <label class="f">Avance (lead) °<input id="s_lead" type="number" step="1"></label>
@@ -966,6 +986,28 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
           <label class="c"><input type="checkbox" id="s_skip">Omitir del G-code los puntos que siguen en colisión</label>
           <label class="f">Holgura de seguridad del portaherramienta (mm)<input id="s_clear" type="number" step="0.5" min="0"></label>
         </div></div>
+        <div class="group" id="w_detail" data-op="det">
+          <h2>Repaso de restos</h2>
+          <label class="c"><input type="checkbox" id="s_detail">Repasar con una fresa más chica donde la del acabado no cupo</label>
+          <label class="f" id="w_dtool">Fresa de repaso<select id="s_dtool"></select></label>
+          <p class="hint" id="o_detail"></p>
+        </div>
+        <div class="group" id="w_rough" data-op="des">
+          <p class="note" id="op_nota" hidden>Esta trayectoria no está en el trabajo. Marca su casilla en la lista para incluirla.</p>
+          <h2>Desbaste</h2>
+          <label class="c"><input type="checkbox" id="s_rough">Incluir desbaste previo por niveles</label>
+          <label class="f" id="w_rpat">Tipo de desbaste<select id="s_rpat"><option value="same">Paralelo, misma dirección en cada nivel</option><option value="alt">Cruzado: alterna 90° en cada nivel</option></select></label>
+          <label class="f" id="w_rrot">Tipo de desbaste<select id="s_rrot"><option value="spiral">Espiral continua alrededor de la pieza</option><option value="lines">Líneas a lo largo del eje, girando entre pasadas</option></select></label>
+          <label class="f" id="w_rtool">Fresa de desbaste<select id="s_rtool"></select></label>
+          <p class="hint" id="o_rtool"></p>
+          <p class="hint" id="o_rough5"></p>
+          <div class="row3">
+            <label class="f">Prof. por pasada<input id="s_rsd" type="number" step="0.5" min="0.1"></label>
+            <label class="f">Paso lateral<input id="s_rso" type="number" step="0.5" min="0.1"></label>
+            <label class="f">Sobrematerial<input id="s_rallow" type="number" step="0.1" min="0"></label>
+          </div>
+        </div>
+        <details class="group" id="w_todo"><summary><b>Para todo el trabajo</b> · dos caras, movimientos y área</summary>
         <div class="group" id="w_dos">
           <h2>Dos caras (frente y reverso)</h2>
           <label class="c"><input type="checkbox" id="s_dos">Maquinar la pieza por las dos caras, volteando el material</label>
@@ -993,26 +1035,6 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
             <p class="hint" id="o_dos"></p>
           </div>
         </div>
-        <div class="group" id="w_detail">
-          <h2>Repaso de restos</h2>
-          <label class="c"><input type="checkbox" id="s_detail">Repasar con una fresa más chica donde la del acabado no cupo</label>
-          <label class="f" id="w_dtool">Fresa de repaso<select id="s_dtool"></select></label>
-          <p class="hint" id="o_detail"></p>
-        </div>
-        <div class="group" id="w_rough">
-          <h2>Desbaste</h2>
-          <label class="c"><input type="checkbox" id="s_rough">Incluir desbaste previo por niveles</label>
-          <label class="f" id="w_rpat">Tipo de desbaste<select id="s_rpat"><option value="same">Paralelo, misma dirección en cada nivel</option><option value="alt">Cruzado: alterna 90° en cada nivel</option></select></label>
-          <label class="f" id="w_rrot">Tipo de desbaste<select id="s_rrot"><option value="spiral">Espiral continua alrededor de la pieza</option><option value="lines">Líneas a lo largo del eje, girando entre pasadas</option></select></label>
-          <label class="f" id="w_rtool">Fresa de desbaste<select id="s_rtool"></select></label>
-          <p class="hint" id="o_rtool"></p>
-          <p class="hint" id="o_rough5"></p>
-          <div class="row3">
-            <label class="f">Prof. por pasada<input id="s_rsd" type="number" step="0.5" min="0.1"></label>
-            <label class="f">Paso lateral<input id="s_rso" type="number" step="0.5" min="0.1"></label>
-            <label class="f">Sobrematerial<input id="s_rallow" type="number" step="0.1" min="0"></label>
-          </div>
-        </div>
         <div class="group">
           <h2>Movimientos</h2>
           <div class="seg" id="s_cutdir"><button data-v="zig">Meandro (ida y vuelta)</button><button data-v="one">Un solo sentido</button><button data-v="rev">Un sentido, invertido</button></div>
@@ -1032,6 +1054,7 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
           </div>
           <p class="hint">Coordenadas medidas desde el centro del material, como en la vista 3D. En trabajos rotativos solo cuenta el tramo en X.</p>
         </div>
+        </details>
         <button class="btn primary" id="btnCompute2">Calcular trayectoria</button>
       </section>
 
@@ -1212,14 +1235,15 @@ body.dos #d_calibrar{white-space:normal;min-width:0}
 <script src="lab-01-motor.js?v=r20"></script>
 <script src="lab-02-estrategias.js?v=r39"></script>
 <script src="lab-04-escena.js?v=r41"></script>
-<script src="lab-05-interfaz.js?v=r43"></script>
+<script src="lab-05-interfaz.js?v=r44"></script>
 <script src="lab-08-montar.js?v=r1"></script>
-<script src="lab-06-bibliotecas.js?v=r23"></script>
+<script src="lab-06-bibliotecas.js?v=r24"></script>
 <script src="lab-07-proyectos.js?v=r11"></script>
 <script src="lab-09-atajos.js?v=r2"></script>
 <script src="lab-10-borrador.js?v=r1"></script>
 <script src="lab-11-prueba.js?v=r2"></script>
 <script src="lab-12-acomodo.js?v=r1"></script>
+<script src="lab-13-lista.js?v=r1"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */
 (function(){

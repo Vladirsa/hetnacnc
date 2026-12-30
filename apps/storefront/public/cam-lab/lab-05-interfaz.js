@@ -167,7 +167,7 @@ function updateScallop(){
   const t=tool(),s=S.strat.stepover;const {R}=cutterRadii(t);let txt='';
   if((t.type==='ball'||t.type==='taperball')&&R>0&&s<2*R){const h=R-Math.sqrt(R*R-(s/2)**2);txt=`Altura de cresta teórica: ${(h*1000).toFixed(1)} µm (${nf(h,4)} mm) en superficie plana.`;}
   else if(t.type==='flat'||t.type==='bull')txt=`Paso lateral ${Math.round(s/t.D*100)} % del diámetro.`;
-  $('#o_scallop').textContent=txt;if(typeof syncCostado==='function')syncCostado(); // al cambiar de fresa o de avance
+  $('#o_scallop').textContent=txt;if(typeof listaPinta==='function')listaPinta();if(typeof syncCostado==='function')syncCostado(); // al cambiar de fresa o de avance
 }
 /* estrategia */
 function syncStratUI(){
