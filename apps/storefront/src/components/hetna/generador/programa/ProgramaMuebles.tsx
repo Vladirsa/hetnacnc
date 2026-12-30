@@ -47,6 +47,8 @@ import { BTN, Chip } from "./controles"
 import { Proyectos } from "./Proyectos"
 import { useProyectosCuenta } from "./useProyectosCuenta"
 import { fotoChica } from "./fotoChica"
+import type { PropuestaInicio } from "@/lib/generador/inicioFacil"
+import { InicioFacil, recordarInicio, tocaInicio } from "./InicioFacil"
 import { DOC_INICIO, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc, type Ficha } from "./docEstudio"
 import { FaltaBarra, HojasBarra, PrecioBarra, usePrecioCuarto } from "./HojasCuarto"
 import { PanelBiblioteca, TABS } from "./PanelBiblioteca"
@@ -85,7 +87,7 @@ const TARJETA = { ancho: 312, alto: 415 }
 /** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
 export type EntradaMueble = { n: number; item: ItemEscena }
 
-export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0 }: { /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller & { separacionCorte?: number }; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gruesoCanto = 0, alUnMueble }: { alUnMueble?: () => void; /** regla del taller: mm que descuenta al cortar en cada orilla con canto */ gruesoCanto?: number; modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller & { separacionCorte?: number }; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
   const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
@@ -270,9 +272,9 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
   const corte = { gruesoCanto, separacion: reglasTaller?.separacionCorte, sinCubierta }
   const { precio, calculando, alDia: precioAlDia } = usePrecioCuarto(m, precios, corte)
   // «Llenar la pared»: lo que cuesta cada cocina propuesta, con lo mismo que ya está escogido en el proyecto
-  const costoDe = (its: ItemEscena[], cu: Cuarto) => {
-    const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes }))
-    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }), precios, { ...corte, sinCubierta: otraCubierta && metrosDeCubierta(e.cubiertas) > 0 })
+  const costoDe = (its: ItemEscena[], cu: Cuarto, mat?: string) => {
+    const e = conReglas(reglas, () => armarEscena(its, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto: cu, materialFrentes: mat ? undefined : materialFrentes }))
+    const x = precioCuarto(muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material: mat ?? material, tirador, disenoFrente }), precios, { ...corte, sinCubierta: otraCubierta && metrosDeCubierta(e.cubiertas) > 0 })
     return { muebles: its.filter((i) => !sinCaja(i.modelo)).length, hojas: x.hojas, total: x.total, faltan: x.faltan }
   }
   const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
@@ -555,6 +557,19 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     if (!proyectoId && [NOMBRE_INICIO, NOMBRE_NUEVO, ...PLANTILLAS.map(([, t]) => t)].includes(nombre)) setNombre(titulo)
     cambiarDoc((d) => ({ items: p.items, cuarto: { ...d.cuarto, ...p.cuarto } }), null)
     reiniciarVista(p.items)
+  }
+
+  // «Tres preguntas y listo»: la primera vez, o al pedirlo
+  const [inicio, setInicio] = useState<"" | "primera" | "pedido">("")
+  useEffect(() => { if (tocaInicio()) setInicio("primera") }, [])
+  const cerrarInicio = () => { recordarInicio(); setInicio("") }
+  const usarInicio = (p: PropuestaInicio, mat: string, titulo: string) => {
+    const d = { items: p.items, cuarto: p.cuarto, material: mat, materialFrentes: undefined }
+    // con un proyecto guardado abierto, esto es otro proyecto: aquél se queda como estaba
+    if (proyectoId) abrirProyecto({ id: null, nombre: titulo, doc: { ...DOC_INICIO(), ...d } })
+    else { cambiarDoc(() => d, null); setNombre(titulo); reiniciarVista(p.items) }
+    setPaso(1)
+    cerrarInicio()
   }
 
   const captura = useRef<((opc?: { ancho: number }) => string | null) | null>(null)
@@ -855,6 +870,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
     // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
     <div className={`relative flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
+      {inicio && activa && <InicioFacil costoDe={costoDe} usar={usarInicio} unSolo={alUnMueble && (() => { cerrarInicio(); alUnMueble() })} cerrar={cerrarInicio} conDiseno={inicio === "pedido"} />}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
@@ -905,7 +921,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller, gr
         </div>
 
         {/* biblioteca */}
-        <PanelBiblioteca {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular: atajo === "agregar" }} />
+        <PanelBiblioteca {...{ empezar: () => setInicio("pedido"), paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, tab, setTab, buscar, setBuscar, filtroAcc, setFiltroAcc, paredAgregar, agregar, cambiar, setAjustar, usarPlantilla, reiniciarVista, verVisor, doc, costoDe, enCelular: atajo === "agregar" }} />
 
         {/* 3D y planos */}
         <div

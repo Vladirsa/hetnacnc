@@ -583,6 +583,7 @@ export function EstudioMuebles() {
         gruesoCanto={taller.reglas.gruesoCanto}
         entrada={entrada}
         alEditarSolo={editarSolo}
+        alUnMueble={() => elegirModo("guiado")}
         modos={
           <select
             value={enMenu(modo)}
