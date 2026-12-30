@@ -34,6 +34,7 @@ export type ItemEscena = {
   cajones?: number
   cajonesInt?: number // cajones por dentro (closet), detrás de las puertas
   repisasEn?: number[] // alturas (mm desde el piso del mueble) de cada repisa, puestas a mano; manda sobre `repisas`
+  peine?: number // divisiones entrelazadas con las repisas: tolerancia de la ranura (mm)
   divisionesX?: number[] // divisiones verticales: centro de cada una (mm desde el costado izquierdo)
   recorteFrente?: boolean // costados recortados adelante, hasta el zoclo (cabe la punta del pie)
   recorteAtras?: boolean // …y atrás, para arrimarlo a una pared con zoclo
@@ -597,6 +598,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       if (it.repisasEn) op.repisasZ = it.repisasEn
       if (it.recorteFrente || it.recorteAtras) op.recorteCostados = { frente: it.recorteFrente, atras: it.recorteAtras }
       if (it.divisionesX) op.divisionesX = it.divisionesX
+      if (it.divisionesX && it.peine !== undefined) op.peine = it.peine
       // esquinero en la pared del fondo: el panel ciego va del lado donde llega el otro tramo
       // (si no, la puerta queda tapada por los muebles de esa pared) y mide lo que ellos entran + 30 mm
       if (op.frente === "esquinero" && p === "A" && fila === "piso") {
