@@ -9,6 +9,7 @@ import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { CAPAS_INICIO } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, TIRADORES, MATERIALES, materialDe } from "@/lib/generador/componentes"
 import { CADA_TABLERO } from "@/lib/generador/presupuestoMueble"
+import { ConQueCortas } from "@/components/hetna/cam/muebles/PlanSierra"
 import { SelectorFresa } from "../SelectorFresa"
 
 import { medidaTablero, PLANOS, tableroNuevo } from "./base"
@@ -16,10 +17,11 @@ import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelCorte({ g }: { g: EditorMueble }) {
-  const { medidaHojas, cantoCorte, setDescontar, abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
+  const { datosExcel, medidaHojas, cantoCorte, setDescontar, abierto, acomodar, acomodo, agregarFresa, ah, alivio, anchoEspiga, bajarLista, cambiar, cantoG, capas, capasPropias, conVeta, disenoFrente, editar, esquinas, etiquetas, fresas, herr, herrRanura, herrV, herramienta, hojaId, hojaPropia, laser, m, material, materialTexto, numEspigas, opciones, pagadoEste, patas, sepAuto, setAbierto, setAcomodar, setAh, setAlivio, setAnchoEspiga, setCantoG, setCapas, setConVeta, setDisenoFrente, setEsquinas, setEtiquetas, setHerr, setHerrRanura, setHerrV, setHojaId, setHojaPropia, setLaser, setMaterial, setNumEspigas, setPatas, setTableros, setTextos, setTirador, setV, setVetas, tableros, textos, tirador, union, v, vetaDe } = g
   return (
     <>
       <EnCelular g={g} en="fabricar">
+      <ConQueCortas datos={datosExcel} pagado={!!pagadoEste} />
       <Seccion titulo="Capas para tu CAM">
         <span className="text-[11.5px] text-[#8A97AB]">
           Cómo se llaman las capas en el DXF. {"{d}"} = diámetro, {"{p}"} = profundidad (0 = pasado), {"{cara}"} = ARRIBA o ABAJO.

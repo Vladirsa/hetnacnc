@@ -14,6 +14,7 @@
 // calcular piezas, barrenos, canto, hojas y herrajes con los motores del sitio.
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
+import type { DatosExcel } from "@/lib/muebles/excelMueble"
 import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import dynamic from "next/dynamic"
 import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
@@ -49,6 +50,7 @@ import { RevisorDiseno } from "./RevisorDiseno"
 import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspacio } from "./BarraPasos"
 import { ExcelMueble } from "./ExcelMueble"
 import { ModeloSketchUp } from "./ModeloSketchUp"
+import { ConQueCortas } from "./PlanSierra"
 import { SalidasMueble } from "./SalidasMueble"
 import { RecortePiezas } from "./RecortePiezas"
 import { TarjetaPieza } from "./TarjetaPieza"
@@ -398,6 +400,8 @@ export function EstudioMuebles() {
     setAviso(null)
   }
   const costos = useMemo(() => (acomodoBase ? renglonesCosto(m, Object.fromEntries(acomodoBase.grupos.map((g) => [g.nombre, g.hojas.length])), m.cantoMetros || 0, precios, calculado.grosor, hojaCosto) : []), [m, acomodoBase, precios, calculado.grosor, hojaCosto])
+  /** lo que llevan el Excel y el plan de sierra: las mismas piezas, números y medidas de corte */
+  const datosExcel = (): Omit<DatosExcel, "cobros" | "margen" | "iva"> => ({ nombre: estado.nombre || plantilla.nombre, medidas: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm`, piezas: m.piezas, canto: opHojas.canto, notas: m.compras, hojas: acomodoBase?.grupos, noCaben: acomodoBase?.noCaben, numeros: (i) => [numero(i)], veta: () => (conVeta ? "largo" : "libre"), renglones: costos })
   // los tableros del mueble, para «En este proyecto» de Mis materiales
   const tablerosEnUso = useMemo(() => basesDePrecio(m, calculado.grosor), [m, calculado.grosor])
   const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
@@ -778,6 +782,7 @@ export function EstudioMuebles() {
                 </label>
                 <SelectorHoja valor={hojaId} cambiar={setHojaId} />
               </div>
+              {ok && <div className="mb-3"><ConQueCortas datos={datosExcel} pagado={pagado} /></div>}
               <NotaHoja valor={hojaId} cambiar={setHojaId} enProyecto={tablerosEnUso} volver={`/${locale}/cam/muebles?modo=guiado`} />
               {acomodo?.noCaben.length ? <p className="mb-3 rounded-[8px] bg-[#3A1F12] px-3 py-2 text-[12.5px] text-[#FBD3B5]"><T>No caben en esta hoja:</T> {acomodo.noCaben.join(", ")}</p> : null}
               {acomodo && <HojasAcomodadas acomodo={acomodo} retazos={retazos} sel={sel} alElegir={setSel} tablero={(i) => materialDe(m.piezas[i]?.material || "")} />}
@@ -944,7 +949,7 @@ export function EstudioMuebles() {
           <div className={paso === 4 ? "order-first" : "order-5 lg:order-none"}>
           {paso === 4 ? (
             <SalidasMueble modelo={<>
-              <ExcelMueble base={{ muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 }} archivo={nombreArchivo} pagado={ok && pagado} datos={() => ({ nombre: estado.nombre || plantilla.nombre, medidas: `${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm`, piezas: m.piezas, canto: opHojas.canto, notas: m.compras, hojas: acomodoBase?.grupos, noCaben: acomodoBase?.noCaben, numeros: (i) => [numero(i)], veta: () => (conVeta ? "largo" : "libre"), renglones: costos })} />
+              <ExcelMueble base={{ muebles: 1, metros: metrosDe(m.medidas.ancho), metrosCubierta: 0 }} archivo={nombreArchivo} pagado={ok && pagado} datos={datosExcel} />
               <ModeloSketchUp mueble={m} tramos={escena?.colocacion} nombre={estado.nombre || plantilla.nombre} archivo={`${nombreArchivo}-3d`} pagado={ok && pagado} />
             </>} ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} alCotizar={irACotizar} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
