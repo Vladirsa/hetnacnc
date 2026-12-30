@@ -14,6 +14,7 @@
 // propuestas.
 import { calcularHojas, SEPARACION_HOJA } from "./hojas"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
+import type { Tallado } from "./tallado"
 
 export type TipoMaquina = "router" | "laser_co2" | "plasma" | "laser_fibra" | "router_3d" | "impresora_3d"
 
@@ -308,6 +309,8 @@ export function estimar(p: {
   relleno?: number
   /** Grabado (texto o logo) en cm²: láser por barrido, router en V */
   grabadoCm2?: number
+  /** Sólo router_3d: superficie, punta y capas reales (lib/cotizador/tallado.ts). Sin esto, relieve de una cara y una tabla */
+  tallado?: Tallado
   /** Ajustes del dueño; lo que falte usa el valor de fábrica */
   cfg?: ConfigPrecios | null
 }): Estimado {
@@ -318,7 +321,7 @@ export function estimar(p: {
   const maq = {
     ...MAQUINA_REF[servicio],
     costoHora: entre(ajusteMaq.costoHora, 0, 100000, MAQUINA_REF[servicio].costoHora),
-    prep: entre(ajusteMaq.prep, 0, 600, MAQUINA_REF[servicio].prep),
+    prep: entre(ajusteMaq.prep, 0, 600, MAQUINA_REF[servicio].prep) + (p.tallado?.prepMin || 0),
   }
   // Más rápido que la referencia = menos minutos (100 % = igual)
   const vel = entre(ajusteMaq.velocidadPct, 10, 500, 100) / 100
@@ -329,7 +332,7 @@ export function estimar(p: {
   const RANGO = entre(c.rangoPct, 0, 50, RANGO_BASE * 100) / 100
   const MINIMO = entre(c.pedidoMinimo, 0, 100000, PEDIDO_MINIMO)
   const material = { ...p.material, precio: entre(c.preciosMaterial?.[p.material.nombre], 0, 1_000_000, p.material.precio) }
-  const avisos: string[] = []
+  const avisos: string[] = [...(p.tallado?.avisos || [])]
   let tPieza = 0
   let como = ""
 
@@ -347,9 +350,9 @@ export function estimar(p: {
     // Acabado con punta de bola: superficie ÷ (paso lateral × avance). Referencia: bola de 6 mm,
     // paso de 10 % (0.6 mm), 2,300 mm/min y 20 % de retrocesos = 11 cm²/min. Antes eran 167 cm²/min,
     // imposible con una bola (pediría 55 m/min): el acabado salía 15 veces más corto que el real.
-    const acabado = (pieza.largo * pieza.ancho) / 100 / ACABADO_3D_CM2_MIN
+    const acabado = p.tallado ? p.tallado.areaCm2 / p.tallado.cm2min : (pieza.largo * pieza.ancho) / 100 / ACABADO_3D_CM2_MIN
     tPieza = (quitar / rem + acabado) / vel
-    como = `${quitar.toFixed(0)} cm³ a quitar ÷ ${rem} cm³/min + acabado`
+    como = `${quitar.toFixed(0)} cm³ a quitar ÷ ${rem} cm³/min + ${acabado.toFixed(0)} min de acabado`
     if (pieza.volumenCm3 <= 0) avisos.push("Sin modelo 3D se estima un relieve de profundidad media.")
   } else {
     const tabla = CORTE[servicio]?.[material.clave]
@@ -410,7 +413,7 @@ export function estimar(p: {
         porHoja = porHojaSec / secciones
       }
     }
-    unidades = n / porHoja
+    unidades = (n * (p.tallado?.capas || 1)) / porHoja
     hojas = Math.ceil(unidades)
   }
   const costoMaterial = unidades * material.precio * (1 + material.merma / 100) * (1 + MARKUP_MATERIAL)

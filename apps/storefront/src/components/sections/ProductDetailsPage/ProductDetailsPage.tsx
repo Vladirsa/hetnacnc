@@ -281,6 +281,7 @@ export const ProductDetailsPage = async ({
         medidas={medidasImpresion}
         vistaPrevia={null}
         volumenCm3={volumenImpresion}
+        soloImpresion
         cantidadInicial={1}
         procesoInicial="impresora_3d"
         encabezado="Fabrícalo a tu medida"
