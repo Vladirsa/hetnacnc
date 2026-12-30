@@ -2,7 +2,7 @@
 // de HETNA: un archivo, muchos, una carpeta completa o un ZIP.
 //   1. Arrastra (STL, DXF, DWG, SVG, PDF, ZIP…). Los formatos con el mismo nombre
 //      (mesa.dxf + mesa.dwg + mesa.pdf) son UN producto. Una carpeta puede subirse
-//      como diseños sueltos, como un solo paquete, o las dos cosas.
+//      como diseños sueltos, como un solo paquete, o las dos cosas: la tienda los liga sola.
 //   2. Las fotos se hacen solas en madera, aquí en el navegador (lib/fotos-diseno.ts).
 //      También se puede usar una foto propia del mismo nombre (mesa.jpg).
 //   3. "Preparar": sube el archivo al almacenamiento privado y la IA escribe la ficha
@@ -76,6 +76,9 @@ type Item = {
   comprobante_key: string
   nombres: string[] // de los archivos, por si ya no están en la computadora
   huellas: string[]
+  contiene: string[] // paquete: la huella de cada archivo que trae
+  piezas: number
+  grupo: string // los que vienen de la misma carpeta
   permitido: boolean // el dueño dijo "subir de todos modos"
   orden: number
   error: string
@@ -370,7 +373,14 @@ export default function SubirDisenosPage() {
   const [arrastrando, setArrastrando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [tono, setTono] = useState<Tono>("nogal")
-  const [comoCarpeta, setComoCarpeta] = useState<ComoCarpeta>("sueltos")
+  const [comoCarpeta, setComoCarpeta] = useState<ComoCarpeta>(() => {
+    try {
+      const v = localStorage.getItem("hetna_subir_carpeta")
+      return v === "sueltos" || v === "paquete" ? v : "ambos"
+    } catch {
+      return "ambos"
+    }
+  })
   const [precioSuelto, setPrecioSuelto] = useState("")
   const [precioPaquete, setPrecioPaquete] = useState("")
   const [aviso, setAviso] = useState("")
@@ -408,7 +418,7 @@ export default function SubirDisenosPage() {
         const foto = datos.modo === "madera" ? p.fotos[0] : p.propia
         // Lo que estaba a medias vuelve al último paso completo
         const estado: Estado = datos.estado === "trabajando" ? (datos.ficha && datos.imagen_url ? "listo" : "pendiente") : datos.estado === "publicando" ? "listo" : datos.estado
-        return { ...datos, ...p, hoja360: p.hoja360 || null, url360: datos.url360 || "", repetido_sku: datos.repetido_sku || "", preview: foto ? URL.createObjectURL(foto) : "", estado, paso: "" }
+        return { ...datos, ...p, hoja360: p.hoja360 || null, url360: datos.url360 || "", contiene: datos.contiene || [], piezas: datos.piezas || 0, grupo: datos.grupo || "", repetido_sku: datos.repetido_sku || "", preview: foto ? URL.createObjectURL(foto) : "", estado, paso: "" }
       })
       lista.sort((a, b) => a.orden - b.orden)
       for (const it of lista) guardados.current.set(it.id, { it, pesados: marca(it) })
@@ -503,7 +513,7 @@ export default function SubirDisenosPage() {
         id: nuevoId(), nombre, archivos, paquete, propia, fotos: [], hoja360: null, url360: "", repetido_sku: "", tono, datos: "", modo,
         preview: propia && modo !== "madera" ? URL.createObjectURL(propia) : "",
         estado: "pendiente", paso: "", sku: "", storage_key: "", formato: "", imagen_url: "", extras_url: [], ficha: null,
-        gratis: false, origen: "", origen_detalle: "", comprobante_key: "", nombres: archivos.map((a) => a.name), huellas: [], permitido: false, orden: Date.now() + ref.current.length / 1000 + ++contador.current / 1e6, error: "", url: "", categoria: "", abierto: true,
+        gratis: false, origen: "", origen_detalle: "", comprobante_key: "", nombres: archivos.map((a) => a.name), huellas: [], contiene: [], piezas: 0, grupo: "", permitido: false, orden: Date.now() + ref.current.length / 1000 + ++contador.current / 1e6, error: "", url: "", categoria: "", abierto: true,
       }
     }
     // Mismo nombre en la misma carpeta = el mismo diseño en varios formatos
@@ -516,13 +526,15 @@ export default function SubirDisenosPage() {
     for (const g of grupos.values()) porCarpeta.set(carpetaDe(g[0].ruta), [...(porCarpeta.get(carpetaDe(g[0].ruta)) || []), g])
     const nuevos: Item[] = []
     for (const [carpeta, gs] of porCarpeta) {
+      const desde = nuevos.length
+      const grupo = carpeta && gs.length > 1 ? nuevoId() : ""
       const armaPaquete = !!carpeta && gs.length > 1 && comoCarpeta !== "sueltos"
       if (armaPaquete) nuevos.push(nuevo(carpeta.split("/").pop()!, gs.flat().map((x) => x.f), true, null))
-      if (armaPaquete && comoCarpeta === "paquete") continue
-      for (const g of gs) {
+      for (const g of armaPaquete && comoCarpeta === "paquete" ? [] : gs) {
         const img = imagenes.find((i) => !usadas.has(i.f) && carpetaDe(i.ruta) === carpeta && base(i.f.name) === base(g[0].f.name))
         nuevos.push(nuevo(sinExt(g[0].f.name), g.map((x) => x.f), false, img?.f || null))
       }
+      for (const n of nuevos.slice(desde)) n.grupo = grupo
     }
     // Fotos sueltas (no de carpeta) sin archivo del mismo nombre: a los diseños que no tienen foto, en orden
     const todos = [...ref.current]
@@ -694,8 +706,8 @@ export default function SubirDisenosPage() {
   const buscarRepetido = async (id: string) => {
     const it = ref.current.find((x) => x.id === id)!
     cambiar(id, { paso: "Revisando si ya lo tienes…" })
-    const huellas = it.huellas.length ? it.huellas : await huellasDeArchivos(it.archivos)
-    cambiar(id, { huellas })
+    const { huellas, contiene, piezas } = it.huellas.length ? it : await huellasDeArchivos(it.archivos)
+    cambiar(id, { huellas, contiene, piezas })
     if (it.permitido) return ""
     const otro = ref.current.find((x) => x.id !== id && (x.orden < it.orden || !!x.storage_key) && x.huellas.some((h) => huellas.includes(h)))
     if (otro) return `Es el mismo archivo que «${otro.ficha?.titulo || otro.nombre}», que está en esta lista.`
@@ -794,6 +806,9 @@ export default function SubirDisenosPage() {
     if (!it.imagen_url) return cambiar(id, { error: "Falta subir la foto: vuelve a elegirla." })
     if (!it.origen) return cambiar(id, { error: "Elige de dónde salió el diseño." })
     if (!borrador && !origenListo(it)) return cambiar(id, { error: it.origen === "nose" ? "Sin saber el origen sólo se puede guardar como borrador." : "Escribe de quién es el diseño y dónde está el permiso." })
+    // Un paquete no puede vender lo que suelto quedó sin origen claro
+    const dudosos = it.paquete && !borrador ? ref.current.filter((x) => x.id !== id && it.grupo && x.grupo === it.grupo && x.origen === "nose").length : 0
+    if (dudosos) return cambiar(id, { error: `El paquete trae ${dudosos === 1 ? "1 diseño" : `${dudosos} diseños`} de los que no sabes el origen. Guárdalo en borrador, o arma la carpeta sin ellos.` })
     cambiar(id, { estado: "publicando", error: "" })
     try {
       const r = await api<{ url: string; creado: boolean; categoria: string | null }>("/publicar", {
@@ -809,6 +824,8 @@ export default function SubirDisenosPage() {
         comprobante_key: it.comprobante_key || undefined,
         derechos_confirmados: origenListo(it),
         huellas: it.huellas,
+        contiene: it.contiene,
+        piezas: it.piezas,
         permitir_repetido: it.permitido,
         borrador,
       })
@@ -834,6 +851,23 @@ export default function SubirDisenosPage() {
     e.preventDefault()
     setArrastrando(false)
     deArrastre(e.dataTransfer).then(agregar).catch(() => setAviso("No pude leer lo que soltaste. Usa el botón para elegir la carpeta."))
+  }
+
+  /** Los demás de la misma carpeta que todavía se pueden cambiar. */
+  const hermanos = (it: Item) => (it.grupo ? items.filter((x) => x.id !== it.id && x.grupo === it.grupo && !terminado(x.estado) && x.estado !== "publicando") : [])
+  /** Copia el origen a toda la carpeta (el comprobante no: es uno por diseño). */
+  const origenATodos = (it: Item) => {
+    const ids = new Set(hermanos(it).map((x) => x.id))
+    ref.current = ref.current.map((x) => (ids.has(x.id) ? { ...x, origen: it.origen, origen_detalle: it.origen_detalle, error: "" } : x))
+    setItems(ref.current)
+  }
+  /** Avisa si comprar los sueltos sale igual o más barato que el paquete. */
+  const avisoPrecio = (it: Item) => {
+    if (!it.paquete || !it.grupo || it.gratis || !it.ficha) return ""
+    const sueltos = items.filter((x) => x.grupo === it.grupo && !x.paquete)
+    if (sueltos.length < 2 || sueltos.some((x) => !x.ficha)) return ""
+    const suma = sueltos.reduce((s, x) => s + (x.gratis ? 0 : x.ficha!.precio_mxn), 0)
+    return it.ficha.precio_mxn >= suma ? `Los ${sueltos.length} diseños sueltos suman $${suma}: así el paquete no conviene. Baja su precio.` : `Comprados sueltos suman $${suma}: con el paquete el cliente ahorra $${suma - it.ficha.precio_mxn}.`
   }
 
   const cuenta = (e: Estado) => items.filter((x) => x.estado === e).length
@@ -883,10 +917,15 @@ export default function SubirDisenosPage() {
         }} />
         <label>
           Una carpeta se sube como:{" "}
-          <select style={{ ...campo, width: "auto", display: "inline-block" }} value={comoCarpeta} onChange={(e) => setComoCarpeta(e.target.value as ComoCarpeta)}>
+          <select style={{ ...campo, width: "auto", display: "inline-block" }} value={comoCarpeta} onChange={(e) => {
+            setComoCarpeta(e.target.value as ComoCarpeta)
+            try {
+              localStorage.setItem("hetna_subir_carpeta", e.target.value)
+            } catch { /* sin memoria del navegador: sólo no se recuerda */ }
+          }}>
             <option value="sueltos">Cada diseño por separado</option>
             <option value="paquete">Un solo paquete</option>
-            <option value="ambos">Las dos cosas</option>
+            <option value="ambos">Sueltos y también en paquete</option>
           </select>
         </label>
         <label>
@@ -1113,6 +1152,7 @@ export default function SubirDisenosPage() {
                   <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
                     <input type="checkbox" checked={it.gratis} onChange={(e) => cambiar(it.id, { gratis: e.target.checked })} /> Gratis (descarga con cuenta)
                   </label>
+                  {avisoPrecio(it) && <span style={{ fontSize: 12, color: avisoPrecio(it).includes("no conviene") ? C.ambar : C.verde }}>{avisoPrecio(it)}</span>}
                 </label>
                 <label>
                   <span style={etiqueta}>Licencia</span>
@@ -1134,6 +1174,11 @@ export default function SubirDisenosPage() {
               <div style={{ marginTop: 12 }}>
                 <PreguntaOrigen origen={it.origen} detalle={it.origen_detalle} comprobante={!!it.comprobante_key} alCambiar={(p) => cambiar(it.id, { ...p, error: "" })}
                   alSubir={async (f) => cambiar(it.id, { comprobante_key: await mandarComprobante(f, it.sku) })} />
+                {it.origen && hermanos(it).length > 0 && (
+                  <button type="button" style={{ ...botonClaro, marginTop: 8 }} onClick={() => origenATodos(it)}>
+                    Es lo mismo para los otros {hermanos(it).length} de esta carpeta
+                  </button>
+                )}
               </div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
                 <button type="button" style={{ ...botonClaro, color: C.rojo }} disabled={it.estado === "trabajando" || it.estado === "publicando"} onClick={() => quitar(it.id)}>Quitar</button>

@@ -6,7 +6,7 @@ jest.mock("../fabrica/index", () => ({ subir: jest.fn() }))
 import { zipSync } from "fflate"
 
 import { llaveDeProductoValida } from "../archivo-seguro"
-import { guardarComprobante, huellasDe, limpiarHuellas, revisarOrigen } from "../origen-disenos"
+import { contarPiezas, contenidoDe, guardarComprobante, huellasDe, limpiarContiene, limpiarHuellas, revisarOrigen } from "../origen-disenos"
 import { revisarParaPublicar } from "../subir-disenos"
 
 const b = (t: string) => new TextEncoder().encode(t)
@@ -57,5 +57,25 @@ describe("origen del diseño", () => {
     expect(llaveDeProductoValida(r.comprobante_key)).toBe(false)
     await expect(guardarComprobante(Buffer.from("x"), "a.exe", "HCNC-S-1")).rejects.toThrow(/PDF/)
     await expect(guardarComprobante(Buffer.from("x"), "a.pdf", "")).rejects.toThrow(/prepara/)
+  })
+})
+
+describe("qué trae un paquete, para ligarlo con sus diseños sueltos", () => {
+  it("trae la huella de cada archivo y cuántos diseños son", () => {
+    const c = contenidoDe("p.zip", zip({ "gatos/a.dxf": "A", "gatos/b.dxf": "B", "LEEME.txt": "x" }))
+    expect(c.piezas).toBe(2)
+    expect(c.contiene).toEqual(expect.arrayContaining([...huellasDe("a.dxf", Buffer.from("A")), ...huellasDe("z.dxf", Buffer.from("B"))]))
+  })
+  it("un diseño suelto, aunque venga en varios formatos, no es paquete", () => {
+    expect(contenidoDe("x.zip", zip({ "mesa.dxf": "A", "mesa.svg": "B" }))).toMatchObject({ contiene: [], piezas: 0 })
+    expect(contenidoDe("mesa.dxf", Buffer.from("A"))).toMatchObject({ contiene: [], piezas: 0 })
+  })
+  it("el mismo diseño en dos formatos se cuenta una vez", () => {
+    expect(contarPiezas(["a.dxf", "a.svg", "b.dxf", "b.svg"])).toBe(2)
+    expect(contarPiezas(["dxf/gato 1.dxf", "dxf/gato 2.dxf", "stl/corte 1.stl", "stl/corte 2.stl"])).toBe(2)
+    expect(contarPiezas(["a.dxf", "b.stl"])).toBe(2)
+  })
+  it("sólo se aceptan huellas sueltas", () => {
+    expect(limpiarContiene(["a".repeat(64), "p:" + "b".repeat(64), "x"])).toEqual(["a".repeat(64)])
   })
 })
