@@ -84,6 +84,13 @@ export function indiceMaterial(mats: { nombre: string; espesor: number }[], text
 }
 
 const campo = "mt-1 min-h-[44px] w-full rounded-md border border-[#C5CCD3] bg-white px-2.5 text-[14px] outline-none focus:border-[#E85D04]"
+/** El material que dice el producto. Un tallado del que no se reconoce ninguno (el texto trae
+ *  también el nombre del producto) empieza en pino. */
+export function materialDeInicio(mats: { nombre: string; espesor: number }[], servicio: TipoMaquina, texto?: string): number {
+  const i = indiceMaterial(mats, texto)
+  return i === 0 && servicio === "router_3d" && !/\bmdf\b/i.test(texto || "") ? indiceMaterial(mats, "pino") : i
+}
+
 /** Figura completa de menos de 20 cm */
 function figuraChica(medidas?: string): boolean {
   const m = leerMedidas(medidas)
@@ -132,7 +139,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
   const [servicio, setServicio] = useState<TipoMaquina>(procesos[0])
   const mats = useMemo(() => materialesPara(servicio), [servicio])
   // Un tallado se piensa en madera: si el producto no dice de qué es, sale pino
-  const [iMat, setIMat] = useState(() => indiceMaterial(materialesPara(procesos[0]), materialInicial || (procesos[0] === "router_3d" ? "pino" : undefined)))
+  const [iMat, setIMat] = useState(() => materialDeInicio(materialesPara(procesos[0]), procesos[0], materialInicial))
   const en3D = servicio === "impresora_3d" || servicio === "router_3d"
   // Medidas: ancho × largo × alto, en cm o mm (28 nov 2026, Vlado: se
   // escriben libres; antes, con medidas de la ficha, sólo se escalaban y no se
@@ -153,7 +160,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       primeraVez.current = false
       return
     }
-    setIMat(indiceMaterial(mats, materialInicial || (servicio === "router_3d" ? "pino" : undefined)))
+    setIMat(materialDeInicio(mats, servicio, materialInicial))
   }, [mats, materialInicial, servicio])
 
   // Pieza base (tamaño original) y escala que eligió el cliente

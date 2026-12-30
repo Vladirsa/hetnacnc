@@ -1,12 +1,12 @@
 // POST /admin/hetna-subir-disenos/publicar { ...ficha, sku, archivo_storage_key, imagen_url, derechos_confirmados: true,
-//      origen, origen_detalle?, comprobante_key?, huellas?, giro_360?, permitir_repetido?, borrador? }
+//      origen, origen_detalle?, comprobante_key?, huellas?, contiene?, piezas?, giro_360?, permitir_repetido?, borrador? }
 // Publica con lib/publicar-diseno.ts (producto + oferta de la tienda HETNA, descarga automática).
 // Con borrador: true se guarda sin ponerlo a la venta.
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { STORE_URL } from "../../../../lib/licitacion"
 import { publicarDiseno } from "../../../../lib/publicar-diseno"
-import { buscarRepetidos, guardarOrigen, knexDe, limpiarHuellas, publicarBorrador } from "../../../../lib/origen-disenos"
+import { buscarRepetidos, guardarOrigen, knexDe, limpiarContiene, limpiarHuellas, publicarBorrador } from "../../../../lib/origen-disenos"
 import { limpiarImagenes, revisarParaPublicar } from "../../../../lib/subir-disenos"
 
 export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
@@ -26,7 +26,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     const otro = await knex("product").whereNull("deleted_at").where({ handle: String(b.handle) }).first(knex.raw("metadata->>'digital_factory_sku' as sku"))
     if (otro && otro.sku !== sku) return res.status(409).json({ message: "Otro producto ya usa esa dirección en la tienda. Cámbiala un poco y vuelve a intentar." })
     // El origen queda escrito ANTES de poner nada a la venta
-    await guardarOrigen(knex, sku, { origen: b.origen, detalle: b.origen_detalle, comprobante_key: b.comprobante_key, huellas })
+    await guardarOrigen(knex, sku, { origen: b.origen, detalle: b.origen_detalle, comprobante_key: b.comprobante_key, huellas, contiene: limpiarContiene(b.contiene), piezas: Number(b.piezas) || 0 })
     const r = await publicarDiseno(req.scope as any, {
       sku: String(b.sku),
       titulo: String(b.titulo).trim().slice(0, 120),
