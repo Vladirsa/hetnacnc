@@ -33,6 +33,8 @@ export type OpcionesGabinete = {
   repisasMovibles?: boolean // sobre pines (sistema 32) en vez de fijas
   repisasZ?: number[] // alturas (mm desde el piso del mueble) de cada repisa; si se da, manda sobre `repisas` y el reparto parejo
   divisionesX?: number[] // divisiones verticales: centro de cada una, en mm desde el costado izquierdo (cada hueco lleva sus repisas)
+  /** divisiones entrelazadas con las repisas, tipo peine: la repisa va entera y fija. Es la tolerancia de la ranura, en mm */
+  peine?: number
   cajonesInternos?: number // closet: cajones abajo, detrás de las puertas (0 a 4)
   colgador?: boolean // closet: maletero arriba y tubo para colgar la ropa debajo (las repisas van bajo el tubo)
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
@@ -175,18 +177,21 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const huecos = huecosDivisiones(o, xi0, xi1, e)
   if (o.divisionesX?.length && !huecos.permitido) avisos.push("Este mueble (cajones, abatible, esquinero, ropa colgada o cajones por dentro) no lleva divisiones verticales: se quitaron.")
   else if (o.divisionesX && (huecos.centros.length < o.divisionesX.length || o.divisionesX.some((x, k) => Math.abs(x - huecos.centros[k]) > 1))) avisos.push("Alguna división no cabe donde se pidió (muy junto a un costado o a otra división): se movió o se quitó.")
-  if (huecos.permitido) huecos.centros.forEach((c, k) => t.push({ nombre: `División ${k + 1}`, plano: "lateral", rol: "estructura", x0: c - e / 2, x1: c + e / 2, y0: 0, y1: fondoRepisa, z0: zInt0, z1: o.techo === "sin" ? zInt1 : zInt1 - (o.techo === "travesanos" ? e : 0) }))
+  const entrelaza = o.peine !== undefined && huecos.permitido && huecos.centros.length > 0
+  if (huecos.permitido) huecos.centros.forEach((c, k) => t.push({ nombre: `División ${k + 1}`, plano: "lateral", rol: "estructura", x0: c - e / 2, x1: c + e / 2, y0: 0, y1: fondoRepisa, z0: zInt0, z1: o.techo === "sin" ? zInt1 : zInt1 - (o.techo === "travesanos" ? e : 0), ...(entrelaza ? { cruce: o.peine } : {}) }))
+  // entrelazada: una sola repisa de costado a costado; la ranura la pone el motor donde se cruzan (tableros.ts)
   const segs = huecos.permitido ? huecos.segmentos : [[xi0, xi1] as [number, number]]
   if (o.frente !== "cajones") {
     const zs = alturasRepisas(o, zBase, zRep1, e)
     if (o.repisasZ && (zs.length < o.repisasZ.length || o.repisasZ.some((z, k) => Math.abs(z - zs[k]) > 1)))
       avisos.push("Algunas repisas no caben a la altura pedida (techo, cajones, ropa colgada o muy juntas): se movieron o se quitaron.")
-    segs.forEach(([sx0, sx1], j) => {
-      const sufijo = segs.length > 1 ? ` (hueco ${j + 1})` : ""
+    const deRepisa = entrelaza ? [[xi0, xi1] as [number, number]] : segs
+    deRepisa.forEach(([sx0, sx1], j) => {
+      const sufijo = deRepisa.length > 1 ? ` (hueco ${j + 1})` : ""
       zs.forEach((z, k) => {
         const i = k + 1
         t.push(
-          o.repisasMovibles
+          o.repisasMovibles && !entrelaza
             ? { nombre: (zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible") + sufijo, plano: "horizontal", rol: "repisa", x0: sx0 + reglasTaller().holguraRepisa, x1: sx1 - reglasTaller().holguraRepisa, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
             : { nombre: (zs.length > 1 ? `Repisa ${i}` : "Repisa") + sufijo, plano: "horizontal", rol: "estructura", x0: sx0, x1: sx1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
         )
