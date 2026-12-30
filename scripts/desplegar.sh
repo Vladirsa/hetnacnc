@@ -181,6 +181,8 @@ anota_tienda_caida() {
     echo "   -- cómo estaba a las $(date +%T) --"
     timeout 10 pm2 jlist 2>/dev/null | timeout 10 node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{for(const p of JSON.parse(d.slice(d.indexOf("[{"))))if(/^hetna-/.test(p.name))console.log(`${p.name}: ${p.pm2_env.status}, ${p.pm2_env.restart_time} reinicios, ${Math.round(p.monit.memory/1048576)} MB, ${p.monit.cpu} % de procesador`)}catch{console.log("pm2 no contestó")}})'
     echo "robots.txt: $(curl -s -o /dev/null -w '%{http_code} en %{time_total} s' --max-time 5 http://127.0.0.1:3000/robots.txt)"
+    if command -v bun >/dev/null 2>&1; then JS=bun; else JS=node; fi
+    timeout 30 "$JS" scripts/donde-se-atoro.mjs 2>&1 | cut -c1-400
     uptime
     free -m | head -3
     ps -eo pid,pcpu,pmem,etimes,comm --sort=-pcpu | head -6
