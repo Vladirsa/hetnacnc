@@ -873,6 +873,16 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "1 aviso por revisar": "1 warning to review",
   "1 problema por revisar": "1 problem to review",
   "Ver los avisos": "View warnings",
+  "Lista de trayectorias": "Toolpath list",
+  "Marca las que lleva el trabajo y toca una para ver sus datos. Se cortan en este orden.": "Check the ones this job includes and tap one to see its settings. They are cut in this order.",
+  "Fresa de acabado": "Finishing bit",
+  "Esta trayectoria no está en el trabajo. Marca su casilla en la lista para incluirla.": "This toolpath is not part of the job. Check its box in the list to include it.",
+  "Para todo el trabajo": "For the whole job",
+  "· dos caras, movimientos y área": "· two sides, moves and area",
+  "No incluido": "Not included",
+  "Elige su fresa": "Choose its bit",
+  "El acabado siempre va": "Finishing is always included",
+  "Repaso de restos": "Rest machining",
 }
 
 export const REGLAS_US_COMPLETO: [RegExp, string][] = [

@@ -196,7 +196,7 @@ function syncExtrasUI(){
     $('#o_detail').textContent=!st.detail?'':d?`Después del acabado con T${t0.num} (Ø${t0.D}), el programa pide el cambio a T${d.num} (Ø${d.D}) y repasa sólo los rincones y ranuras donde quedó material, bajando de ${nf(d.D*0.5,1)} en ${nf(d.D*0.5,1)} mm. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'Elige una fresa más delgada que la del acabado.';}
   $('#o_rough5').textContent=five?'En 5 ejes el desbaste se hace con la herramienta recta (como en 3 o 4 ejes) y después entra el acabado inclinado.':'';
   {const q=st.sector||(st.sector={on:false,a0:-60,a1:60});$('#w_sector').hidden=st.kind!=='rot4';$('#s_sector').checked=!!q.on;$('#s_sec0').value=q.a0;$('#s_sec1').value=q.a1;$('#s_sec0').disabled=$('#s_sec1').disabled=!q.on;}
-  syncCostado();
+  syncCostado();if(typeof listaPinta==='function')listaPinta();
   const a=st.area;$('#s_area').checked=a.on;$('#w_areay').hidden=rot;['x0','x1','y0','y1'].forEach(q=>{$('#s_a'+q).value=a[q];$('#s_a'+q).disabled=!a.on;});
 }
 // 4 ejes moviendo también Y: sólo tiene sentido con una bola, en el acabado o en el repaso
