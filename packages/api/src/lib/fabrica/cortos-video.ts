@@ -14,7 +14,7 @@
 // cortan por silencios y cambios de escena, y el título lo escribe el dueño.
 //
 // No se publica nada solo: cada corto queda «listo» en el panel y el dueño lo
-// programa (1 a 3 por día). Todo se guarda en la config del Social Hub
+// programa (1 a 5 por día). Todo se guarda en la config del Social Hub
 // (clave estudio_cortos), sin tablas nuevas.
 import fs from "fs"
 import os from "os"

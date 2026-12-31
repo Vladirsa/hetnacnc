@@ -83,7 +83,7 @@ export type ConfigSocial = {
   solo_imagenes: boolean // 1 dic 2026: el dueño pidió no hacer videos automáticos (cuestan y salían malos); sólo imágenes. Los videos los hace él a mano
   video_animado: boolean // videos del plan con HyperFrames (estilo «¿Máquina parada?»); apagado hasta que el dueño lo apruebe
   youtube_auto: boolean // YouTube conectado en n8n: los videos verticales salen solos como Shorts
-  cortos_dia: number // cortos del Estudio al día (1 a 3), en su propio turno
+  cortos_dia: number // cortos del Estudio al día (1 a 5), en su propio turno
   auto_respuestas: boolean // la IA contesta sola las preguntas frecuentes y los elogios en comentarios
 }
 const CONFIG_INICIAL: ConfigSocial = {
@@ -185,7 +185,8 @@ export async function asegurarSocial(knex: any) {
 // ---------------------------------------------------------------------
 
 /** Cortos al día: 1, 2 o 3. */
-export const limpiarCortosDia = (x: unknown) => Math.max(1, Math.min(3, Math.round(Number(x)) || 1))
+export const CORTOS_DIA_MAX = 5
+export const limpiarCortosDia = (x: unknown) => Math.max(1, Math.min(CORTOS_DIA_MAX, Math.round(Number(x)) || 1))
 
 export async function leerConfig(knex: any): Promise<ConfigSocial> {
   await asegurarSocial(knex)
@@ -838,7 +839,11 @@ export async function publicarPendientes(knex: any, logger?: any) {
       }
     }
     if (!corto && !esLargo({ fuente, titulo }) && !soloHistoria && origen !== "licitacion" && ritmo.max > 0) {
-      const hoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").where((q: any) => q.whereNull("titulo").orWhere("titulo", "not like", `${PREFIJO_CORTO}%`)).whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en").orderBy("publicada_en", "desc")
+      const salidasHoy = await knex(T_POST).where("publicada_en", ">=", knex.raw(`date_trunc('day', now() at time zone ?) at time zone ?`, [zonaDe(mercado), zonaDe(mercado)])).whereIn("estado", ["publicada", "parcial"]).whereNot("origen", "licitacion").where((q: any) => q.whereNull("titulo").orWhere("titulo", "not like", `${PREFIJO_CORTO}%`)).whereRaw(`not (redes::jsonb <@ '["instagram_historia"]'::jsonb)`).select("publicada_en", "origen", "fuente", "redes", "medios").orderBy("publicada_en", "desc")
+      // Los videos de una serie programada a mano (hasta 5 al día) tienen su propio turno: si contaran
+      // aquí, llenarían el tope y las promociones esperarían hasta descartarse a los 4 días.
+      const { esSerieYoutube } = require("./social-serie-youtube")
+      const hoy = salidasHoy.filter((x: any) => !esSerieYoutube(x))
       const ultima = hoy[0]?.publicada_en ? new Date(hoy[0].publicada_en).getTime() : 0
       const espera = ultima + ritmo.separacion * 3600_000 - Date.now()
       if (hoy.length >= ritmo.max || espera > 0) {

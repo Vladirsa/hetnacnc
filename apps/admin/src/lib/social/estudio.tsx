@@ -905,7 +905,7 @@ function CortosVideo({ inicial }: { inicial: any }) {
           <label style={{ display: "flex", gap: 6, alignItems: "center" }} title="Vale para los que programes desde ahora; los ya programados conservan su día">
             <b>Cortos al día:</b>
             <select value={c.cortos_dia || 1} disabled={ocupado} style={{ ...chico, width: "auto" }} onChange={(e) => { const n = Number(e.target.value); void hacer({ accion: "corto_al_dia", n }, () => `✓ Los cortos que programes salen ${n === 1 ? "uno por día" : `${n} por día, a distintas horas`}.`) }}>
-              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
           {listos.length > 0 && <button type="button" style={boton("primario")} disabled={ocupado || !redesOk.length || !listos.some((x: any) => txt(x.k).titulo.trim())} title={!redesOk.length ? "Marca al menos una red" : "Programa todos los cortos listos que ya tienen título"} onClick={() => void programarTodos()}>Programar todos ({listos.filter((x: any) => txt(x.k).titulo.trim()).length})</button>}

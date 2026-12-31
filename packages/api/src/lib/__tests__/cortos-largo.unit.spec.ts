@@ -329,6 +329,7 @@ describe("programar todos y cortos al día", () => {
     expect(horasCortos(19, H, 1)).toEqual([19])
     expect(horasCortos(19, H, 2)).toEqual([19, 13])
     expect(horasCortos(19, H, 3)).toEqual([19, 11, 14])
+    expect(horasCortos(19, H, 5)).toEqual([19, 10, 12, 14, 16])
     expect(horasCortos(23, H, 1)).toEqual([19])
   })
   it("nunca pasa del tope del día ni repite hora", () => {
