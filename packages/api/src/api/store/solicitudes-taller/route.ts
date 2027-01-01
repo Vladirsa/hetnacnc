@@ -31,6 +31,7 @@ import {
   marco,
   nuevoId,
   nuevoToken,
+  STORE_URL,
   tablaTrabajo,
 } from "../../../lib/licitacion"
 
@@ -408,6 +409,8 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
           ` Te avisaremos por correo en cada paso.</p>` +
           `<p style="margin:0 0 12px;color:#40403A">Guarda esta liga: ahí ves en qué va tu solicitud, comparas propuestas y eliges.</p>` +
           boton("Seguir mi solicitud", liga) +
+          `<p style="margin:10px 0 0;font-size:13px;color:#6B675C">¿Perdiste esta liga? Pídela otra vez en ` +
+          `<a href="${STORE_URL}/mx/cotizar/recuperar" style="color:#C2560A">${STORE_URL.replace(/^https?:\/\//, "")}/mx/cotizar/recuperar</a> con este mismo correo.</p>` +
           (afiliacion ? bloqueAfiliacion({ numero: afiliacion.numero, ligaActivar: afiliacion.ligaCorreo }) : "") +
           `<hr style="border:0;border-top:1px solid #E7E4DC;margin:20px 0"/>` +
           tablaTrabajo(trabajo)
