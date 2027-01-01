@@ -10,6 +10,8 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { trackSimulador } from "@/lib/analytics/events"
+
 import { EJEMPLOS } from "@/lib/simulador/ejemplos"
 import { interpretar, VELOCIDAD_RAPIDO, Z_SEGURA, type Material, type Punto } from "@/lib/simulador/gcode"
 import { Bloque, type Fresa } from "@/lib/simulador/material"
@@ -159,6 +161,8 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
   }
 
   const ciclo = () => {
+    // «Continuar» después de una pausa no cuenta como otra corrida
+    if (estado !== "pausa") trackSimulador("ciclo", "fresadora")
     if (estado === "terminado" || estado === "alarma") reiniciar()
     setEstado("corriendo")
     setAlarmaActiva(null)
@@ -172,8 +176,14 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
       setHerramienta({ ...rep.current.pos })
       setProgreso(totalLargo ? Math.min(1, rep.current.recorrido / totalLargo) : 1)
       setVersion((v) => v + 1)
-      if (parada === "terminado") return setEstado("terminado")
-      if (parada === "alarma") return setEstado("alarma")
+      if (parada === "terminado") {
+        trackSimulador("terminado", "fresadora")
+        return setEstado("terminado")
+      }
+      if (parada === "alarma") {
+        trackSimulador("alarma", "fresadora")
+        return setEstado("alarma")
+      }
       if (parada === "linea") return setEstado("pausa")
       animando.current = requestAnimationFrame(paso)
     }
@@ -186,6 +196,7 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
   }
 
   const alFinal = () => {
+    trackSimulador("ver_resultado", "fresadora")
     detener()
     const parada = avanzar(Number.MAX_SAFE_INTEGER)
     setHerramienta({ ...rep.current.pos })
@@ -197,6 +208,7 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
   const cargarEjemplo = (id: string) => {
     const e = EJEMPLOS.find((x) => x.id === id)
     if (!e) return
+    trackSimulador("ejercicio", "fresadora", { ejercicio: id })
     setEjemploId(id)
     setMaterial(e.material)
     setFresa(e.fresa)
@@ -208,9 +220,11 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
     if (archivo.size > 3 * 1024 * 1024) return alert("El archivo pesa más de 3 MB. Para practicar usa programas más cortos.")
     setEjemploId("")
     setCodigo(await archivo.text())
+    trackSimulador("abrir_archivo", "fresadora")
   }
 
   const bajar = () => {
+    trackSimulador("descargar", "fresadora")
     const url = URL.createObjectURL(new Blob([codigo], { type: "text/plain" }))
     const a = document.createElement("a")
     a.href = url

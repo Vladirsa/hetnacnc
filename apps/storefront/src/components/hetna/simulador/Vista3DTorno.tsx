@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
+import { trackSimulador } from "@/lib/analytics/events"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -48,7 +49,7 @@ export default function Vista3DTorno({ barra, perfil, version, movimientos, herr
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(38, Math.max(1, el.clientWidth) / alto, 0.5, 20000)
     // Sin WebGL: aviso en el recuadro y el resto del simulador sigue (Fase 9)
-    const renderer = crearRendererSeguro(el)
+    const renderer = crearRendererSeguro(el, { antialias: true }, () => trackSimulador("sin_3d", "torno"))
     if (!renderer) {
       el.style.height = `${alto}px`
       return () => {

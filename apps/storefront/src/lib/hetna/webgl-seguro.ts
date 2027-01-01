@@ -13,10 +13,16 @@ import * as THREE from "three"
 export const AVISO_SIN_3D =
   "Tu navegador no pudo abrir la vista 3D. El simulador sigue revisando tu programa: abajo ves las alarmas, las coordenadas y el tiempo. Para ver la pieza en 3D, abre esta página en Chrome o en una computadora."
 
-export function crearRendererSeguro(el: HTMLElement, opciones: THREE.WebGLRendererParameters = { antialias: true }): THREE.WebGLRenderer | null {
+export function crearRendererSeguro(
+  el: HTMLElement,
+  opciones: THREE.WebGLRendererParameters = { antialias: true },
+  // Para medir cuántas veces pasa (Fase 10)
+  alFallar?: () => void
+): THREE.WebGLRenderer | null {
   try {
     return new THREE.WebGLRenderer(opciones)
   } catch {
+    alFallar?.()
     const aviso = document.createElement("div")
     aviso.setAttribute("role", "status")
     aviso.setAttribute("data-sin-3d", "1")

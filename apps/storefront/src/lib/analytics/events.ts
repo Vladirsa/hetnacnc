@@ -335,6 +335,30 @@ export function trackHerramienta(accion: AccionHerramienta, herramienta?: string
   if (window.fbq) window.fbq('trackCustom', 'HerramientaCam', { herramienta: h, accion })
 }
 
+// Simulador CNC (/cam/simulador), enero 2027 (Fase 10). Antes sólo se veía
+// que la gente entraba y salía; ahora, qué hace dentro. Evento simulador_<acción>
+// con la máquina y si es celular o computadora (para comparar después del
+// arreglo del celular de la Fase 9). Sin el programa ni el nombre del archivo.
+//   ejercicio        eligió un ejercicio de la lista (con su id)
+//   abrir_archivo    abrió su propio .nc/.gcode
+//   ciclo            presionó Ciclo de inicio
+//   ver_resultado    presionó Ver resultado
+//   terminado        el programa llegó al final sin alarma
+//   alarma           la máquina se detuvo por un error del programa
+//   descargar        bajó el programa (.nc)
+//   sin_3d           su navegador no pudo abrir la vista 3D
+//   calificar        mandó un ejercicio calificado
+export type AccionSimulador =
+  | 'ejercicio' | 'abrir_archivo' | 'ciclo' | 'ver_resultado' | 'terminado' | 'alarma' | 'descargar' | 'sin_3d' | 'calificar'
+export function trackSimulador(accion: AccionSimulador, maquina: 'fresadora' | 'torno', extra: Record<string, string | number> = {}) {
+  if (typeof window === 'undefined') return
+  gtagEvent(`simulador_${accion}`, {
+    maquina,
+    pantalla: window.innerWidth < 640 ? 'celular' : 'computadora',
+    ...extra,
+  })
+}
+
 // Clics que se miden sin volver cliente cada componente: el enlace lleva
 // data-evento="..." (y opcional data-evento-detalle) y aquí se escucha un solo
 // clic en todo el documento. Sólo se mandan los nombres de la lista.

@@ -8,6 +8,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState, useTransition } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { trackSimulador } from "@/lib/analytics/events"
 import { calificarEjercicioSim, listarEjerciciosSim, type CalificacionSim, type EjercicioSim, type ListaSim, type PlanoAlturas, type PlanoPerfil } from "@/lib/data/simulador"
 
 export type Probar = { ejercicio: EjercicioSim; codigo: string }
@@ -151,6 +152,7 @@ export function EjerciciosSimulador({ alProbar, codigoProbado }: { alProbar: (p:
 
   const enviar = () => {
     if (!ej) return
+    trackSimulador("calificar", ej.maquina, { ejercicio: ej.id })
     setMensaje("")
     iniciar(async () => {
       const r = await calificarEjercicioSim(ej.id, codigo)
