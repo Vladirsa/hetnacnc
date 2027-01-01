@@ -4,7 +4,9 @@
 // Además de precio, días, vigencia, envío, condiciones y anticipo, cada
 // propuesta puede llevar: moneda, materiales, operaciones, fecha estimada de
 // entrega, condiciones de pago, garantía, observaciones técnicas y archivos
-// adjuntos (PDF, planos, fotos), guardados en el bucket privado de B2.
+// adjuntos, guardados en el bucket privado de B2. Desde la Fase 12 los
+// adjuntos nuevos sólo son fotos: la cotización se arma en el formulario
+// (lib/cotizacion-propuesta.ts) y ya no se sube en PDF.
 //
 // La comparación detecta diferencias y omisiones con reglas propias y, si hay
 // llave de Claude en el servidor, agrega un resumen escrito por IA. La IA
@@ -38,6 +40,8 @@ export async function asegurarPropuestaFormal(knex: any) {
     [T_PROPUESTA, "adjuntos", "jsonb"],
     // Fase B3: precio por partes (corte, canto, herrajes, armado, instalación, flete)
     [T_PROPUESTA, "desglose", "jsonb"],
+    // Fase 12: cotización armada en HETNA (lib/cotizacion-propuesta.ts)
+    [T_PROPUESTA, "cotizacion", "jsonb"],
     // Fase 2: fabricación (piezas a la medida) o suministro (material/insumos)
     [T_SOLICITUD, "tipo", "text"],
     // Resumen de la IA ya calculado, con la "huella" de las propuestas que vio

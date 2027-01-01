@@ -410,6 +410,7 @@ function FormNoPuedo({ sol, alGuardar, alCancelar }) {
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
 
+  const totales = totalesCot(f.cotizacion)
   const enviar = async () => {
     setEnviando(true)
     setMsg(null)
@@ -1208,11 +1209,11 @@ const montoDe = (v) => {
 }
 const sumaDesglose = (d) => Math.round(PARTES_DESGLOSE.reduce((a, [k]) => a + montoDe(d?.[k]), 0) * 100) / 100
 
-function DesglosePropuesta({ f, set, pidio }) {
+function DesglosePropuesta({ f, set, pidio, precioTotal }) {
   const [abierto, setAbierto] = useState(pidio || sumaDesglose(f.desglose) > 0)
   const idPanel = useId()
   const suma = sumaDesglose(f.desglose)
-  const precio = montoDe(f.precio)
+  const precio = precioTotal ?? montoDe(f.precio)
   const cuadra = !suma || Math.abs(suma - precio) <= 1
   const setParte = (k, v) => set("desglose", { ...(f.desglose || {}), [k]: v })
   return (
@@ -1233,9 +1234,7 @@ function DesglosePropuesta({ f, set, pidio }) {
           <p style={{ margin: "8px 0 0", fontSize: 12.5, color: cuadra ? "#17633A" : "#B3261E" }}>
             <T>Suma de las partes:</T> ${suma.toLocaleString("es-MX")}
             {!cuadra && <> · <T>no coincide con el precio total</T> (${precio.toLocaleString("es-MX")})</>}
-            {!cuadra && suma > 0 && (
-              <button type="button" style={{ ...S.btn2, padding: "2px 8px", fontSize: 12, marginLeft: 8 }} onClick={() => set("precio", String(suma))}><T>Usar la suma como precio total</T></button>
-            )}
+            {!cuadra && suma > 0 && <> · <T>ajusta las partes o los conceptos de tu cotización</T></>}
           </p>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B675C" }}><T>Deja en 0 lo que no hagas. El cliente paga el precio total; el desglose le sirve para comparar parte por parte.</T></p>
         </div>
@@ -1333,6 +1332,99 @@ function Opciones({ opciones, valor, alElegir, nombre }) {
   )
 }
 
+// Fase 12: la cotización se arma aquí, no en un PDF. El taller escribe cada
+// concepto con su cantidad y precio, el envío y si agrega IVA; el total es el
+// precio de la propuesta. La misma cuenta la hace el servidor
+// (packages/api/src/lib/cotizacion-propuesta.ts).
+const TASA_IVA = 0.16
+const MAX_CONCEPTOS = 20
+const r2 = (n) => Math.round(n * 100) / 100
+const montoCot = (v) => {
+  const n = Number(String(v ?? "").replace(/[\s,$]/g, ""))
+  return Number.isFinite(n) && n >= 0 ? n : 0
+}
+const filaVacia = () => ({ descripcion: "", cantidad: "1", precio_unitario: "" })
+const conceptosLlenos = (c) => (c?.conceptos || []).filter((x) => String(x.descripcion || "").trim() || String(x.precio_unitario ?? "").trim())
+const cantidadDe = (x) => (String(x.cantidad ?? "").trim() === "" ? 1 : montoCot(x.cantidad))
+function totalesCot(c) {
+  const subtotal = r2(conceptosLlenos(c).reduce((a, x) => a + r2(cantidadDe(x) * montoCot(x.precio_unitario)), 0))
+  const envio = r2(montoCot(c?.envio))
+  const iva = c?.mas_iva ? r2((subtotal + envio) * TASA_IVA) : 0
+  return { subtotal, envio, iva, total: r2(subtotal + envio + iva) }
+}
+function cotizacionInicial(p, sol, borrador) {
+  if (borrador?.cotizacion?.conceptos?.length) return borrador.cotizacion
+  if (p?.cotizacion?.conceptos?.length) {
+    return {
+      conceptos: p.cotizacion.conceptos.map((x) => ({ descripcion: x.descripcion, cantidad: String(x.cantidad), precio_unitario: String(x.precio_unitario) })),
+      envio: p.cotizacion.envio ? String(p.cotizacion.envio) : "",
+      mas_iva: Boolean(p.cotizacion.mas_iva),
+    }
+  }
+  // Propuesta de antes de la Fase 12 (o borrador viejo): un concepto con el precio que ya tenía
+  const precioPrevio = p?.precio ?? borrador?.precio
+  if (precioPrevio) return { conceptos: [{ descripcion: "Trabajo completo", cantidad: "1", precio_unitario: String(precioPrevio) }], envio: "", mas_iva: false }
+  const cant = Number(String(sol.trabajo?.cantidad ?? "").replace(/[^\d.]/g, ""))
+  return { conceptos: [{ descripcion: "Fabricación de la pieza", cantidad: cant > 0 ? String(cant) : "1", precio_unitario: "" }], envio: "", mas_iva: false }
+}
+const dinero = (n) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+function EditorCotizacion({ c, alCambiar, moneda }) {
+  const idBase = useId()
+  const filas = c.conceptos?.length ? c.conceptos : [filaVacia()]
+  const setFila = (i, k, v) => alCambiar({ ...c, conceptos: filas.map((x, j) => (j === i ? { ...x, [k]: v } : x)) })
+  const agregar = () => alCambiar({ ...c, conceptos: [...filas, filaVacia()] })
+  const quitar = (i) => alCambiar({ ...c, conceptos: filas.length > 1 ? filas.filter((_, j) => j !== i) : [filaVacia()] })
+  const t = totalesCot(c)
+  const linea = { display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, color: "#40403A" }
+  return (
+    <div style={{ border: "1px solid #E7E4DC", borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
+      <p style={{ margin: "0 0 2px", fontSize: 13, fontWeight: 700, color: "#142033" }}><T>Tu cotización *</T></p>
+      <p style={{ margin: "0 0 10px", fontSize: 12, color: "#6B675C" }}>
+        <T>Escribe cada concepto con su cantidad y precio. HETNA suma el total y el cliente lo ve con el mismo formato que las demás propuestas. Ya no hace falta subir tu cotización en PDF.</T>
+      </p>
+      {filas.map((x, i) => (
+        <div key={i} style={{ borderTop: i ? "1px solid #F0EEE8" : 0, paddingTop: i ? 8 : 0, marginBottom: 8 }}>
+          <label style={S.label} htmlFor={`${idBase}-d${i}`}><T>Concepto</T> {i + 1}</label>
+          <input id={`${idBase}-d${i}`} style={S.input} value={x.descripcion} maxLength={160} onChange={(e) => setFila(i, "descripcion", e.target.value)}
+            placeholder={traducir("Ej. Corte láser en acero cal. 14")} />
+          <div style={{ display: "flex", gap: 8, alignItems: "end", marginTop: 6, flexWrap: "wrap" }}>
+            <div style={{ width: 90 }}>
+              <label style={S.label} htmlFor={`${idBase}-c${i}`}><T>Cantidad</T></label>
+              <input id={`${idBase}-c${i}`} style={S.input} inputMode="decimal" value={x.cantidad} onChange={(e) => setFila(i, "cantidad", e.target.value)} placeholder="1" />
+            </div>
+            <div style={{ flex: "1 1 120px" }}>
+              <label style={S.label} htmlFor={`${idBase}-p${i}`}><T>Precio unitario</T> ({moneda})</label>
+              <input id={`${idBase}-p${i}`} style={S.input} inputMode="decimal" value={x.precio_unitario} onChange={(e) => setFila(i, "precio_unitario", e.target.value)} placeholder="0.00" />
+            </div>
+            <div style={{ minWidth: 90, fontSize: 13, paddingBottom: 9, color: "#142033", fontWeight: 600 }}>{dinero(r2(cantidadDe(x) * montoCot(x.precio_unitario)))}</div>
+            <button type="button" style={{ ...S.btn2, padding: "6px 10px", fontSize: 12 }} onClick={() => quitar(i)} aria-label={`${traducir("Quitar concepto")} ${i + 1}`}><T>Quitar</T></button>
+          </div>
+        </div>
+      ))}
+      {filas.length < MAX_CONCEPTOS && (
+        <button type="button" style={{ ...S.btn2, padding: "6px 12px", fontSize: 13 }} onClick={agregar}><T>+ Agregar concepto</T></button>
+      )}
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end", marginTop: 12 }}>
+        <div style={{ flex: "1 1 160px" }}>
+          <label style={S.label} htmlFor={`${idBase}-envio`}><T>Costo de envío</T> ({moneda})</label>
+          <input id={`${idBase}-envio`} style={S.input} inputMode="decimal" value={c.envio ?? ""} onChange={(e) => alCambiar({ ...c, envio: e.target.value })} placeholder={traducir("0 si va incluido o no aplica")} />
+        </div>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14, paddingBottom: 9 }}>
+          <input type="checkbox" checked={Boolean(c.mas_iva)} onChange={(e) => alCambiar({ ...c, mas_iva: e.target.checked })} />
+          <T>Agregar IVA (16%): mis precios no lo incluyen</T>
+        </label>
+      </div>
+      <div style={{ marginTop: 10, background: "#F8F7F2", borderRadius: 8, padding: "8px 10px", display: "grid", gap: 2 }}>
+        <div style={linea}><span><T>Subtotal</T></span><span>{dinero(t.subtotal)}</span></div>
+        <div style={linea}><span><T>Envío</T></span><span>{t.envio > 0 ? dinero(t.envio) : traducir("Sin costo aparte")}</span></div>
+        <div style={linea}><span><T>IVA</T></span><span>{c.mas_iva ? dinero(t.iva) : traducir("Incluido en tus precios")}</span></div>
+        <div style={{ ...linea, fontSize: 15, fontWeight: 700, color: "#142033" }}><span><T>Total para el cliente</T></span><span>{dinero(t.total)} {moneda}</span></div>
+      </div>
+    </div>
+  )
+}
+
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
   // Fase 4 encendida: cobra HETNA aunque el taller tenga Mercado Pago conectado
@@ -1355,6 +1447,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     // Lo que ya había escrito antes de ir a activar su cuenta (lib/trabajo-pendiente.ts)
     ...(p ? {} : leerBorrador(sol.id) || {}),
    }
+   // Fase 12: conceptos de la cotización
+   inicial.cotizacion = cotizacionInicial(p, sol, p ? null : leerBorrador(sol.id))
    // Un borrador guardado antes también puede traer una opción con anticipo
    return { ...inicial, condiciones_pago: pagoDe(inicial.condiciones_pago) }
   })
@@ -1412,7 +1506,14 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         // Sin cuenta conectada cobra HETNA el 100 %: no se ofrece anticipo
-        body: JSON.stringify({ ...f, anticipo_pct: directo ? f.anticipo_pct : 100, desglose: sumaDesglose(f.desglose) > 0 ? f.desglose : null }),
+        body: JSON.stringify({
+          ...f,
+          precio: totales.total,
+          // Fase 12: la cotización armada aquí; el servidor vuelve a sacar la cuenta
+          cotizacion: { conceptos: conceptosLlenos(f.cotizacion), envio: f.cotizacion?.envio || 0, mas_iva: Boolean(f.cotizacion?.mas_iva) },
+          anticipo_pct: directo ? f.anticipo_pct : 100,
+          desglose: sumaDesglose(f.desglose) > 0 ? f.desglose : null,
+        }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw Object.assign(new Error(d.message || String(r.status)), { activar: d.codigo === "requisitos_pendientes" })
@@ -1443,11 +1544,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
             placeholder={traducir("Ej: ajusté el precio por cantidad / cambié el material")} />
         </div>
       )}
+      <EditorCotizacion c={f.cotizacion} moneda={f.moneda} alCambiar={(c) => set("cotizacion", c)} />
       <div style={S.grid}>
-        <div>
-          <label style={S.label}><T>Precio total (</T><T>{f.moneda}</T><T>, con IVA) *</T></label>
-          <input style={S.input} inputMode="decimal" value={f.precio} onChange={(e) => set("precio", e.target.value)} placeholder="3500" />
-        </div>
         <div>
           <label style={S.label}><T>Moneda</T></label>
           <select style={S.input} value={f.moneda} onChange={(e) => set("moneda", e.target.value)}>
@@ -1478,8 +1576,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         </div>
         <div style={{ display: "flex", alignItems: "end" }}>
           <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
-            <input type="checkbox" checked={f.incluye_envio} onChange={(e) => set("incluye_envio", e.target.checked)} />
-            <T>El precio incluye envío</T>
+            <input type="checkbox" checked={f.incluye_envio || totales.envio > 0} disabled={totales.envio > 0} onChange={(e) => set("incluye_envio", e.target.checked)} />
+            <T>El total incluye envío</T>
           </label>
         </div>
       </div>
@@ -1491,7 +1589,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
           : `Sin Mercado Pago conectado, el cliente paga el 100% a HETNA y te lo transferimos al confirmar la entrega. Conéctalo en la app para pedir anticipo y cobrar directo.`}</T>{" "}
         <AvisoComision cobro={cobroTaller} />
       </p>
-      <DesglosePropuesta f={f} set={set} pidio={pidioPartes} />
+      <DesglosePropuesta f={f} set={set} pidio={pidioPartes} precioTotal={totales.total} />
       <p style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 700, color: "#142033" }}>
         <T>Propuesta formal</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>— los campos con * son obligatorios para que el cliente compare todas las propuestas con los mismos datos</T></span>
       </p>
@@ -1524,9 +1622,9 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       <textarea style={S.area} value={f.condiciones} onChange={(e) => set("condiciones", e.target.value)} placeholder={traducir("Ej. Incluye material MDF 6 mm y lijado.")} />
       </details>
       <div style={{ marginTop: 10, fontSize: 13 }}>
-        <strong><T>Archivos adjuntos</T></strong> <span style={{ color: "#6B675C" }}><T>(tu cotización en PDF, planos o fotos de trabajos parecidos; máx. 5)</T></span>
-        {!p && <div style={{ color: "#6B675C", marginTop: 4 }}><T>Primero envía tu propuesta; después podrás adjuntar archivos.</T></div>}
-        <div style={{ color: "#8A5A00", marginTop: 4 }}><T>No pongas tu teléfono, correo, WhatsApp ni redes en los archivos: el cliente te contacta y te paga dentro de HETNA.</T></div>
+        <strong><T>Fotos de trabajos parecidos o muestras</T></strong> <span style={{ color: "#6B675C" }}><T>(opcional; JPG, PNG o WebP; máx. 5)</T></span>
+        {!p && <div style={{ color: "#6B675C", marginTop: 4 }}><T>Primero envía tu propuesta; después podrás agregar fotos.</T></div>}
+        <div style={{ color: "#8A5A00", marginTop: 4 }}><T>Tu cotización ya va en el formulario: no subas PDF. Que las fotos no muestren tu teléfono, correo, WhatsApp ni redes: el cliente te contacta y te paga dentro de HETNA.</T></div>
         {p && (
           <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
             {adjuntos.map((a) => (
@@ -1537,8 +1635,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
             ))}
             {adjuntos.length < 5 && (
               <label style={{ ...S.btn2, padding: "4px 10px", fontSize: 12, display: "inline-block", width: "fit-content", cursor: "pointer" }}>
-                <T>{subiendo ? "Subiendo..." : "+ Adjuntar archivo"}</T>
-                <input type="file" hidden disabled={subiendo} accept=".pdf,.dxf,.dwg,.step,.stp,.stl,.svg,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.doc,.docx" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = "" }} />
+                <T>{subiendo ? "Subiendo..." : "+ Agregar foto"}</T>
+                <input type="file" hidden disabled={subiendo} accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = "" }} />
               </label>
             )}
           </div>

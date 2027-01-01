@@ -9,6 +9,7 @@ import {
   T_PROPUESTA, T_SOLICITUD, asegurarTablas, boton, fila, folioTexto, ligaPropuestas, marco, nuevoId, ocultarContacto, recibePropuestas,
 } from "../../../../../lib/licitacion"
 import { asegurarPropuestaFormal, faltantesObligatorios, leerDesglose, leerPropuestaFormal, propuestaVencida } from "../../../../../lib/licitacion-propuesta"
+import { leerCotizacion } from "../../../../../lib/cotizacion-propuesta"
 import { faltaNda, relacionTaller, tallerPuedeVer } from "../../../../../lib/licitacion-privacidad"
 import { cambiarEtapa, etapaDe } from "../../../../../lib/seguimiento"
 import { cobraSiempreHetna } from "../../../../../lib/fase4"
@@ -36,6 +37,9 @@ type Body = {
   motivo_cambio?: string
   // Fase B3: precio por partes { corte, canto, herrajes, armado, instalacion, flete }; suma = precio
   desglose?: Record<string, unknown>
+  // Fase 12: cotización armada en HETNA { conceptos: [{ descripcion, cantidad, precio_unitario }], envio, mas_iva }.
+  // Si viene, su total ES el precio de la propuesta (se ignora `precio`).
+  cotizacion?: Record<string, unknown> | string | null
 }
 
 // El taller manda (o actualiza) su propuesta a una solicitud.
@@ -46,13 +50,18 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   if (!sellerId) return res.status(401).json({ message: "Sin taller." })
 
   const b = (req.body || {}) as Body
-  const precio = Number(String(b.precio ?? "").replace(/[^\d.]/g, ""))
+  // Fase 12: el panel del taller manda los conceptos y HETNA calcula el total.
+  // WhatsApp y el cotizador rápido siguen mandando sólo el precio.
+  const cot = leerCotizacion(b.cotizacion, ocultarContacto)
+  if (cot.error) return res.status(400).json({ message: cot.error })
+  const precio = cot.totales ? cot.totales.total : Number(String(b.precio ?? "").replace(/[^\d.]/g, ""))
   const dias = Math.round(Number(b.dias))
   const vigencia = Math.round(Number(b.vigencia_dias || 15))
   if (!(precio > 0) || precio > 50_000_000) return res.status(400).json({ message: "Escribe un precio válido." })
   if (!(dias >= 1 && dias <= 365)) return res.status(400).json({ message: "Escribe los días de entrega (1 a 365)." })
   const condiciones = ocultarContacto(String(b.condiciones ?? "").trim().slice(0, 1500))
-  const incluye = b.incluye_envio === true || b.incluye_envio === "true" || b.incluye_envio === "si" ? "si" : "no"
+  // Con costo de envío en la cotización, el precio ya lo incluye
+  const incluye = (cot.cotizacion?.envio || 0) > 0 || b.incluye_envio === true || b.incluye_envio === "true" || b.incluye_envio === "si" ? "si" : "no"
   const anticipoRaw = Math.round(Number(b.anticipo_pct ?? 100) / 5) * 5
   // Si HETNA cobra siempre, el cliente paga el 100 % al elegir: no se guarda anticipo
   const anticipo = !cobraSiempreHetna() && anticipoRaw >= 10 && anticipoRaw <= 100 ? anticipoRaw : 100
@@ -98,7 +107,7 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
       return res.status(402).json({ message: mensajeSinCupo(cupo), cupo })
     }
   }
-  const datos: Record<string, any> = { precio, dias, vigencia_dias: vigencia, incluye_envio: incluye, condiciones, anticipo_pct: anticipo, desglose: desglose.desglose ? JSON.stringify(desglose.desglose) : null, ...formal, updated_at: knex.fn.now() }
+  const datos: Record<string, any> = { precio, dias, vigencia_dias: vigencia, incluye_envio: incluye, condiciones, anticipo_pct: anticipo, desglose: desglose.desglose ? JSON.stringify(desglose.desglose) : null, cotizacion: cot.cotizacion ? JSON.stringify(cot.cotizacion) : null, ...formal, updated_at: knex.fn.now() }
   // Fase 4: si estaba vencida, volver a mandarla (aunque sea igual) la confirma
   const estabaVencida = Boolean(previa && previa.estado === "enviada" && propuestaVencida(previa))
   // Corrección: la propuesta anterior se guarda como versión (antes se perdía)

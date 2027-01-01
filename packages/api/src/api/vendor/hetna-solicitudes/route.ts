@@ -16,6 +16,7 @@ import { servicioTalleres } from "../../../lib/alta-taller"
 import { cupoLicitacion } from "../../../lib/licitacion-plan"
 import { NOMBRE_ETAPA, asegurarSeguimiento, etapaDe } from "../../../lib/seguimiento"
 import { asegurarPropuestaFormal, desgloseVigente } from "../../../lib/licitacion-propuesta"
+import { cotizacionVigente } from "../../../lib/cotizacion-propuesta"
 import { T_INVITADO, asegurarPrivacidad, modalidadDe, relacionesTaller, tallerPuedeVer, trabajoParaTaller } from "../../../lib/licitacion-privacidad"
 import { cobraSiempreHetna } from "../../../lib/fase4"
 import { asegurarCobro, cuentaTaller, pctComision, planComision } from "../../../lib/licitacion-cobro"
@@ -95,7 +96,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       "s.etapa", "s.pago_estado", "s.paqueteria", "s.guia",
       "s.propuesta_elegida", "s.cobro", "s.comision_pct", "s.pagado",
       "p.id as p_id", "p.version as p_version", "p.precio", "p.dias", "p.vigencia_dias", "p.incluye_envio", "p.condiciones", "p.estado as p_estado", "p.anticipo_pct",
-      "p.moneda", "p.materiales", "p.operaciones", "p.fecha_entrega", "p.condiciones_pago", "p.garantia", "p.observaciones", "p.adjuntos", "p.desglose",
+      "p.moneda", "p.materiales", "p.operaciones", "p.fecha_entrega", "p.condiciones_pago", "p.garantia", "p.observaciones", "p.adjuntos", "p.desglose", "p.cotizacion",
       "s.tipo", "s.solo_verificados",
       "r.motivo as r_motivo", "r.nota as r_nota"
     )) as any[]
@@ -215,6 +216,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           garantia: f.garantia || "",
           observaciones: f.observaciones || "",
           desglose: desgloseVigente(f.desglose, Number(f.precio)),
+          cotizacion: cotizacionVigente(f.cotizacion, Number(f.precio)),
           adjuntos: (Array.isArray(f.adjuntos) ? f.adjuntos : []).map((a: any) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })),
         }
       : null,

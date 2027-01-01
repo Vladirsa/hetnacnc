@@ -10,6 +10,7 @@
 //     "respondida").
 import { T_PROPUESTA, nuevoId, ocultarContacto } from "./licitacion"
 import { limpiarDesglose } from "./licitacion-propuesta"
+import { limpiarCotizacion } from "./cotizacion-propuesta"
 
 export const T_VERSION = "hetna_propuesta_version"
 export const T_CONTRA = "hetna_contraoferta"
@@ -21,6 +22,8 @@ export const CAMPOS_VERSION = [
   "moneda", "materiales", "operaciones", "fecha_entrega", "condiciones_pago", "garantia", "observaciones",
   // Fase B3: precio por partes (cambiarlo crea versión y le avisa al cliente)
   "desglose",
+  // Fase 12: conceptos de la cotización
+  "cotizacion",
 ] as const
 
 let listo = false
@@ -73,6 +76,7 @@ const normal = (k: string, v: any) => {
       return null
     }
   }
+  if (k === "cotizacion") return limpiarCotizacion(v)
   return String(v)
 }
 
@@ -90,6 +94,7 @@ const ETIQUETA: Record<string, string> = {
   precio: "Precio", dias: "Días de entrega", fecha_entrega: "Fecha de entrega", incluye_envio: "Envío",
   anticipo_pct: "Anticipo", garantia: "Garantía", materiales: "Materiales", condiciones_pago: "Condiciones de pago",
   desglose: "Precio por partes",
+  cotizacion: "Conceptos de la cotización",
 }
 const NOMBRE_PARTE: Record<string, string> = { corte: "corte y tablero", canto: "canto", herrajes: "herrajes", armado: "armado", instalacion: "instalación", flete: "flete" }
 /** "Precio: $5,200 → $4,800" para el cliente y los correos */
@@ -102,6 +107,7 @@ export function diferencias(antes: Record<string, any>, despues: Record<string, 
       : k === "anticipo_pct" ? `${v}%`
       : k === "incluye_envio" ? (v === "si" ? "incluido" : "aparte")
       : k === "desglose" ? Object.entries(v).map(([p, n]) => `${NOMBRE_PARTE[p] || p} $${Number(n).toLocaleString("es-MX")}`).join(", ")
+      : k === "cotizacion" ? v.conceptos.map((c: any) => `${c.descripcion} ×${c.cantidad}`).join(", ").slice(0, 200)
       : String(v)
   return Object.keys(ETIQUETA)
     .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(d[k]))
@@ -188,7 +194,11 @@ export async function responderContraoferta(knex: any, s: any, sellerId: string,
   // Con otro precio el desglose ya no suma: se quita y el taller lo vuelve a desglosar si quiere
   if (c.precio != null) {
     nuevos.precio = Number(c.precio)
-    if (Number(c.precio) !== Number(p.precio)) nuevos.desglose = null
+    // Lo mismo con los conceptos: el cliente ve el precio nuevo y la versión anterior en el historial
+    if (Number(c.precio) !== Number(p.precio)) {
+      nuevos.desglose = null
+      nuevos.cotizacion = null
+    }
   }
   if (c.dias != null) nuevos.dias = Number(c.dias)
   const despues = { ...p, ...nuevos }

@@ -255,6 +255,9 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
               {p.condiciones && <p className="mt-3 whitespace-pre-line text-sm text-[#40403A]">{p.condiciones}</p>}
 
+              {/* Fase 12: la cotización que el taller armó en HETNA */}
+              {p.cotizacion && <CotizacionTaller c={p.cotizacion} moneda={p.moneda || "MXN"} />}
+
               {/* Fase B3: precio por partes */}
               {p.desglose && (
                 <div className="mt-3 rounded-xl bg-[#F8F7F2] px-3 py-2 text-sm" data-testid="desglose-propuesta">
@@ -293,7 +296,8 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
                 </dl>
               )}
               {p.adjuntos && p.adjuntos.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-xs font-semibold text-[#6B675C]"><T>Fotos del taller</T></span>
                   {p.adjuntos.map((a) =>
                     a.url ? (
                       <a key={a.nombre} href={a.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-[#E7E4DC] px-2.5 py-1 font-semibold text-[#C2560A] hover:border-[#C2560A]">
@@ -411,6 +415,56 @@ function HistorialMedido({ m, calificacion, resenas }: { m?: Propuesta["taller"]
         )}
         {m && m.reclamos > 0 && <span>{m.reclamos_resueltos} <T>de</T> {m.reclamos} <T>reclamos resueltos</T></span>}
       </p>
+    </div>
+  )
+}
+
+// Fase 12: la cotización del taller, con el mismo formato en todas las propuestas
+function CotizacionTaller({ c, moneda }: { c: NonNullable<Propuesta["cotizacion"]>; moneda: string }) {
+  const num = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 3 })
+  return (
+    <div className="mt-3 overflow-x-auto rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] text-sm" data-testid="cotizacion-propuesta">
+      <table className="w-full min-w-[420px] border-collapse">
+        <caption className="px-3 pt-2 text-left font-semibold text-[#142033]">
+          <T>Cotización</T> <span className="text-xs font-normal text-[#6B675C]">{moneda}</span>
+        </caption>
+        <thead>
+          <tr className="text-left text-xs text-[#6B675C]">
+            <th className="px-3 py-1.5 font-semibold"><T>Concepto</T></th>
+            <th className="px-3 py-1.5 text-right font-semibold"><T>Cantidad</T></th>
+            <th className="px-3 py-1.5 text-right font-semibold"><T>Precio unitario</T></th>
+            <th className="px-3 py-1.5 text-right font-semibold"><T>Importe</T></th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.conceptos.map((x, i) => (
+            <tr key={i} className="border-t border-[#F0EEE8]">
+              <td className="px-3 py-1.5 text-[#40403A]">{x.descripcion}</td>
+              <td className="px-3 py-1.5 text-right text-[#40403A]">{num(x.cantidad)}</td>
+              <td className="px-3 py-1.5 text-right text-[#40403A]">{pesos(x.precio_unitario)}</td>
+              <td className="px-3 py-1.5 text-right font-semibold text-[#142033]">{pesos(Math.round(x.cantidad * x.precio_unitario * 100) / 100)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="text-[#40403A]">
+          <tr className="border-t border-[#E7E4DC]">
+            <td colSpan={3} className="px-3 py-1 text-right"><T>Subtotal</T></td>
+            <td className="px-3 py-1 text-right">{pesos(c.subtotal)}</td>
+          </tr>
+          <tr>
+            <td colSpan={3} className="px-3 py-1 text-right"><T>Envío</T></td>
+            <td className="px-3 py-1 text-right">{c.envio > 0 ? pesos(c.envio) : <T>Sin costo aparte</T>}</td>
+          </tr>
+          <tr>
+            <td colSpan={3} className="px-3 py-1 text-right"><T>IVA</T></td>
+            <td className="px-3 py-1 text-right">{c.mas_iva ? pesos(c.iva) : <T>Incluido en los precios</T>}</td>
+          </tr>
+          <tr className="border-t border-[#E7E4DC] font-semibold text-[#142033]">
+            <td colSpan={3} className="px-3 py-1.5 text-right"><T>Total</T></td>
+            <td className="px-3 py-1.5 text-right">{pesos(c.total)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   )
 }
