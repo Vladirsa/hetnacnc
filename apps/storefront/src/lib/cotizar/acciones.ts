@@ -200,3 +200,23 @@ export async function mandarEstimadoCorreo(entrada: MandarEstimadoInput): Promis
     return { ok: false, mensaje: "No pudimos mandar el correo. Intenta de nuevo." }
   }
 }
+
+// "¿Perdiste tu liga?" (/cotizar/recuperar): el backend reenvía la liga de cada
+// solicitud al correo con el que se hizo. La respuesta es la misma haya o no
+// solicitudes con ese correo (api/store/recuperar-solicitudes).
+export async function recuperarSolicitudes(entrada: { email: string; sitio_web?: string }): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+  try {
+    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/recuperar-solicitudes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
+      body: JSON.stringify({ email: String(entrada.email || "").trim(), sitio_web: entrada.sitio_web || "" }),
+    })
+    if (!res.ok) {
+      const b = await res.json().catch(() => ({}))
+      return { ok: false, mensaje: b.message || "No pudimos mandar el correo. Intenta de nuevo." }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, mensaje: "No pudimos mandar el correo. Intenta de nuevo." }
+  }
+}

@@ -54,8 +54,13 @@ export default async function MisSolicitudesPage() {
         {!solicitudes.length ? (
           <div className="mt-8 rounded-[14px] border border-[#E7E4DC] bg-white p-6">
             <p className="text-[15px] text-[#4A4943]">
-              <TS>Todavía no tienes solicitudes en tu cuenta. Si mandaste una antes, abre la liga que te llegó por correo estando dentro de tu
-              cuenta y aparecerá aquí.</TS>
+              <TS>Todavía no tienes solicitudes en tu cuenta. Aquí aparecen las que mandaste con el correo de tu cuenta, ya confirmado.</TS>
+            </p>
+            <p className="mt-3 text-[15px] text-[#4A4943]">
+              <TS>¿Mandaste una con otro correo o perdiste la liga?</TS>{" "}
+              <LocalizedClientLink href="/cotizar/recuperar" className="font-semibold text-[#C2560A] hover:underline">
+                <TS>Pide otra vez tu liga</TS>
+              </LocalizedClientLink>
             </p>
           </div>
         ) : (

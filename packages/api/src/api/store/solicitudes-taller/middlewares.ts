@@ -21,6 +21,13 @@ export const storeSolicitudesTallerMiddlewares: MiddlewareRoute[] = [
     ],
   },
   {
+    // "¿Perdiste tu liga?": reenvía las ligas al correo de la solicitud. Un correo
+    // por dirección cada media hora basta, y un tope total frena un envío masivo.
+    method: ["POST"],
+    matcher: "/store/recuperar-solicitudes",
+    middlewares: [limitarFormulario({ nombre: "recuperar-liga", porCorreoHora: 2, totalHora: 60 })],
+  },
+  {
     // Foto de la pieza terminada, ya reducida en el navegador (lib/casos-cliente.ts)
     method: ["POST"],
     matcher: "/store/solicitudes-taller/:token/compartir/foto",
