@@ -12,7 +12,7 @@ import { MAX_ARCHIVOS_SOLICITUD, T_PROPUESTA, T_SOLICITUD, asegurarTablas, folio
 import { cobraSiempreHetna } from "../../../../lib/fase4"
 import { asegurarCobro, estadoCobro } from "../../../../lib/licitacion-cobro"
 import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } from "../../../../lib/licitacion-privacidad"
-import { ligarCliente, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
+import { ligarClienteDesdeLiga, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
 import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente } from "../../../../lib/licitacion-propuesta"
 import { getSignedDownloadUrls } from "../../../../lib/backblaze"
 import { certificadosDelPerfil, puntajePosicion } from "../../../../lib/confianza"
@@ -46,10 +46,11 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   await asegurarPropuestaFormal(knex)
   const s = await knex(T_SOLICITUD).where({ token }).first()
   if (!s) return res.status(404).json({ message: "Solicitud no encontrada." })
-  // Con sesión iniciada, la solicitud queda en "Mis solicitudes" del cliente
-  // (la liga secreta prueba que es suya).
+  // Con sesión iniciada, la solicitud queda en "Mis solicitudes" del cliente,
+  // pero sólo si la cuenta tiene el correo que dio en la solicitud (confirmado).
+  // La liga sola no prueba quién la abre: también llega en las copias para HETNA.
   const clienteId = (req as unknown as AuthenticatedMedusaRequest).auth_context?.actor_id
-  if (clienteId) await ligarCliente(knex, s.id, clienteId).catch(() => {})
+  if (clienteId) await ligarClienteDesdeLiga(knex, s, clienteId).catch(() => {})
 
   await asegurarVersiones(knex) // agrega la columna "version" si todavía no existe
   const props = (await knex(`${T_PROPUESTA} as p`)
