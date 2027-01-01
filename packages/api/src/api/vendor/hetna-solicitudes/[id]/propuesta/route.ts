@@ -13,7 +13,7 @@ import { faltaNda, relacionTaller, tallerPuedeVer } from "../../../../../lib/lic
 import { cambiarEtapa, etapaDe } from "../../../../../lib/seguimiento"
 import { cobraSiempreHetna } from "../../../../../lib/fase4"
 import { asegurarCobro } from "../../../../../lib/licitacion-cobro"
-import { asegurarVersiones, cambio, diferencias, guardarVersion, marcarRespondidas } from "../../../../../lib/licitacion-versiones"
+import { T_VERSION, asegurarVersiones, cambio, diferencias, guardarVersion, marcarRespondidas } from "../../../../../lib/licitacion-versiones"
 
 type Body = {
   precio?: number | string
@@ -117,8 +117,22 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   }
   res.json({ ok: true, actualizada: Boolean(previa), version: datos.version ?? previa?.version ?? 1 })
 
-  // Propuesta corregida: se le avisa al cliente qué cambió
-  if (previa && cambios.length && s.contacto?.email) {
+  // Propuesta corregida: se le avisa al cliente qué cambió. Fase 5: un correo por
+  // hora como máximo (cada corrección guarda una versión; si ya hubo otra en la
+  // última hora, ese correo ya salió). Los cambios siguientes se ven en su página,
+  // en el historial de versiones.
+  const avisoReciente =
+    previa && cambios.length
+      ? Number(
+          ((await knex(T_VERSION)
+            .where({ propuesta_id: previa.id })
+            .where("created_at", ">", knex.raw("now() - interval '1 hour'"))
+            .count("* as n")
+            .first()
+            .catch(() => null)) as any)?.n || 0
+        ) > 1
+      : false
+  if (previa && cambios.length && s.contacto?.email && !avisoReciente) {
     const folio = folioTexto(s.folio)
     const r = await sendEmail({
       to: s.contacto.email,

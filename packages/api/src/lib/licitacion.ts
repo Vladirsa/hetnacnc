@@ -176,7 +176,7 @@ export const trabajoPublico = (s: {
     ciudad: t.ciudad || "",
     estado_mx: t.estado_mx || "",
     acepta_envio: t.acepta_envio || "",
-    descripcion: ocultarContacto(t.descripcion || "").slice(0, 1200),
+    descripcion: ocultarDatosCliente(t.descripcion || "").slice(0, 1200),
     creada: s.created_at,
     cierra_en: s.cierra_en ?? null,
     propuestas: s.propuestas ?? 0,
@@ -314,6 +314,15 @@ export const ocultarContacto = (s: string) =>
     .replace(/\+?\d(?:[\s.-]?\d){7,}/g, "[contacto oculto]")
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[liga oculta]")
     .replace(/\b(wa\.me|whats\s?app|watsap|telegram|facebook\.com|instagram)\S*/gi, "[contacto oculto]")
+
+// Fase 5 (enero 2027): el código postal que el cliente escribe en la descripción
+// ("C.P. 76650", "código postal 76650"). Se oculta en el tablero público
+// siempre, y a los talleres cuando el cliente eligió no mostrar su ciudad
+// (privacidad de ubicación "estado" o "confidencial"), igual que el campo cp.
+// Los mensajes con el taller elegido siguen con ocultarContacto: ahí sí hace falta.
+export const ocultarCodigoPostal = (s: string) =>
+  s.replace(/\b(?:C\.?\s?P\.?|c[oó]d(?:igo|\.)?\s+postal)\s*:?\s*\d{5}\b/gi, "[C.P. oculto]")
+export const ocultarDatosCliente = (s: string) => ocultarCodigoPostal(ocultarContacto(s))
 
 // Extensiones que se aceptan al subir archivos de una solicitud: planos,
 // modelos, vectores, fotos de referencia y comprimidos. Lo demás se rechaza
