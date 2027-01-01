@@ -185,6 +185,12 @@ export type Respuestas = {
   medidasArchivo?: boolean
   /** Servicio de la página donde entró (p. ej. «Corte plasma»): si sirve para su material, se respeta */
   servicioPagina?: string
+  /**
+   * Lo que salió de su archivo 3D (STL/OBJ): largo y ancho tal como se pusieron
+   * en ancho/alto, la altura y cuántas piezas sueltas trae. Sólo se usa mientras
+   * ancho y alto sigan siendo los del archivo (si los cambia a mano, ya no).
+   */
+  archivo3d?: { ancho: string; alto: string; altura: string; piezas?: number }
 }
 
 export const RESPUESTAS_INICIALES: Respuestas = {
@@ -271,6 +277,39 @@ export function medidasCm(r: Respuestas): [number, number] | null {
   return t?.cm || null
 }
 
+/** Datos del archivo 3D, sólo si las medidas escritas siguen siendo las del archivo */
+export function datosArchivo3d(r: Respuestas): Respuestas["archivo3d"] | undefined {
+  const a = r.archivo3d
+  if (!a || r.tamano !== "medidas" || r.ancho !== a.ancho || r.alto !== a.alto) return undefined
+  return a
+}
+
+/** Medidas en texto: largo × ancho, y la altura si es un archivo 3D */
+export function medidasTexto(r: Respuestas): string | undefined {
+  const cm = medidasCm(r)
+  if (!cm) return undefined
+  const a3 = datosArchivo3d(r)
+  const altura = a3 && Number(a3.altura) > 0 ? ` × ${a3.altura}` : ""
+  return `${cm[0]} × ${cm[1]}${altura} cm`
+}
+
+/** Aviso de piezas sueltas en el archivo 3D, para el taller */
+export function notaPiezasArchivo(r: Respuestas): string | undefined {
+  const n = datosArchivo3d(r)?.piezas
+  return n && n > 1 ? `el archivo trae ${n} piezas separadas; son las medidas de todas juntas, confirma con el cliente cuántas fabricar` : undefined
+}
+
+/** «Cómo» se fabrica, en palabras. Sin dato cuando el cliente dijo «No sé». */
+export function comoTexto(r: Respuestas): string | undefined {
+  if (r.que === "impresion3d") return "Impresión 3D (pieza con volumen)"
+  if (r.forma && r.forma !== "no_se") return nombreDe(OPCIONES_FORMA, r.forma)
+  if (esRelieve(r)) return "Tallado con volumen (3D)"
+  if (r.que === "grabado") return "Grabado encima"
+  // Dijo «No sé»: no se adivina, el taller lo decide con su foto o su archivo
+  if (r.forma === "no_se") return undefined
+  return r.que ? "Recortado (2D)" : undefined
+}
+
 const esMetal = (m: Material | null) => m === "acero" || m === "inoxidable" || m === "aluminio"
 const esGrabado = (r: Respuestas) => r.que === "grabado" || r.forma === "grabado"
 const esRelieve = (r: Respuestas) => r.que === "relieve" || r.forma === "relieve"
@@ -336,10 +375,11 @@ export function resumen(r: Respuestas): { etiqueta: string; valor: string }[] {
   const filas: { etiqueta: string; valor: string }[] = []
   const add = (etiqueta: string, valor?: string | null) => valor && filas.push({ etiqueta, valor })
   add("Qué es", nombreDe(OPCIONES_QUE, r.que))
-  add("Cómo", r.forma && r.forma !== "no_se" ? nombreDe(OPCIONES_FORMA, r.forma) : esRelieve(r) ? "Tallado con volumen (3D)" : r.que === "grabado" ? "Grabado encima" : r.que ? "Recortado (2D)" : undefined)
+  add("Cómo", comoTexto(r))
   add("Dónde va", r.lugar && r.lugar !== "no_se" ? nombreDe(OPCIONES_LUGAR, r.lugar) : undefined)
   add("Material", materialTexto(r) ? `${materialTexto(r)}${r.material === "no_se" ? " (recomendado)" : ""}` : r.material === "no_se" ? "Que el taller recomiende" : undefined)
-  add("Medidas", cm ? `${cm[0]} × ${cm[1]} cm${r.medidasArchivo ? " (de su archivo)" : r.tamano !== "medidas" ? " aprox. (confirmar con un dibujo con medidas antes de fabricar)" : ""}` : r.tamano === "no_se" ? "Sin medidas: el taller hace el dibujo con medidas antes de fabricar" : undefined)
+  const piezas = notaPiezasArchivo(r)
+  add("Medidas", cm ? `${medidasTexto(r)}${r.medidasArchivo || datosArchivo3d(r) ? " (de su archivo)" : r.tamano !== "medidas" ? " aprox. (confirmar con un dibujo con medidas antes de fabricar)" : ""}${piezas ? `; ${piezas}` : ""}` : r.tamano === "no_se" ? "Sin medidas: el taller hace el dibujo con medidas antes de fabricar" : undefined)
   add("Cantidad", `${r.cantidad} ${r.cantidad === 1 ? "pieza" : "piezas"}`)
   add("Máquina", p.maquina)
   add("Material a usar", m && hojasDe(r) ? hojasDe(r) : undefined)
