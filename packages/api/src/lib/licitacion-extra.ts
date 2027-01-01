@@ -10,9 +10,14 @@
 //     Sólo de trabajos pagados en HETNA. Alimenta la calificación del taller
 //     (seller.metadata.perfil.calificacion y .resenas).
 //   · Cuenta del cliente: la solicitud se liga al cliente (cliente_id) cuando
-//     la manda con sesión o cuando abre su liga con sesión iniciada.
+//     la manda con sesión, o cuando abre su liga con sesión iniciada en una
+//     cuenta que tiene el MISMO correo que dio en la solicitud, ya confirmado
+//     (ligarClienteDesdeLiga). Antes bastaba cualquier sesión: si el dueño de
+//     HETNA abría la liga desde su copia de aviso, la solicitud se quedaba en
+//     su cuenta y el cliente ya no la veía en la suya.
 import { sendEmail } from "./resend"
 import { pushACliente, pushATalleres } from "./push"
+import { clientesConCorreoConfiable } from "./verificar-correo"
 import {
   T_PROPUESTA,
   T_SOLICITUD,
@@ -74,6 +79,24 @@ export async function ligarCliente(knex: any, solicitudId: string, clienteId: st
   if (!clienteId || !/^cus_[A-Za-z0-9]{10,40}$/.test(clienteId)) return
   await asegurarExtra(knex)
   await knex(T_SOLICITUD).where({ id: solicitudId }).whereNull("cliente_id").update({ cliente_id: clienteId })
+}
+
+/**
+ * ¿La cuenta con sesión puede quedarse con la solicitud al abrir la liga del
+ * cliente? Sólo si es una de las cuentas con el correo del cliente confirmado.
+ * La liga la pueden abrir otras personas (el dueño desde su copia de aviso,
+ * alguien a quien el cliente se la reenvió): abrirla no las hace dueñas.
+ */
+export const puedeLigarDesdeLiga = (clienteId: string | null | undefined, cuentasDelCorreo: string[]): boolean =>
+  Boolean(clienteId) && cuentasDelCorreo.includes(String(clienteId))
+
+/** Liga la solicitud a la cuenta con sesión sólo si es del cliente (mismo correo, confirmado). */
+export async function ligarClienteDesdeLiga(knex: any, s: any, clienteId: string | null | undefined): Promise<boolean> {
+  if (!clienteId || !s || s.cliente_id) return false
+  const cuentas = await clientesConCorreoConfiable(knex, s.contacto?.email)
+  if (!puedeLigarDesdeLiga(clienteId, cuentas)) return false
+  await ligarCliente(knex, s.id, clienteId)
+  return true
 }
 
 // ── Preguntas ─────────────────────────────────────────────────────────
