@@ -143,6 +143,7 @@ export const EN_ASISTENTE: Record<string, string> = {
   // Resumen
   "Tallado con volumen (3D)": "3D carving",
   "Recortado (2D)": "Cut out (2D)",
+  "Impresión 3D (pieza con volumen)": "3D printing (solid part)",
   "Que el taller recomiende": "Let the shop recommend",
   "Material a usar": "Sheets needed",
   "Con dobleces (STEP)": "With bends (STEP)",

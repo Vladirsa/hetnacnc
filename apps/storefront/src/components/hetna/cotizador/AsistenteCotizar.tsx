@@ -34,6 +34,7 @@ import {
   materialTexto,
   materialesPara,
   medidasCm,
+  medidasTexto,
   mmACm,
   preguntas,
   procesoDe,
@@ -66,6 +67,7 @@ const num = (n: number, d = 1) => n.toLocaleString("es-MX", { maximumFractionDig
 /** Lo que el taller necesita saber del archivo, en renglones (sin precio) */
 export function datosArchivo(g: GeoCad): { etiqueta: string; valor: string }[] {
   const filas = [{ etiqueta: "Medidas", valor: g.tipo === "3d" ? `${num(g.largo)} × ${num(g.ancho)} × ${num(g.alto)} mm` : `${num(g.largo)} × ${num(g.ancho)} mm` }]
+  if (g.tipo === "3d" && g.cuerpos && g.cuerpos > 1) filas.push({ etiqueta: "Piezas separadas", valor: String(g.cuerpos) })
   if (g.tipo === "2d") {
     filas.push({ etiqueta: "Corte total", valor: `${num(g.corte_mm / 1000, 2)} m` })
     if (g.grabado_mm) filas.push({ etiqueta: "Grabado", valor: `${num(g.grabado_mm / 1000, 2)} m` })
@@ -323,7 +325,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         // Sin máquina clara (dijo «No sé»), sin servicio: le llega a todos los talleres
         servicio: proceso.servicio || servicio || undefined,
         material: materialTexto(r),
-        medidas: cm ? `${cm[0]} × ${cm[1]} cm${r.tamano !== "medidas" ? " (aprox.)" : ""}` : undefined,
+        medidas: cm ? `${medidasTexto(r)}${r.tamano !== "medidas" ? " (aprox.)" : ""}` : undefined,
         cantidad: `${r.cantidad} ${r.cantidad === 1 ? "pieza" : "piezas"}`,
         fecha: plazo,
         necesidad: necesidad || "Pieza terminada",
@@ -798,7 +800,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       // Las medidas que escribió él mismo mandan sobre las del archivo
       if (!enPrimerPaso && x.tamano === "medidas" && !medidasDeArchivo.current && medidasCm(x)) return x
       medidasDeArchivo.current = true
-      return { ...x, tamano: "medidas", ancho: mmACm(g.largo), alto: mmACm(g.ancho), medidasArchivo: enPrimerPaso || x.medidasArchivo }
+      const ancho = mmACm(g.largo), alto = mmACm(g.ancho)
+      const archivo3d = g.tipo === "3d" ? { ancho, alto, altura: mmACm(g.alto), piezas: g.cuerpos } : undefined
+      return { ...x, tamano: "medidas", ancho, alto, archivo3d, medidasArchivo: enPrimerPaso || x.medidasArchivo }
     })
   }
 
@@ -819,6 +823,8 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     if (antes !== id) return
     const queda = principalDe(listaRef.current)
     if (queda?.geo) return usarMedidas(queda.geo)
+    // Sin archivo, la altura y las piezas del archivo 3D ya no aplican
+    setR((x) => (x.archivo3d ? { ...x, archivo3d: undefined } : x))
     // Ya no hay archivo del que salgan las medidas: se vuelve a preguntar el tamaño,
     // sin mover al cliente de la pregunta en la que está
     if (r.medidasArchivo) {

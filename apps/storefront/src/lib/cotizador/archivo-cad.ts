@@ -29,6 +29,9 @@ export type GeoCad = {
   revision?: DatosRevision
   // STEP de lámina: espesor, dobleces, área extendida y corte (lamina.ts)
   lamina?: AnalisisLamina
+  // 3D: cuántas piezas sueltas trae el archivo (cuerpos que no se tocan).
+  // Sin dato si la malla es demasiado grande para contarla en el navegador.
+  cuerpos?: number
   // 3D: los triángulos (x,y,z × 3) para el visor. Si la malla es enorme se
   // guarda una muestra (hasta MAX_TRIS_VISOR), suficiente para verla.
   malla?: Float32Array
@@ -401,6 +404,51 @@ export function leerSvg(texto: string): GeoCad {
 
 // ── STL / OBJ ───────────────────────────────────────────────────────────
 
+/** Mallas más grandes no se cuentan (tardaría mucho en el celular) */
+const MAX_TRIS_CUERPOS = 500_000
+
+/**
+ * Cuenta las piezas sueltas de una malla 3D: triángulos que comparten un vértice
+ * son de la misma pieza. Un cuerpo cerrado necesita al menos 4 triángulos, así
+ * que los pedacitos más chicos (basura del archivo) no cuentan como pieza.
+ * Devuelve undefined si la malla es demasiado grande.
+ */
+export function contarCuerpos(tris: Float64Array, n: number): number | undefined {
+  if (!n) return 0
+  if (n > MAX_TRIS_CUERPOS) return undefined
+  const padre = new Int32Array(n)
+  for (let k = 0; k < n; k++) padre[k] = k
+  const raizDe = (k: number) => {
+    while (padre[k] !== k) {
+      padre[k] = padre[padre[k]]
+      k = padre[k]
+    }
+    return k
+  }
+  // Vértice (redondeado a milésimas de mm) → primer triángulo que lo usa
+  const primero = new Map<string, number>()
+  for (let k = 0; k < n; k++) {
+    const o = k * 9
+    for (let j = 0; j < 9; j += 3) {
+      const clave = `${Math.round(tris[o + j] * 1000)},${Math.round(tris[o + j + 1] * 1000)},${Math.round(tris[o + j + 2] * 1000)}`
+      const otro = primero.get(clave)
+      if (otro === undefined) primero.set(clave, k)
+      else {
+        const a = raizDe(k), b = raizDe(otro)
+        if (a !== b) padre[a] = b
+      }
+    }
+  }
+  const tamano = new Map<number, number>()
+  for (let k = 0; k < n; k++) {
+    const r = raizDe(k)
+    tamano.set(r, (tamano.get(r) || 0) + 1)
+  }
+  let cuerpos = 0
+  for (const t of tamano.values()) if (t >= 4) cuerpos++
+  return cuerpos || 1
+}
+
 function resumen3d(tris: Float64Array, n: number, avisos: string[]): GeoCad {
   if (!n) throw new Error("No encontramos la pieza en el archivo 3D.")
   let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
@@ -446,8 +494,11 @@ function resumen3d(tris: Float64Array, n: number, avisos: string[]): GeoCad {
       if (f === filas - 1 || !lleno[(f + 1) * cols + c]) trazos.push([[x, y + paso], [x + paso, y + paso]])
     }
   const volumen = Math.abs(vol) / 1000
+  const cuerpos = contarCuerpos(tris, n)
+  // Primero este aviso: el asistente le enseña al cliente sólo el primero
+  if (cuerpos && cuerpos > 1) avisos.unshift(`trae ${cuerpos} piezas separadas. Las medidas son de todas juntas; en la cantidad pon cuántos juegos necesitas.`)
   if (!(volumen > 0)) avisos.push("No pudimos calcular el volumen (la malla no está cerrada); usamos las medidas de la caja.")
-  return { tipo: "3d", largo, ancho, alto, corte_mm: 0, contornos: 0, perforaciones: 0, volumen_cm3: volumen, trazos: decimar(trazos), avisos, malla: muestraMalla(tris, n) }
+  return { tipo: "3d", largo, ancho, alto, corte_mm: 0, contornos: 0, perforaciones: 0, volumen_cm3: volumen, trazos: decimar(trazos), avisos, malla: muestraMalla(tris, n), cuerpos }
 }
 
 export function leerStl(buffer: ArrayBuffer): GeoCad {

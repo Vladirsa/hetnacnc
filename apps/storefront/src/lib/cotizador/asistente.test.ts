@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { RESPUESTAS_INICIALES as R0, descripcionSolicitud, hojasDe, materialTexto, preguntas, procesoDe, queDePagina, respuestasEscribirYo, type Respuestas } from "./asistente"
+import { RESPUESTAS_INICIALES as R0, descripcionSolicitud, hojasDe, materialTexto, medidasTexto, preguntas, procesoDe, queDePagina, respuestasEscribirYo, type Respuestas } from "./asistente"
 
 const r = (x: Partial<Respuestas>): Respuestas => ({ ...R0, ...x })
 
@@ -70,4 +70,28 @@ test("«Mejor lo escribo yo» llega directo a la descripción y respeta lo ya el
   assert.equal(y.forma, "no_se")
   // sigue siendo una solicitud válida: pregunta cantidad, idea y datos
   assert.deepEqual(preguntas(y).slice(-3), ["cantidad", "idea", "datos"])
+})
+
+test("impresión 3D: el resumen no dice «Recortado (2D)»", () => {
+  const d = descripcionSolicitud(r({ que: "impresion3d", tamano: "chico" }))
+  assert.ok(d.includes("Cómo: Impresión 3D (pieza con volumen)."))
+  assert.ok(!d.includes("Recortado"))
+})
+
+test("si dijo «No sé» a cómo lo imagina, no se adivina «Recortado»", () => {
+  const d = descripcionSolicitud(r({ que: "otro", forma: "no_se", material: "no_se" }))
+  assert.ok(!d.includes("Cómo:"))
+  // Lo que no pregunta la forma (una celosía) sigue siendo recortado
+  assert.ok(descripcionSolicitud(r({ que: "celosia", material: "mdf" })).includes("Cómo: Recortado (2D)."))
+})
+
+test("archivo 3D con varias piezas: medidas con altura y aviso de piezas", () => {
+  const x = r({ que: "impresion3d", tamano: "medidas", ancho: "125.7", alto: "34.5", medidasArchivo: true, archivo3d: { ancho: "125.7", alto: "34.5", altura: "12", piezas: 3 } })
+  const d = descripcionSolicitud(x)
+  assert.ok(d.includes("Medidas: 125.7 × 34.5 × 12 cm (de su archivo); el archivo trae 3 piezas separadas"))
+  assert.equal(medidasTexto(x), "125.7 × 34.5 × 12 cm")
+  // Si cambia las medidas a mano, ya no se usan la altura ni las piezas del archivo
+  const y = { ...x, ancho: "40", medidasArchivo: false }
+  assert.equal(medidasTexto(y), "40 × 34.5 cm")
+  assert.ok(!descripcionSolicitud(y).includes("piezas separadas"))
 })
