@@ -54,3 +54,16 @@ describe("aviso de solicitud nueva por WhatsApp a los talleres", () => {
     expect(t).not.toContain("1500, 3 días")
   })
 })
+
+describe("vista de la pieza 3D en el WhatsApp (Fase 8)", () => {
+  it("sin foto del cliente, avisa que la imagen es una vista de su archivo", () => {
+    const t = textoSolicitudTaller({ folio: 14, liga: "https://hetnacnc.com/seller/solicitudes?cotizar=abc", conVista: true }, { servicio: "Impresión 3D", descripcion: "Tres piezas" })
+    expect(t).toContain("🧊 La imagen es una vista de su archivo 3D")
+  })
+
+  it("con foto del cliente, manda la foto y no menciona la vista", () => {
+    const t = textoSolicitudTaller({ folio: 14, liga: "https://hetnacnc.com/x", conFoto: true, conVista: true }, { descripcion: "x" })
+    expect(t).toContain("📷")
+    expect(t).not.toContain("🧊")
+  })
+})
