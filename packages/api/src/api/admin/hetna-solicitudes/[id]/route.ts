@@ -63,7 +63,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       return lista.map((p) => ({
         ...p,
         precio: Number(p.precio),
-        adjuntos: (Array.isArray(p.adjuntos) ? p.adjuntos : []).map((a: any) => ({ nombre: a.nombre, tamano: a.tamano, url: ligas.get(a.clave) || null })),
+        adjuntos: (Array.isArray(p.adjuntos) ? p.adjuntos : []).map((a: any) => ({ nombre: a.nombre, tamano: a.tamano, url: ligas.get(a.clave) || null, contacto: Array.isArray(a.contacto) ? a.contacto : [] })),
       }))
     })(),
   })

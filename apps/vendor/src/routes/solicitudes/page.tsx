@@ -1351,6 +1351,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.message || String(r.status))
       setAdjuntos(d.adjuntos || [])
+      // El PDF trae teléfono, correo o redes: se guardó, pero se le pide quitarlos
+      if (d.aviso) setMsg({ ok: false, t: d.aviso })
     } catch (e) {
       setMsg({ ok: false, t: e.message })
     } finally {

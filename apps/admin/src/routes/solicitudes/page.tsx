@@ -43,7 +43,7 @@ type Detalle = {
   accesos?: { fecha: string; archivo: string; quien: string; actor: string; accion: string; ip: string | null }[]
   planos?: { id: string; version: number; nombre: string; url: string | null; nota: string | null; estado: string; comentario: string | null; subido_en: string; respondido_en: string | null; sha256?: string | null; ip?: string | null }[]
   eventos: { fecha: string; etapa: string | null; etapa_nombre: string | null; actor: string; nota: string | null; visible_cliente: boolean }[]
-  propuestas: { id: string; precio: number; dias: number; incluye_envio: string; condiciones: string; estado: string; taller: string; taller_email: string; adjuntos?: { nombre: string; tamano: number; url: string | null }[] }[]
+  propuestas: { id: string; precio: number; dias: number; incluye_envio: string; condiciones: string; estado: string; taller: string; taller_email: string; adjuntos?: { nombre: string; tamano: number; url: string | null; contacto?: string[] }[] }[]
 }
 
 const ETAPAS: { v: string; t: string }[] = [
@@ -478,6 +478,9 @@ function Tarjeta({ s, alCambiar, abrir = false }: { s: Solicitud; alCambiar: () 
                             <span key={a.nombre + i}>
                               {i > 0 ? " · " : ""}
                               {a.url ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>{a.nombre}</a> : a.nombre}
+                              {(a.contacto || []).length > 0 && (
+                                <span style={{ color: C.rojo, fontWeight: 600 }}> ⚠ parece traer {(a.contacto || []).join(", ")}</span>
+                              )}
                             </span>
                           ))}
                         </div>

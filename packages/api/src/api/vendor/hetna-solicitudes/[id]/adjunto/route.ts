@@ -10,6 +10,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { uploadFile } from "../../../../../lib/backblaze"
 import { revisarArchivo } from "../../../../../lib/archivo-seguro"
+import { contactoEnPdf, nombrarContacto } from "../../../../../lib/pdf-contacto"
 import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, boton, esc, fila, folioTexto, ligaPropuestas, marco } from "../../../../../lib/licitacion"
 import { pushACliente } from "../../../../../lib/push"
 import { sendEmail } from "../../../../../lib/resend"
@@ -49,10 +50,26 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     req.scope.resolve("logger").error(`[propuesta-adjunto] B2 ${sellerId}: ${subida.reason}`)
     return res.status(502).json({ message: "No se pudo guardar el archivo. Intenta de nuevo." })
   }
-  const nuevo: AdjuntoPropuesta = { clave: subida.storageKey, nombre, tamano: archivo.buffer.length }
+  // El PDF no puede llevar teléfono, correo ni redes del taller. Por ahora sólo
+  // se avisa al taller y queda marcado para HETNA (lib/pdf-contacto.ts).
+  const contacto = /\.pdf$/i.test(nombre) ? await contactoEnPdf(archivo.buffer).catch(() => null) : null
+  const nuevo: AdjuntoPropuesta = {
+    clave: subida.storageKey,
+    nombre,
+    tamano: archivo.buffer.length,
+    ...(contacto && contacto.length ? { contacto } : {}),
+  }
   const lista = [...actuales, nuevo]
   await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista), updated_at: knex.fn.now() })
-  res.json({ ok: true, adjuntos: lista.map((a) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })) })
+  res.json({
+    ok: true,
+    adjuntos: lista.map((a) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })),
+    ...(contacto && contacto.length
+      ? {
+          aviso: `Tu PDF «${nombre}» parece traer ${nombrarContacto(contacto)}. Quítalo y vuelve a subirlo: el cliente te contacta y te paga dentro de HETNA. Lo marcamos para revisión.`,
+        }
+      : {}),
+  })
 
   // Fase 4: el aviso de propuesta nueva sale antes de que el taller suba sus
   // archivos, así que el cliente no se enteraba del PDF. Se le avisa con el
