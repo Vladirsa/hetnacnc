@@ -1,0 +1,29 @@
+// Vista 3D que no tumba la página (enero 2027, Fase 9).
+//
+// new THREE.WebGLRenderer() truena cuando el navegador no puede abrir WebGL:
+// navegadores dentro de Facebook o Instagram, celulares con poca memoria, o
+// cuando ya hay demasiadas vistas 3D abiertas. Ese error se llevaba toda la
+// pantalla del simulador ("Esta parte no se pudo cargar"), también el editor
+// del programa, que no necesita 3D.
+//
+// crearRendererSeguro devuelve null en ese caso y deja en el recuadro un aviso
+// en palabras, para que el resto de la pantalla siga funcionando.
+import * as THREE from "three"
+
+export const AVISO_SIN_3D =
+  "Tu navegador no pudo abrir la vista 3D. El simulador sigue revisando tu programa: abajo ves las alarmas, las coordenadas y el tiempo. Para ver la pieza en 3D, abre esta página en Chrome o en una computadora."
+
+export function crearRendererSeguro(el: HTMLElement, opciones: THREE.WebGLRendererParameters = { antialias: true }): THREE.WebGLRenderer | null {
+  try {
+    return new THREE.WebGLRenderer(opciones)
+  } catch {
+    const aviso = document.createElement("div")
+    aviso.setAttribute("role", "status")
+    aviso.setAttribute("data-sin-3d", "1")
+    aviso.style.cssText =
+      "height:100%;display:grid;place-items:center;padding:16px;text-align:center;font-size:13px;line-height:1.5;color:#C9CED6;border:1px solid #2B3648;border-radius:12px"
+    aviso.textContent = AVISO_SIN_3D
+    el.appendChild(aviso)
+    return null
+  }
+}
