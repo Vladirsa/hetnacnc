@@ -6,9 +6,10 @@
 // Lo que se muestra es lo mismo que ve un taller que todavía no participa
 // (trabajoParaTaller): respeta la privacidad que eligió el cliente, y la foto
 // sólo sale si ese permiso ya la deja ver.
-import { ligaArchivo } from "./archivo-acceso"
+import { ligaArchivo, tokenArchivo } from "./archivo-acceso"
 import { avisoArchivosCad } from "./archivos-cad"
-import { T_SOLICITUD, folioTexto, ligaCotizarTaller } from "./licitacion"
+import { STORE_URL, T_SOLICITUD, folioTexto, ligaCotizarTaller } from "./licitacion"
+import { EXT_VISTA_3D, ID_VISTA_WHATSAPP, MAX_BYTES_VISTA } from "./vista-3d"
 import { esFoto, modalidadDe, puedeDescargarAhora, trabajoParaTaller } from "./licitacion-privacidad"
 import { avisarPrimeraSinTarjeta, textoPrimeraSinTarjeta } from "./primera-propuesta"
 import { T_WA, asegurarWhatsapp, enviarMedia, enviarTexto, whatsappListo } from "./whatsapp"
@@ -47,7 +48,7 @@ type TrabajoTaller = {
 
 /** Texto del WhatsApp para el taller. Pura. */
 export function textoSolicitudTaller(
-  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean; sinTarjeta?: string; archivosCad?: string[] },
+  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean; conVista?: boolean; sinTarjeta?: string; archivosCad?: string[] },
   t: TrabajoTaller
 ): string {
   const lugar = [t.ciudad, t.estado_mx].filter(Boolean).join(", ")
@@ -68,6 +69,8 @@ export function textoSolicitudTaller(
     ...(idea ? ["", `Lo que pide el cliente: “${idea}”`] : []),
     ...(datos.length ? ["", ...datos.map((d) => `• ${d}`)] : []),
     ...(o.conFoto ? ["", "📷 La imagen que mandó el cliente va en este mensaje."] : []),
+    // Fase 8: sin foto del cliente, va una vista de su archivo 3D
+    ...(!o.conFoto && o.conVista ? ["", "🧊 La imagen es una vista de su archivo 3D. Las medidas exactas están en el portal."] : []),
     // Fase 7: que sepa que hay un STL o DXF que puede ver en el portal
     ...(o.archivosCad?.length ? ["", ...o.archivosCad] : []),
     "",
@@ -76,6 +79,15 @@ export function textoSolicitudTaller(
     ...(o.sinTarjeta ? ["", `✅ ${o.sinTarjeta}`] : []),
     ...(o.suministro ? [] : ["", `También puedes cotizar contestando aquí: ${folioTexto(o.folio)} 1500, 3 días`]),
   ].join("\n")
+}
+
+/** Liga de 30 min a la imagen de la pieza 3D (api/api/hetna-vista-3d). null sin secreto. */
+function ligaVista(solicitudId: string, clave: string): string | null {
+  try {
+    return `${STORE_URL}/api/hetna-vista-3d/${tokenArchivo({ s: solicitudId, k: clave, a: "hetna", i: ID_VISTA_WHATSAPP }, 30)}`
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -105,6 +117,13 @@ export async function avisarTalleresSolicitudWhatsapp(
     const rel = { invitado: modalidadDe(s) === "privada", acceso: "ninguno" as const, propuso: false, elegido: false }
     const vista = trabajoParaTaller(s, rel) as TrabajoTaller & { archivos?: { nombre: string }[] }
     const foto = ((s.trabajo?.archivos || []) as { clave: string; nombre: string }[]).find((a) => esFoto(a.nombre) && puedeDescargarAhora(s, rel, a.nombre))
+    // Sin foto, una imagen dibujada de su STL/OBJ (Fase 8): sólo si el archivo
+    // ya está abierto para un taller nuevo. El archivo nunca va en el WhatsApp.
+    const pieza = foto
+      ? undefined
+      : ((s.trabajo?.archivos || []) as { clave: string; nombre: string; tamano: number }[]).find(
+          (a) => EXT_VISTA_3D.test(a.nombre) && Number(a.tamano) <= MAX_BYTES_VISTA && puedeDescargarAhora(s, rel, a.nombre)
+        )
     // Sólo nombres y si ya los puede abrir: el archivo nunca va en el WhatsApp
     const archivosCad = avisoArchivosCad(
       ((s.trabajo?.archivos || []) as { nombre: string }[]).map((a) => ({ nombre: a.nombre, abierto: puedeDescargarAhora(s, rel, a.nombre) }))
@@ -114,15 +133,15 @@ export async function avisarTalleresSolicitudWhatsapp(
     for (const f of filas) {
       const primera = primeras.get(f.seller_id)
       const texto = textoSolicitudTaller(
-        { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto, sinTarjeta: primera && textoPrimeraSinTarjeta(primera), archivosCad },
+        { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto, conVista: !!pieza, sinTarjeta: primera && textoPrimeraSinTarjeta(primera), archivosCad },
         vista
       )
       try {
         // Liga de una hora, hecha justo antes de mandar. La abre el servidor de WhatsApp, no el taller.
-        const url = foto ? ligaArchivo({ s: s.id, k: foto.clave, a: "hetna", i: "whatsapp-aviso" }, true) : null
+        const url = foto ? ligaArchivo({ s: s.id, k: foto.clave, a: "hetna", i: "whatsapp-aviso" }, true) : pieza ? ligaVista(s.id, pieza.clave) : null
         let conFoto = false
         if (url) conFoto = await enviarMedia(f.numero, url, "image", texto).then(() => true, () => false)
-        if (!conFoto) await enviarTexto(f.numero, texto.replace(/\n\n📷[^\n]*/, ""))
+        if (!conFoto) await enviarTexto(f.numero, texto.replace(/\n\n(?:📷|🧊)[^\n]*/, ""))
         n++
         await require("./whatsapp-promo").anotarProactivo(knex, f.numero, "aviso")
         await require("./whatsapp-bot").asegurar(knex).then(() => require("./whatsapp-bot").guardarMsg(knex, f.numero, "aviso", texto)).catch(() => null)
