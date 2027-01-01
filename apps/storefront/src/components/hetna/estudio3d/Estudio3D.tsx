@@ -16,6 +16,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
@@ -279,7 +280,9 @@ export function Estudio3D({
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x10151d)
     const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    const renderer = crearRendererSeguro(el, { antialias: true, preserveDrawingBuffer: true })
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     // fondo blanco o negro según el botón de la barra (y se repinta si lo cambian)
     pintarEscena(scene)
     const quitarTema = alCambiarTema(() => {

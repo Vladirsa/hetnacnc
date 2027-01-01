@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { piezasAGrupo3D } from "@/lib/generador/caja3d"
@@ -24,7 +25,9 @@ export default function Caja3D({ piezas, espesor, exterior }: Props) {
     scene.background = new THREE.Color(0xffffff)
 
     const camera = new THREE.PerspectiveCamera(45, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 10000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = crearRendererSeguro(el)
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(el.clientWidth || 300, el.clientHeight || 300)
     el.appendChild(renderer.domElement)

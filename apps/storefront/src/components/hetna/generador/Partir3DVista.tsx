@@ -4,6 +4,7 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { useMesaEscena } from "@/components/hetna/estudio3d/MesaEscena"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -51,7 +52,9 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = SIN_MAR
     scene.background = new THREE.Color(0x0f151e)
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / alto, 0.5, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = crearRendererSeguro(el)
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(el.clientWidth || 300, alto)
     el.appendChild(renderer.domElement)

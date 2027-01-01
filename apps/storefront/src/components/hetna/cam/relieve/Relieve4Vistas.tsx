@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react"
 import { temaClaro } from "@/lib/hetna/tema-estudio"
 import { alCambiarTema } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { mallaVista } from "@/lib/relieve/malla-vista"
@@ -96,7 +97,9 @@ export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos, s
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const r = new THREE.WebGLRenderer({ antialias: true })
+    const r = crearRendererSeguro(el)
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!r) return () => el.querySelector("[data-sin-3d]")?.remove()
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     r.setScissorTest(true)
     el.appendChild(r.domElement)

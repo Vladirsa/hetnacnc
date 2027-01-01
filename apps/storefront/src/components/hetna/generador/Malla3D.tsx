@@ -8,6 +8,7 @@ import { type Cama, cabe, crearMesa, girar, medidasDe, medir } from "@/lib/hetna
 import { camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
 import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
@@ -111,7 +112,9 @@ export default function Malla3D({
     if (oscuro) pintarEscena(scene)
 
     const camera = new THREE.PerspectiveCamera(42, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 0.5, 20000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = crearRendererSeguro(el)
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(el.clientWidth || 300, el.clientHeight || 300)
     el.appendChild(renderer.domElement)

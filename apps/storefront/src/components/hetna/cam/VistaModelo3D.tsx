@@ -4,6 +4,7 @@
 // (el bloque en placa, la barra en giratorio), igual que lo va a recibir «3 y 4 ejes». Ejes: Z hacia arriba.
 import { useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js"
 
@@ -39,7 +40,9 @@ export default function VistaModelo3D({ datos, giros, escala, material }: { dato
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const r = crearRendererSeguro(el, { antialias: true, alpha: true })
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!r) return () => el.querySelector("[data-sin-3d]")?.remove()
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     el.appendChild(r.domElement)
     const escena = new THREE.Scene()

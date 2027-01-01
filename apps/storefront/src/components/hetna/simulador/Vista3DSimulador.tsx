@@ -5,7 +5,7 @@
 // Se dibuja sólo cuando algo cambia. Ejes: X a la derecha, Y al fondo, Z arriba.
 import { useEffect, useRef } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
-import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
+import { AVISO_SIN_3D_SIMULADOR, crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { trackSimulador } from "@/lib/analytics/events"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
@@ -51,7 +51,7 @@ export default function Vista3DSimulador({ material, fresa, bloque, version, mov
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / alto, 0.5, 20000)
     // Sin WebGL: aviso en el recuadro y el resto del simulador sigue (Fase 9)
-    const renderer = crearRendererSeguro(el, { antialias: true }, () => trackSimulador("sin_3d", "fresadora"))
+    const renderer = crearRendererSeguro(el, { antialias: true }, () => trackSimulador("sin_3d", "fresadora"), AVISO_SIN_3D_SIMULADOR)
     if (!renderer) {
       el.style.height = `${alto}px`
       return () => {
