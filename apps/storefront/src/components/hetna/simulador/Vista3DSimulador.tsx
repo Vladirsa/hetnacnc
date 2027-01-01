@@ -5,6 +5,7 @@
 // Se dibuja sólo cuando algo cambia. Ejes: X a la derecha, Y al fondo, Z arriba.
 import { useEffect, useRef } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -48,7 +49,14 @@ export default function Vista3DSimulador({ material, fresa, bloque, version, mov
     scene.background = new THREE.Color(0x0f151e)
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / alto, 0.5, 20000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    // Sin WebGL: aviso en el recuadro y el resto del simulador sigue (Fase 9)
+    const renderer = crearRendererSeguro(el)
+    if (!renderer) {
+      el.style.height = `${alto}px`
+      return () => {
+        el.replaceChildren()
+      }
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(el.clientWidth || 300, alto)
     el.appendChild(renderer.domElement)

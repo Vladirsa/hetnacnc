@@ -33,6 +33,8 @@ export type InicialFresa = { clave: number; codigo: string; material: Material; 
 
 export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: InicialFresa; alCambiarCodigo?: (codigo: string) => void; aviso?: React.ReactNode } = {}) {
   const [ejemploId, setEjemploId] = useState(EJEMPLOS[0].id)
+  // En celular la vista 3D más baja, para que quepan los botones en la pantalla (Fase 9)
+  const [alto3d] = useState(() => (typeof window !== "undefined" && window.innerWidth < 640 ? 340 : 520))
   const [codigo, setCodigo] = useState(EJEMPLOS[0].codigo)
   const [material, setMaterial] = useState<Material>(EJEMPLOS[0].material)
   const [fresa, setFresa] = useState<Fresa>(EJEMPLOS[0].fresa)
@@ -258,7 +260,7 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
             </div>
           </div>
           {enMarcha ? (
-            <div ref={lineaRef} className="h-[360px] overflow-auto rounded-[8px] border border-[#2B3648] bg-[#0B1018] font-mono text-[12.5px] leading-[1.55]">
+            <div ref={lineaRef} className="h-[220px] overflow-auto sm:h-[360px] rounded-[8px] border border-[#2B3648] bg-[#0B1018] font-mono text-[12.5px] leading-[1.55]">
               {resultado.lineas.map((t, i) => (
                 <div key={i} data-l={i + 1} className={`flex gap-2 px-2 ${i + 1 === linea ? "bg-[#F07A1A]/25 text-white" : lineaConError.has(i + 1) ? "bg-[#B3261E]/25 text-[#FFB4AB]" : "text-[#C9CED6]"}`}>
                   <span className="w-8 shrink-0 select-none text-right text-[#5B6779]">{i + 1}</span>
@@ -275,7 +277,7 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
               }}
               spellCheck={false}
               aria-label="Programa G-code"
-              className="h-[360px] w-full resize-y rounded-[8px] border border-[#2B3648] bg-[#0B1018] p-2 font-mono text-[12.5px] leading-[1.55] text-[#E6EAF0]"
+              className="h-[220px] w-full resize-y sm:h-[360px] rounded-[8px] border border-[#2B3648] bg-[#0B1018] p-2 font-mono text-[12.5px] leading-[1.55] text-[#E6EAF0]"
             />
           )}
           {enMarcha && (
@@ -302,8 +304,9 @@ export function SimuladorCnc({ inicial, alCambiarCodigo, aviso }: { inicial?: In
       </section>
 
       {/* Máquina */}
-      <section className="flex min-w-0 flex-col gap-3">
-        <Vista3D material={material} fresa={fresa} bloque={bloque} version={version} movimientos={resultado.movimientos} herramienta={herramienta} trayectoria={trayectoria} />
+      {/* En celular la máquina va primero: es lo que vienen a ver (Fase 9) */}
+      <section className="order-first flex min-w-0 flex-col gap-3 xl:order-none">
+        <Vista3D alto={alto3d} material={material} fresa={fresa} bloque={bloque} version={version} movimientos={resultado.movimientos} herramienta={herramienta} trayectoria={trayectoria} />
 
         {alarmaActiva && <div className="rounded-[10px] border border-[#B3261E] bg-[#B3261E]/20 px-3 py-2 text-[13px] font-semibold text-[#FFB4AB]"><T>{alarmaActiva}</T></div>}
         {estado === "terminado" && !alarmaActiva && (
