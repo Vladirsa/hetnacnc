@@ -257,6 +257,15 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
               {/* Fase 12: la cotización que el taller armó en HETNA */}
               {p.cotizacion && <CotizacionTaller c={p.cotizacion} moneda={p.moneda || "MXN"} />}
+              {/* Fase 13: PDF de la cotización hecho por HETNA, para el área de compras del cliente */}
+              <a
+                href={`/api/cotizacion/${token}/${p.id}`}
+                download
+                data-testid="pdf-cotizacion"
+                className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-[#B34D07] hover:underline"
+              >
+                <T>Descargar cotización en PDF</T>
+              </a>
 
               {/* Fase B3: precio por partes */}
               {p.desglose && (
