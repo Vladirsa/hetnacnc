@@ -2,6 +2,7 @@ import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sendEmail } from "../../../../../lib/resend"
+import { ligaPanelSolicitud } from "../../../../../lib/seguimiento"
 import {
   MOTIVOS_RESPUESTA,
   T_RESPUESTA,
@@ -11,7 +12,6 @@ import {
   boton,
   fila,
   folioTexto,
-  ligaPropuestas,
   marco,
   nuevoId,
   ocultarContacto,
@@ -76,7 +76,7 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
           fila("Cliente", s.contacto?.email || "") +
           fila("WhatsApp", s.contacto?.whatsapp || s.contacto?.telefono || "") +
           `</table>` +
-          boton("Ver la solicitud del cliente", ligaPropuestas(s.token))
+          boton("Ver la solicitud en el panel", ligaPanelSolicitud(s.folio))
       ),
     })
     if (!r.sent) logger.info(`[licitacion] aviso de respuesta no enviado: ${r.reason}`)

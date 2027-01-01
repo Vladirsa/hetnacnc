@@ -3,6 +3,7 @@
 import { pushACliente } from "./push"
 import { sendEmail } from "./resend"
 import { boton, fila, folioTexto, ligaElegir, ligaPropuestas, marco } from "./licitacion"
+import { ligaPanelSolicitud } from "./seguimiento"
 
 export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { id?: string; precio: number; moneda: string; dias: number }) {
   const folio = folioTexto(s.folio)
@@ -27,17 +28,18 @@ export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { 
     `Tiene una nueva propuesta para su solicitud *${folio}*: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días.\n\nPara elegirla y pagar: ${liga}\nPara compararla con las demás: ${ligaPropuestas(s.token)}`,
     logger
   )
-  // A HETNA: cada propuesta es una venta en camino (Telegram y el celular del dueño)
+  // A HETNA: cada propuesta es una venta en camino (Telegram y el celular del dueño).
+  // La liga abre el panel, no la página del cliente (que es su llave).
   try {
     const { mandarPrivado } = require("./social-telegram")
-    await mandarPrivado(knex, { texto: `💰 Nueva propuesta en ${folio}: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, ${p.dias} días.\n${ligaPropuestas(s.token)}` }).catch(() => null)
+    await mandarPrivado(knex, { texto: `💰 Nueva propuesta en ${folio}: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, ${p.dias} días.\n${ligaPanelSolicitud(s.folio)}` }).catch(() => null)
     const { correosDeLaCasa } = require("./cuentas-casa")
     const casa = (await knex("customer").whereNull("deleted_at").whereIn(knex.raw("lower(email)"), correosDeLaCasa()).pluck("id").catch(() => [])) as string[]
     for (const id of casa)
       await pushACliente(
         knex,
         { customerId: id },
-        { titulo: `💰 Nueva propuesta en ${folio}`, cuerpo: `$${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días.`, url: ligaPropuestas(s.token), etiqueta: `hetna-prop-${s.id}` },
+        { titulo: `💰 Nueva propuesta en ${folio}`, cuerpo: `$${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días.`, url: ligaPanelSolicitud(s.folio), etiqueta: `hetna-prop-${s.id}` },
         logger,
         { whatsapp: false }
       )

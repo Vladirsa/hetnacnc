@@ -118,6 +118,15 @@ export const revisionesVencidas = (knex: any, ahora = new Date(), limite = 20) =
 // arma con MEDUSA_BACKEND_URL: en el servidor ésa es la interna (localhost).
 export const ADMIN_URL = (process.env.ADMIN_PANEL_URL || `${STORE_URL}/dashboard`).replace(/\/$/, "")
 
+// Liga de las copias para HETNA (correo, Telegram, celular del dueño): abre la
+// solicitud en el panel de administrador, no la página del cliente. La página
+// del cliente es su llave (elegir, pagar, confirmar la entrega): no debe andar
+// en avisos internos (fase 3, enero 2027).
+export const ligaPanelSolicitud = (folio: number | string) => {
+  const f = /^HET-/i.test(String(folio)) ? String(folio).toUpperCase() : folioTexto(folio)
+  return `${ADMIN_URL}/solicitudes?folio=${encodeURIComponent(f)}`
+}
+
 let listo = false
 export const asegurarSeguimiento = async (knex: any) => {
   if (listo) return

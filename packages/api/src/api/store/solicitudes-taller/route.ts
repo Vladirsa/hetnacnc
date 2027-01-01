@@ -13,7 +13,7 @@ import { cabecerasN8n } from "../../../lib/n8n-cabeceras"
 import { sendEmail } from "../../../lib/resend"
 import { difundirSolicitud } from "../../../lib/difusion"
 import { estadoPorCp } from "../../../lib/estado-mx"
-import { ADMIN_URL, asegurarSeguimiento, cambiarEtapa, horasRevision, revisionActiva } from "../../../lib/seguimiento"
+import { ADMIN_URL, asegurarSeguimiento, cambiarEtapa, horasRevision, ligaPanelSolicitud, revisionActiva } from "../../../lib/seguimiento"
 import { ligarCliente } from "../../../lib/licitacion-extra"
 import { aceptoAlEnviar } from "../../../lib/contratos/cliente"
 import { asegurarPrivacidad, invitarTalleres, leerModalidad, leerPrivacidad } from "../../../lib/licitacion-privacidad"
@@ -383,7 +383,7 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
             ? `<tr><td style="padding:6px 12px 6px 0;color:#6B675C;vertical-align:top">Archivos</td><td style="padding:6px 0">${listaDeArchivos(archivos)}</td></tr>`
             : "") +
           `</table>` +
-          (revision ? boton("Revisar en el dashboard", `${ADMIN_URL}/solicitudes`) : boton("Ver la solicitud del cliente", liga))
+          (revision ? boton("Revisar en el dashboard", `${ADMIN_URL}/solicitudes`) : boton("Ver la solicitud en el panel", ligaPanelSolicitud(folio)))
       ),
     })
     if (!r.sent) logger.info(`[licitacion] correo a HETNA no enviado: ${r.reason}`)
