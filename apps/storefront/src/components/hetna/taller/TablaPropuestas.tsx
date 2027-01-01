@@ -69,7 +69,8 @@ const FILAS: Fila[] = [
   },
   { etiqueta: "Materiales", valor: (p) => <span className="line-clamp-3">{p.materiales || "—"}</span> },
   { etiqueta: "Proceso", valor: (p) => <span className="line-clamp-3">{p.operaciones || "—"}</span> },
-  { etiqueta: "Archivos", valor: (p) => (p.adjuntos?.length ? `${p.adjuntos.length} adjunto${p.adjuntos.length === 1 ? "" : "s"}` : "—") },
+  { etiqueta: "Conceptos cotizados", valor: (p) => (p.cotizacion ? `${p.cotizacion.conceptos.length} concepto${p.cotizacion.conceptos.length === 1 ? "" : "s"}` : "Sólo precio total") },
+  { etiqueta: "Fotos del taller", valor: (p) => (p.adjuntos?.length ? `${p.adjuntos.length} archivo${p.adjuntos.length === 1 ? "" : "s"}` : "—") },
 ]
 
 export default function TablaPropuestas({

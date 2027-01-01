@@ -137,6 +137,16 @@ export type PlanoPedido = {
   vigente: boolean
 }
 
+/** Fase 12: conceptos, envío e IVA de la cotización del taller, con sus totales */
+export type CotizacionPropuesta = {
+  conceptos: { descripcion: string; cantidad: number; precio_unitario: number }[]
+  envio: number
+  mas_iva: boolean
+  subtotal: number
+  iva: number
+  total: number
+}
+
 export type Propuesta = {
   id: string
   precio: number
@@ -158,6 +168,8 @@ export type Propuesta = {
   anticipo_pct?: number | null
   /** Fase B3: precio por partes (la suma es el precio total) */
   desglose?: Desglose | null
+  /** Fase 12: la cotización que el taller armó en HETNA (el total es el precio) */
+  cotizacion?: CotizacionPropuesta | null
   taller: {
     nombre: string
     handle: string
