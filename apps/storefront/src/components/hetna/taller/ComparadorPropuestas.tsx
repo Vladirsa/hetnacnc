@@ -237,7 +237,11 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
               <div className="mt-4 flex flex-wrap gap-2 text-sm">
                 <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Entrega en</T> {p.dias} {p.dias === 1 ? "día" : "días"}</span>
-                <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Vigencia</T> {p.vigencia_dias} <T>días</T></span>
+                {p.vencida ? (
+                  <span className="rounded-full bg-[#FDECEA] px-3 py-1 font-semibold text-[#B42318]"><T>Vencida: el taller tiene que confirmarla</T></span>
+                ) : (
+                  <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Vigencia</T> {p.vigencia_dias} <T>días</T></span>
+                )}
                 {p.anticipo_pct ? (
                   <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Anticipo</T> {p.anticipo_pct}%</span>
                 ) : null}
@@ -315,7 +319,7 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
               <NegociacionPropuesta token={token} p={p} abierta={abierta} />
 
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                {abierta && (
+                {abierta && !p.vencida && (
                   <button
                     type="button"
                     onClick={() => setConfirmar(p)}

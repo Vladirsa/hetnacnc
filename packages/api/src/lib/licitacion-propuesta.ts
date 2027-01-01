@@ -178,3 +178,18 @@ export const huellaPropuestas = (lista: PropuestaComparable[]) =>
     .map((p) => [p.id, p.precio, p.dias, p.garantia, p.condiciones_pago, p.materiales, p.operaciones, p.fecha_entrega].join("|"))
     .sort()
     .join("#")
+
+// Fase 4 (enero 2027): la vigencia se mostraba pero no se revisaba al elegir.
+// Cuenta desde la última vez que el taller tocó su propuesta (mandarla,
+// corregirla o volver a mandarla igual confirma el precio).
+export const DIAS_VIGENCIA_OMISION = 15
+export function venceEn(p: { vigencia_dias?: number | string | null; updated_at?: unknown; created_at?: unknown }): Date | null {
+  const desde = new Date((p.updated_at || p.created_at) as any).getTime()
+  if (!Number.isFinite(desde)) return null
+  const dias = Number(p.vigencia_dias) > 0 ? Number(p.vigencia_dias) : DIAS_VIGENCIA_OMISION
+  return new Date(desde + dias * 864e5)
+}
+export const propuestaVencida = (p: Parameters<typeof venceEn>[0], ahora = Date.now()): boolean => {
+  const v = venceEn(p)
+  return v ? ahora > v.getTime() : false
+}

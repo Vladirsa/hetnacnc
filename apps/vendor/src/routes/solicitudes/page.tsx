@@ -1497,6 +1497,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       <div style={{ marginTop: 10, fontSize: 13 }}>
         <strong><T>Archivos adjuntos</T></strong> <span style={{ color: "#6B675C" }}><T>(tu cotización en PDF, planos o fotos de trabajos parecidos; máx. 5)</T></span>
         {!p && <div style={{ color: "#6B675C", marginTop: 4 }}><T>Primero envía tu propuesta; después podrás adjuntar archivos.</T></div>}
+        <div style={{ color: "#8A5A00", marginTop: 4 }}><T>No pongas tu teléfono, correo, WhatsApp ni redes en los archivos: el cliente te contacta y te paga dentro de HETNA.</T></div>
         {p && (
           <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
             {adjuntos.map((a) => (

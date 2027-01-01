@@ -8,7 +8,7 @@ import { avisarPropuestaNueva } from "../../../../../lib/propuesta-aviso"
 import {
   T_PROPUESTA, T_SOLICITUD, asegurarTablas, boton, fila, folioTexto, ligaPropuestas, marco, nuevoId, ocultarContacto, recibePropuestas,
 } from "../../../../../lib/licitacion"
-import { asegurarPropuestaFormal, faltantesObligatorios, leerDesglose, leerPropuestaFormal } from "../../../../../lib/licitacion-propuesta"
+import { asegurarPropuestaFormal, faltantesObligatorios, leerDesglose, leerPropuestaFormal, propuestaVencida } from "../../../../../lib/licitacion-propuesta"
 import { faltaNda, relacionTaller, tallerPuedeVer } from "../../../../../lib/licitacion-privacidad"
 import { cambiarEtapa, etapaDe } from "../../../../../lib/seguimiento"
 import { cobraSiempreHetna } from "../../../../../lib/fase4"
@@ -99,6 +99,8 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
     }
   }
   const datos: Record<string, any> = { precio, dias, vigencia_dias: vigencia, incluye_envio: incluye, condiciones, anticipo_pct: anticipo, desglose: desglose.desglose ? JSON.stringify(desglose.desglose) : null, ...formal, updated_at: knex.fn.now() }
+  // Fase 4: si estaba vencida, volver a mandarla (aunque sea igual) la confirma
+  const estabaVencida = Boolean(previa && previa.estado === "enviada" && propuestaVencida(previa))
   // Corrección: la propuesta anterior se guarda como versión (antes se perdía)
   let cambios: ReturnType<typeof diferencias> = []
   if (previa && cambio(previa, datos)) {
@@ -132,6 +134,26 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
       ),
     })
     if (!r.sent) logger.info(`[licitacion] aviso de propuesta actualizada no enviado: ${r.reason}`)
+  }
+
+  // Fase 4: la confirmó sin cambios. Con cambios ya salió el aviso de arriba.
+  if (estabaVencida && !cambios.length && s.contacto?.email) {
+    const folio = folioTexto(s.folio)
+    const r = await sendEmail({
+      to: s.contacto.email,
+      subject: `[${folio}] Un taller confirmó su propuesta`,
+      html: marco(
+        "Un taller confirmó su propuesta",
+        `<table style="border-collapse:collapse;font-size:14px">` +
+          fila("Folio", folio) +
+          fila("Precio", `$${precio.toLocaleString("es-MX", { minimumFractionDigits: 2 })} ${formal.moneda}`) +
+          fila("Entrega", `${dias} días`) +
+          `</table>` +
+          `<p style="margin:12px 0 0;color:#40403A">Ya puedes elegirla y pagar.</p>` +
+          boton("Ver y elegir", ligaPropuestas(s.token))
+      ),
+    })
+    if (!r.sent) logger.info(`[licitacion] aviso de propuesta confirmada no enviado: ${r.reason}`)
   }
 
   // La primera propuesta pasa la solicitud a "cotizada". Sin correo propio:

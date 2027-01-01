@@ -13,7 +13,7 @@ import { cobraSiempreHetna } from "../../../../lib/fase4"
 import { asegurarCobro, estadoCobro } from "../../../../lib/licitacion-cobro"
 import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } from "../../../../lib/licitacion-privacidad"
 import { ligarClienteDesdeLiga, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
-import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente } from "../../../../lib/licitacion-propuesta"
+import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente, propuestaVencida, venceEn } from "../../../../lib/licitacion-propuesta"
 import { getSignedDownloadUrls } from "../../../../lib/backblaze"
 import { certificadosDelPerfil, puntajePosicion } from "../../../../lib/confianza"
 import { evaluacionesDe } from "../../../../lib/trust"
@@ -57,7 +57,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     .join("seller as v", "v.id", "p.seller_id")
     .where("p.solicitud_id", s.id)
     .select(
-      "p.id", "p.precio", "p.dias", "p.vigencia_dias", "p.incluye_envio", "p.condiciones", "p.estado", "p.created_at", "p.anticipo_pct",
+      "p.id", "p.precio", "p.dias", "p.vigencia_dias", "p.incluye_envio", "p.condiciones", "p.estado", "p.created_at", "p.updated_at", "p.anticipo_pct",
       "p.moneda", "p.materiales", "p.operaciones", "p.fecha_entrega", "p.condiciones_pago", "p.garantia", "p.observaciones", "p.adjuntos", "p.version", "p.desglose",
       "p.seller_id", "v.name as taller", "v.handle", "v.metadata"
     )) as any[]
@@ -91,6 +91,9 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
         precio: Number(p.precio),
         dias: p.dias,
         vigencia_dias: p.vigencia_dias,
+        // Fase 4: una propuesta vencida no se puede elegir hasta que el taller la confirme
+        vencida: p.estado === "enviada" && propuestaVencida(p),
+        vence_en: venceEn(p)?.toISOString() ?? null,
         incluye_envio: p.incluye_envio === "si",
         condiciones: p.condiciones ? ocultarContacto(p.condiciones) : "",
         estado: p.estado,
