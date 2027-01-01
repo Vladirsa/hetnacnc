@@ -15,6 +15,7 @@ import {
   marco,
 } from "../../../../../lib/licitacion"
 import { estadoCobro, ligaDePago, pesos, prepararCobro } from "../../../../../lib/licitacion-cobro"
+import { propuestaVencida } from "../../../../../lib/licitacion-propuesta"
 import { asegurarPrivacidad, privacidadDe } from "../../../../../lib/licitacion-privacidad"
 import { avisarNoElegidos } from "../../../../../lib/licitacion-extra"
 import { pushATalleres } from "../../../../../lib/push"
@@ -42,6 +43,29 @@ export const POST = async (req: MedusaRequest<{ propuesta_id?: string }>, res: M
     .where({ "p.id": propuestaId, "p.solicitud_id": s.id })
     .first("p.*", "v.name as taller", "v.email as taller_email", "v.metadata as taller_metadata")
   if (!p) return res.status(404).json({ message: "Propuesta no encontrada." })
+
+  // Fase 4: la vigencia se respeta. Si ya venció, no se cobra un precio que el
+  // taller quizá ya no sostiene: se le pide que la confirme o la actualice.
+  if (p.estado === "enviada" && propuestaVencida(p)) {
+    res.status(409).json({
+      message: `La propuesta de ${p.taller} ya venció. Le pedimos que la confirme o la actualice; te avisamos por correo cuando lo haga.`,
+      vencida: true,
+    })
+    if (p.taller_email) {
+      const folio = folioTexto(s.folio)
+      await sendEmail({
+        to: p.taller_email,
+        subject: `[${folio}] El cliente quiere elegir tu propuesta, pero ya venció`,
+        html: marco(
+          "Confirma tu propuesta",
+          `<p style="margin:0 0 12px;color:#40403A">El cliente de <strong>${esc(folio)}</strong> quiso elegir tu propuesta, pero ya pasó su vigencia. ` +
+            `Vuelve a mandarla (igual o con el precio de hoy) para que la pueda elegir y pagar.</p>` +
+            boton("Confirmar mi propuesta", `${VENDOR_URL}/solicitudes?cotizar=${encodeURIComponent(s.id)}`)
+        ),
+      }).catch(() => null)
+    }
+    return
+  }
 
   // Sólo una elección: si dos pestañas eligen a la vez, gana la primera.
   const cambiadas = await knex.transaction(async (trx: any) => {

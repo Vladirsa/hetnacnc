@@ -10,7 +10,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { uploadFile } from "../../../../../lib/backblaze"
 import { revisarArchivo } from "../../../../../lib/archivo-seguro"
-import { T_PROPUESTA, asegurarTablas } from "../../../../../lib/licitacion"
+import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, boton, esc, fila, folioTexto, ligaPropuestas, marco } from "../../../../../lib/licitacion"
+import { pushACliente } from "../../../../../lib/push"
+import { sendEmail } from "../../../../../lib/resend"
 import { type AdjuntoPropuesta, MAX_ADJUNTOS_PROPUESTA, asegurarPropuestaFormal } from "../../../../../lib/licitacion-propuesta"
 import type { ArchivoSubido } from "../../../../cam-multipart"
 
@@ -51,6 +53,40 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const lista = [...actuales, nuevo]
   await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista), updated_at: knex.fn.now() })
   res.json({ ok: true, adjuntos: lista.map((a) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })) })
+
+  // Fase 4: el aviso de propuesta nueva sale antes de que el taller suba sus
+  // archivos, así que el cliente no se enteraba del PDF. Se le avisa con el
+  // primer archivo de cada propuesta (uno solo, para no llenarle el correo).
+  if (actuales.length === 0) {
+    try {
+      const s = await knex(T_SOLICITUD).where({ id: String(req.params.id) }).first()
+      const taller = await knex("seller").where({ id: sellerId }).first("name").catch(() => null)
+      if (s && s.estado === "abierta") {
+        const folio = folioTexto(s.folio)
+        const quien = taller?.name || "Un taller"
+        await pushACliente(
+          knex,
+          { customerId: s.cliente_id, email: s.contacto?.email },
+          { titulo: `${quien} agregó archivos a su propuesta`, cuerpo: `${folio}: ${nombre}`, url: ligaPropuestas(s.token), etiqueta: `adj-${p.id}` },
+          req.scope.resolve("logger")
+        )
+        if (s.contacto?.email) {
+          await sendEmail({
+            to: s.contacto.email,
+            subject: `[${folio}] ${quien} agregó archivos a su propuesta`,
+            html: marco(
+              "Hay archivos nuevos en una propuesta",
+              `<p style="margin:0 0 12px;color:#40403A"><strong>${esc(quien)}</strong> agregó a su propuesta archivos como su cotización en PDF o fotos de trabajos parecidos.</p>` +
+                `<table style="border-collapse:collapse;font-size:14px">` + fila("Folio", folio) + fila("Archivo", nombre) + `</table>` +
+                boton("Ver la propuesta y sus archivos", ligaPropuestas(s.token))
+            ),
+          })
+        }
+      }
+    } catch (e) {
+      req.scope.resolve("logger").warn(`[propuesta-adjunto] aviso al cliente: ${(e as Error).message}`)
+    }
+  }
 }
 
 export const DELETE = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {

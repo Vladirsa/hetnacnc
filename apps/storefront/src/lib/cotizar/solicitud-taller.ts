@@ -142,6 +142,9 @@ export type Propuesta = {
   precio: number
   dias: number
   vigencia_dias: number
+  /** Fase 4: ya pasó su vigencia; el taller tiene que confirmarla */
+  vencida?: boolean
+  vence_en?: string | null
   incluye_envio: boolean
   condiciones: string
   estado: string
