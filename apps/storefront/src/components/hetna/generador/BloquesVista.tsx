@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { useT } from "@/components/hetna/i18n/Idioma"
@@ -62,7 +63,10 @@ export default function BloquesVista({ bloques, nx, ny, k, union, tapas, colores
     if (!el) return
     const escena = new THREE.Scene()
     pintarEscena(escena, 0x000000) // blanco o negro según el botón de la barra
-    const camara = new THREE.PerspectiveCamera(38, 1, 0.1, 5000), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    const camara = new THREE.PerspectiveCamera(38, 1, 0.1, 5000)
+    const renderer = crearRendererSeguro(el, { antialias: true, preserveDrawingBuffer: true })
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     el.appendChild(renderer.domElement)
     escena.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 1.5))

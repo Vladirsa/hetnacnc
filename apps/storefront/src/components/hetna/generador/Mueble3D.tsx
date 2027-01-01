@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import { hexValido } from "@/lib/generador/accesorios"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { ALCANCE_IMAN } from "@/lib/generador/imanes"
@@ -406,7 +407,9 @@ export default function Mueble3D({
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = crearRendererSeguro(el)
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!renderer) return () => el.querySelector("[data-sin-3d]")?.remove()
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)

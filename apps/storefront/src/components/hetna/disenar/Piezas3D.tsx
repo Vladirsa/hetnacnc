@@ -11,6 +11,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { crearRendererSeguro } from "@/lib/hetna/webgl-seguro"
 import { type VisorMesa, useMesaEscena } from "@/components/hetna/estudio3d/MesaEscena"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -128,7 +129,9 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     const escena = new THREE.Scene()
     escena.background = new THREE.Color(0x10151d)
     const camara = new THREE.PerspectiveCamera(40, 1, 0.5, 50000)
-    const render = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    const render = crearRendererSeguro(el, { antialias: true, preserveDrawingBuffer: true })
+    // Sin WebGL queda el aviso en el recuadro; al salir se quita (Fase 11)
+    if (!render) return () => el.querySelector("[data-sin-3d]")?.remove()
     render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     render.shadowMap.enabled = true
     el.appendChild(render.domElement)
