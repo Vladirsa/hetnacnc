@@ -1,7 +1,7 @@
 // Propuesta por WhatsApp: el taller contesta el aviso con "1500, 3 días" (o
 // "HET-00123 1500 3 días") y, tras confirmar con SÍ, queda su propuesta sin
 // abrir el panel. Para que el cliente compare igual que con las del panel:
-//   - garantía, condiciones de pago, vigencia, envío, anticipo y moneda salen
+//   - garantía, condiciones de pago, vigencia, envío y anticipo salen
 //     de la ÚLTIMA propuesta que ese taller mandó. Si nunca ha mandado una, el
 //     WhatsApp le pregunta una sola vez su garantía y su forma de pago (dic
 //     2026; antes se le mandaba al panel) y desde la siguiente ya no pregunta;
@@ -116,7 +116,8 @@ export function datosPropuesta(
     condiciones: "",
     // Si cobra HETNA el anticipo es 100 %; si no, se respeta lo de su última propuesta
     anticipo_pct: siempreHetna ? 100 : Number(base.anticipo_pct) || 100,
-    moneda: base.moneda || "MXN",
+    // Fase 14: siempre en pesos, aunque su última propuesta estuviera en dólares
+    moneda: "MXN",
     materiales: trabajo.material ? `${String(trabajo.material).slice(0, 200)} (el que pidió el cliente)` : String(base.materiales || "Según la solicitud").slice(0, 600),
     operaciones: trabajo.servicio ? String(trabajo.servicio).slice(0, 200) : null,
     fecha_entrega: fechaHabil(c.dias, hoy),

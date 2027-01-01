@@ -54,7 +54,9 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
     return l
   }, [solicitud.propuestas, orden, soloEnvio])
 
-  const minPrecio = Math.min(...solicitud.propuestas.map((p) => p.precio))
+  // Fase 14: una propuesta vieja en dólares no se compara con las de pesos
+  const enPesos = (p: Propuesta) => !p.moneda || p.moneda === "MXN"
+  const minPrecio = Math.min(...solicitud.propuestas.filter(enPesos).map((p) => p.precio))
   const minDias = Math.min(...solicitud.propuestas.map((p) => p.dias))
 
   const elegir = (p: Propuesta) =>
@@ -237,7 +239,9 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
               <div className="mt-4 flex flex-wrap gap-2 text-sm">
                 <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Entrega en</T> {p.dias} {p.dias === 1 ? "día" : "días"}</span>
-                {p.vencida ? (
+                {!enPesos(p) ? (
+                  <span className="rounded-full bg-[#FDECEA] px-3 py-1 font-semibold text-[#B42318]"><T>En dólares: el taller tiene que pasarla a pesos</T></span>
+                ) : p.vencida ? (
                   <span className="rounded-full bg-[#FDECEA] px-3 py-1 font-semibold text-[#B42318]"><T>Vencida: el taller tiene que confirmarla</T></span>
                 ) : (
                   <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Vigencia</T> {p.vigencia_dias} <T>días</T></span>
@@ -245,7 +249,7 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
                 {p.anticipo_pct ? (
                   <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Anticipo</T> {p.anticipo_pct}%</span>
                 ) : null}
-                {p.precio === minPrecio && solicitud.propuestas.length > 1 && (
+                {enPesos(p) && p.precio === minPrecio && solicitud.propuestas.length > 1 && (
                   <span className="rounded-full bg-[#E6F4EA] px-3 py-1 font-semibold text-[#1E7B3A]"><T>Mejor precio</T></span>
                 )}
                 {p.dias === minDias && solicitud.propuestas.length > 1 && (
@@ -332,7 +336,7 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
               <NegociacionPropuesta token={token} p={p} abierta={abierta} />
 
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                {abierta && !p.vencida && (
+                {abierta && !p.vencida && enPesos(p) && (
                   <button
                     type="button"
                     onClick={() => setConfirmar(p)}

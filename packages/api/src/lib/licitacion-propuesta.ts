@@ -13,7 +13,12 @@
 // nunca elige ganador: sólo explica (regla de la especificación).
 import { T_PROPUESTA, T_SOLICITUD } from "./licitacion"
 
-export const MONEDAS = ["MXN", "USD"] as const
+// Fase 14: todo cobro de una solicitud sale en pesos (Mercado Pago, PayPal y
+// tarjeta se piden en MXN). Antes el taller podía elegir dólares y el cliente
+// pagaba la misma cifra en pesos: una propuesta de 500 USD se cobraba $500 MXN.
+// Ahora toda propuesta se guarda en pesos; las viejas en dólares no se pueden
+// elegir hasta que el taller las pase a pesos (elegir/route.ts).
+export const MONEDAS = ["MXN"] as const
 export type Moneda = (typeof MONEDAS)[number]
 export const MAX_ADJUNTOS_PROPUESTA = 5
 export const MAX_MB_ADJUNTO_PROPUESTA = 25
@@ -59,7 +64,7 @@ const corto = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max)
 
 /** Lee los campos formales del cuerpo de la propuesta (todos opcionales). */
 export function leerPropuestaFormal(b: Record<string, unknown>, ocultar: (s: string) => string) {
-  const moneda = MONEDAS.includes(String(b.moneda || "").toUpperCase() as Moneda) ? String(b.moneda).toUpperCase() : "MXN"
+  const moneda: Moneda = "MXN"
   const f = String(b.fecha_entrega || "").trim()
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f)) ? f : null
   return {

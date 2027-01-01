@@ -40,3 +40,10 @@ it("cambiar los conceptos crea una versión nueva", () => {
   expect(cambio(antes, otra)).toBe(true)
   expect(diferencias(antes, otra).map((d) => d.campo)).toEqual(["Conceptos de la cotización"])
 })
+
+// Fase 14: todo se cobra en pesos, así que toda propuesta nueva se guarda en pesos
+import { leerPropuestaFormal } from "../licitacion-propuesta"
+it("la propuesta se guarda en pesos aunque pidan dólares", () => {
+  expect(leerPropuestaFormal({ moneda: "USD" }, (s) => s).moneda).toBe("MXN")
+  expect(leerPropuestaFormal({}, (s) => s).moneda).toBe("MXN")
+})

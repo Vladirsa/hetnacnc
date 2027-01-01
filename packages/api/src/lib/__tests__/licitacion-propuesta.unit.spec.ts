@@ -13,7 +13,8 @@ describe("leerPropuestaFormal", () => {
     expect(f.moneda).toBe("MXN")
     expect(f.fecha_entrega).toBeNull()
     expect(f.garantia).toBe("llama al [oculto]")
-    expect(leerPropuestaFormal({ moneda: "usd", fecha_entrega: "2026-12-01" }, (s) => s).moneda).toBe("USD")
+    // Fase 14: todo se cobra en pesos; dólares ya no se aceptan
+    expect(leerPropuestaFormal({ moneda: "usd", fecha_entrega: "2026-12-01" }, (s) => s).moneda).toBe("MXN")
   })
 })
 

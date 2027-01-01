@@ -67,6 +67,29 @@ export const POST = async (req: MedusaRequest<{ propuesta_id?: string }>, res: M
     return
   }
 
+  // Fase 14: todo se cobra en pesos. Una propuesta vieja en dólares se cobraría
+  // con la misma cifra en pesos, así que primero el taller la pasa a pesos.
+  if (p.moneda && String(p.moneda).toUpperCase() !== "MXN") {
+    res.status(409).json({
+      message: `La propuesta de ${p.taller} está en dólares y en HETNA se paga en pesos. Le pedimos que la actualice en pesos; te avisamos por correo cuando lo haga.`,
+      en_dolares: true,
+    })
+    if (p.taller_email) {
+      const folio = folioTexto(s.folio)
+      await sendEmail({
+        to: p.taller_email,
+        subject: `[${folio}] El cliente quiere elegir tu propuesta: pásala a pesos`,
+        html: marco(
+          "Actualiza tu propuesta en pesos",
+          `<p style="margin:0 0 12px;color:#40403A">El cliente de <strong>${esc(folio)}</strong> quiso elegir tu propuesta, pero está en dólares y en HETNA todos los pagos son en pesos. ` +
+            `Vuelve a mandarla con el precio en pesos para que la pueda elegir y pagar.</p>` +
+            boton("Actualizar mi propuesta", `${VENDOR_URL}/solicitudes?cotizar=${encodeURIComponent(s.id)}`)
+        ),
+      }).catch(() => null)
+    }
+    return
+  }
+
   // Sólo una elección: si dos pestañas eligen a la vez, gana la primera.
   const cambiadas = await knex.transaction(async (trx: any) => {
     const n = await trx(T_SOLICITUD)
