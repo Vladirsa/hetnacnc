@@ -300,6 +300,9 @@ function BotonExpediente({ sol }) {
   )
 }
 
+// Archivos que abre el visor de la tienda (/mx/visor)
+const EXT_VISOR = /\.(dxf|svg|stl|obj)$/i
+
 // Los archivos del cliente están en un bucket privado: la liga se pide al
 // momento y dura una hora.
 function ArchivosCliente({ sol }) {
@@ -308,6 +311,8 @@ function ArchivosCliente({ sol }) {
   const [error, setError] = useState("")
   const archivos = sol.trabajo?.archivos || []
   if (!archivos.length) return null
+  // Fase 7 (ene 2027): el visor se ofrece desde el principio, sin tocar «Descargar»
+  const conVisor = archivos.find((a) => EXT_VISOR.test(a.nombre) && a.descargable !== false)
 
   const pedir = async () => {
     setCargando(true)
@@ -317,11 +322,28 @@ function ArchivosCliente({ sol }) {
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.message || String(r.status))
       setLigas(d.archivos || [])
+      return d.archivos || []
     } catch (e) {
       setError(e.message)
+      return []
     } finally {
       setCargando(false)
     }
+  }
+
+  // La ventana se abre al tocar (si se abre después de pedir la liga, el
+  // navegador la bloquea) y luego se le pone la dirección del visor.
+  const verPieza = async () => {
+    const ventana = window.open("", "_blank")
+    const lista = await pedir()
+    const a = lista.find((x) => x.url && EXT_VISOR.test(x.nombre))
+    if (!a) {
+      ventana?.close()
+      return setError("Este archivo todavía no está abierto para ti.")
+    }
+    const url = `${SITIO}/mx/visor?u=${encodeURIComponent(a.ver_url || a.url)}&n=${encodeURIComponent(a.nombre)}`
+    if (ventana) ventana.location.href = url
+    else window.location.href = url
   }
 
   return (
@@ -329,6 +351,11 @@ function ArchivosCliente({ sol }) {
       {!ligas ? (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span>📎 <T>{archivos.length}</T> <T>{archivos.length === 1 ? "archivo del cliente" : "archivos del cliente"}</T>: <T>{archivos.map((a) => a.nombre).join(", ")}</T></span>
+          {conVisor && (
+            <button type="button" style={{ ...S.btn, padding: "4px 10px", fontSize: 12 }} disabled={cargando} onClick={verPieza}>
+              <T>👁 Ver la pieza</T>
+            </button>
+          )}
           <button type="button" style={{ ...S.btn2, padding: "4px 10px", fontSize: 12 }} disabled={cargando} onClick={pedir}>
             <T>{cargando ? "Preparando..." : "Descargar"}</T>
           </button>
@@ -342,7 +369,7 @@ function ArchivosCliente({ sol }) {
                 <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}>
                   ⬇ <T>{a.nombre}</T> <span style={{ color: "#6B675C", fontWeight: 400 }}>({pesoLegible(a.tamano)})</span>
                 </a>
-                {/\.(dxf|svg|stl|obj)$/i.test(a.nombre) && (
+                {EXT_VISOR.test(a.nombre) && (
                   <a
                     href={`${SITIO}/mx/visor?u=${encodeURIComponent(a.ver_url || a.url)}&n=${encodeURIComponent(a.nombre)}`}
                     target="_blank"

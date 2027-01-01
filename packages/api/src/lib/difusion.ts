@@ -6,7 +6,8 @@ import { pushATalleres } from "./push"
 import { avisarTalleresSolicitudWhatsapp } from "./aviso-solicitud-whatsapp"
 import { cambiarEtapa } from "./seguimiento"
 import { avisarPrimeraSinTarjeta, textoPrimeraSinTarjeta } from "./primera-propuesta"
-import { invitadosDe, materialClaro, modalidadDe, resumenRedes, trabajoParaTaller } from "./licitacion-privacidad"
+import { invitadosDe, materialClaro, modalidadDe, puedeDescargarAhora, resumenRedes, trabajoParaTaller } from "./licitacion-privacidad"
+import { avisoArchivosCad } from "./archivos-cad"
 import { puntajePosicion, tallerVerificado } from "./confianza"
 import { acabadosPedidos, haceAcabados } from "./acabados"
 import { calidadTaller } from "./asignacion"
@@ -170,7 +171,10 @@ export async function difundirSolicitud(
   const abierta = s.modo === "abierta" && modalidad !== "privada"
   const suministro = s.tipo === "suministro"
   // Lo que ve un taller que todavía no participa (Licitaciones 3.0, Fase 1)
-  const vista = trabajoParaTaller(s, { invitado: modalidad === "privada", acceso: "ninguno", propuso: false, elegido: false })
+  const relNuevo = { invitado: modalidad === "privada", acceso: "ninguno" as const, propuso: false, elegido: false }
+  const vista = trabajoParaTaller(s, relNuevo)
+  // Fase 7: aviso de STL/DXF del cliente (sólo nombres; se baja en el panel)
+  const archivosCad = avisoArchivosCad((trabajo.archivos || []).map((a) => ({ nombre: a.nombre, abierto: puedeDescargarAhora(s, relNuevo, a.nombre) })))
   const trabajoTaller: Trabajo = {
     ...trabajo,
     ...vista,
@@ -193,6 +197,7 @@ export async function difundirSolicitud(
         `Manda tu precio y tiempo de entrega desde tu panel de HETNA. El cliente compara propuestas y elige; ` +
         `el pago y el envío se hacen dentro de la plataforma.</p>` +
         tablaTrabajo(trabajoTaller) +
+        archivosCad.map((l) => `<p style="margin:14px 0 0;color:#1a3a5c;background:#EEF3F8;padding:10px 12px;border-radius:8px">${esc(l)}</p>`).join("") +
         (sinTarjeta ? `<p style="margin:14px 0 0;color:#1E5B2E;background:#EAF6EC;padding:10px 12px;border-radius:8px">✅ ${esc(sinTarjeta)}</p>` : "") +
         boton("Enviar mi propuesta", ligaCotizarTaller(s.id))
     )

@@ -7,6 +7,7 @@
 // (trabajoParaTaller): respeta la privacidad que eligió el cliente, y la foto
 // sólo sale si ese permiso ya la deja ver.
 import { ligaArchivo } from "./archivo-acceso"
+import { avisoArchivosCad } from "./archivos-cad"
 import { T_SOLICITUD, folioTexto, ligaCotizarTaller } from "./licitacion"
 import { esFoto, modalidadDe, puedeDescargarAhora, trabajoParaTaller } from "./licitacion-privacidad"
 import { avisarPrimeraSinTarjeta, textoPrimeraSinTarjeta } from "./primera-propuesta"
@@ -46,7 +47,7 @@ type TrabajoTaller = {
 
 /** Texto del WhatsApp para el taller. Pura. */
 export function textoSolicitudTaller(
-  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean; sinTarjeta?: string },
+  o: { folio: number | string; suministro?: boolean; intro?: string; liga: string; conFoto?: boolean; sinTarjeta?: string; archivosCad?: string[] },
   t: TrabajoTaller
 ): string {
   const lugar = [t.ciudad, t.estado_mx].filter(Boolean).join(", ")
@@ -67,6 +68,8 @@ export function textoSolicitudTaller(
     ...(idea ? ["", `Lo que pide el cliente: “${idea}”`] : []),
     ...(datos.length ? ["", ...datos.map((d) => `• ${d}`)] : []),
     ...(o.conFoto ? ["", "📷 La imagen que mandó el cliente va en este mensaje."] : []),
+    // Fase 7: que sepa que hay un STL o DXF que puede ver en el portal
+    ...(o.archivosCad?.length ? ["", ...o.archivosCad] : []),
     "",
     "Revisa tus solicitudes en el portal y manda tu propuesta (precio y tiempo de entrega):",
     o.liga,
@@ -102,12 +105,16 @@ export async function avisarTalleresSolicitudWhatsapp(
     const rel = { invitado: modalidadDe(s) === "privada", acceso: "ninguno" as const, propuso: false, elegido: false }
     const vista = trabajoParaTaller(s, rel) as TrabajoTaller & { archivos?: { nombre: string }[] }
     const foto = ((s.trabajo?.archivos || []) as { clave: string; nombre: string }[]).find((a) => esFoto(a.nombre) && puedeDescargarAhora(s, rel, a.nombre))
+    // Sólo nombres y si ya los puede abrir: el archivo nunca va en el WhatsApp
+    const archivosCad = avisoArchivosCad(
+      ((s.trabajo?.archivos || []) as { nombre: string }[]).map((a) => ({ nombre: a.nombre, abierto: puedeDescargarAhora(s, rel, a.nombre) }))
+    )
     const primeras = await avisarPrimeraSinTarjeta(knex, filas.map((f) => f.seller_id))
     let n = 0
     for (const f of filas) {
       const primera = primeras.get(f.seller_id)
       const texto = textoSolicitudTaller(
-        { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto, sinTarjeta: primera && textoPrimeraSinTarjeta(primera) },
+        { folio: s.folio, suministro: s.tipo === "suministro", intro: o.intro, liga: ligaCotizarTaller(s.id), conFoto: !!foto, sinTarjeta: primera && textoPrimeraSinTarjeta(primera), archivosCad },
         vista
       )
       try {
