@@ -1439,7 +1439,8 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     incluye_envio: p?.incluye_envio ?? base?.incluye_envio ?? false, condiciones: p?.condiciones ?? "",
     anticipo_pct: p?.anticipo_pct ?? base?.anticipo_pct ?? 50,
     // Licitaciones 3.0 (Fase 2): propuesta formal
-    moneda: p?.moneda ?? base?.moneda ?? "MXN", materiales: p?.materiales ?? materialPedido, operaciones: p?.operaciones ?? "",
+    // Fase 14: en HETNA todo se cobra en pesos
+    moneda: "MXN", materiales: p?.materiales ?? materialPedido, operaciones: p?.operaciones ?? "",
     fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: pagoDe(p?.condiciones_pago ?? base?.condiciones_pago) ?? (cobroTaller && !directo ? PAGO_POR_HETNA : ""), garantia: p?.garantia ?? base?.garantia ?? "",
     observaciones: p?.observaciones ?? "",
     motivo_cambio: "",
@@ -1546,13 +1547,6 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
       )}
       <EditorCotizacion c={f.cotizacion} moneda={f.moneda} alCambiar={(c) => set("cotizacion", c)} />
       <div style={S.grid}>
-        <div>
-          <label style={S.label}><T>Moneda</T></label>
-          <select style={S.input} value={f.moneda} onChange={(e) => set("moneda", e.target.value)}>
-            <option value="MXN">Pesos (MXN)</option>
-            <option value="USD">Dólares (USD)</option>
-          </select>
-        </div>
         <div>
           <label style={S.label}><T>Días de fabricación *</T></label>
           <input style={S.input} type="number" min="1" value={f.dias} onChange={(e) => setDias(e.target.value)} placeholder="5" />
