@@ -16,7 +16,7 @@
 //
 // "Participante" = taller invitado, con acceso aprobado, que ya mandó
 // propuesta, o el taller al que va dirigida.
-import { T_PROPUESTA, T_SOLICITUD, ocultarContacto, recibePropuestas, type Trabajo } from "./licitacion"
+import { T_PROPUESTA, T_SOLICITUD, ocultarCodigoPostal, ocultarContacto, ocultarDatosCliente, recibePropuestas, type Trabajo } from "./licitacion"
 
 export const T_INVITADO = "hetna_solicitud_invitado"
 export const T_ACCESO = "hetna_solicitud_acceso"
@@ -247,7 +247,11 @@ export function trabajoParaTaller(s: any, r: RelacionTaller) {
   return {
     ...t,
     ...ubicacion(p),
-    descripcion: verDescripcion ? ocultarContacto(t.descripcion || "") : "",
+    descripcion: verDescripcion
+      ? p.ubicacion === "ciudad"
+        ? ocultarContacto(t.descripcion || "")
+        : ocultarCodigoPostal(ocultarContacto(t.descripcion || ""))
+      : "",
     descripcion_restringida: !verDescripcion,
     presupuesto: p.presupuesto === "visible" ? t.presupuesto || "" : "",
     presupuesto_confidencial: p.presupuesto === "confidencial" && !!t.presupuesto,
@@ -272,7 +276,7 @@ export function trabajoPublicoPrivado(s: any) {
     ciudad: u.ciudad ?? t.ciudad ?? "",
     estado_mx: u.estado_mx ?? t.estado_mx ?? "",
     // Con acuerdo de confidencialidad la descripción nunca sale en público
-    descripcion: p.descripcion === "publica" && p.nda !== "requerido" ? ocultarContacto(t.descripcion || "").slice(0, 1200) : "",
+    descripcion: p.descripcion === "publica" && p.nda !== "requerido" ? ocultarDatosCliente(t.descripcion || "").slice(0, 1200) : "",
     descripcion_restringida: p.descripcion !== "publica" || p.nda === "requerido",
     nda_requerido: p.nda === "requerido",
     presupuesto: p.presupuesto === "visible" ? t.presupuesto || "" : "",

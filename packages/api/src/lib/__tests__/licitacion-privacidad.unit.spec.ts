@@ -134,3 +134,21 @@ describe("tablero público y redes", () => {
     expect(r).toContain("HETNA CNC")
   })
 })
+
+describe("código postal en la descripción (fase 5)", () => {
+  const { ocultarCodigoPostal, ocultarDatosCliente } = require("../licitacion")
+
+  it("oculta el código postal escrito de varias formas", () => {
+    expect(ocultarCodigoPostal("Envío a Ezequiel Montes, C.P. 76650.")).toBe("Envío a Ezequiel Montes, [C.P. oculto].")
+    expect(ocultarCodigoPostal("CP 76650")).toBe("[C.P. oculto]")
+    expect(ocultarCodigoPostal("código postal: 01000")).toBe("[C.P. oculto]")
+  })
+
+  it("no toca medidas ni otros números", () => {
+    expect(ocultarCodigoPostal("Medidas 1257 × 345 mm, 76650 piezas")).toBe("Medidas 1257 × 345 mm, 76650 piezas")
+  })
+
+  it("junto con el contacto", () => {
+    expect(ocultarDatosCliente("CP 76650, tel 222 123 4567")).toBe("[C.P. oculto], tel [contacto oculto]")
+  })
+})
