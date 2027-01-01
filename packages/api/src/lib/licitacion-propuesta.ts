@@ -16,7 +16,13 @@ export type Moneda = (typeof MONEDAS)[number]
 export const MAX_ADJUNTOS_PROPUESTA = 5
 export const MAX_MB_ADJUNTO_PROPUESTA = 25
 
-export type AdjuntoPropuesta = { clave: string; nombre: string; tamano: number }
+export type AdjuntoPropuesta = {
+  clave: string
+  nombre: string
+  tamano: number
+  // Datos de contacto que se encontraron en el texto del PDF (lib/pdf-contacto.ts)
+  contacto?: string[]
+}
 
 let lista = false
 export async function asegurarPropuestaFormal(knex: any) {
