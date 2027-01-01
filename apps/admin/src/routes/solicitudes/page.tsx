@@ -43,7 +43,7 @@ type Detalle = {
   accesos?: { fecha: string; archivo: string; quien: string; actor: string; accion: string; ip: string | null }[]
   planos?: { id: string; version: number; nombre: string; url: string | null; nota: string | null; estado: string; comentario: string | null; subido_en: string; respondido_en: string | null; sha256?: string | null; ip?: string | null }[]
   eventos: { fecha: string; etapa: string | null; etapa_nombre: string | null; actor: string; nota: string | null; visible_cliente: boolean }[]
-  propuestas: { id: string; precio: number; dias: number; incluye_envio: string; condiciones: string; estado: string; taller: string; taller_email: string }[]
+  propuestas: { id: string; precio: number; dias: number; incluye_envio: string; condiciones: string; estado: string; taller: string; taller_email: string; adjuntos?: { nombre: string; tamano: number; url: string | null }[] }[]
 }
 
 const ETAPAS: { v: string; t: string }[] = [
@@ -147,8 +147,8 @@ const casilla: CSSProperties = { background: C.suave, borderRadius: 10, padding:
 const rotulo: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: C.tenue, marginBottom: 2 }
 const soloDigitos = (t?: string) => (t || "").replace(/\D/g, "")
 
-function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
-  const [abierta, setAbierta] = useState(false)
+function Tarjeta({ s, alCambiar, abrir = false }: { s: Solicitud; alCambiar: () => void; abrir?: boolean }) {
+  const [abierta, setAbierta] = useState(abrir)
   const [det, setDet] = useState<Detalle | null>(null)
   // Cada caja con su propio texto: escribir en una no llena las otras
   const [notaRevision, setNotaRevision] = useState("")
@@ -230,7 +230,16 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
             {s.modo === "directa" ? "Para un taller" : "Abierta"} · {s.propuestas} {s.propuestas === 1 ? "propuesta" : "propuestas"} · creada {fecha(s.creada)}
           </span>
         </div>
-        <a href={s.liga_cliente} target="_blank" rel="noreferrer" style={{ color: C.naranja, fontSize: 13, fontWeight: 600 }}>
+        <a
+          href={s.liga_cliente}
+          target="_blank"
+          rel="noreferrer"
+          style={{ color: C.naranja, fontSize: 13, fontWeight: 600 }}
+          onClick={(e) => {
+            // Fase 3: la página del cliente es su llave (elegir, pagar, confirmar la entrega)
+            if (!window.confirm("Es la página del cliente: desde ahí se puede elegir una propuesta, pagar y confirmar la entrega como si fueras él. Para revisar, usa «Historial, propuestas y archivos». ¿Abrirla de todos modos?")) e.preventDefault()
+          }}
+        >
           Ver como el cliente ↗
         </a>
       </div>
@@ -462,6 +471,17 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
                   {det.propuestas.map((p) => (
                     <div key={p.id} style={{ color: p.estado === "elegida" ? C.verde : C.texto }}>
                       {p.estado === "elegida" ? "★ " : ""}{p.taller}: {pesos(p.precio)} · {p.dias} días{p.incluye_envio === "si" ? " · con envío" : ""} · {p.taller_email}
+                      {(p.adjuntos || []).length > 0 && (
+                        <div style={{ marginLeft: 12, color: C.tenue }}>
+                          Archivos del taller:{" "}
+                          {(p.adjuntos || []).map((a, i) => (
+                            <span key={a.nombre + i}>
+                              {i > 0 ? " · " : ""}
+                              {a.url ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>{a.nombre}</a> : a.nombre}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -669,6 +689,14 @@ function NuevaSolicitud({ alCrear }: { alCrear: () => void }) {
 
 export default function SolicitudesPage() {
   const [etapa, setEtapa] = useState("en_revision")
+  // Los avisos para HETNA (correo, Telegram, celular) traen ?folio=HET-00014
+  const [folio, setFolio] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("folio") || ""
+    } catch {
+      return ""
+    }
+  })
   const [lista, setLista] = useState<Solicitud[] | null>(null)
   const [totales, setTotales] = useState<Record<string, number>>({})
   const [error, setError] = useState("")
@@ -676,13 +704,14 @@ export default function SolicitudesPage() {
   const cargar = useCallback(async () => {
     setError("")
     try {
-      const d = await api<{ solicitudes: Solicitud[]; totales: Record<string, number> }>(etapa ? `?etapa=${etapa}` : "")
+      const filtro = folio ? `?folio=${encodeURIComponent(folio)}` : etapa ? `?etapa=${etapa}` : ""
+      const d = await api<{ solicitudes: Solicitud[]; totales: Record<string, number> }>(filtro)
       setLista(d.solicitudes)
       setTotales(d.totales || {})
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [etapa])
+  }, [etapa, folio])
 
   useEffect(() => {
     setLista(null)
@@ -699,7 +728,7 @@ export default function SolicitudesPage() {
       <NuevaSolicitud alCrear={() => { setEtapa("enviada_talleres"); void cargar() }} />
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
         {ETAPAS.map((e) => (
-          <button key={e.v} type="button" onClick={() => setEtapa(e.v)}
+          <button key={e.v} type="button" onClick={() => { setFolio(""); setEtapa(e.v) }}
             style={{
               cursor: "pointer", borderRadius: 999, padding: "6px 12px", fontSize: 13, fontWeight: 600, border: "none",
               background: etapa === e.v ? "#142033" : C.suave, color: etapa === e.v ? "#fff" : C.texto,
@@ -708,6 +737,23 @@ export default function SolicitudesPage() {
           </button>
         ))}
       </div>
+      {folio && (
+        <p style={{ margin: "0 0 12px", fontSize: 14 }}>
+          Mostrando sólo <strong>{folio}</strong>.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setFolio("")
+              try {
+                window.history.replaceState(null, "", window.location.pathname)
+              } catch {}
+            }}
+            style={{ ...boton("normal"), padding: "4px 10px", fontSize: 13 }}
+          >
+            Ver todas
+          </button>
+        </p>
+      )}
       {error ? (
         <p style={{ color: C.rojo }}>{error}</p>
       ) : !lista ? (
@@ -715,7 +761,7 @@ export default function SolicitudesPage() {
       ) : lista.length === 0 ? (
         <p style={{ color: C.tenue }}>No hay solicitudes en esta lista.</p>
       ) : (
-        lista.map((s) => <Tarjeta key={s.id} s={s} alCambiar={() => void cargar()} />)
+        lista.map((s) => <Tarjeta key={s.id} s={s} alCambiar={() => void cargar()} abrir={Boolean(folio) && lista.length === 1} />)
       )}
     </div>
   )

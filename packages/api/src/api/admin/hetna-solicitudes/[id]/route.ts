@@ -8,11 +8,14 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { accesosDe, ligaArchivo } from "../../../../lib/archivo-acceso"
 import { planosConLigas, planosDe } from "../../../../lib/licitacion-plano"
 import { T_PROPUESTA, T_SOLICITUD, folioTexto } from "../../../../lib/licitacion"
+import { asegurarPropuestaFormal } from "../../../../lib/licitacion-propuesta"
+import { getSignedDownloadUrls } from "../../../../lib/backblaze"
 import { NOMBRE_ETAPA, T_EVENTO, asegurarSeguimiento, type Etapa } from "../../../../lib/seguimiento"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
   await asegurarSeguimiento(knex)
+  await asegurarPropuestaFormal(knex) // columna adjuntos de las propuestas
   const s = await knex(T_SOLICITUD).where({ id: String(req.params.id) }).first()
   if (!s) return res.status(404).json({ message: "Solicitud no encontrada." })
 
@@ -22,7 +25,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       .join("seller as v", "v.id", "p.seller_id")
       .where("p.solicitud_id", s.id)
       .orderBy("p.precio", "asc")
-      .select("p.id", "p.precio", "p.dias", "p.incluye_envio", "p.condiciones", "p.estado", "v.name as taller", "v.email as taller_email"),
+      .select("p.id", "p.precio", "p.dias", "p.incluye_envio", "p.condiciones", "p.estado", "p.adjuntos", "v.name as taller", "v.email as taller_email"),
   ])
 
   const adminId = String((req as any).auth_context?.actor_id || "admin")
@@ -52,6 +55,16 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       nota: e.nota,
       visible_cliente: e.visible_cliente,
     })),
-    propuestas: (propuestas as any[]).map((p) => ({ ...p, precio: Number(p.precio) })),
+    // Con los archivos que el taller adjuntó (PDF de cotización, fotos), con liga de 1 hora
+    propuestas: await (async () => {
+      const lista = propuestas as any[]
+      const claves = lista.flatMap((p) => (Array.isArray(p.adjuntos) ? p.adjuntos : []).map((a: any) => a.clave))
+      const ligas = claves.length ? await getSignedDownloadUrls(claves, 3600).catch(() => new Map<string, string>()) : new Map<string, string>()
+      return lista.map((p) => ({
+        ...p,
+        precio: Number(p.precio),
+        adjuntos: (Array.isArray(p.adjuntos) ? p.adjuntos : []).map((a: any) => ({ nombre: a.nombre, tamano: a.tamano, url: ligas.get(a.clave) || null })),
+      }))
+    })(),
   })
 }

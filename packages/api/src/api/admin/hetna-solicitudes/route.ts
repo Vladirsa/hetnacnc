@@ -1,4 +1,5 @@
 // GET /admin/hetna-solicitudes?etapa=en_revision   (etapa=disputa: las que tienen un problema abierto)
+// GET /admin/hetna-solicitudes?folio=HET-00014     (sólo esa: la abren las copias para HETNA)
 // Las solicitudes de fabricación para el dashboard de HETNA, con contacto
 // completo (esto sólo lo ve el administrador) y su seguimiento.
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
@@ -18,9 +19,11 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
   await asegurarSeguimiento(knex)
   const etapa = String(req.query.etapa || "")
+  const folioNum = Number(String(req.query.folio || "").replace(/^HET-/i, "").replace(/\D/g, "")) || null
 
   const filas = (await knex(T_SOLICITUD)
     .modify((q: any) => {
+      if (folioNum) return q.where({ folio: folioNum })
       if (etapa === "disputa") return q.whereNotNull("disputa")
       if (!(ETAPAS as readonly string[]).includes(etapa)) return
       if (etapa === "en_revision") enRevision(q)
