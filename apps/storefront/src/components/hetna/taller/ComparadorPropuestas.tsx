@@ -263,6 +263,9 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
               {p.condiciones && <p className="mt-3 whitespace-pre-line text-sm text-[#40403A]">{p.condiciones}</p>}
 
+              {/* Fase 20: ficha del taller (máquinas y fotos de sus trabajos) */}
+              <FichaTaller t={p.taller} />
+
               {/* Fase 12: la cotización que el taller armó en HETNA */}
               {p.cotizacion && <CotizacionTaller c={p.cotizacion} moneda={p.moneda || "MXN"} />}
               {/* Fase 13: PDF de la cotización hecho por HETNA, para el área de compras del cliente */}
@@ -482,6 +485,36 @@ function CotizacionTaller({ c, moneda }: { c: NonNullable<Propuesta["cotizacion"
           </tr>
         </tfoot>
       </table>
+    </div>
+  )
+}
+
+// Fase 20: junto a cada propuesta, con qué máquinas trabaja el taller y fotos
+// de su galería, para decidir sin salir de la página. El perfil completo sigue
+// en "Ver perfil del taller".
+function FichaTaller({ t }: { t: Propuesta["taller"] }) {
+  const fotos = t.galeria || []
+  if (!t.capacidad && !fotos.length) return null
+  return (
+    <div className="mt-3 rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-2 text-sm" data-testid="ficha-taller">
+      {t.capacidad && (
+        <p className="text-[#40403A]">
+          <span className="font-semibold text-[#142033]"><T>Máquinas:</T></span> <T>{t.capacidad.resumen}</T>
+          {t.capacidad.area_mayor && (
+            <span className="text-[#6B675C]"> · <T>área mayor</T> {t.capacidad.area_mayor}</span>
+          )}
+        </p>
+      )}
+      {fotos.length > 0 && (
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {fotos.map((u, i) => (
+            <a key={u} href={`/mx/talleres/${t.handle}`} target="_blank" rel="noopener" className="block aspect-square overflow-hidden rounded-lg bg-[#F8F7F2]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={u} alt={`${t.nombre}: trabajo ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

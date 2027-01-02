@@ -15,6 +15,7 @@ import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } f
 import { ligarClienteDesdeLiga, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
 import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente, propuestaVencida, venceEn } from "../../../../lib/licitacion-propuesta"
 import { cotizacionVigente } from "../../../../lib/cotizacion-propuesta"
+import { galeriaTaller } from "../../../../lib/ficha-taller"
 import { getSignedDownloadUrls } from "../../../../lib/backblaze"
 import { certificadosDelPerfil, puntajePosicion } from "../../../../lib/confianza"
 import { evaluacionesDe } from "../../../../lib/trust"
@@ -144,6 +145,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
           capacidad_libre: capacidadVigente(p.metadata),
           // Capacidad declarada en su perfil: máquinas por tipo y el área de trabajo más grande
           capacidad: capacidadTaller(perfil.maquinas),
+          // Fase 20: hasta 4 fotos de su galería pública, para verlas junto a la propuesta
+          galeria: galeriaTaller(perfil.galeria),
         },
         destacado: pesoPlan(p.metadata) > 0,
         version: Number(p.version || 1),
