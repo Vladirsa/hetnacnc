@@ -19,7 +19,7 @@ import { createHmac, timingSafeEqual } from "crypto"
 
 import { cuentaTaller } from "./licitacion-cobro"
 import { costosDe, serviciosDe, tarifasDe, tiposDe } from "./cotizador-en-linea"
-import { FORMULAS_ESTIMABLES, estimar, type Medidas } from "./cotizador-motor"
+import { FORMULAS_ESTIMABLES, MATERIALES_3D, esMaterial3D, estimar, type Medidas } from "./cotizador-motor"
 import { sinPrueba } from "./taller-prueba"
 
 export const T_PRECIO_FIRME = "hetna_precio_firme"
@@ -142,7 +142,20 @@ export const leerMedidasPF = (m: any): Medidas => ({
   corte_mm: num(m?.corte_mm, 100_000_000),
   perforaciones: Math.round(num(m?.perforaciones, 100_000)),
   volumen_cm3: num(m?.volumen_cm3, 100_000_000),
+  // Fase 21: impresión 3D con material, relleno y color que elige el cliente
+  ...(esMaterial3D(m?.material) ? { material: m.material } : {}),
+  ...(Number(m?.relleno_pct) >= 5 && Number(m?.relleno_pct) <= 100 ? { relleno_pct: Math.round(Number(m.relleno_pct) / 5) * 5 } : {}),
+  ...(typeof m?.color === "string" && m.color.trim() ? { color: m.color.trim().replace(/[^\p{L}\p{N} ]/gu, "").slice(0, 20) } : {}),
 })
+
+/** Fase 21: "PETG negro, relleno 50 %" para la solicitud del taller; "" si no eligió nada. Pura. */
+export function opciones3D(m: Medidas): string {
+  const partes = [
+    esMaterial3D(m.material) ? MATERIALES_3D[m.material].nombre : "",
+    m.color ? String(m.color).toLowerCase() : "",
+  ].filter(Boolean).join(" ")
+  return [partes, m.relleno_pct ? `relleno ${m.relleno_pct} %` : ""].filter(Boolean).join(", ")
+}
 
 const r2 = (n: number) => Math.round(n * 100) / 100
 const sinAc = (s: any) => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()

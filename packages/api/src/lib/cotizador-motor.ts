@@ -32,7 +32,27 @@ export type Medidas = {
   corte_mm?: number // largo total de corte
   perforaciones?: number
   volumen_cm3?: number // volumen real de la pieza (STL/OBJ)
+  // Fase 21 (precio al instante en 3D): lo que elige el cliente. Sin ellos,
+  // el cálculo es el de siempre (relleno de la tarifa del taller y PLA).
+  material?: Material3D
+  relleno_pct?: number
+  color?: string
 }
+
+/**
+ * Fase 21: materiales de impresión FDM que el cliente puede elegir. Densidad
+ * en g/cm³; "costo" multiplica el costo por gramo del PLA del taller cuando el
+ * taller no capturó el de ese material (costo_petg, costo_abs, costo_tpu);
+ * "tiempo" multiplica los minutos (el TPU se imprime más lento).
+ */
+export const MATERIALES_3D = {
+  pla: { nombre: "PLA", densidad: 1.24, costo: 1, tiempo: 1, uso: "Prototipos y piezas decorativas" },
+  petg: { nombre: "PETG", densidad: 1.27, costo: 1.15, tiempo: 1.1, uso: "Piezas funcionales, resiste agua y golpes" },
+  abs: { nombre: "ABS", densidad: 1.04, costo: 1.15, tiempo: 1.1, uso: "Resiste calor; carcasas y piezas técnicas" },
+  tpu: { nombre: "TPU flexible", densidad: 1.21, costo: 1.8, tiempo: 1.6, uso: "Piezas flexibles: topes, sellos, fundas" },
+} as const
+export type Material3D = keyof typeof MATERIALES_3D
+export const esMaterial3D = (m: unknown): m is Material3D => typeof m === "string" && m in MATERIALES_3D
 
 export const FORMULAS_ESTIMABLES = ["por_area", "por_volumen", "por_minuto", "por_metro", "por_pieza", "precio_fijo"]
 
@@ -119,11 +139,16 @@ export function estimar(p: {
       const volumen = largo * ancho * (alto || 1)
       const impresion = t(tar, "factor_rapida", 0) > 0 || t(tar, "costo_pla", 0) > 0
       if (impresion) {
-        const relleno = t(tar, "relleno_pct", 20) / 100
+        // Fase 21: el relleno y el material que eligió el cliente, si los eligió
+        const rellenoCliente = Number(p.medidas.relleno_pct)
+        const relleno = (rellenoCliente >= 5 && rellenoCliente <= 100 ? rellenoCliente : t(tar, "relleno_pct", 20)) / 100
+        const mat = esMaterial3D(p.medidas.material) ? p.medidas.material : "pla"
+        const M = MATERIALES_3D[mat]
         const volEf = volumenReal > 0 ? volumenReal * (0.3 + 0.7 * relleno) : volumen * relleno
-        const gramos = volEf * 1.24 // PLA
-        cm = gramos * t(tar, "costo_pla", 0.35) * cantidad
-        const minutos = volEf * factor
+        const gramos = volEf * M.densidad
+        const costoPla = t(tar, "costo_pla", 0.35)
+        cm = gramos * (mat === "pla" ? costoPla : t(tar, `costo_${mat}`, costoPla * M.costo)) * cantidad
+        const minutos = volEf * factor * M.tiempo
         horas = (minutos / 60) * cantidad
         maquila = horas * t(tar, "tarifa_hora", 80)
         const minimo = t(tar, "minimo", 200)

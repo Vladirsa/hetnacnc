@@ -11,7 +11,18 @@ import { cabeceraIpCliente } from "@/lib/seguridad/ip-firmada"
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
 export type ServicioPF = "laser" | "router" | "plasma" | "impresion3d"
-export type MedidasPF = { largo: number; ancho: number; alto?: number; corte_mm?: number; perforaciones?: number; volumen_cm3?: number }
+export type MedidasPF = {
+  largo: number
+  ancho: number
+  alto?: number
+  corte_mm?: number
+  perforaciones?: number
+  volumen_cm3?: number
+  // Fase 21: impresión 3D con lo que elige el cliente
+  material?: "pla" | "petg" | "abs" | "tpu"
+  relleno_pct?: number
+  color?: string
+}
 export type PrecioFirme = {
   oferta: string
   taller: { nombre: string; handle: string | null; estado_mx: string | null; logo: string | null }

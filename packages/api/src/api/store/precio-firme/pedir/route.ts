@@ -15,7 +15,7 @@ import { asegurarPrivacidad } from "../../../../lib/licitacion-privacidad"
 import { asegurarPropuestaFormal } from "../../../../lib/licitacion-propuesta"
 import { ligarCliente } from "../../../../lib/licitacion-extra"
 import { asegurarSeguimiento, cambiarEtapa } from "../../../../lib/seguimiento"
-import { HORAS_CONFIRMAR, SERVICIOS_PF, asegurarPrecioFirme, leerOferta, marcarPrecioFirme } from "../../../../lib/precio-firme"
+import { HORAS_CONFIRMAR, SERVICIOS_PF, asegurarPrecioFirme, leerOferta, marcarPrecioFirme, opciones3D } from "../../../../lib/precio-firme"
 
 const corto = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n)
 
@@ -49,13 +49,15 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
 
   const srv = SERVICIOS_PF[o.v]
   const medidas = o.m.alto ? `${o.m.largo} × ${o.m.ancho} × ${o.m.alto} mm` : `${o.m.largo} × ${o.m.ancho} mm`
+  // Fase 21: material, color y relleno que eligió el cliente (van firmados en la oferta)
+  const elegido = opciones3D(o.m)
   const descripcion =
     corto(b.descripcion, 2000) ||
-    `${o.c} ${o.c === 1 ? "pieza" : "piezas"} de ${srv.nombre.toLowerCase()} (${o.n || "precio firme"}), ${medidas}.`
+    `${o.c} ${o.c === 1 ? "pieza" : "piezas"} de ${srv.nombre.toLowerCase()} (${o.n || "precio firme"}), ${medidas}${elegido ? `, en ${elegido}` : ""}.`
   const trabajo: any = {
     descripcion,
     servicio: srv.nombre,
-    material: String(o.n || "").slice(0, 80),
+    material: (elegido || String(o.n || "")).slice(0, 80),
     cantidad: String(o.c),
     medidas,
     tiene_archivo: archivos.length ? "Sí, va adjunto" : "",

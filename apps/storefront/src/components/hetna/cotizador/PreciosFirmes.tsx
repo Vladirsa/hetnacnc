@@ -21,6 +21,22 @@ const ESTADOS = [
   "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas",
 ]
 
+// Fase 21: en impresión 3D el cliente elige material, color y relleno, y el
+// precio de cada taller se recalcula al momento.
+const MATERIALES: { id: NonNullable<MedidasPF["material"]>; nombre: string; uso: string }[] = [
+  { id: "pla", nombre: "PLA", uso: "Prototipos y piezas decorativas" },
+  { id: "petg", nombre: "PETG", uso: "Piezas funcionales, resiste agua y golpes" },
+  { id: "abs", nombre: "ABS", uso: "Resiste calor; carcasas y piezas técnicas" },
+  { id: "tpu", nombre: "TPU flexible", uso: "Topes, sellos y fundas flexibles" },
+]
+const COLORES = ["Negro", "Blanco", "Gris", "Rojo", "Azul", "Naranja", "Verde", "Amarillo"]
+const RELLENOS = [
+  { pct: 15, nombre: "Ligero", uso: "Decorativo, menos material" },
+  { pct: 30, nombre: "Normal", uso: "Uso general" },
+  { pct: 50, nombre: "Resistente", uso: "Piezas funcionales" },
+  { pct: 100, nombre: "Sólido", uso: "Máxima resistencia" },
+]
+
 export function PreciosFirmes({
   servicio,
   medidas,
@@ -52,17 +68,27 @@ export function PreciosFirmes({
   const [whatsapp, setWhatsapp] = useState("")
   const [paso, setPaso] = useState<"" | "subiendo" | "pidiendo">("")
   const [error, setError] = useState("")
-  const clave = `${servicio}|${Math.round(medidas.largo)}|${Math.round(medidas.ancho)}|${Math.round(medidas.corte_mm || 0)}|${Math.round(medidas.volumen_cm3 || 0)}|${cantidad}|${estado}`
+  // Fase 21: mientras se recalcula, los precios anteriores quedan a la vista pero bloqueados
+  const [calculando, setCalculando] = useState(false)
+  const es3d = servicio === "impresion3d"
+  const [material, setMaterial] = useState<NonNullable<MedidasPF["material"]>>("pla")
+  const [color, setColor] = useState("Negro")
+  const [relleno, setRelleno] = useState(30)
+  const medidasPedidas: MedidasPF = es3d ? { ...medidas, material, relleno_pct: relleno, color } : medidas
+  const clave = `${servicio}|${Math.round(medidas.largo)}|${Math.round(medidas.ancho)}|${Math.round(medidas.corte_mm || 0)}|${Math.round(medidas.volumen_cm3 || 0)}|${cantidad}|${estado}|${es3d ? `${material}|${relleno}|${color}` : ""}`
 
   useEffect(() => {
     let vivo = true
-    setOfertas(null)
+    // En 3D, al cambiar material, relleno o color no se borra la lista: así no brinca
+    if (es3d && ofertas?.length) setCalculando(true)
+    else setOfertas(null)
     setElegida(null)
     const t = setTimeout(async () => {
-      const r = await preciosFirmes({ servicio, medidas, cantidad, estado_mx: estado || undefined })
+      const r = await preciosFirmes({ servicio, medidas: medidasPedidas, cantidad, estado_mx: estado || undefined })
       if (!vivo) return
       setOfertas(r.ofertas)
       setHoras(r.horas)
+      setCalculando(false)
     }, 500)
     return () => {
       vivo = false
@@ -71,7 +97,48 @@ export function PreciosFirmes({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave])
 
-  if (ofertas === null) return silencioso ? null : <p className="mt-4 text-sm text-[#6B675C]"><T>Buscando precios firmes de talleres…</T></p>
+  // Con 3D las opciones quedan a la vista mientras se recalcula, para no brincar
+  const opciones3d = es3d ? (
+    <div className="mt-3 grid gap-3" data-testid="opciones-3d">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide text-[#6B675C]"><T>Material</T></p>
+        <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {MATERIALES.map((m) => (
+            <button key={m.id} type="button" onClick={() => setMaterial(m.id)} aria-pressed={material === m.id}
+              className={`min-h-[44px] rounded-lg border px-2 py-1.5 text-left ${material === m.id ? "border-[#C2560A] bg-[#FDEEE1]" : "border-[#E7E4DC]"}`}>
+              <span className="block text-sm font-bold text-[#142033]">{m.nombre}</span>
+              <span className="block text-[11px] leading-tight text-[#6B675C]"><T>{m.uso}</T></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wide text-[#6B675C]"><T>Relleno</T></p>
+        <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {RELLENOS.map((r) => (
+            <button key={r.pct} type="button" onClick={() => setRelleno(r.pct)} aria-pressed={relleno === r.pct}
+              className={`min-h-[44px] rounded-lg border px-2 py-1.5 text-left ${relleno === r.pct ? "border-[#C2560A] bg-[#FDEEE1]" : "border-[#E7E4DC]"}`}>
+              <span className="block text-sm font-bold text-[#142033]"><T>{r.nombre}</T> · {r.pct} %</span>
+              <span className="block text-[11px] leading-tight text-[#6B675C]"><T>{r.uso}</T></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="flex flex-wrap items-center gap-2 text-sm text-[#40403A]">
+        <span className="text-xs font-bold uppercase tracking-wide text-[#6B675C]"><T>Color</T></span>
+        <select value={color} onChange={(e) => setColor(e.target.value)} className="h-10 rounded-lg border border-[#D9D5C9] bg-white px-2 text-sm">
+          {COLORES.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  ) : null
+
+  if (ofertas === null) {
+    if (es3d && !silencioso) return <div className="mt-5 rounded-2xl border border-[#E7E4DC] bg-white p-5">{opciones3d}<p className="mt-3 text-sm text-[#6B675C]"><T>Calculando precios…</T></p></div>
+    return silencioso ? null : <p className="mt-4 text-sm text-[#6B675C]"><T>Buscando precios firmes de talleres…</T></p>
+  }
   if (!ofertas.length) return null
 
   const pagar = async () => {
@@ -120,12 +187,15 @@ export function PreciosFirmes({
         <T>Precio real de cada taller, calculado con sus tarifas para tu archivo. IVA incluido, sin envío. El taller confirma en</T> <Tr>{`${horas} horas`}</Tr>
         <T>; si no, te ofrecemos otro taller o te devolvemos tu dinero.</T>
       </p>
-      <ul className="mt-3 grid gap-2">
+      {opciones3d}
+      {calculando && <p className="mt-2 text-xs font-semibold text-[#C2560A]"><T>Recalculando precios…</T></p>}
+      <ul className={`mt-3 grid gap-2 ${calculando ? "opacity-50" : ""}`}>
         {ofertas.map((o) => (
           <li key={o.oferta}>
             <button
               type="button"
               onClick={() => setElegida(o)}
+              disabled={calculando}
               className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${elegida?.oferta === o.oferta ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] hover:border-[#C2560A]"}`}
             >
               <span>
