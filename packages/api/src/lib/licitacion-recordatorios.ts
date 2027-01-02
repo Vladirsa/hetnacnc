@@ -57,6 +57,8 @@ export type Pendiente =
   | { tipo: "hitos"; claves: string[]; s: any; sellerId: string; hitos: { nombre: string; fecha_plan: string; dias: number }[] }
   // Fase 16: la propuesta del taller vence pronto y el cliente todavía no elige
   | { tipo: "vence"; clave: string; s: any; sellerId: string; propuestaId: string; vence: Date }
+  // Fase 18: al cliente, sus propuestas que vencen pronto y todavía no elige
+  | { tipo: "vence_cliente"; clave: string; s: any; vence: Date; propuestas: { taller: string; precio: number; vence: Date }[] }
 
 const CAMPOS_SOL = ["id", "folio", "token", "contacto", "cliente_id", "estado", "etapa", "propuesta_elegida", "trabajo"]
 const campos = async (knex: any) => {
@@ -175,14 +177,10 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
     .where("s.estado", "abierta")
     .whereNull("s.propuesta_elegida")
     .where("p.updated_at", ">=", new Date(t - 366 * DIA))
+    .leftJoin("seller as v", "v.id", "p.seller_id")
     .limit(1000)
-    .select("p.id as p_id", "p.seller_id", "p.vigencia_dias", "p.updated_at", "p.created_at", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
-  for (const f of porVencer) {
-    const vence = venceEn({ vigencia_dias: f.vigencia_dias, updated_at: f.updated_at, created_at: f.created_at })
-    if (!vence || !porVencerPronto(vence, t)) continue
-    const s = Object.fromEntries(sel.map((k) => [k, f[`s_${k}`]]))
-    out.push({ tipo: "vence", clave: `vence:${f.p_id}:${vence.toISOString().slice(0, 10)}`, s, sellerId: f.seller_id, propuestaId: f.p_id, vence })
-  }
+    .select("p.id as p_id", "p.seller_id", "p.vigencia_dias", "p.updated_at", "p.created_at", "p.precio", "p.moneda", "v.name as taller", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+  out.push(...avisosPorVencer(porVencer, sel, t))
   return out
 }
 
@@ -204,6 +202,35 @@ export function resumenElegir(props: any[], ahoraMs = Date.now()) {
     if (Number.isFinite(dias) && (r.dias == null || dias < r.dias)) r.dias = dias
   }
   return por
+}
+
+/**
+ * Fase 16 y 18: de las propuestas sin elegir, las que vencen en las próximas
+ * 48 horas. Un aviso al taller por propuesta, y uno al cliente por solicitud
+ * con sus propuestas en pesos que vencen (la primera en vencer manda). Pura.
+ */
+export function avisosPorVencer(filas: any[], sel: string[], t: number): Pendiente[] {
+  const out: Pendiente[] = []
+  const alCliente = new Map<string, Extract<Pendiente, { tipo: "vence_cliente" }>>()
+  for (const f of filas) {
+    const vence = venceEn({ vigencia_dias: f.vigencia_dias, updated_at: f.updated_at, created_at: f.created_at })
+    if (!vence || !porVencerPronto(vence, t)) continue
+    const s = Object.fromEntries(sel.map((k) => [k, f[`s_${k}`]]))
+    out.push({ tipo: "vence", clave: `vence:${f.p_id}:${vence.toISOString().slice(0, 10)}`, s, sellerId: f.seller_id, propuestaId: f.p_id, vence })
+    // Al cliente sólo le sirve una propuesta que hoy puede elegir: en pesos
+    if (f.moneda && String(f.moneda).toUpperCase() !== "MXN") continue
+    const g = alCliente.get(s.id) || { tipo: "vence_cliente" as const, clave: "", s, vence, propuestas: [] }
+    g.propuestas.push({ taller: String(f.taller || "Un taller"), precio: Number(f.precio), vence })
+    if (vence < g.vence) g.vence = vence
+    alCliente.set(s.id, g)
+  }
+  // Un aviso por solicitud y por día de la primera que vence
+  for (const g of alCliente.values()) {
+    g.propuestas.sort((a, b) => a.vence.getTime() - b.vence.getTime())
+    g.clave = `vence-cliente:${g.s.id}:${g.vence.toISOString().slice(0, 10)}`
+    out.push(g)
+  }
+  return out
 }
 
 /** Fase 16: ¿vence dentro de las próximas 48 horas (y todavía no)? Pura. */
