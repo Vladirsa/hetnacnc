@@ -77,7 +77,7 @@ export function textoSolicitudTaller(
     "Revisa tus solicitudes en el portal y manda tu propuesta (precio y tiempo de entrega):",
     o.liga,
     ...(o.sinTarjeta ? ["", `✅ ${o.sinTarjeta}`] : []),
-    ...(o.suministro ? [] : ["", `También puedes cotizar contestando aquí: ${folioTexto(o.folio)} 1500, 3 días`]),
+    ...(o.suministro ? [] : ["", `También puedes cotizar contestando aquí: ${folioTexto(o.folio)} 1500, 3 días`, "O por conceptos, un renglón por cosa: «Corte láser 10 x 45», «Envío 150», «+ IVA» y «3 días»."]),
   ].join("\n")
 }
 
