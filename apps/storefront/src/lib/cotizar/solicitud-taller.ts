@@ -196,6 +196,8 @@ export type Propuesta = {
     } | null
     /** Máquinas que declaró en su perfil y su área de trabajo más grande */
     capacidad?: { maquinas: number; resumen: string; area_mayor: string | null } | null
+    /** Fase 20: hasta 4 fotos de su galería pública */
+    galeria?: string[]
   }
   /** Versión actual (1 = nunca la corrigió) y las versiones anteriores */
   version?: number
