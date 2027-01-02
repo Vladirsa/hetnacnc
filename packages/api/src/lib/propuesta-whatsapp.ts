@@ -17,6 +17,8 @@ import { faltaNda, relacionTaller, tallerPuedeVer } from "./licitacion-privacida
 import { avisarPropuestaNueva } from "./propuesta-aviso"
 import { cambiarEtapa, etapaDe } from "./seguimiento"
 import { T_WA, enviarTexto, normalizarNumero } from "./whatsapp"
+import { type Cotizacion, leerCotizacion, totalesCotizacion } from "./cotizacion-propuesta"
+import { asegurarPropuestaFormal } from "./licitacion-propuesta"
 
 export const T_WA_PROPUESTA = "hetna_wa_propuesta"
 export const MIN_CONFIRMAR = 30
@@ -49,6 +51,69 @@ export function parsearCotizacion(texto: string): { precio: number; dias: number
   return { precio, dias, folio }
 }
 
+/**
+ * Fase 19: cotización por conceptos en un solo mensaje de WhatsApp, un renglón
+ * por cosa (el folio es opcional):
+ *
+ *   HET-00123
+ *   Corte láser MDF 6 mm 10 x 45
+ *   Diseño del archivo 300
+ *   Envío 150
+ *   + IVA
+ *   3 días
+ *
+ * Concepto: "descripción CANTIDAD x PRECIO" o "descripción PRECIO" (cantidad 1).
+ * "Envío/flete X" es el envío; "+ IVA" o "más IVA" suma el 16 %. El total sale
+ * igual que en el panel (lib/cotizacion-propuesta.ts) y es el precio. Pura.
+ */
+export function parsearConceptosWa(texto: string): { precio: number; dias: number; folio: number | null; cotizacion: Cotizacion } | null {
+  const crudo = String(texto || "")
+  if (crudo.length > 2000) return null
+  const lineas = crudo.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  if (lineas.length < 2) return null
+  let folio: number | null = null
+  let dias: number | null = null
+  let envio = 0
+  let masIva = false
+  const conceptos: { descripcion: string; cantidad: number; precio_unitario: number }[] = []
+  for (const original of lineas) {
+    const l = original.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    const fm = l.match(/^het-?\s?(\d{1,7})$/)
+    if (fm) { folio = Number(fm[1]); continue }
+    const dm = l.match(/^(?:entrega\s+(?:en\s+)?)?(\d{1,3})\s*(?:dias?|d)(?:\s+habiles)?\.?$/)
+    if (dm) { dias = Number(dm[1]); continue }
+    if (/^(\+|mas|más)\s*iva\.?$/.test(l)) { masIva = true; continue }
+    if (/^iva\s+incluido\.?$/.test(l)) { masIva = false; continue }
+    const em = l.match(/^(?:envio|flete)\s*:?\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/)
+    if (em) { envio = numero(em[0].replace(/^[^\d$]+/, "")); continue }
+    // "descripción 10 x 45" (cantidad por precio unitario)
+    const cm = original.match(/^(.*?[A-Za-zÁÉÍÓÚáéíóúÑñ].*?)\s+(\d+(?:\.\d+)?)\s*[x×*]\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/)
+    if (cm) {
+      conceptos.push({ descripcion: cm[1].replace(/[:\-–]+$/, "").trim(), cantidad: Number(cm[2]), precio_unitario: numero(cm[3] + (cm[4] || "")) })
+      continue
+    }
+    // "descripción 300" (una pieza)
+    const um = original.match(/^(.*?[A-Za-zÁÉÍÓÚáéíóúÑñ].*?)\s*[:\-–]?\s*\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$|^(.*?[A-Za-zÁÉÍÓÚáéíóúÑñ].*?)\s+(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?$/)
+    if (um) {
+      const desc = (um[1] ?? um[4] ?? "").replace(/[:\-–]+$/, "").trim()
+      const monto = numero((um[2] ?? um[5] ?? "") + ((um[3] ?? um[6]) || ""))
+      conceptos.push({ descripcion: desc, cantidad: 1, precio_unitario: monto })
+      continue
+    }
+    // Un renglón que no es nada de lo anterior: no es una cotización (puede ser una pregunta)
+    return null
+  }
+  if (!conceptos.length || dias == null || !(dias >= 1 && dias <= 365)) return null
+  const r = leerCotizacion({ conceptos, envio, mas_iva: masIva })
+  if (r.error || !r.cotizacion || !r.totales) return null
+  if (!(r.totales.total >= 10 && r.totales.total <= 50_000_000)) return null
+  return { precio: r.totales.total, dias, folio, cotizacion: r.cotizacion }
+}
+
+/** Una cotización por WhatsApp: "1500, 3 días" o la lista de conceptos (Fase 19). Pura. */
+export const leerCotizacionWa = (texto: string): { precio: number; dias: number; folio: number | null; cotizacion?: Cotizacion } | null =>
+  parsearCotizacion(texto) || parsearConceptosWa(texto)
+
 export const esConfirmacion = (t: string) => /^\s*(si|sí|confirmo|confirmar|ok|va|dale)\s*[.!]*\s*$/i.test(String(t || ""))
 export const esCancelacion = (t: string) => /^\s*(no|cancelar|cancela)\s*[.!]*\s*$/i.test(String(t || ""))
 
@@ -66,6 +131,8 @@ export function fechaHabil(dias: number, desde = new Date()): string {
 let listo = false
 async function asegurar(knex: any) {
   if (listo) return
+  // Fase 19: la propuesta se guarda con la columna "cotizacion" (y las demás de la propuesta formal)
+  await asegurarPropuestaFormal(knex)
   if (!(await knex.schema.hasTable(T_WA_PROPUESTA))) {
     await knex.schema.createTable(T_WA_PROPUESTA, (t: any) => {
       t.text("numero").primary()
@@ -94,13 +161,14 @@ export function respuestaLibre(texto: string): string | null {
   const t = String(texto || "").replace(/\s+/g, " ").trim()
   if (t.length < 4 || t.length > 300) return null
   if (!/[a-záéíóúñ]{3}/i.test(t)) return null
-  if (esConfirmacion(t) || esCancelacion(t) || parsearCotizacion(t)) return null
+  // Fase 19: la lista de conceptos se revisa con sus renglones (antes de juntarlos)
+  if (esConfirmacion(t) || esCancelacion(t) || leerCotizacionWa(t) || parsearConceptosWa(String(texto || ""))) return null
   return t
 }
 
 /** Datos de la propuesta por WhatsApp: precio y días del taller, lo demás de su base. Pura. */
 export function datosPropuesta(
-  c: { precio: number; dias: number },
+  c: { precio: number; dias: number; cotizacion?: Cotizacion | null },
   base: { garantia: string; condiciones_pago: string; vigencia_dias?: number | null; incluye_envio?: string | null; anticipo_pct?: number | null; moneda?: string | null; materiales?: string | null },
   trabajo: { material?: string; servicio?: string },
   hoy = new Date(),
@@ -112,7 +180,9 @@ export function datosPropuesta(
     precio: c.precio,
     dias: c.dias,
     vigencia_dias: Number(base.vigencia_dias) || 15,
-    incluye_envio: base.incluye_envio || "no",
+    // Fase 19: con costo de envío en sus conceptos, el precio ya lo incluye
+    incluye_envio: c.cotizacion?.envio ? "si" : base.incluye_envio || "no",
+    cotizacion: c.cotizacion ? JSON.stringify(c.cotizacion) : null,
     condiciones: "",
     // Si cobra HETNA el anticipo es 100 %; si no, se respeta lo de su última propuesta
     anticipo_pct: siempreHetna ? 100 : Number(base.anticipo_pct) || 100,
@@ -166,11 +236,26 @@ async function puedeProponer(scope: any, knex: any, s: any, sellerId: string): P
   return null
 }
 
+/** Fase 19: los conceptos como los verá el cliente, para confirmarlos. Pura. */
+export function conceptosTexto(v: unknown): string {
+  let c: Cotizacion | null = null
+  try {
+    c = typeof v === "string" ? JSON.parse(v) : (v as Cotizacion) || null
+  } catch {
+    c = null
+  }
+  if (!c?.conceptos?.length) return ""
+  const t = totalesCotizacion(c)
+  const filas = c.conceptos.map((x) => `• ${x.descripcion}: ${x.cantidad} × ${pesos(x.precio_unitario)}`).join("\n")
+  return `${filas}\n${t.envio ? `• Envío: ${pesos(t.envio)}\n` : ""}${c.mas_iva ? `• IVA 16 %: ${pesos(t.iva)}\n` : ""}`
+}
+
 /** Mensaje de "¿Mando esta propuesta?" con lo que verá el cliente. Pura. */
 export function resumenConfirmar(s: { folio: number | string; trabajo?: any }, datos: ReturnType<typeof datosPropuesta>) {
   const t = s.trabajo || {}
   return (
     `¿Mando esta propuesta?\n\n${folioTexto(s.folio)}${t.servicio ? ` · ${t.servicio}` : ""}${t.material ? ` · ${t.material}` : ""}\n` +
+    conceptosTexto(datos.cotizacion) +
     `💲 ${pesos(datos.precio, datos.moneda)} (total con IVA)\n📅 ${datos.dias} días hábiles · entrega ${datos.fecha_entrega}\n` +
     `🛡 Garantía: ${String(datos.garantia).slice(0, 120)}\n💳 Pago: ${String(datos.condiciones_pago).slice(0, 120)}\n\n` +
     `Responde SÍ para enviarla o NO para cancelar (vale 30 min).`
@@ -203,7 +288,7 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
       return true
     }
     // Una cotización nueva en medio de las preguntas: se atiende como nueva (abajo)
-    if (!parsearCotizacion(texto)) {
+    if (!leerCotizacionWa(texto)) {
       const r = respuestaLibre(texto)
       if (!r) {
         await enviarTexto(num, `No te entendí. ${pend.paso === "garantia" ? PREGUNTA_GARANTIA.split("\n\n")[1] : PREGUNTA_PAGO} (o NO para cancelar)`).catch(() => null)
@@ -215,7 +300,7 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
         await enviarTexto(num, PREGUNTA_PAGO).catch(() => null)
         return true
       }
-      const d = datosPropuesta({ precio: Number(pend.datos.precio), dias: Number(pend.datos.dias) }, { garantia: pend.datos.garantia, condiciones_pago: r }, sol?.trabajo || {})
+      const d = datosPropuesta({ precio: Number(pend.datos.precio), dias: Number(pend.datos.dias), cotizacion: pend.datos.cotizacion || null }, { garantia: pend.datos.garantia, condiciones_pago: r }, sol?.trabajo || {})
       await knex(T_WA_PROPUESTA).where({ numero: num }).update({ datos: d, paso: null, created_at: new Date() })
       await enviarTexto(num, resumenConfirmar(sol || { folio: 0 }, d)).catch(() => null)
       return true
@@ -250,8 +335,8 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
     return true
   }
 
-  // 2) ¿Es una cotización? ("1500, 3 días")
-  const c = parsearCotizacion(texto)
+  // 2) ¿Es una cotización? ("1500, 3 días" o la lista de conceptos, Fase 19)
+  const c = leerCotizacionWa(texto)
   if (!c) return false
 
   // ¿A cuál solicitud?
@@ -287,7 +372,7 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
   if (!ultima) {
     // Primera vez: se le pregunta garantía y forma de pago aquí mismo
     await knex(T_WA_PROPUESTA)
-      .insert({ numero: num, seller_id: sellerId, solicitud_id: s.id, datos: { precio: c.precio, dias: c.dias }, paso: "garantia", created_at: new Date() })
+      .insert({ numero: num, seller_id: sellerId, solicitud_id: s.id, datos: { precio: c.precio, dias: c.dias, cotizacion: c.cotizacion || null }, paso: "garantia", created_at: new Date() })
       .onConflict("numero")
       .merge()
     await enviarTexto(num, PREGUNTA_GARANTIA).catch(() => null)
