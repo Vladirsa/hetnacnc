@@ -21,9 +21,13 @@ type Fila = {
   mejor?: "menor" | "mayor"
 }
 
+// Fase 17: una propuesta vencida o en dólares no se puede elegir, así que no
+// cuenta para marcar el mejor precio ni la entrega más rápida.
+const elegible = (p: Propuesta) => (!p.moneda || p.moneda === "MXN") && !p.vencida
+
 const FILAS: Fila[] = [
-  { etiqueta: "Precio total", valor: (p) => <b>{pesos(p.precio)} <span className="text-xs font-normal text-[#6B675C]">{p.moneda || "MXN"}</span></b>, num: (p) => p.precio, mejor: "menor" },
-  { etiqueta: "Entrega", valor: (p) => `${p.dias} ${p.dias === 1 ? "día" : "días"}`, num: (p) => p.dias, mejor: "menor" },
+  { etiqueta: "Precio total", valor: (p) => <b>{pesos(p.precio)} <span className="text-xs font-normal text-[#6B675C]">{p.moneda || "MXN"}</span></b>, num: (p) => (elegible(p) ? p.precio : null), mejor: "menor" },
+  { etiqueta: "Entrega", valor: (p) => `${p.dias} ${p.dias === 1 ? "día" : "días"}`, num: (p) => (elegible(p) ? p.dias : null), mejor: "menor" },
   { etiqueta: "Fecha de entrega", valor: (p) => (p.fecha_entrega ? new Date(`${p.fecha_entrega}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "—") },
   { etiqueta: "Envío", valor: (p) => (p.incluye_envio ? "Incluido" : "Aparte"), num: (p) => (p.incluye_envio ? 1 : 0), mejor: "mayor" },
   { etiqueta: "Pago", valor: (p) => (p.anticipo_pct ? `${p.anticipo_pct}% de anticipo` : "Pago completo") },
