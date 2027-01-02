@@ -62,7 +62,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     ...(contacto && contacto.length ? { contacto } : {}),
   }
   const lista = [...actuales, nuevo]
-  await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista), updated_at: knex.fn.now() })
+  // Fase 15: sin tocar updated_at. La vigencia de la propuesta cuenta desde
+  // updated_at (venceEn); agregar o quitar una foto no es volver a cotizar, y
+  // antes dejaba elegir y pagar un precio vencido que el taller no confirmó.
+  await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista) })
   res.json({
     ok: true,
     adjuntos: lista.map((a) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })),
@@ -117,6 +120,9 @@ export const DELETE = async (req: AuthenticatedMedusaRequest, res: MedusaRespons
   if (!p) return res.status(404).json({ message: "No tienes propuesta en esta solicitud." })
   const clave = String(((req.body || {}) as { clave?: string }).clave || "")
   const lista = (Array.isArray(p.adjuntos) ? p.adjuntos : []).filter((a: AdjuntoPropuesta) => a.clave !== clave)
-  await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista), updated_at: knex.fn.now() })
+  // Fase 15: sin tocar updated_at. La vigencia de la propuesta cuenta desde
+  // updated_at (venceEn); agregar o quitar una foto no es volver a cotizar, y
+  // antes dejaba elegir y pagar un precio vencido que el taller no confirmó.
+  await knex(T_PROPUESTA).where({ id: p.id }).update({ adjuntos: JSON.stringify(lista) })
   res.json({ ok: true, adjuntos: lista })
 }
