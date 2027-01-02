@@ -82,15 +82,11 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
       .limit(200)
       .select([...sel, "aviso_cierre"])) as any[]
     if (sinElegir.length) {
-      const resumen = (await knex(T_PROPUESTA)
+      const props = (await knex(T_PROPUESTA)
         .whereIn("solicitud_id", sinElegir.map((s) => s.id))
         .whereNot({ estado: "descartada" })
-        .groupBy("solicitud_id")
-        .select("solicitud_id")
-        .count("* as n")
-        .min("precio as precio")
-        .min("dias as dias")) as any[]
-      const por = Object.fromEntries(resumen.map((r) => [r.solicitud_id, r]))
+        .select("solicitud_id", "precio", "dias", "moneda", "vigencia_dias", "updated_at", "created_at")) as any[]
+      const por = resumenElegir(props, t)
       for (const s of sinElegir) {
         const r = por[s.id]
         if (!r || !Number(r.n)) continue
@@ -188,6 +184,26 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
     out.push({ tipo: "vence", clave: `vence:${f.p_id}:${vence.toISOString().slice(0, 10)}`, s, sellerId: f.seller_id, propuestaId: f.p_id, vence })
   }
   return out
+}
+
+/**
+ * Por solicitud: cuántas propuestas tiene el cliente y, de las que hoy puede
+ * elegir (vigentes y en pesos), el menor precio y la entrega más rápida.
+ * Fase 17: antes el "desde $X" del recordatorio podía ser el de una vencida. Pura.
+ */
+export function resumenElegir(props: any[], ahoraMs = Date.now()) {
+  const por: Record<string, { n: number; precio: number | null; dias: number | null }> = {}
+  for (const p of props) {
+    const r = (por[p.solicitud_id] ||= { n: 0, precio: null, dias: null })
+    r.n++
+    const vence = venceEn(p)
+    const sirve = (!p.moneda || String(p.moneda).toUpperCase() === "MXN") && !(vence && vence.getTime() < ahoraMs)
+    if (!sirve) continue
+    const precio = Number(p.precio), dias = Number(p.dias)
+    if (Number.isFinite(precio) && (r.precio == null || precio < r.precio)) r.precio = precio
+    if (Number.isFinite(dias) && (r.dias == null || dias < r.dias)) r.dias = dias
+  }
+  return por
 }
 
 /** Fase 16: ¿vence dentro de las próximas 48 horas (y todavía no)? Pura. */

@@ -56,8 +56,12 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
 
   // Fase 14: una propuesta vieja en dólares no se compara con las de pesos
   const enPesos = (p: Propuesta) => !p.moneda || p.moneda === "MXN"
-  const minPrecio = Math.min(...solicitud.propuestas.filter(enPesos).map((p) => p.precio))
-  const minDias = Math.min(...solicitud.propuestas.map((p) => p.dias))
+  // Fase 17: "Mejor precio" y "Más rápida" sólo entre las que hoy se pueden
+  // elegir; una vencida o en dólares no debe ganarle a una vigente.
+  const elegible = (p: Propuesta) => enPesos(p) && !p.vencida
+  const elegibles = solicitud.propuestas.filter(elegible)
+  const minPrecio = Math.min(...elegibles.map((p) => p.precio))
+  const minDias = Math.min(...elegibles.map((p) => p.dias))
 
   const elegir = (p: Propuesta) =>
     iniciar(async () => {
@@ -249,10 +253,10 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
                 {p.anticipo_pct ? (
                   <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Anticipo</T> {p.anticipo_pct}%</span>
                 ) : null}
-                {enPesos(p) && p.precio === minPrecio && solicitud.propuestas.length > 1 && (
+                {elegible(p) && p.precio === minPrecio && elegibles.length > 1 && (
                   <span className="rounded-full bg-[#E6F4EA] px-3 py-1 font-semibold text-[#1E7B3A]"><T>Mejor precio</T></span>
                 )}
-                {p.dias === minDias && solicitud.propuestas.length > 1 && (
+                {elegible(p) && p.dias === minDias && elegibles.length > 1 && (
                   <span className="rounded-full bg-[#E8EEF7] px-3 py-1 font-semibold text-[#142033]"><T>Más rápida</T></span>
                 )}
               </div>
