@@ -1,6 +1,7 @@
 // Una vez al día (10:17 de CDMX): recordatorios de licitaciones detenidas.
 // Al cliente: propuestas sin elegir y elegida sin pagar. Al taller:
-// contraofertas sin responder e hitos atrasados. Ver lib/licitacion-recordatorios.
+// contraofertas sin responder, hitos atrasados y (Fase 16) su propuesta que
+// vence en las próximas 48 horas sin que el cliente haya elegido. Ver lib/licitacion-recordatorios.
 //
 // Salen por correo y por celular (push y WhatsApp si la persona lo verificó).
 // RECORDATORIOS_LICITACION=0 los apaga.
@@ -61,6 +62,21 @@ export function redactar(x: Pendiente): Mensaje {
     }
   }
   const liga = `${VENDOR_URL}/solicitudes`
+  if (x.tipo === "vence") {
+    const cuando = x.vence.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })
+    const confirmar = `${VENDOR_URL}/solicitudes?cotizar=${encodeURIComponent(x.s.id)}`
+    return {
+      para: "taller",
+      asunto: `[${folio}] Tu propuesta vence el ${cuando}`,
+      titulo: "Confirma tu propuesta antes de que venza",
+      html:
+        p(`Tu propuesta para <strong>${esc(folio)}</strong> vence el <strong>${esc(cuando)}</strong> y el cliente todavía no elige.`) +
+        p("Cuando vence, el cliente ya no la puede elegir hasta que la confirmes. Si tu precio sigue en pie, vuelve a mandarla igual y la vigencia empieza de nuevo; si cambió, actualízala.") +
+        boton("Confirmar mi propuesta", confirmar),
+      push: `${folio}: tu propuesta vence el ${cuando}. Confírmala para que el cliente la pueda elegir.`,
+      url: confirmar,
+    }
+  }
   if (x.tipo === "contraoferta") {
     const pide = [x.c.precio != null ? pesos(Number(x.c.precio)) : "", x.c.dias != null ? plural(Number(x.c.dias), "día", "días") : ""].filter(Boolean).join(" · ")
     return {

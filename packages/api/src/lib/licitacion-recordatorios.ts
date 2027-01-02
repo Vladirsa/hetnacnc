@@ -10,6 +10,7 @@
 //
 // Cada aviso tiene una clave única en hetna_recordatorio: aunque el job corra
 // varias veces, cada recordatorio sale una sola vez.
+import { venceEn } from "./licitacion-propuesta"
 import { T_PROPUESTA, T_SOLICITUD, folioTexto } from "./licitacion"
 import { T_CONTRA } from "./licitacion-versiones"
 import { T_HITO } from "./licitacion-hitos"
@@ -54,6 +55,8 @@ export type Pendiente =
   | { tipo: "pagar"; clave: string; n: number; s: any }
   | { tipo: "contraoferta"; clave: string; n: number; s: any; c: any; sellerId: string }
   | { tipo: "hitos"; claves: string[]; s: any; sellerId: string; hitos: { nombre: string; fecha_plan: string; dias: number }[] }
+  // Fase 16: la propuesta del taller vence pronto y el cliente todavía no elige
+  | { tipo: "vence"; clave: string; s: any; sellerId: string; propuestaId: string; vence: Date }
 
 const CAMPOS_SOL = ["id", "folio", "token", "contacto", "cliente_id", "estado", "etapa", "propuesta_elegida", "trabajo"]
 const campos = async (knex: any) => {
@@ -164,7 +167,33 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
     }
     out.push(...grupos.values())
   }
+
+  // 5. Fase 16: propuestas que vencen en las próximas 48 horas sin que el cliente
+  // elija. Vencida, el cliente ya no la puede elegir hasta que el taller la
+  // confirme (elegir/route.ts), y muchas veces el cliente se va antes. Se le
+  // avisa al taller una vez por cada fecha de vencimiento: si la confirma, la
+  // vigencia vuelve a empezar y el siguiente aviso sale con la fecha nueva.
+  const porVencer = (await knex(`${T_PROPUESTA} as p`)
+    .join(`${T_SOLICITUD} as s`, "s.id", "p.solicitud_id")
+    .where("p.estado", "enviada")
+    .where("s.estado", "abierta")
+    .whereNull("s.propuesta_elegida")
+    .where("p.updated_at", ">=", new Date(t - 366 * DIA))
+    .limit(1000)
+    .select("p.id as p_id", "p.seller_id", "p.vigencia_dias", "p.updated_at", "p.created_at", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+  for (const f of porVencer) {
+    const vence = venceEn({ vigencia_dias: f.vigencia_dias, updated_at: f.updated_at, created_at: f.created_at })
+    if (!vence || !porVencerPronto(vence, t)) continue
+    const s = Object.fromEntries(sel.map((k) => [k, f[`s_${k}`]]))
+    out.push({ tipo: "vence", clave: `vence:${f.p_id}:${vence.toISOString().slice(0, 10)}`, s, sellerId: f.seller_id, propuestaId: f.p_id, vence })
+  }
   return out
+}
+
+/** Fase 16: ¿vence dentro de las próximas 48 horas (y todavía no)? Pura. */
+export const porVencerPronto = (vence: Date, ahoraMs = Date.now()) => {
+  const falta = vence.getTime() - ahoraMs
+  return falta > 0 && falta <= 48 * HORA
 }
 
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
